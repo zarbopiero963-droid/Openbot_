@@ -16,7 +16,8 @@ describe('findChromeExecutable on Linux', () => {
     const { findChromeExecutable } = await import('../../src/browser/externalChrome')
     const executable = findChromeExecutable()
     expect(executable).not.toBeNull()
-    expect(executable).toMatch(/(?:^|\\/)(?:google-chrome(?:-stable)?|chromium(?:-browser)?)$/)
+    const executableName = executable?.split(/[\\/]/).pop()
+    expect(['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']).toContain(executableName)
   })
 
   it('honors an explicit CHROME_PATH override', async () => {
