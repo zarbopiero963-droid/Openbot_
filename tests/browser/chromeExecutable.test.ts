@@ -24,8 +24,8 @@ describe.skipIf(process.platform !== 'linux')('findChromeExecutable on Linux', (
 
 describe('findChromeExecutable environment override', () => {
   it('honors an explicit CHROME_PATH override', async () => {
-    process.env.CHROME_PATH = '/usr/bin/chromium'
+    process.env.CHROME_PATH = process.execPath
     const { findChromeExecutable } = await import('../../src/browser/externalChrome')
-    expect(findChromeExecutable()).toBe('/usr/bin/chromium')
+    expect(findChromeExecutable()).toBe(process.execPath)
   })
 })
