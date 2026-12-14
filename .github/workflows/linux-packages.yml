@@ -1,0 +1,130 @@
+name: Linux packages
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  linux-packages:
+    runs-on: ubuntu-22.04
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run package:linux
+      - name: Verify package artifacts
+        run: |
+          test -n "$(find release -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          test -n "$(find release -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+          ls -lh release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openbot-linux-x64
+          path: release/*
+          if-no-files-found: error
+          retention-days: 14
+
+  linux-install-smoke:
+    runs-on: ubuntu-22.04
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build 0.1.0 packages
+        run: |
+          npm run package:linux
+          mkdir -p /tmp/openbot-smoke
+          cp release/openbot_0.1.0_amd64.deb /tmp/openbot-smoke/
+          cp release/OpenBot-0.1.0.AppImage /tmp/openbot-smoke/
+      - name: Build 0.1.1 upgrade candidate
+        run: |
+          npm version 0.1.1 --no-git-tag-version
+          npm run package:linux
+          cp release/openbot_0.1.1_amd64.deb /tmp/openbot-smoke/
+          cp release/OpenBot-0.1.1.AppImage /tmp/openbot-smoke/
+      - name: Install 0.1.0 and upgrade to 0.1.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y /tmp/openbot-smoke/openbot_0.1.0_amd64.deb
+          test "$(dpkg-query -W -f='${Version}' openbot)" = "0.1.0"
+          sudo apt-get install -y /tmp/openbot-smoke/openbot_0.1.1_amd64.deb
+          test "$(dpkg-query -W -f='${Version}' openbot)" = "0.1.1"
+          test -x /usr/bin/openbot
+          test -d /opt/OpenBot
+          echo "Resolved launcher: $(readlink -f /usr/bin/openbot)"
+          ls -l /usr/bin/openbot
+      - name: Install GUI smoke-test dependencies
+        run: sudo apt-get install -y xvfb openbox dbus-x11
+      - name: Launch installed .deb and verify graceful shutdown
+        run: |
+          set +e
+          timeout --kill-after=5s 45s xvfb-run -a bash -lc 'openbox >/tmp/openbox-deb.log 2>&1 & sleep 1; exec dbus-run-session -- env OPENBOT_SMOKE_QUIT_AFTER_MS=8000 /usr/bin/openbot --no-sandbox --disable-gpu --enable-logging=stderr --user-data-dir=/tmp/openbot-deb-profile' >/tmp/openbot-deb.log 2>&1
+          rc=$?
+          set -e
+          echo "DEB launcher exit code: $rc"
+          echo "===== DEB application and display log ====="
+          cat /tmp/openbot-deb.log || true
+          echo "===== Openbox log ====="
+          cat /tmp/openbox-deb.log || true
+          test "$rc" = "0" || { echo "DEB did not exit cleanly (timeout or non-zero exit)"; exit 1; }
+          grep -Fq "OpenBot inicializado" /tmp/openbot-deb.log || { echo "Missing OpenBot initialization marker"; exit 1; }
+          grep -Fq "BetfairBrowser configurado" /tmp/openbot-deb.log || { echo "Missing Betfair browser setup marker"; exit 1; }
+          grep -Fq "CI graceful-shutdown smoke scheduled" /tmp/openbot-deb.log || { echo "Missing graceful shutdown trigger marker"; exit 1; }
+          grep -Fq "OpenBot encerrado" /tmp/openbot-deb.log || { echo "Missing completed orchestrator shutdown marker"; exit 1; }
+          ! grep -Fq "Shutdown fallito" /tmp/openbot-deb.log
+          ! grep -Fq "FATAL:bus.cc" /tmp/openbot-deb.log
+      - name: Launch AppImage and verify graceful shutdown
+        run: |
+          chmod +x /tmp/openbot-smoke/OpenBot-0.1.1.AppImage
+          set +e
+          timeout --kill-after=5s 45s xvfb-run -a bash -lc 'openbox >/tmp/openbox-appimage.log 2>&1 & sleep 1; exec dbus-run-session -- env OPENBOT_SMOKE_QUIT_AFTER_MS=8000 /tmp/openbot-smoke/OpenBot-0.1.1.AppImage --appimage-extract-and-run --no-sandbox --disable-gpu --enable-logging=stderr --user-data-dir=/tmp/openbot-appimage-profile' >/tmp/openbot-appimage.log 2>&1
+          rc=$?
+          set -e
+          echo "AppImage launcher exit code: $rc"
+          echo "===== AppImage application and display log ====="
+          cat /tmp/openbot-appimage.log || true
+          echo "===== Openbox log ====="
+          cat /tmp/openbox-appimage.log || true
+          test "$rc" = "0" || { echo "AppImage did not exit cleanly (timeout or non-zero exit)"; exit 1; }
+          grep -Fq "OpenBot inicializado" /tmp/openbot-appimage.log || { echo "Missing OpenBot initialization marker"; exit 1; }
+          grep -Fq "BetfairBrowser configurado" /tmp/openbot-appimage.log || { echo "Missing Betfair browser setup marker"; exit 1; }
+          grep -Fq "CI graceful-shutdown smoke scheduled" /tmp/openbot-appimage.log || { echo "Missing graceful shutdown trigger marker"; exit 1; }
+          grep -Fq "OpenBot encerrado" /tmp/openbot-appimage.log || { echo "Missing completed orchestrator shutdown marker"; exit 1; }
+          ! grep -Fq "Shutdown fallito" /tmp/openbot-appimage.log
+          ! grep -Fq "FATAL:bus.cc" /tmp/openbot-appimage.log
+      - name: Purge OpenBot and verify removal
+        if: always()
+        run: |
+          sudo apt-get purge -y openbot || true
+          if dpkg-query -W openbot >/dev/null 2>&1; then
+            echo "OpenBot package still registered after purge"
+            exit 1
+          fi
+          test ! -e /usr/bin/openbot
+          test ! -e /opt/OpenBot

@@ -6,6 +6,7 @@ import { registerIpcHandlers } from './ipc'
 import { createMainWindow } from './window'
 
 let isQuitting = false
+let shutdownStarted = false
 let betfairSessionPersisted = false
 
 // Mantém userData estável entre dev/prod em cada sistema operacional (openbot).
@@ -36,14 +37,27 @@ app.whenReady().then(async () => {
       void appOrchestrator.setupBetfairBrowser(win)
     }
   })
+
+  // CI-only lifecycle hook: requests a normal app.quit() after startup so
+  // packaging tests exercise before-quit and the complete async teardown.
+  const smokeQuitAfterMs = Number(process.env.OPENBOT_SMOKE_QUIT_AFTER_MS)
+  if (Number.isInteger(smokeQuitAfterMs) && smokeQuitAfterMs >= 1000 && smokeQuitAfterMs <= 60000) {
+    logger.info(`CI graceful-shutdown smoke scheduled in ${smokeQuitAfterMs}ms`, 'Main')
+    setTimeout(() => app.quit(), smokeQuitAfterMs)
+  }
 })
 
 app.on('before-quit', (event) => {
   if (isQuitting) return
   event.preventDefault()
-  void appOrchestrator.shutdown().finally(() => {
+  if (shutdownStarted) return
+  shutdownStarted = true
+  void appOrchestrator.shutdown().then(() => {
     isQuitting = true
     app.quit()
+  }).catch((error: unknown) => {
+    logger.error(`Shutdown fallito: ${error instanceof Error ? error.stack ?? error.message : String(error)}`, 'Main')
+    app.exit(1)
   })
 })
 
