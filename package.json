@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "description": "OpenBot — Assistente de Apostas",
   "main": "./out/main/index.js",
-  "author": "OpenBot",
+  "author": {
+    "name": "OpenBot maintainers",
+    "email": "249075720+zarbopiero963-droid@users.noreply.github.com"
+  },
   "license": "MIT",
   "private": true,
   "scripts": {
