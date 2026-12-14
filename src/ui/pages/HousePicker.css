@@ -1,0 +1,80 @@
+.bolt-house {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-primary);
+}
+
+.bolt-house__card {
+  width: 100%;
+  max-width: 960px;
+  padding: 40px 36px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.bolt-house__card h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+.bolt-house__lead {
+  margin-top: 8px;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.bolt-house__note {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.bolt-house__choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.bolt-house__choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  text-align: left;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+}
+
+.bolt-house__choice strong {
+  font-size: 15px;
+}
+
+.bolt-house__choice span {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.bolt-house__choice:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.bolt-house__choice:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.bolt-house__error {
+  margin-top: 16px;
+  color: var(--danger);
+  font-size: 13px;
+}

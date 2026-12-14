@@ -1,0 +1,475 @@
+export type LogLevel = 'DEBUG' | 'INFO' | 'WARNING' | 'ERROR'
+
+export type OperationMode = 'SIMULATION' | 'REAL'
+
+export type BetSide = 'BACK' | 'LAY'
+
+export type OrderType = 'LIMIT' | 'MARKET'
+
+/** Comportamento da ordem não correspondida quando o mercado suspende / vira in-play */
+export type PersistenceType = 'LAPSE' | 'PERSIST'
+
+/** Como a ordem interage com o livro da Magic Markets */
+export type ExchangeMode = 'make_and_take' | 'take_only' | 'dark'
+
+export type ConnectionStatus = 'connected' | 'disconnected' | 'connecting' | 'error'
+
+export type BetfairBrowserStatus = {
+  status: 'disconnected' | 'connecting' | 'connected' | 'expired' | 'error'
+  url?: string
+  lastCheckedAt?: string
+  error?: string
+  visible: boolean
+  /** Navegador já foi aberto e tem página carregada (não é about:blank) */
+  opened?: boolean
+}
+
+export type BetfairLoginResult = {
+  success: boolean
+  error?: string
+  requiresTwoFactor?: boolean
+  url?: string
+}
+
+export type BrowserBounds = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type MarketType =
+  | 'OVER_0_5'
+  | 'OVER_1_5'
+  | 'OVER_2_5'
+  | 'OVER_3_5'
+  | 'MATCH_ODDS'
+  | 'BOTH_TEAMS_SCORE'
+  | 'CUSTOM'
+
+export type ConditionOperator = '>=' | '<=' | '>' | '<' | '=' | '!='
+
+export type StakeType = 'FIXED' | 'PERCENT_BANKROLL'
+
+export type BetStatus =
+  | 'PENDING'
+  | 'UNMATCHED'
+  | 'ACCEPTED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'LAPSED'
+  | 'VOIDED'
+  | 'SETTLED'
+  | 'UNKNOWN'
+
+export interface AuthValidationResult {
+  valid: boolean
+  user?: string
+  plan?: string
+  expiresAt?: string
+  authorizedForOpenBot?: boolean
+  lastValidatedAt?: string
+  error?: string
+}
+
+export interface SessionInfo {
+  tokenStored: boolean
+  user?: string
+  plan?: string
+  expiresAt?: string
+  authorized: boolean
+  lastValidatedAt?: string
+}
+
+export interface Selection {
+  id: string
+  name: string
+  backOdds?: number
+  layOdds?: number
+  backAvailable?: number
+  layAvailable?: number
+}
+
+export interface Market {
+  id: string
+  eventId: string
+  name: string
+  type: MarketType | string
+  status: string
+  selections: Selection[]
+}
+
+export interface GameStats {
+  possession?: { home: number; away: number }
+  shots?: { home: number; away: number }
+  shotsOnTarget?: { home: number; away: number }
+  corners?: { home: number; away: number }
+  attacks?: { home: number; away: number }
+  dangerousAttacks?: { home: number; away: number }
+  pressure?: { home: number; away: number }
+}
+
+export interface Game {
+  id: string
+  /** Id do fixture Futodds, usado para cruzar casas em matches-links. */
+  fixtureId?: string
+  /** event_id da Magic Markets (YYYY-MM-DD,homeId,awayId). */
+  magicEventId?: string
+  /** Página do evento na Magic Markets, quando o Futodds devolve o link. */
+  magicEventUrl?: string
+  /** id do evento na BetDEX (último segmento do link do Futodds). */
+  betdexEventId?: string
+  betdexEventUrl?: string
+  /** id do jogo (pré-jogo) na 4casters, do link exchange-single do Futodds. A Golazo usa o mesmo id. */
+  fourcastersGameId?: string
+  fourcastersGameUrl?: string
+  /** id do evento na Betional, do link /sport/football/event/{id} do Futodds. */
+  betionalEventId?: string
+  betionalEventUrl?: string
+  homeTeam: string
+  awayTeam: string
+  competition?: string
+  countryCode?: string
+  kickoffAt?: string
+  minute?: number
+  homeScore?: number
+  awayScore?: number
+  stats?: GameStats
+  probabilities?: Record<string, number>
+  status: string
+}
+
+export interface StrategyCondition {
+  field: string
+  operator: ConditionOperator
+  value: number | string | boolean
+}
+
+export interface StrategyStake {
+  type: StakeType
+  value: number
+}
+
+export interface Strategy {
+  id: string
+  name: string
+  /** Texto livre para o usuário lembrar o propósito da estratégia */
+  description?: string
+  enabled: boolean
+  /** Chave do mercado Betfair (ex.: MATCH_ODDS, OVER_UNDER_1.5_GOALS) */
+  market: MarketType | string
+  /** Template da seleção (ex.: Empate, Mais de 1,5 gols, {TEAM_A}) */
+  selection: string
+  side: BetSide
+  conditions: StrategyCondition[]
+  stake: StrategyStake
+  minOdds?: number
+  maxOdds?: number
+  /** Ticks em desvantagem na odd de envio (BACK desce, LAY sobe) */
+  disadvantageTicks?: number
+  cooldownMinutes?: number
+  /** Máximo de entradas da estratégia no mesmo jogo (todos os mercados) */
+  maxEntriesPerEvent?: number
+  /** Máximo de entradas da estratégia no mesmo jogo + mesmo mercado */
+  maxEntriesPerMarket?: number
+  maxEntriesTotal?: number
+  /** Se true, só avalia jogos com dica ativa do tipProvider */
+  useImportedTips?: boolean
+  /** Um ou mais providers, separados por vírgula */
+  tipProvider?: string
+  /** Se true, mercado, seleção e tipo de aposta vêm da dica do CSV */
+  useTipMarket?: boolean
+  /** Se true, a ordem usa o Price do CSV em vez da odd disponível na Betfair */
+  useTipPrice?: boolean
+  /** Se true, a ordem não correspondida permanece no livro quando o mercado suspende (PERSIST) */
+  persistInPlay?: boolean
+  /** Exchanges por API: como a ordem cruza com o livro. Betfair ignora. */
+  exchangeMode?: ExchangeMode
+  /** Exchanges por API: segundos que a ordem fica aberta. Betfair ignora. */
+  orderDurationSeconds?: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PlaceBetRequest {
+  marketId: string
+  selectionId: string
+  eventId?: string
+  side: BetSide
+  odds: number
+  stake: number
+  orderType: OrderType
+  strategyId?: string
+  persistenceType?: PersistenceType
+  exchangeMode?: ExchangeMode
+  orderDurationSeconds?: number
+  minOdds?: number
+  maxOdds?: number
+  eventName?: string
+  selectionName?: string
+  currentScore?: [number, number]
+}
+
+export interface PlaceBetResult {
+  success: boolean
+  betId?: string
+  status: BetStatus
+  message?: string
+  error?: string
+  matchedOdds?: number
+  matchedStake?: number
+  matched?: boolean
+}
+
+export interface Signal {
+  strategyId: string
+  strategyName: string
+  gameId: string
+  eventId: string
+  marketId: string
+  marketName: string
+  selectionId: string
+  selectionName: string
+  side: BetSide
+  odds: number
+  orderOdds: number
+  disadvantageTicks?: number
+  persistInPlay?: boolean
+  exchangeMode?: ExchangeMode
+  orderDurationSeconds?: number
+  minOdds?: number
+  maxOdds?: number
+  stake: number
+  timestamp: string
+  reason: string
+  tipId?: string
+  currentScore?: [number, number]
+}
+
+export interface RiskCheckResult {
+  approved: boolean
+  reason?: string
+}
+
+export interface BetRecord {
+  id: string
+  strategyId: string
+  strategyName: string
+  eventId: string
+  eventName: string
+  marketId: string
+  marketName: string
+  selectionId: string
+  selectionName: string
+  side: BetSide
+  odds: number
+  stake: number
+  result?: number
+  status: BetStatus
+  mode: OperationMode
+  placedAt: string
+  settledAt?: string
+  externalBetId?: string
+  tipId?: string
+  statusMessage?: string
+}
+
+export interface DashboardStats {
+  futoddsStatus: ConnectionStatus
+  betfairStatus: ConnectionStatus
+  mode: OperationMode
+  balance: number
+  activeStrategies: number
+  monitoredGames: number
+  operationsToday: number
+  profitLossToday: number
+  liveGames?: Game[]
+  upcomingGames?: Game[]
+}
+
+export interface LogEntry {
+  id: string
+  timestamp: string
+  level: LogLevel
+  message: string
+  context?: string
+  strategyId?: string
+}
+
+export interface TipSource {
+  id: string
+  label: string
+  url: string
+  enabled: boolean
+  pollIntervalSeconds: number
+  lastFetchedAt?: string
+  lastError?: string
+  lastTipCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Tip {
+  id: string
+  sourceId: string
+  sourceLabel: string
+  provider: string
+  marketType: string
+  selectionName: string
+  eventId: string
+  eventName?: string
+  eventKickoff?: string
+  price: number
+  fetchedAt: string
+  enabled: boolean
+  side?: BetSide
+}
+
+export type Bookmaker =
+  | 'betfair'
+  | 'magicmarkets'
+  | 'betdex'
+  | 'fourcasters'
+  | 'golazo'
+  | 'betional'
+  | 'ex96'
+
+export type BetfairSite = 'br' | 'com'
+
+export interface AppSettings {
+  futoddsPollInterval: number
+  authRefreshInterval: number
+  autoStartBot: boolean
+  defaultMode: OperationMode
+  dailyLimit: number
+  defaultStakePercent: number
+  maxStake: number
+  maxExposure: number
+  maxBetsPerGame: number
+  maxSimultaneousBets: number
+  logLevel: LogLevel
+  browserNetworkDebug: boolean
+  /** Exchange usada no Chrome e nas APIs: betfair.bet.br ou betfair.com. */
+  betfairSite: BetfairSite
+  /**
+   * Dicas CSV usam mercados Betfair. Na Magic, cada chave Betfair pode apontar
+   * para a chave oficial do catálogo Magic Markets.
+   */
+  betfairToMagicMarketMap: Record<string, string>
+  /** Mesmo papel do mapa Magic, para o catálogo da BetDEX. */
+  betfairToBetdexMarketMap: Record<string, string>
+  /** Mesmo papel do mapa Magic, para o catálogo da 4casters. */
+  betfairToFourcastersMarketMap: Record<string, string>
+  /** Mesmo papel, para a Golazo (mesmo catálogo da 4casters). */
+  betfairToGolazoMarketMap: Record<string, string>
+  /** Envia mensagem no Telegram quando o bot registra uma aposta (simulação ou real). */
+  telegramAlertsEnabled: boolean
+  /** Chat id do Telegram (usuário ou grupo; grupos começam com -). */
+  telegramChatId: string
+  /** Modelo da mensagem; placeholders {{modo}}, {{casa}}, {{evento}}, etc. */
+  telegramMessageTemplate: string
+}
+
+export interface DiagnosticReport {
+  appVersion: string
+  os: string
+  futoddsStatus: ConnectionStatus
+  betfairStatus: ConnectionStatus
+  lastFutoddsSync?: string
+  gamesCount: number
+  strategiesCount: number
+  recentErrors: string[]
+  generatedAt: string
+}
+
+export type DiagnosticOperationType =
+  | 'login'
+  | 'cookies'
+  | 'balance'
+  | 'markets'
+  | 'marketBook'
+  | 'placeBet'
+  | 'cancelBet'
+  | 'openBets'
+  | 'navigation'
+  | 'marker'
+  | 'other'
+
+export interface DiagnosticNetworkEntry {
+  id: string
+  requestId: string
+  timestamp: string
+  method: string
+  url: string
+  statusCode?: number
+  mimeType?: string
+  operationType: DiagnosticOperationType
+  requestBody?: unknown
+  responseBody?: unknown
+  responseBodyTruncated?: boolean
+  error?: string
+  durationMs?: number
+  markerLabel?: string
+}
+
+export interface DiagnosticRecorderStatus {
+  recording: boolean
+  startedAt?: string
+  label?: string
+  entryCount: number
+  /** Origem da captura de rede */
+  source?: 'chrome' | 'none'
+  captured: {
+    login: boolean
+    balance: boolean
+    markets: boolean
+    marketBook: boolean
+    placeBet: boolean
+    cancelBet: boolean
+    openBets: boolean
+  }
+}
+
+export interface DiagnosticSessionReport {
+  label?: string
+  startedAt: string
+  endedAt: string
+  recording: boolean
+  totalEntries: number
+  entries: DiagnosticNetworkEntry[]
+  summary: {
+    byOperation: Record<DiagnosticOperationType, number>
+    placeBetCaptured: boolean
+    loginCaptured: boolean
+    balanceCaptured: boolean
+    marketsCaptured: boolean
+    marketBookCaptured: boolean
+  }
+  generatedAt: string
+}
+
+export interface DiagnosticExportResult {
+  path: string
+  report: DiagnosticSessionReport
+}
+
+export interface BettingProvider {
+  connect(): Promise<void>
+  disconnect(): Promise<void>
+  getBalance(): Promise<number>
+  getMarkets(eventId: string): Promise<Market[]>
+  getMarketData(marketId: string): Promise<Market>
+  placeBet(request: PlaceBetRequest): Promise<PlaceBetResult>
+  cancelBet(betId: string): Promise<boolean>
+  getOpenBets(): Promise<BetRecord[]>
+  getBetHistory(): Promise<BetRecord[]>
+  isConnected(): boolean
+  clearMarketCache(): void
+  resolveMarketSelection(
+    eventId: string,
+    marketKey: string,
+    selectionTemplate: string,
+    side: BetSide,
+    context?: { homeTeam: string; awayTeam: string; homeScore?: number; awayScore?: number }
+  ): Promise<{ market: Market; selectionId: string; selectionName: string; odds: number } | null>
+}

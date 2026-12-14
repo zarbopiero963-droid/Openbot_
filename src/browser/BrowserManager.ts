@@ -1,0 +1,705 @@
+import {
+  BrowserView,
+  BrowserWindow,
+  session as electronSession,
+  shell,
+  type Session
+} from 'electron'
+import { logger } from '@logging/index'
+import {
+  detectSessionState,
+  type DetectedSessionState
+} from './sessionDetection'
+import { networkMonitor } from './NetworkMonitor'
+import {
+  DEFAULT_BETFAIR_EXCHANGE_URL,
+  resolveBetfairLoginUrl,
+  isBetfairSsoLoginPage,
+  isBetfairMobileLoginUrl,
+  BETFAIR_MOBILE_USER_AGENT
+} from '../betfair/betfairSite'
+import { externalChromeSession, isBetfairLoginErrorUrl } from './externalChrome'
+import {
+  checkPageSessionState,
+  hasBetfairSessionCookies,
+  isBetfairExchangeUrl,
+  isBetfairLoginUrl
+} from './sessionDetection'
+import { acceptCookiesOnPage } from './betfairDomAutomation'
+import { installBrowserPasswordSave } from './betfairBrowserPassword'
+import { applyGeolocationOverride, handleGeolocationRequiredPage, setupBetfairSessionPermissions } from './betfairGeolocation'
+import {
+  betfairNetworkRecorder,
+  type DiagnosticNetworkEntry,
+  type DiagnosticRecorderStatus,
+  type DiagnosticSessionReport
+} from './BetfairNetworkRecorder'
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+export type BrowserSessionStatus =
+  | 'disconnected'
+  | 'connecting'
+  | 'connected'
+  | 'expired'
+  | 'error'
+
+export interface BrowserStatus {
+  status: BrowserSessionStatus
+  url?: string
+  lastCheckedAt?: string
+  error?: string
+  visible: boolean
+  opened?: boolean
+}
+
+export interface BrowserBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export const BETFAIR_PARTITION = 'persist:betfair'
+
+export class BrowserManager {
+  private view: BrowserView | null = null
+  private mainWindow: BrowserWindow | null = null
+  private betfairUrl = DEFAULT_BETFAIR_EXCHANGE_URL
+  private status: BrowserStatus = { status: 'disconnected', visible: false }
+  private sessionCheckTimer?: ReturnType<typeof setInterval>
+  private sessionWasConnected = false
+  private autoReloginEnabled = false
+  private autoReloginInFlight = false
+  private lastAutoReloginAt = 0
+  private static readonly SESSION_POLL_MS = 20_000
+  private static readonly AUTO_RELOGIN_COOLDOWN_MS = 2 * 60_000
+  private listeners: Array<(status: BrowserStatus) => void> = []
+  private networkDebug = false
+  private attachedWindowId: number | null = null
+  private sessionPersistenceReady = false
+  private cookieFlushTimer?: ReturnType<typeof setTimeout>
+
+  getStatus(): BrowserStatus {
+    return {
+      ...this.status,
+      opened: this.status.status === 'connected'
+    }
+  }
+
+  subscribe(listener: (status: BrowserStatus) => void): () => void {
+    this.listeners.push(listener)
+    return () => {
+      this.listeners = this.listeners.filter((l) => l !== listener)
+    }
+  }
+
+  setMainWindow(window: BrowserWindow): void {
+    this.mainWindow = window
+
+    if (this.attachedWindowId === window.id) return
+
+    this.attachedWindowId = window.id
+    window.setMaxListeners(20)
+    window.on('resize', () => {
+      if (this.status.visible) {
+        window.webContents.send('betfair:sync-bounds')
+      }
+    })
+    window.once('closed', () => {
+      if (this.attachedWindowId === window.id) {
+        this.attachedWindowId = null
+        this.mainWindow = null
+        this.detach()
+      }
+    })
+  }
+
+  setBetfairUrl(url: string): void {
+    this.betfairUrl = url
+  }
+
+  getBetfairUrl(): string {
+    return this.betfairUrl
+  }
+
+  async persistSessionData(): Promise<void> {
+    const ses = this.getSession()
+    try {
+      ses.flushStorageData()
+      await ses.cookies.flushStore()
+      await delay(150)
+      ses.flushStorageData()
+      await ses.cookies.flushStore()
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      logger.warning(`Falha ao persistir sessão Betfair: ${message}`, 'BrowserManager')
+    }
+  }
+
+  private async resolveStartupUrl(): Promise<string> {
+    return this.betfairUrl
+  }
+
+  /** Se o Chrome já estiver aberto, leva a Exchange para o site configurado. */
+  async reopenExchangeIfVisible(): Promise<void> {
+    if (!externalChromeSession.hasOpenPage()) return
+    await externalChromeSession.openExchange(this.betfairUrl)
+    await externalChromeSession.syncCookiesToElectronPartition()
+    await this.persistSessionData()
+    await this.checkSession()
+  }
+
+  async preparePersistedSession(): Promise<void> {
+    const ses = this.getSession()
+    const cookies = await ses.cookies.get({})
+    const betfairCookies = cookies.filter((c) =>
+      (c.domain ?? '').includes('betfair')
+    )
+
+    logger.info(
+      `Partition Betfair: ${betfairCookies.length} cookie(s) restaurados do disco`,
+      'BrowserManager'
+    )
+
+    try {
+      if (externalChromeSession.isAvailable()) {
+        const restored = await externalChromeSession.restorePersistedSession(this.betfairUrl)
+        if (restored.ok) {
+          this.setStatus('connected', { url: restored.url })
+          this.startSessionPolling()
+          logger.info('Sessão Betfair restaurada no Chrome (sem novo login)', 'BrowserManager')
+          return
+        }
+      }
+
+      const walletOk = await this.confirmWalletSession()
+      if (walletOk) {
+        this.setStatus('connected', { url: await this.resolveStartupUrl() })
+        logger.info('Sessão Betfair restaurada (cookies + wallet)', 'BrowserManager')
+        this.startSessionPolling()
+        return
+      }
+
+      if (betfairCookies.length === 0) {
+        this.setStatus('disconnected')
+        return
+      }
+
+      this.setStatus('expired', { url: await this.resolveStartupUrl() })
+      logger.info(
+        'Cookies Betfair presentes mas sessão não confirmada — use Fazer login (Chrome) ou Iniciar bot',
+        'BrowserManager'
+      )
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      logger.warning(`Falha ao verificar sessão Betfair: ${message}`, 'BrowserManager')
+    }
+  }
+
+  /** Abre login mobile no Google Chrome (perfil local) ou no navegador embutido como fallback. */
+  async navigateToLoginPage(force = false): Promise<string> {
+    if (externalChromeSession.isAvailable()) {
+      if (force) {
+        return externalChromeSession.openLoginPage(this.betfairUrl, true)
+      }
+      await externalChromeSession.ensureLoginPageReady(this.betfairUrl)
+      return resolveBetfairLoginUrl(this.betfairUrl)
+    }
+
+    const view = this.ensureView()
+    const webContents = view.webContents
+    const loginUrl = resolveBetfairLoginUrl(this.betfairUrl)
+    const currentUrl = webContents.getURL()
+
+    if (!force && isBetfairMobileLoginUrl(currentUrl) && !isBetfairLoginErrorUrl(currentUrl)) {
+      return currentUrl
+    }
+
+    logger.info(`Navegando para login mobile Betfair: ${loginUrl}`, 'BrowserManager')
+    webContents.setUserAgent(BETFAIR_MOBILE_USER_AGENT)
+    await webContents.loadURL(loginUrl)
+    await delay(1200)
+    const brand = this.betfairUrl.includes('betfair.bet.br') ? 'betfair.bet.br' : 'betfair.com'
+    await acceptCookiesOnPage(webContents, brand)
+    return webContents.getURL()
+  }
+
+  private getSession(): Session {
+    const ses = electronSession.fromPartition(BETFAIR_PARTITION)
+    this.ensureSessionPersistence(ses)
+    return ses
+  }
+
+  private ensureSessionPersistence(ses: Session): void {
+    if (this.sessionPersistenceReady) return
+    this.sessionPersistenceReady = true
+
+    setupBetfairSessionPermissions(ses)
+
+    ses.cookies.on('changed', (_event, cookie, _cause, removed) => {
+      if (removed || !cookie.domain?.includes('betfair')) return
+      if (this.cookieFlushTimer) clearTimeout(this.cookieFlushTimer)
+      this.cookieFlushTimer = setTimeout(() => {
+        void this.persistSessionData()
+      }, 400)
+    })
+
+    logger.info(
+      `Partition Betfair ativa (persist:betfair) — userData do Chromium nesta sessão`,
+      'BrowserManager'
+    )
+  }
+
+  private notify(): void {
+    const current = this.getStatus()
+    for (const listener of this.listeners) {
+      listener(current)
+    }
+  }
+
+  private setStatus(
+    status: BrowserSessionStatus,
+    extra?: Partial<BrowserStatus>
+  ): void {
+    if (status === 'connected') {
+      this.sessionWasConnected = true
+    }
+    this.status = {
+      ...this.status,
+      status,
+      lastCheckedAt: new Date().toISOString(),
+      ...extra
+    }
+    this.notify()
+  }
+
+  ensureViewForLogin(): BrowserView {
+    const view = this.ensureView()
+    if (this.mainWindow) {
+      this.attach()
+      this.status.visible = true
+    }
+    return view
+  }
+
+  async fetchInPartition(
+    url: string,
+    options: { method: string; headers?: Record<string, string>; body?: string }
+  ): Promise<{ ok: boolean; status?: number; data?: unknown }> {
+    const response = await this.getSession().fetch(url, {
+      method: options.method,
+      headers: options.headers,
+      body: options.body
+    })
+    const text = await response.text()
+    let data: unknown = text
+    try {
+      data = JSON.parse(text)
+    } catch {
+      // não-JSON
+    }
+    return { ok: response.ok, status: response.status, data }
+  }
+
+  private ensureView(): BrowserView {
+    if (this.view) return this.view
+
+    this.view = new BrowserView({
+      webPreferences: {
+        partition: BETFAIR_PARTITION,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false
+      }
+    })
+
+    const webContents = this.view.webContents
+
+    webContents.setUserAgent(BETFAIR_MOBILE_USER_AGENT)
+    setupBetfairSessionPermissions(this.getSession())
+    void applyGeolocationOverride(webContents)
+
+    webContents.setWindowOpenHandler(({ url }) => {
+      shell.openExternal(url)
+      return { action: 'deny' }
+    })
+
+    webContents.on('did-navigate', () => {
+      void this.updateSessionFromView()
+    })
+
+    webContents.on('did-navigate-in-page', () => {
+      void this.updateSessionFromView()
+    })
+
+    webContents.on('did-finish-load', () => {
+      void this.persistSessionData()
+      void installBrowserPasswordSave(webContents)
+      void this.updateSessionFromView()
+    })
+
+    webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+      if (errorCode === -3) return // aborted navigation
+      logger.warning(
+        `Betfair: falha ao carregar ${validatedURL} — ${errorDescription}`,
+        'BrowserManager'
+      )
+      this.setStatus('error', { error: errorDescription, url: validatedURL })
+    })
+
+    logger.info('BrowserView Betfair criado', 'BrowserManager')
+    networkMonitor.attach(webContents, this.networkDebug)
+    betfairNetworkRecorder.attach(webContents)
+    return this.view
+  }
+
+  private attach(): void {
+    if (!this.mainWindow || !this.view) return
+    this.mainWindow.setBrowserView(this.view)
+  }
+
+  private detach(): void {
+    if (!this.mainWindow) return
+    this.mainWindow.setBrowserView(null)
+  }
+
+  async openEvent(url: string): Promise<BrowserStatus> {
+    if (!externalChromeSession.isAvailable()) {
+      throw new Error('Google Chrome não encontrado')
+    }
+    await externalChromeSession.openUrl(url)
+    this.startSessionPolling()
+    return this.getStatus()
+  }
+
+  async open(): Promise<BrowserStatus> {
+    this.setStatus('connecting')
+    try {
+      if (externalChromeSession.isAvailable()) {
+        await externalChromeSession.openExchange(this.betfairUrl)
+        await externalChromeSession.syncCookiesToElectronPartition()
+        await this.persistSessionData()
+      }
+      await this.checkSession()
+      this.startSessionPolling()
+      logger.info('Sessão Betfair verificada via Chrome', 'BrowserManager')
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      this.setStatus('error', { error: message })
+    }
+    return this.getStatus()
+  }
+
+  show(bounds: BrowserBounds): void {
+    if (!this.view || !this.mainWindow) return
+
+    if (bounds.width < 80 || bounds.height < 120) {
+      this.hide()
+      return
+    }
+
+    this.attach()
+    this.view.setBounds({
+      x: Math.round(bounds.x),
+      y: Math.round(bounds.y),
+      width: Math.round(bounds.width),
+      height: Math.round(bounds.height)
+    })
+
+    this.status.visible = true
+    this.notify()
+  }
+
+  hide(): void {
+    this.detach()
+    this.status.visible = false
+    // Sem isso, o teclado às vezes fica "preso" no BrowserView e inputs da UI não digita.
+    try {
+      this.mainWindow?.webContents.focus()
+    } catch {
+      // janela pode estar fechando
+    }
+    this.notify()
+  }
+
+  setAutoReloginEnabled(enabled: boolean): void {
+    this.autoReloginEnabled = enabled
+  }
+
+  private async confirmWalletSession(): Promise<boolean> {
+    try {
+      if (externalChromeSession.hasOpenPage()) {
+        if (await externalChromeSession.hasExpiredSessionDialog()) {
+          return false
+        }
+        if (await externalChromeSession.isConfirmedSession()) {
+          return true
+        }
+      }
+      const { betfairApiExecutor } = await import('../betfair/BetfairApiExecutor')
+      return await betfairApiExecutor.canAccessWallet(null)
+    } catch {
+      return false
+    }
+  }
+
+  async updateSessionAfterLogin(): Promise<void> {
+    this.setStatus('connected', { url: this.betfairUrl })
+    this.startSessionPolling()
+    const detected = await this.resolveSessionState()
+    this.setStatus(this.mapDetectedState(detected), { url: this.betfairUrl })
+  }
+
+  private async resolveSessionState(currentUrl?: string): Promise<DetectedSessionState> {
+    const ses = this.getSession()
+    const hasCookies = await hasBetfairSessionCookies(ses, currentUrl)
+
+    if (await this.confirmWalletSession()) {
+      return 'connected'
+    }
+
+    if (hasCookies) return 'expired'
+    return 'disconnected'
+  }
+
+  async checkSession(): Promise<BrowserSessionStatus> {
+    const detected = await this.resolveSessionState()
+    const mapped = this.mapDetectedState(detected)
+    this.setStatus(mapped, { url: this.betfairUrl })
+    if (mapped !== 'connected') {
+      await this.maybeAutoRelogin(mapped)
+    }
+    return this.status.status
+  }
+
+  private mapDetectedState(detected: DetectedSessionState): BrowserSessionStatus {
+    switch (detected) {
+      case 'connected':
+        return 'connected'
+      case 'expired':
+        return 'expired'
+      default:
+        return 'disconnected'
+    }
+  }
+
+  private async updateSessionFromView(): Promise<void> {
+    if (!this.view) return
+
+    const url = this.view.webContents.getURL()
+    let detected = await this.resolveSessionState(url)
+
+    if (url && isBetfairExchangeUrl(url) && detected !== 'connected') {
+      await delay(1500)
+      detected = await this.resolveSessionState(url)
+    }
+
+    const status = this.mapDetectedState(detected)
+
+    this.setStatus(status, { url })
+
+    if (status === 'connected') {
+      await this.persistSessionData()
+      await delay(200)
+      await this.persistSessionData()
+      logger.info('Sessão Betfair detectada', 'BrowserManager')
+    } else if (status === 'expired') {
+      logger.warning('Sessão Betfair expirada — login necessário', 'BrowserManager')
+      await this.maybeAutoRelogin(status)
+    }
+  }
+
+  private async maybeAutoRelogin(status: BrowserSessionStatus): Promise<void> {
+    if (!this.autoReloginEnabled) return
+    if (status === 'connected' || status === 'connecting') return
+    if (status !== 'expired' && !this.sessionWasConnected) return
+    if (!externalChromeSession.isAvailable()) return
+    if (this.autoReloginInFlight) return
+    if (Date.now() - this.lastAutoReloginAt < BrowserManager.AUTO_RELOGIN_COOLDOWN_MS) return
+
+    if (externalChromeSession.hasOpenPage()) {
+      const showingLoginOrExpired = await externalChromeSession.isShowingLoginOrExpired()
+      if (!showingLoginOrExpired && status !== 'expired') return
+    } else if (status !== 'expired') {
+      return
+    }
+
+    this.autoReloginInFlight = true
+    this.lastAutoReloginAt = Date.now()
+    logger.info('Sessão Betfair expirada — iniciando login automático', 'BrowserManager')
+
+    try {
+      await externalChromeSession.dismissExpiredSessionDialog()
+      const { betfairLoginService } = await import('./BetfairLoginService')
+      const result = await betfairLoginService.loginWithBrowser(this.betfairUrl)
+      if (result.success) {
+        logger.info('Login automático após sessão expirada concluído', 'BrowserManager')
+      } else {
+        logger.warning(
+          `Login automático após sessão expirada falhou: ${result.error ?? 'erro desconhecido'}`,
+          'BrowserManager'
+        )
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      logger.warning(`Login automático após sessão expirada falhou: ${message}`, 'BrowserManager')
+    } finally {
+      this.autoReloginInFlight = false
+    }
+  }
+
+  private startSessionPolling(): void {
+    this.stopSessionPolling()
+    this.sessionCheckTimer = setInterval(() => {
+      void this.checkSession()
+      if (externalChromeSession.hasOpenPage()) {
+        void externalChromeSession.syncCookiesToElectronPartition().then(() => this.persistSessionData())
+      }
+    }, BrowserManager.SESSION_POLL_MS)
+  }
+
+  private stopSessionPolling(): void {
+    if (this.sessionCheckTimer) {
+      clearInterval(this.sessionCheckTimer)
+      this.sessionCheckTimer = undefined
+    }
+  }
+
+  async disconnectSession(): Promise<void> {
+    this.sessionWasConnected = false
+    this.autoReloginEnabled = false
+    this.autoReloginInFlight = false
+    await externalChromeSession.close()
+    const ses = this.getSession()
+
+    try {
+      const cookies = await ses.cookies.get({})
+      for (const cookie of cookies) {
+        const domain = cookie.domain ?? ''
+        if (!domain.includes('betfair')) continue
+        const scheme = cookie.secure ? 'https' : 'http'
+        const host = domain.startsWith('.') ? domain.slice(1) : domain
+        const cookieUrl = `${scheme}://${host}${cookie.path ?? '/'}`
+        await ses.cookies.remove(cookieUrl, cookie.name)
+      }
+
+      await ses.clearAuthCache()
+      await ses.clearCache()
+
+      this.setStatus('disconnected', { url: resolveBetfairLoginUrl(this.betfairUrl) })
+      logger.info('Sessão Betfair desconectada', 'BrowserManager')
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      logger.error(`Falha ao desconectar Betfair: ${message}`, 'BrowserManager')
+      this.setStatus('error', { error: message })
+    }
+  }
+
+  enableNetworkDebug(enabled: boolean): void {
+    this.networkDebug = enabled
+    if (this.view) {
+      networkMonitor.attach(this.view.webContents, enabled)
+    }
+  }
+
+  getWebContents() {
+    return this.view?.webContents ?? null
+  }
+
+  getNetworkMonitor() {
+    return networkMonitor
+  }
+
+  getNetworkRecorder() {
+    return betfairNetworkRecorder
+  }
+
+  subscribeDiagnosticEntries(listener: (entry: DiagnosticNetworkEntry) => void): () => void {
+    return betfairNetworkRecorder.subscribe(listener)
+  }
+
+  async startDiagnosticRecording(label?: string): Promise<DiagnosticRecorderStatus> {
+    if (!externalChromeSession.isAvailable()) {
+      throw new Error('Google Chrome não encontrado — o modo aprendizado grava a rede do Chrome')
+    }
+    if (!externalChromeSession.hasOpenPage()) {
+      await externalChromeSession.openExchange(this.betfairUrl)
+      await externalChromeSession.syncCookiesToElectronPartition()
+      await this.persistSessionData()
+      this.startSessionPolling()
+    }
+    await betfairNetworkRecorder.startRecording(label)
+    return betfairNetworkRecorder.getStatus()
+  }
+
+  async stopDiagnosticRecording(): Promise<DiagnosticRecorderStatus> {
+    await betfairNetworkRecorder.stopRecording()
+    return betfairNetworkRecorder.getStatus()
+  }
+
+  getDiagnosticRecorderStatus(): DiagnosticRecorderStatus {
+    return betfairNetworkRecorder.getStatus()
+  }
+
+  getDiagnosticEntries(): DiagnosticNetworkEntry[] {
+    return betfairNetworkRecorder.getEntries()
+  }
+
+  addDiagnosticMarker(label: string): DiagnosticNetworkEntry {
+    return betfairNetworkRecorder.addMarker(label)
+  }
+
+  clearDiagnosticEntries(): void {
+    betfairNetworkRecorder.clear()
+  }
+
+  exportDiagnosticReport(): DiagnosticSessionReport {
+    return betfairNetworkRecorder.buildReport()
+  }
+
+  exportDiagnosticToFile(): { path: string; report: DiagnosticSessionReport } {
+    return betfairNetworkRecorder.exportToFile()
+  }
+
+  async shutdownBrowser(): Promise<void> {
+    this.stopSessionPolling()
+    this.hide()
+    try {
+      if (externalChromeSession.hasOpenPage()) {
+        await externalChromeSession.syncCookiesToElectronPartition()
+      }
+    } catch {
+      // fecha mesmo assim
+    }
+    await this.persistSessionData()
+    await delay(400)
+    await this.persistSessionData()
+    await externalChromeSession.close()
+    this.setStatus(this.status.status, { visible: false })
+    logger.info('Navegador Betfair suspenso (sessão preservada)', 'BrowserManager')
+  }
+
+  async close(): Promise<void> {
+    this.stopSessionPolling()
+    this.hide()
+    await this.persistSessionData()
+
+    if (this.view) {
+      await betfairNetworkRecorder.detach()
+      this.view.webContents.close()
+      this.view = null
+    }
+
+    this.setStatus('disconnected', { visible: false })
+    logger.info('Navegador Betfair encerrado', 'BrowserManager')
+  }
+
+  isConnected(): boolean {
+    return this.status.status === 'connected'
+  }
+}
+
+export const browserManager = new BrowserManager()

@@ -1,0 +1,359 @@
+import type {
+  BetRecord,
+  BettingProvider,
+  Market,
+  PlaceBetRequest,
+  PlaceBetResult
+} from '@bolt-types/index'
+import { formatEventLogPrefix, logger } from '@logging/index'
+import { betfairBrowser } from '@browser/index'
+import { betfairApiExecutor } from './BetfairApiExecutor'
+import {
+  findMarketForType,
+  findSelectionForMarket,
+  describeMarketMatchReason,
+  describeSelectionMatchReason
+} from './marketMapper'
+import { findRunnerByTemplate, resolveMarketDisplayName } from './betfairMarketCatalog'
+import type { MarketResolveContext } from './betfairTeamNames'
+import {
+  isDynamicScoreMarket,
+  resolveDynamicScoreMarket
+} from './dynamicScoreMarket'
+import { parseMarketsFromResponse, mergeMarketCatalogueWithBook } from './responseParser'
+
+function marketsHaveOdds(markets: Market[]): boolean {
+  return markets.some((market) =>
+    market.selections.some(
+      (selection) => selection.backOdds !== undefined || selection.layOdds !== undefined
+    )
+  )
+}
+
+export class BetfairProvider implements BettingProvider {
+  private connected = false
+  private balance = 0
+  private balanceFetchedAt = 0
+  private readonly balanceCacheMs = 30000
+  private marketCache = new Map<string, Market[]>()
+  private resolutionCache = new Map<
+    string,
+    { market: Market; selectionId: string; selectionName: string; odds: number } | null
+  >()
+
+  isConnected(): boolean {
+    return this.connected && betfairBrowser.isConnected()
+  }
+
+  async connect(): Promise<void> {
+    const session = await betfairBrowser.checkSession()
+    this.connected = session === 'connected'
+
+    if (this.connected) {
+      this.balance = await this.getBalance()
+      logger.info(`Betfair conectada — saldo: ${this.balance}`, 'BetfairProvider')
+    }
+  }
+
+  async disconnect(): Promise<void> {
+    this.connected = false
+    this.marketCache.clear()
+  }
+
+  getWebContents() {
+    return betfairBrowser.getWebContents()
+  }
+
+  getCachedBalance(): number {
+    return this.balance
+  }
+
+  async getBalance(): Promise<number> {
+    const now = Date.now()
+    if (now - this.balanceFetchedAt < this.balanceCacheMs) {
+      return this.balance
+    }
+
+    const webContents = betfairBrowser.getWebContents()
+    const browserStatus = betfairBrowser.getStatus()
+    const canQuery =
+      browserStatus.status === 'connected' || betfairBrowser.isConnected()
+
+    if (!canQuery) return this.balance
+
+    try {
+      this.balance = await betfairApiExecutor.getBalance(webContents)
+      this.balanceFetchedAt = now
+    } catch (err) {
+      logger.warning(`Erro ao obter saldo: ${String(err)}`, 'BetfairProvider')
+    }
+
+    return this.balance
+  }
+
+  async getMarkets(eventId: string): Promise<Market[]> {
+    const cached = this.marketCache.get(eventId)
+    if (cached && cached.length > 0 && marketsHaveOdds(cached)) {
+      return cached
+    }
+
+    const webContents = betfairBrowser.getWebContents()
+    if (!betfairBrowser.isConnected()) {
+      logger.warning(
+        `Betfair desconectada — não foi possível buscar mercados do evento ${eventId}`,
+        'BetfairProvider'
+      )
+      return cached ?? []
+    }
+
+    try {
+      const catalogueResult = await betfairApiExecutor.getMarketsForEvent(webContents, eventId)
+      if (!catalogueResult.ok) {
+        const detail =
+          typeof catalogueResult.data === 'string'
+            ? catalogueResult.data.slice(0, 200)
+            : catalogueResult.data
+              ? JSON.stringify(catalogueResult.data).slice(0, 200)
+              : ''
+        logger.warning(
+          `Facet search falhou para evento ${eventId}: HTTP ${catalogueResult.status ?? '?'} ${catalogueResult.error ?? ''} ${detail}`,
+          'BetfairProvider'
+        )
+      }
+
+      const catalogueData = catalogueResult.data ?? catalogueResult
+      let markets = parseMarketsFromResponse(catalogueData, eventId)
+
+      if (markets.length === 0 && catalogueResult.ok) {
+        const topKeys =
+          catalogueData && typeof catalogueData === 'object'
+            ? Object.keys(catalogueData as Record<string, unknown>).join(', ')
+            : typeof catalogueData
+        logger.warning(
+          `Facet OK mas 0 mercados para evento ${eventId} (resposta: ${topKeys})`,
+          'BetfairProvider'
+        )
+      }
+
+      if (markets.length > 0) {
+        const marketIds = markets.map((m) => m.id).filter(Boolean)
+        if (marketIds.length > 0) {
+          const bookResult = await betfairApiExecutor.getMarketBook(webContents, marketIds)
+          const bookData = bookResult.data ?? bookResult
+          const bookMarkets = parseMarketsFromResponse(bookData, eventId)
+
+          if (bookMarkets.length > 0) {
+            markets = mergeMarketCatalogueWithBook(markets, bookMarkets)
+          } else if (!bookResult.ok) {
+            logger.warning(
+              `Market book falhou para evento ${eventId}: HTTP ${bookResult.status ?? '?'} ${bookResult.error ?? ''}`,
+              'BetfairProvider'
+            )
+          }
+        }
+      }
+
+      if (markets.length === 0) {
+        logger.warning(`Betfair: 0 mercados para evento ${eventId}`, 'BetfairProvider')
+        return cached ?? []
+      }
+
+      if (!marketsHaveOdds(markets)) {
+        logger.warning(
+          `Mercados do evento ${eventId} sem odds no book — seleção pode falhar até haver liquidez`,
+          'BetfairProvider'
+        )
+      }
+
+      this.marketCache.set(eventId, markets)
+      return markets
+    } catch (err) {
+      logger.warning(`Erro ao listar mercados: ${String(err)}`, 'BetfairProvider')
+      return cached ?? []
+    }
+  }
+
+  async getMarketData(marketId: string): Promise<Market> {
+    for (const markets of this.marketCache.values()) {
+      const found = markets.find((m) => m.id === marketId)
+      if (found) return found
+    }
+
+    if (!betfairBrowser.isConnected()) throw new Error('Sessão Betfair não disponível')
+
+    const bookResult = await betfairApiExecutor.getMarketBook(betfairBrowser.getWebContents(), [marketId])
+    const bookData = bookResult.data ?? bookResult
+    const markets = parseMarketsFromResponse(bookData, '')
+
+    if (markets.length === 0) throw new Error(`Mercado ${marketId} não encontrado`)
+
+    return markets[0]
+  }
+
+  async resolveMarketSelection(
+    eventId: string,
+    marketKey: string,
+    selectionTemplate: string,
+    side: 'BACK' | 'LAY',
+    context?: MarketResolveContext
+  ): Promise<{ market: Market; selectionId: string; selectionName: string; odds: number } | null> {
+    let effectiveMarketKey = marketKey
+    let effectiveSelection = selectionTemplate
+
+    if (isDynamicScoreMarket(marketKey)) {
+      const resolvedDynamic = resolveDynamicScoreMarket(
+        marketKey,
+        context?.homeScore ?? 0,
+        context?.awayScore ?? 0
+      )
+      if (!resolvedDynamic) {
+        logger.warning(
+          `Mercado dinâmico ${marketKey} indisponível para placar ${context?.homeScore ?? 0}x${context?.awayScore ?? 0} (evento ${eventId})`,
+          'BetfairProvider'
+        )
+        return null
+      }
+      effectiveMarketKey = resolvedDynamic.marketKey
+      effectiveSelection = resolvedDynamic.selection
+    }
+
+    const cacheKey = [
+      eventId,
+      marketKey,
+      effectiveMarketKey,
+      effectiveSelection,
+      side,
+      context?.homeTeam ?? '',
+      context?.awayTeam ?? '',
+      context?.homeScore ?? '',
+      context?.awayScore ?? ''
+    ].join('|')
+
+    if (this.resolutionCache.has(cacheKey)) {
+      return this.resolutionCache.get(cacheKey) ?? null
+    }
+
+    const markets = await this.getMarkets(eventId)
+    const match = findMarketForType(markets, effectiveMarketKey, context)
+
+    if (!match) {
+      logger.warning(
+        `Mercado ${marketKey}${effectiveMarketKey !== marketKey ? ` → ${effectiveMarketKey}` : ''} não encontrado no evento ${eventId}`,
+        'BetfairProvider'
+      )
+      this.resolutionCache.set(cacheKey, null)
+      return null
+    }
+
+    const market = {
+      ...match.market,
+      name: resolveMarketDisplayName(effectiveMarketKey, context, match.market.name)
+    }
+    const selection = findSelectionForMarket(
+      market,
+      effectiveMarketKey,
+      effectiveSelection,
+      side,
+      context
+    )
+    if (!selection) {
+      const runner = findRunnerByTemplate(market.selections, effectiveSelection, context)
+      const runnerNames = market.selections
+        .map((s) => {
+          const oddsBits = [
+            s.backOdds !== undefined ? `BACK ${s.backOdds}` : null,
+            s.layOdds !== undefined ? `LAY ${s.layOdds}` : null
+          ]
+            .filter(Boolean)
+            .join(', ')
+          return `${s.name} (${s.id}${oddsBits ? `; ${oddsBits}` : '; sem odds'})`
+        })
+        .join(', ')
+
+      if (runner) {
+        logger.warning(
+          `Seleção "${runner.name}" encontrada para "${effectiveSelection}" em "${market.name}" (${effectiveMarketKey}, ${side}), mas sem odds ${side} — runners: ${runnerNames}`,
+          'BetfairProvider'
+        )
+        // Não cacheia null: odds podem aparecer no próximo ciclo
+        return null
+      }
+
+      const teamsLabel = context
+        ? `times Futodds: ${context.homeTeam} x ${context.awayTeam}`
+        : 'sem times Futodds'
+      logger.warning(
+        `Seleção "${effectiveSelection}" não encontrada em "${market.name}" (${effectiveMarketKey}, ${side}, ${teamsLabel}) — runners: ${runnerNames}`,
+        'BetfairProvider'
+      )
+      this.resolutionCache.set(cacheKey, null)
+      return null
+    }
+
+    const sourceLabel =
+      effectiveMarketKey !== marketKey ? `${marketKey} → ${effectiveMarketKey}` : marketKey
+
+    logger.info(
+      `Mercado ${sourceLabel} evento ${eventId}: "${market.name}" (${market.id}) — match: ${describeMarketMatchReason(match.reason)} | seleção: ${selection.selectionName} (${selection.selectionId}) @ ${selection.odds} — ${describeSelectionMatchReason(selection.reason)}`,
+      'BetfairProvider'
+    )
+
+    const resolved = {
+      market,
+      selectionId: selection.selectionId,
+      selectionName: selection.selectionName,
+      odds: selection.odds
+    }
+    this.resolutionCache.set(cacheKey, resolved)
+    return resolved
+  }
+
+  async placeBet(request: PlaceBetRequest): Promise<PlaceBetResult> {
+    if (!betfairBrowser.isConnected()) {
+      return { success: false, status: 'REJECTED', error: 'Sessão Betfair não disponível' }
+    }
+
+    const webContents = betfairBrowser.getWebContents()
+
+    const eventPrefix = formatEventLogPrefix(request.eventName, request.eventId)
+
+    logger.info(
+      `${eventPrefix}Betfair: enviando ordem ${request.side} @ ${request.odds} stake ${request.stake}`,
+      'BetfairProvider'
+    )
+
+    const result = await betfairApiExecutor.placeBet(webContents, request)
+
+    if (result.success) {
+      logger.info(`${eventPrefix}Betfair: ordem aceita`, 'BetfairProvider')
+    } else {
+      logger.warning(`${eventPrefix}Betfair: ordem rejeitada — ${result.error}`, 'BetfairProvider')
+    }
+
+    return result
+  }
+
+  async cancelBet(betId: string): Promise<boolean> {
+    void betId
+    return false
+  }
+
+  async getOpenBets(): Promise<BetRecord[]> {
+    return []
+  }
+
+  async getBetHistory(): Promise<BetRecord[]> {
+    return []
+  }
+
+  clearMarketCache(): void {
+    this.marketCache.clear()
+    this.resolutionCache.clear()
+  }
+
+  invalidateBalanceCache(): void {
+    this.balanceFetchedAt = 0
+  }
+}
+
+export const betfairProvider = new BetfairProvider()

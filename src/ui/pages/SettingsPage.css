@@ -1,0 +1,314 @@
+.bolt-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.bolt-settings__section {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+}
+
+.bolt-settings__section h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  color: var(--text-primary);
+}
+
+.bolt-settings__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.bolt-settings__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bolt-settings__label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bolt-settings__value {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.bolt-settings__endpoint {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bolt-settings__endpoint code {
+  display: block;
+  margin-top: 4px;
+  padding: 8px 12px;
+  background: var(--bg-primary);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.bolt-settings__note {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.bolt-settings__token {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+
+.bolt-settings__token-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.bolt-settings__token-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.bolt-settings__token-input::placeholder {
+  color: var(--text-muted);
+}
+
+.bolt-settings__select {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.bolt-settings__feedback {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.bolt-settings__feedback--error {
+  color: var(--danger);
+}
+
+.bolt-settings__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.bolt-settings__btn--primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: white;
+  white-space: nowrap;
+}
+
+.bolt-settings__btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.bolt-settings__btn {
+  padding: 8px 16px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.15s;
+}
+
+.bolt-settings__btn:hover:not(:disabled) {
+  background: var(--bg-elevated);
+}
+
+.bolt-settings__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bolt-settings__subtitle {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 20px 0 8px;
+  color: var(--text-primary);
+}
+
+.bolt-settings__rules {
+  margin-top: 16px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  border: 1px solid var(--warning);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.bolt-settings__rules > strong {
+  color: var(--text-primary);
+}
+
+.bolt-settings__rules ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.bolt-settings__rules li + li {
+  margin-top: 6px;
+}
+
+.bolt-settings__rules li strong {
+  color: var(--text-primary);
+}
+
+.bolt-settings__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.bolt-settings__textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--bolt-border, #333);
+  border-radius: 6px;
+  background: var(--bolt-input-bg, #111);
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.bolt-settings__textarea:focus {
+  outline: 2px solid var(--bolt-accent, #3b82f6);
+  outline-offset: 1px;
+}
+
+.bolt-settings__note--tight {
+  margin-top: 0;
+  margin-bottom: 12px;
+}
+
+.bolt-settings__learning {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.bolt-placeholder-card {
+  background: var(--bg-secondary);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  padding: 32px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.bolt-settings__mapping {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.bolt-settings__mapping-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.bolt-settings__mapping-toolbar .bolt-settings__token-input {
+  flex: 1 1 220px;
+  min-width: 180px;
+  margin: 0;
+}
+
+.bolt-settings__mapping-count {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bolt-settings__mapping-table-wrap {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-primary);
+}
+
+.bolt-settings__mapping-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.bolt-settings__mapping-table th,
+.bolt-settings__mapping-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.bolt-settings__mapping-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  z-index: 1;
+}
+
+.bolt-settings__mapping-label {
+  display: block;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.bolt-settings__mapping-key {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.bolt-settings__select--mapping {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+}

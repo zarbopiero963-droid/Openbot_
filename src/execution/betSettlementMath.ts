@@ -1,0 +1,119 @@
+import type { BetSide } from '@bolt-types/index'
+
+/** Lucro líquido da aposta (positivo = lucro, negativo = prejuízo). */
+export function calculateSettledProfit(
+  side: BetSide,
+  odds: number,
+  stake: number,
+  won: boolean
+): number {
+  if (stake <= 0 || odds <= 1) return 0
+
+  if (side === 'BACK') {
+    return won ? roundMoney(stake * (odds - 1)) : roundMoney(-stake)
+  }
+
+  // LAY: ganha o stake se a seleção perde; perde stake*(odds-1) se a seleção ganha
+  return won ? roundMoney(-stake * (odds - 1)) : roundMoney(stake)
+}
+
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+export type SettlementOutcome = 'WON' | 'LOST' | 'PENDING'
+
+/** Extrai linha Over/Under de nomes como "Mais de 0,5 gols" / "Menos de 2.5". */
+export function parseOverUnderLine(selectionName: string): {
+  direction: 'OVER' | 'UNDER'
+  line: number
+} | null {
+  const normalized = selectionName
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+
+  const over = normalized.match(/mais\s*(de\s*)?(\d+[.,]\d+|\d+)/)
+  if (over) {
+    return { direction: 'OVER', line: Number(over[2].replace(',', '.')) }
+  }
+
+  const under = normalized.match(/menos\s*(de\s*)?(\d+[.,]\d+|\d+)/)
+  if (under) {
+    return { direction: 'UNDER', line: Number(under[2].replace(',', '.')) }
+  }
+
+  return null
+}
+
+export function resolveOverUnderOutcome(
+  selectionName: string,
+  totalGoals: number
+): SettlementOutcome {
+  const parsed = parseOverUnderLine(selectionName)
+  if (!parsed) return 'PENDING'
+
+  if (parsed.direction === 'OVER') {
+    if (totalGoals > parsed.line) return 'WON'
+    // linhas .5: se total já não pode passar, ou jogo ainda aberto com total <= line → PENDING até FT
+    // se total <= line e sabemos que acabou, LOST — caller decide finished
+    return 'PENDING'
+  }
+
+  if (totalGoals > parsed.line) return 'LOST'
+  return 'PENDING'
+}
+
+export function resolveOverUnderOutcomeAtFullTime(
+  selectionName: string,
+  totalGoals: number
+): SettlementOutcome {
+  const parsed = parseOverUnderLine(selectionName)
+  if (!parsed) return 'PENDING'
+
+  if (parsed.direction === 'OVER') {
+    return totalGoals > parsed.line ? 'WON' : 'LOST'
+  }
+  return totalGoals < parsed.line ? 'WON' : 'LOST'
+}
+
+export function isGameFinishedStatus(status: string | undefined): boolean {
+  if (!status) return false
+  return /^(ft|finished|ended|final|aet|pen|after.?pen|completo|encerrado)$/i.test(
+    status.trim()
+  )
+}
+
+export function resolveMatchOddsOutcome(
+  selectionName: string,
+  homeTeam: string,
+  awayTeam: string,
+  homeScore: number,
+  awayScore: number
+): SettlementOutcome {
+  const name = selectionName.trim().toLowerCase()
+  const home = homeTeam.trim().toLowerCase()
+  const away = awayTeam.trim().toLowerCase()
+
+  const isDraw = /empate|draw|the draw/i.test(selectionName)
+  if (isDraw) {
+    return homeScore === awayScore ? 'WON' : 'LOST'
+  }
+
+  if (name === home || home.includes(name) || name.includes(home)) {
+    return homeScore > awayScore ? 'WON' : 'LOST'
+  }
+  if (name === away || away.includes(name) || name.includes(away)) {
+    return awayScore > homeScore ? 'WON' : 'LOST'
+  }
+
+  // placeholders já expandidos no save; fallback por tokens
+  if (/time da casa|team.?a|home/i.test(selectionName)) {
+    return homeScore > awayScore ? 'WON' : 'LOST'
+  }
+  if (/time visitante|team.?b|away/i.test(selectionName)) {
+    return awayScore > homeScore ? 'WON' : 'LOST'
+  }
+
+  return 'PENDING'
+}

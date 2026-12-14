@@ -1,0 +1,112 @@
+import type { BetSide, BetStatus } from '@bolt-types/index'
+import { BETDEX_COMMISSION_RATE, type BdxOrder, type BdxTrade } from './types'
+
+const OPEN = new Set(['Pending', 'Unmatched', 'PartiallyMatched'])
+const SETTLED = new Set(['Won', 'Lost', 'HalfWon', 'HalfLost', 'Push'])
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+export function isBetdexOrderOpen(order: Pick<BdxOrder, 'status'>): boolean {
+  return OPEN.has(order.status)
+}
+
+export function isBetdexOrderSettled(order: Pick<BdxOrder, 'status'>): boolean {
+  return SETTLED.has(order.status) || order.status === 'Voided'
+}
+
+export function tradesOfOrder(orderId: string, trades: BdxTrade[]): BdxTrade[] {
+  const referenced = trades.some((trade) => trade.order?._ids?.length)
+  return referenced ? trades.filter((trade) => trade.order?._ids?.includes(orderId)) : trades
+}
+
+export function betdexMatchedStake(order: BdxOrder, trades: BdxTrade[]): number {
+  const fromTrades = trades.reduce((sum, trade) => sum + Number(trade.stake ?? 0), 0)
+  if (fromTrades > 0) return round2(fromTrades)
+  const unmatched = Number(order.stakeUnmatched ?? (OPEN.has(order.status) ? order.stake : 0))
+  const voided = Number(order.stakeVoided ?? 0)
+  return round2(Math.max(0, Number(order.stake) - unmatched - voided))
+}
+
+export function betdexAveragePrice(order: BdxOrder, trades: BdxTrade[]): number | undefined {
+  const stake = trades.reduce((sum, trade) => sum + Number(trade.stake ?? 0), 0)
+  if (stake > 0) {
+    return round2(trades.reduce((sum, trade) => sum + Number(trade.price) * Number(trade.stake), 0) / stake)
+  }
+  return betdexMatchedStake(order, trades) > 0 ? Number(order.price) : undefined
+}
+
+/** Status do OpenBot a partir da ordem BetDEX. */
+export function classifyBetdexOrder(order: BdxOrder, trades: BdxTrade[]): BetStatus {
+  const matched = betdexMatchedStake(order, trades)
+  switch (order.status) {
+    case 'Pending':
+      return 'PENDING'
+    case 'Unmatched':
+      return 'UNMATCHED'
+    case 'PartiallyMatched':
+    case 'Matched':
+      return 'ACCEPTED'
+    case 'Won':
+    case 'Lost':
+    case 'HalfWon':
+    case 'HalfLost':
+    case 'Push':
+      return 'SETTLED'
+    case 'Voided':
+      return 'VOIDED'
+    case 'Failed':
+      return 'REJECTED'
+    case 'Cancelled':
+      return matched > 0 ? 'ACCEPTED' : 'LAPSED'
+    default:
+      return 'UNKNOWN'
+  }
+}
+
+/** Motivos oficiais de cancelamento (FAQ da API) em português. */
+export function describeBetdexCancellation(reason: string | null | undefined): string {
+  const value = String(reason ?? '').trim()
+  if (!value) return 'ordem encerrada sem correspondência'
+  if (/CancelUnmatched/i.test(value)) return 'sem liquidez na odd pedida (só tomar)'
+  if (/^Requested$/i.test(value)) return 'cancelada (tempo da ordem esgotado ou pedido manual)'
+  if (/went in-play/i.test(value)) return 'cancelada quando o jogo começou'
+  if (/status locked/i.test(value)) return 'cancelada quando o mercado travou'
+  if (/Unmatched at settlement/i.test(value)) return 'sem correspondência até a liquidação'
+  if (/Stale heartbeat/i.test(value)) return 'cancelada por heartbeat'
+  if (/TIMEOUT/i.test(value)) return 'falha de processamento na BetDEX (timeout)'
+  return value
+}
+
+/**
+ * P/L final da ordem liquidada, já com a comissão de 1% sobre lucro.
+ * Usa o `profitLoss` dos trades (vem da BetDEX); sem ele, calcula pelo status.
+ */
+export function betdexSettledProfit(
+  order: BdxOrder,
+  trades: BdxTrade[],
+  side: BetSide
+): number | undefined {
+  if (order.status === 'Voided' || order.status === 'Push') return 0
+  if (!SETTLED.has(order.status)) return undefined
+
+  const fromTrades = trades
+    .map((trade) => trade.profitLoss)
+    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+
+  let gross: number
+  if (fromTrades.length > 0) {
+    gross = fromTrades.reduce((sum, value) => sum + value, 0)
+  } else {
+    const matched = betdexMatchedStake(order, trades)
+    const price = betdexAveragePrice(order, trades) ?? Number(order.price)
+    const win = side === 'LAY' ? matched : matched * (price - 1)
+    const loss = side === 'LAY' ? -matched * (price - 1) : -matched
+    const byStatus: Record<string, number> = { Won: win, HalfWon: win / 2, Lost: loss, HalfLost: loss / 2 }
+    gross = byStatus[order.status] ?? 0
+  }
+
+  const net = gross > 0 ? gross * (1 - BETDEX_COMMISSION_RATE) : gross
+  return round2(net)
+}

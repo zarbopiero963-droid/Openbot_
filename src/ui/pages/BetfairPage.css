@@ -1,0 +1,567 @@
+.bolt-betfair {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.bolt-betfair__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  flex-shrink: 0;
+}
+
+.bolt-betfair__credentials {
+  padding: 14px 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  flex-shrink: 0;
+}
+
+.bolt-betfair__credentials-hint {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.bolt-betfair__credentials-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.bolt-betfair__credentials-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bolt-betfair__credentials-row input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.bolt-betfair__status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.bolt-betfair__status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.bolt-betfair__status-dot--connected {
+  background: var(--success);
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.5);
+}
+
+.bolt-betfair__status-dot--connecting {
+  background: var(--warning);
+}
+
+.bolt-betfair__status-dot--expired {
+  background: var(--warning);
+}
+
+.bolt-betfair__status-dot--disconnected {
+  background: var(--text-muted);
+}
+
+.bolt-betfair__status-dot--error {
+  background: var(--danger);
+}
+
+.bolt-betfair__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.bolt-betfair__btn {
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  transition: background 0.15s;
+}
+
+.bolt-betfair__btn:hover:not(:disabled) {
+  background: var(--bg-elevated);
+}
+
+.bolt-betfair__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bolt-betfair__btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
+.bolt-betfair__btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.bolt-betfair__btn--danger {
+  border-color: rgba(239, 68, 68, 0.4);
+  color: var(--danger);
+}
+
+.bolt-betfair__browser-wrap {
+  flex: 1 1 55%;
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bolt-betfair__browser-wrap--minimized {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.bolt-betfair__container-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.bolt-betfair__container-label-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bolt-betfair__container-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bolt-betfair__container-paused {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+.bolt-betfair__panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0;
+  min-height: 0;
+}
+
+.bolt-betfair__panel-stack--roomy {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.bolt-betfair__container-live {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--success);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.bolt-betfair__container {
+  flex: 1;
+  min-height: 380px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  position: relative;
+  overflow: hidden;
+}
+
+.bolt-betfair__placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  font-size: 14px;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.bolt-betfair__hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 10px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  line-height: 1.6;
+  flex-shrink: 0;
+}
+
+.bolt-betfair__hint strong {
+  color: var(--text-secondary);
+}
+
+.bolt-betfair__login-panel {
+  padding: 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  flex-shrink: 0;
+}
+
+.bolt-betfair__login-summary {
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  list-style: none;
+}
+
+.bolt-betfair__login-summary::-webkit-details-marker {
+  display: none;
+}
+
+.bolt-betfair__login-body {
+  padding: 0 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bolt-betfair__login-title {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.bolt-betfair__login-desc,
+.bolt-betfair__login-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.bolt-betfair__login-note {
+  color: var(--accent);
+}
+
+.bolt-betfair__login-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.bolt-betfair__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.bolt-betfair__field input {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.bolt-betfair__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.bolt-betfair__login-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
+  padding: 10px 14px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: var(--radius);
+  flex-shrink: 0;
+}
+
+.bolt-betfair__diagnostic {
+  padding: 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bolt-betfair__diagnostic--expanded {
+  max-height: 280px;
+}
+
+.bolt-betfair__diagnostic--roomy {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.bolt-betfair__diagnostic--roomy.bolt-betfair__diagnostic--expanded {
+  max-height: none;
+}
+
+.bolt-betfair__diagnostic--roomy .bolt-betfair__diagnostic-body {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+
+.bolt-betfair__diagnostic--roomy .bolt-betfair__diagnostic-list {
+  max-height: min(360px, 45vh);
+  min-height: 160px;
+  flex: 1;
+}
+
+.bolt-betfair__diagnostic-toggle {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bolt-betfair__diagnostic-toggle .bolt-betfair__diagnostic-header {
+  flex: 1;
+  min-width: 0;
+}
+
+.bolt-betfair__diagnostic-chevron {
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.bolt-betfair__diagnostic-body {
+  padding: 0 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.bolt-betfair__diagnostic-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.bolt-betfair__diagnostic-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.bolt-betfair__diagnostic-desc {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.bolt-betfair__diagnostic-badge {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.bolt-betfair__diagnostic-badge--on {
+  color: var(--danger);
+  border-color: rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.bolt-betfair__diagnostic-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.bolt-betfair__field--inline {
+  flex: 1;
+  min-width: 200px;
+}
+
+.bolt-betfair__diagnostic-captured {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.bolt-betfair__diagnostic-captured span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+.bolt-betfair__diagnostic-captured span.ok {
+  border-color: rgba(34, 197, 94, 0.4);
+  color: var(--success);
+}
+
+.bolt-betfair__diagnostic-captured span.pending {
+  color: var(--text-muted);
+}
+
+.bolt-betfair__diagnostic-markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bolt-betfair__btn--small {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.bolt-betfair__diagnostic-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.bolt-betfair__diagnostic-count {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bolt-betfair__diagnostic-message {
+  margin: 0;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.bolt-betfair__diagnostic-list {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-primary);
+  min-height: 60px;
+  max-height: 100px;
+}
+
+.bolt-betfair__diagnostic-empty {
+  padding: 12px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bolt-betfair__diagnostic-entry {
+  border-bottom: 1px solid var(--border);
+}
+
+.bolt-betfair__diagnostic-entry:last-child {
+  border-bottom: none;
+}
+
+.bolt-betfair__diagnostic-entry-head {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 100px 120px 1fr;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+}
+
+.bolt-betfair__diagnostic-op {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.bolt-betfair__diagnostic-meta {
+  color: var(--text-muted);
+}
+
+.bolt-betfair__diagnostic-url {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bolt-betfair__diagnostic-detail {
+  padding: 8px 10px 10px;
+  font-size: 11px;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.bolt-betfair__diagnostic-detail pre {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 160px;
+  overflow: auto;
+}
+
+.bolt-betfair__diagnostic-detail .error {
+  color: var(--danger);
+}

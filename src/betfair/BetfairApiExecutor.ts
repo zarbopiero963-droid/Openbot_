@@ -1,0 +1,624 @@
+import { session as electronSession, type WebContents } from 'electron'
+import { browserManager, BETFAIR_PARTITION } from '@browser/BrowserManager'
+import { isBetfairExchangeUrl } from '@browser/sessionDetection'
+import { isBetfairSiteUrl, buildBetfairRequestHeaders, DEFAULT_BETFAIR_EXCHANGE_URL } from './betfairSite'
+import {
+  BETFAIR_BR_ETX_JSON_RPC_URL,
+  BETFAIR_BR_MARKET_POSITION_URL,
+  BETFAIR_BR_PLACE_ORDERS_URL,
+  BETFAIR_BR_SEARCH_ORDERS_URL,
+  BETFAIR_GLOBAL_PLACE_ORDERS_URL,
+  alignBetfairApiUrl,
+  buildBetfairApiUrl,
+  buildWalletServiceUrl,
+  isBetfairBrSite
+} from './betfairApiEndpoints'
+import { formatEventLogPrefix, logger } from '@logging/index'
+import type { PlaceBetRequest, PlaceBetResult } from '@bolt-types/index'
+import { snapToOddsLadder } from './betfairOddsLadder'
+import { externalChromeSession } from '@browser/externalChrome'
+import {
+  parseBalanceFromResponse,
+  parseLatestOrderFromMarketPosition,
+  parseLocaleMoney,
+  parsePlaceBetResponse,
+  parseOrderSnapshotFromMarketPosition,
+  parseOrderSnapshotFromSearchOrders,
+  parseSettlementFromSearchOrders,
+  parseSettledProfitFromMarketPosition,
+  type ParsedBetOrderSnapshot,
+  type ParsedBetSettlement
+} from './responseParser'
+
+const PARTITION_FETCH_HEADERS: Record<string, string> = {
+  Accept: 'application/json, text/plain, */*',
+  'Content-Type': 'application/json'
+}
+
+interface BetfairFetchResult {
+  ok: boolean
+  status?: number
+  data?: unknown
+  error?: string
+}
+
+export type { BetfairFetchResult }
+
+export class BetfairApiExecutor {
+  private configuredSiteUrl?: string
+
+  setSiteUrl(url: string): void {
+    this.configuredSiteUrl = url
+  }
+
+  private getBetfairSession() {
+    return electronSession.fromPartition(BETFAIR_PARTITION)
+  }
+
+  private resolveWebContents(webContents?: WebContents | null): WebContents | null {
+    return webContents ?? browserManager.getWebContents() ?? null
+  }
+
+  private async fetchWithPartition(
+    url: string,
+    options?: { method?: string; body?: unknown }
+  ): Promise<BetfairFetchResult> {
+    const method = options?.method ?? (options?.body !== undefined ? 'POST' : 'GET')
+    const siteHeaders = buildBetfairRequestHeaders(
+      this.configuredSiteUrl ?? DEFAULT_BETFAIR_EXCHANGE_URL
+    )
+    // session.fetch do Electron cancela com "invalid referrer" se mandar Referer de outro host
+    const { Referer: _referer, ...partitionHeaders } = siteHeaders
+    const init: RequestInit = {
+      method,
+      headers: { ...PARTITION_FETCH_HEADERS, ...partitionHeaders },
+      body: options?.body !== undefined ? JSON.stringify(options.body) : undefined
+    }
+
+    try {
+      const response = await this.getBetfairSession().fetch(url, init)
+      const text = await response.text()
+      let data: unknown = text
+
+      try {
+        data = JSON.parse(text)
+      } catch {
+        // resposta não-JSON
+      }
+
+      return { ok: response.ok, status: response.status, data }
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err)
+      }
+    }
+  }
+
+  private async fetchFromPage(
+    webContents: WebContents | null,
+    url: string,
+    options?: { method?: string; body?: unknown }
+  ): Promise<BetfairFetchResult> {
+    if (!webContents) {
+      return { ok: false, error: 'NO_WEBCONTENTS' }
+    }
+    const method = options?.method ?? (options?.body !== undefined ? 'POST' : 'GET')
+    const serializedBody =
+      options?.body !== undefined ? JSON.stringify(options.body) : undefined
+    const pageUrl = webContents.getURL()
+    const siteUrl = isBetfairSiteUrl(pageUrl)
+      ? pageUrl
+      : this.configuredSiteUrl ?? DEFAULT_BETFAIR_EXCHANGE_URL
+    const siteHeaders = buildBetfairRequestHeaders(siteUrl)
+    const referer = isBetfairSiteUrl(pageUrl) ? pageUrl : siteHeaders.Referer
+
+    const script = `
+      (async () => {
+        try {
+          const response = await fetch(${JSON.stringify(url)}, {
+            method: ${JSON.stringify(method)},
+            credentials: 'include',
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Origin': ${JSON.stringify(siteHeaders.Origin)},
+              'Referer': ${JSON.stringify(referer)}
+            },
+            body: ${serializedBody !== undefined ? JSON.stringify(serializedBody) : 'undefined'}
+          });
+          const text = await response.text();
+          try {
+            return { ok: response.ok, status: response.status, data: JSON.parse(text) };
+          } catch {
+            return { ok: response.ok, status: response.status, data: text };
+          }
+        } catch (err) {
+          return { ok: false, error: String(err) };
+        }
+      })()
+    `
+
+    try {
+      return (await webContents.executeJavaScript(script, true)) as BetfairFetchResult
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err)
+      }
+    }
+  }
+
+  async fetchWithSession(
+    url: string,
+    options?: { method?: string; body?: unknown; webContents?: WebContents | null }
+  ): Promise<BetfairFetchResult> {
+    const targetUrl = alignBetfairApiUrl(url, this.configuredSiteUrl)
+    if (externalChromeSession.hasOpenPage()) {
+      const fromChrome = await externalChromeSession.fetchJson(targetUrl, options)
+      if (fromChrome.ok) return fromChrome
+    }
+
+    const wc = this.resolveWebContents(options?.webContents)
+    const pageUrl = wc?.getURL() ?? ''
+    const canUsePage =
+      Boolean(wc) &&
+      isBetfairExchangeUrl(pageUrl) &&
+      !pageUrl.toLowerCase().includes('geolocation-required')
+
+    if (canUsePage && wc) {
+      const fromPage = await this.fetchFromPage(wc, targetUrl, options)
+      if (fromPage.ok) return fromPage
+    }
+
+    return this.fetchWithPartition(targetUrl, options)
+  }
+
+  private marketLocale(): { currencyCode: string; locale: string; language: string } {
+    if (isBetfairBrSite(this.configuredSiteUrl)) {
+      return { currencyCode: 'BRL', locale: 'pt_BR', language: 'pt' }
+    }
+    return { currencyCode: 'GBP', locale: 'en_GB', language: 'en' }
+  }
+
+  async getBalance(webContents?: WebContents | null): Promise<number> {
+    const wc = this.resolveWebContents(webContents)
+
+    if (wc && isBetfairExchangeUrl(wc.getURL())) {
+      const pageBalance = await this.getBalanceFromPage(wc)
+      if (pageBalance !== null) {
+        return pageBalance
+      }
+    }
+
+    const attempts: Array<{ url: string; method: string; body?: unknown }> = [
+      { url: buildWalletServiceUrl(), method: 'GET' }
+    ]
+
+    attempts.push(
+      {
+        url: 'https://ero.betfair.com/www/ExchangeAccountBFF/accounts/v1?alt=json',
+        method: 'POST',
+        body: {}
+      },
+      {
+        url: 'https://ero.betfair.com/www/ExchangeAccountBFF/wallets/v2?alt=json',
+        method: 'GET'
+      }
+    )
+
+    for (const attempt of attempts) {
+      const result = await this.fetchWithSession(attempt.url, {
+        method: attempt.method,
+        body: attempt.body,
+        webContents: wc
+      })
+
+      if (result.ok) {
+        const balance = parseBalanceFromResponse(result.data)
+        if (balance !== null) {
+          logger.debug(
+            `Saldo Betfair via API ${attempt.method} ${attempt.url}`,
+            'BetfairApiExecutor'
+          )
+          return balance
+        }
+      }
+    }
+
+    if (wc) {
+      const pageBalance = await this.getBalanceFromPage(wc)
+      if (pageBalance !== null) return pageBalance
+    }
+
+    logger.warning('Falha ao obter saldo Betfair', 'BetfairApiExecutor')
+    return 0
+  }
+
+  async canAccessWallet(webContents?: WebContents | null): Promise<boolean> {
+    const wc = this.resolveWebContents(webContents)
+
+    const result = await this.fetchWithSession(buildWalletServiceUrl(), {
+      method: 'GET',
+      webContents: wc
+    })
+    if (result.ok && parseBalanceFromResponse(result.data) !== null) {
+      return true
+    }
+
+    const fallback = await this.fetchWithSession(
+      'https://ero.betfair.com/www/ExchangeAccountBFF/wallets/v2?alt=json',
+      { method: 'GET', webContents: wc }
+    )
+    return fallback.ok && parseBalanceFromResponse(fallback.data) !== null
+  }
+
+  private async getBalanceFromPage(webContents: WebContents | null): Promise<number | null> {
+    if (!webContents) return null
+    try {
+      const value = await webContents.executeJavaScript(
+        `(function() {
+          const text = document.body?.innerText || '';
+          const principal = text.match(/principal\\s*r\\$\\s*([\\d.,]+)/i);
+          if (principal) return principal[1];
+
+          const nodes = document.querySelectorAll(
+            '[class*="wallet"], [class*="balance"], [data-testid*="wallet"], [data-testid*="balance"]'
+          );
+          for (const node of nodes) {
+            const match = (node.textContent || '').match(/r\\$\\s*([\\d.,]+)/i);
+            if (match) return match[1];
+          }
+          return null;
+        })()`,
+        true
+      )
+
+      if (typeof value !== 'string' || !value) return null
+      return parseLocaleMoney(value)
+    } catch {
+      return null
+    }
+  }
+
+  async getMarketsForEvent(webContents: WebContents | null, eventId: string): Promise<BetfairFetchResult> {
+    const numericEventId = Number.parseInt(eventId, 10)
+
+    const locale = this.marketLocale()
+    const filter = {
+      marketBettingTypes: [
+        'ASIAN_HANDICAP_SINGLE_LINE',
+        'ASIAN_HANDICAP_DOUBLE_LINE',
+        'ODDS',
+        'LINE'
+      ],
+      maxResults: 50,
+      productTypes: ['EXCHANGE'],
+      contentGroup: { language: locale.language },
+      eventIds: [numericEventId],
+      attachments: ['MARKET'],
+      selectBy: 'RANK'
+    }
+
+    const body = {
+      filter,
+      currencyCode: locale.currencyCode,
+      locale: locale.locale
+    }
+
+    const url = buildBetfairApiUrl(
+      'https://scan-inbf.betfair.bet.br/www/sports/navigation/facet/v1/search'
+    )
+
+    return this.fetchWithSession(url, {
+      method: 'POST',
+      body,
+      webContents
+    })
+  }
+
+  async getInplayEventDetails(webContents: WebContents | null, eventId: string): Promise<BetfairFetchResult> {
+    const locale = this.marketLocale()
+    const url = buildBetfairApiUrl('https://ips.betfair.bet.br/inplayservice/v1/eventDetails', {
+      eventIds: eventId,
+      locale: locale.locale,
+      productType: 'EXCHANGE',
+      regionCode: 'UK'
+    })
+
+    return this.fetchWithSession(url, { webContents })
+  }
+
+  async getMarketBook(webContents: WebContents | null, marketIds: string[]): Promise<BetfairFetchResult> {
+    const locale = this.marketLocale()
+    const params = {
+      currencyCode: locale.currencyCode,
+      locale: locale.locale,
+      marketIds: marketIds.join(','),
+      rollupLimit: '5',
+      rollupModel: 'STAKE',
+      types: 'MARKET_STATE,RUNNER_STATE,RUNNER_EXCHANGE_PRICES_BEST'
+    }
+
+    const url = buildBetfairApiUrl(
+      'https://ero.betfair.bet.br/www/sports/exchange/readonly/v1/bymarket',
+      params
+    )
+
+    return this.fetchWithSession(url, { webContents })
+  }
+
+  private buildPlaceOrdersPayload(request: PlaceBetRequest): Record<string, unknown> {
+    return {
+      marketId: request.marketId,
+      instructions: [
+        {
+          selectionId: Number.parseInt(request.selectionId, 10),
+          handicap: 0,
+          side: request.side,
+          orderType: request.orderType,
+          limitOrder: {
+            size: request.stake,
+            price: snapToOddsLadder(request.odds),
+            persistenceType: request.persistenceType === 'PERSIST' ? 'PERSIST' : 'LAPSE'
+          }
+        }
+      ]
+    }
+  }
+
+  private buildPlaceRpcParams(request: PlaceBetRequest): Record<string, unknown> {
+    const { marketId, instructions } = this.buildPlaceOrdersPayload(request)
+    return {
+      marketId,
+      instructions,
+      customerRef: `${Date.now()}-${request.marketId}`
+    }
+  }
+
+  private buildEtxJsonRpcBatch(
+    method: string,
+    params: Record<string, unknown>,
+    id: string
+  ): unknown[] {
+    return [{ jsonrpc: '2.0', method, params, id }]
+  }
+
+  private async implyMarket(
+    webContents: WebContents | null,
+    marketId: string
+  ): Promise<BetfairFetchResult> {
+    const url = buildBetfairApiUrl(
+      'https://etx.betfair.bet.br/www/sports/exchange/transactional/v1.0/imply'
+    )
+    return this.fetchWithSession(url, {
+      method: 'POST',
+      body: { marketId },
+      webContents
+    })
+  }
+
+  private async resolvePlacedOrderFromMarket(
+    webContents: WebContents | null,
+    marketId: string,
+    selectionId?: string
+  ): Promise<{
+    betId?: string
+    matchedOdds?: number
+    matchedStake?: number
+    matched?: boolean
+    snapshot?: ParsedBetOrderSnapshot
+  }> {
+    const url = buildBetfairApiUrl(BETFAIR_BR_MARKET_POSITION_URL, {
+      marketIds: marketId,
+      matchProjection: 'AVG_PRICE',
+      includeSettledProfit: 'false',
+      includeSourceId: 'true'
+    })
+
+    const result = await this.fetchWithSession(url, { webContents })
+    if (!result.ok) return {}
+
+    const placed = parseLatestOrderFromMarketPosition(result.data, marketId, selectionId)
+    if (placed.betId) {
+      logger.info(`BetId resolvido via getMarketPositionViews: ${placed.betId}`, 'BetfairApiExecutor')
+    }
+    return {
+      ...placed,
+      matched:
+        placed.snapshot?.lifecycle === 'MATCHED' || placed.snapshot?.lifecycle === 'SETTLED'
+    }
+  }
+
+  async placeBet(webContents: WebContents | null, request: PlaceBetRequest): Promise<PlaceBetResult> {
+    const payload = this.buildPlaceOrdersPayload(request)
+    const rpcParams = this.buildPlaceRpcParams(request)
+    const rpcId = request.marketId
+    const eventPrefix = formatEventLogPrefix(request.eventName, request.eventId)
+
+    await this.implyMarket(webContents, request.marketId)
+
+    const attempts: Array<{ url: string; body: unknown; label: string }> = []
+
+    if (isBetfairBrSite(this.configuredSiteUrl)) {
+      const rpcUrl = buildBetfairApiUrl(BETFAIR_BR_ETX_JSON_RPC_URL)
+      attempts.push(
+        {
+          url: rpcUrl,
+          body: this.buildEtxJsonRpcBatch('ExchangeTransactional/v1.0/place', rpcParams, rpcId),
+          label: 'etx-json-rpc-place'
+        },
+        {
+          url: rpcUrl,
+          body: this.buildEtxJsonRpcBatch('ExchangeTransactional/v1.0/placeOrders', rpcParams, rpcId),
+          label: 'etx-json-rpc-placeOrders'
+        },
+        {
+          url: buildBetfairApiUrl(BETFAIR_BR_PLACE_ORDERS_URL),
+          body: payload,
+          label: 'etx-placeOrders-rest'
+        },
+        {
+          url: rpcUrl,
+          body: {
+            jsonrpc: '2.0',
+            method: 'SportsAPING/v1.0/placeOrders',
+            params: payload,
+            id: 1
+          },
+          label: 'etx-json-rpc-aping'
+        }
+      )
+    }
+
+    attempts.push({
+      url: BETFAIR_GLOBAL_PLACE_ORDERS_URL,
+      body: payload,
+      label: 'ero-global-placeOrders'
+    })
+
+    let lastError = 'Falha ao enviar ordem — endpoints BR/internacional rejeitados'
+
+    for (const attempt of attempts) {
+      const result = await this.fetchWithSession(attempt.url, {
+        method: 'POST',
+        body: attempt.body,
+        webContents
+      })
+
+      const parsed = parsePlaceBetResponse(result.data)
+      if (parsed.success) {
+        let betId = parsed.betId
+        let matchedOdds = parsed.matchedOdds
+        let matchedStake = parsed.matchedStake
+        let matched = parsed.matched
+        if (!betId || matchedOdds === undefined || matched === undefined) {
+          const placed = await this.resolvePlacedOrderFromMarket(
+            webContents,
+            request.marketId,
+            request.selectionId
+          )
+          betId = betId ?? placed.betId
+          matchedOdds = matchedOdds ?? placed.matchedOdds
+          matchedStake = matchedStake ?? placed.matchedStake
+          matched = matched ?? placed.matched
+        }
+
+        const unmatched = matched !== true
+        logger.info(
+          unmatched
+            ? `${eventPrefix}Aposta enviada via ${attempt.label} — unmatched, aguardando corresponder`
+            : `${eventPrefix}Aposta enviada via ${attempt.label}`,
+          'BetfairApiExecutor'
+        )
+        return {
+          success: true,
+          status: unmatched ? 'UNMATCHED' : 'ACCEPTED',
+          betId,
+          matchedOdds,
+          matchedStake,
+          matched: !unmatched,
+          message: unmatched
+            ? 'Ordem no livro — aguardando corresponder'
+            : betId
+              ? 'Ordem enviada à Betfair'
+              : 'Ordem enviada — betId pendente'
+        }
+      }
+
+      if (result.ok && parsed.error) {
+        lastError = parsed.error
+        logger.warning(`${eventPrefix}PlaceBet ${attempt.label}: ${parsed.error}`, 'BetfairApiExecutor')
+      } else if (!result.ok) {
+        lastError = parsed.error ?? result.error ?? lastError
+        logger.warning(
+          `${eventPrefix}PlaceBet ${attempt.label}: ${lastError}`,
+          'BetfairApiExecutor'
+        )
+      }
+    }
+
+    return {
+      success: false,
+      status: 'REJECTED',
+      error: lastError
+    }
+  }
+
+  async searchOrders(webContents: WebContents | null, betId: string): Promise<BetfairFetchResult> {
+    const url = buildBetfairApiUrl(BETFAIR_BR_SEARCH_ORDERS_URL, {
+      betIds: betId,
+      fromRecord: '0',
+      includeSourceId: 'true'
+    })
+
+    return this.fetchWithSession(url, { webContents })
+  }
+
+  async getMarketPositionViews(
+    webContents: WebContents | null,
+    marketIds: string[],
+    options?: { includeSettledProfit?: boolean }
+  ): Promise<BetfairFetchResult> {
+    const url = buildBetfairApiUrl(BETFAIR_BR_MARKET_POSITION_URL, {
+      marketIds: marketIds.join(','),
+      matchProjection: 'AVG_PRICE',
+      includeSettledProfit: options?.includeSettledProfit === false ? 'false' : 'true',
+      includeSourceId: 'true'
+    })
+
+    return this.fetchWithSession(url, { webContents })
+  }
+
+  async resolveBetSettlement(
+    webContents: WebContents | null,
+    params: { marketId: string; selectionId?: string; betId?: string }
+  ): Promise<ParsedBetSettlement | null> {
+    if (params.betId) {
+      const search = await this.searchOrders(webContents, params.betId)
+      if (search.ok) {
+        const fromOrders = parseSettlementFromSearchOrders(search.data, params.betId)
+        if (fromOrders?.settled) return fromOrders
+      }
+    }
+
+    const position = await this.getMarketPositionViews(webContents, [params.marketId], {
+      includeSettledProfit: true
+    })
+    if (!position.ok) return null
+
+    return parseSettledProfitFromMarketPosition(
+      position.data,
+      params.marketId,
+      params.selectionId,
+      params.betId
+    )
+  }
+
+  async resolveBetOrder(
+    webContents: WebContents | null,
+    params: { marketId: string; selectionId?: string; betId?: string }
+  ): Promise<ParsedBetOrderSnapshot | null> {
+    if (params.betId) {
+      const search = await this.searchOrders(webContents, params.betId)
+      if (search.ok) {
+        const fromOrders = parseOrderSnapshotFromSearchOrders(search.data, params.betId)
+        if (fromOrders && fromOrders.lifecycle !== 'UNKNOWN') return fromOrders
+      }
+    }
+
+    const position = await this.getMarketPositionViews(webContents, [params.marketId], {
+      includeSettledProfit: true
+    })
+    if (!position.ok) return null
+
+    return parseOrderSnapshotFromMarketPosition(
+      position.data,
+      params.marketId,
+      params.selectionId,
+      params.betId
+    )
+  }
+}
+
+export const betfairApiExecutor = new BetfairApiExecutor()

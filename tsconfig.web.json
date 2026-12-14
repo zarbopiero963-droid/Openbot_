@@ -1,0 +1,48 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "baseUrl": ".",
+    "paths": {
+      "@ui/*": ["src/ui/*"],
+      "@bolt-types/*": ["src/types/*"],
+      "@betfair/*": ["src/betfair/*"],
+      "@strategies/*": ["src/strategies/*"],
+      "@magicmarkets/*": ["src/magicmarkets/*"],
+      "@betdex/*": ["src/betdex/*"],
+      "@fourcasters/*": ["src/fourcasters/*"],
+      "@telegram/*": ["src/telegram/*"]
+    }
+  },
+  "include": [
+    "src/ui/**/*",
+    "src/types/**/*",
+    "src/utils/**/*",
+    "src/tips/findEnabledTip.ts",
+    "src/betfair/betfairMarketCatalog.ts",
+    "src/betfair/betfairSite.ts",
+    "src/strategies/stakeCalculator.ts",
+    "src/strategies/orderExecutionOptions.ts",
+    "src/betfair/betfairTeamNames.ts",
+    "src/betfair/betfairConstants.ts",
+    "src/betfair/dynamicScoreMarket.ts",
+    "src/magicmarkets/magicMarketCatalog.ts",
+    "src/betdex/betdexMarketCatalog.ts",
+    "src/fourcasters/fourcastersMarketCatalog.ts",
+    "src/betional/betionalMarketCatalog.ts",
+    "src/fourcasters/fourcastersLimits.ts",
+    "src/fourcasters/brands.ts",
+    "src/telegram/telegramTemplate.ts",
+    "src/strategies/strategyFieldCatalog.ts"
+  ]
+}

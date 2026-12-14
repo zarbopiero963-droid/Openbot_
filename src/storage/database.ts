@@ -1,0 +1,301 @@
+import initSqlJs, { type Database as SqlJsDatabase, type SqlValue } from 'sql.js'
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
+import { dirname, join } from 'path'
+import { createRequire } from 'module'
+import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_005, MIGRATION_006, MIGRATION_007, MIGRATION_008, MIGRATION_009, MIGRATION_010, MIGRATION_011, MIGRATION_012, MIGRATION_013, MIGRATION_014, MIGRATION_015, MIGRATION_016, MIGRATION_017 } from './migrations'
+
+const require = createRequire(import.meta.url)
+
+let db: SqlJsDatabase | null = null
+let dbPath: string | null = null
+let SQL: Awaited<ReturnType<typeof initSqlJs>> | null = null
+let inTransaction = false
+
+function persist(): void {
+  if (!db || !dbPath || !SQL) return
+  const dir = dirname(dbPath)
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+  const data = db.export()
+  writeFileSync(dbPath, Buffer.from(data))
+}
+
+export async function initDatabase(path: string): Promise<void> {
+  if (db) return
+
+  const sqlWasmJs = require.resolve('sql.js/dist/sql-wasm.js')
+  const sqlDistDir = dirname(sqlWasmJs)
+
+  SQL = await initSqlJs({
+    locateFile: (file: string) => join(sqlDistDir, file)
+  })
+  dbPath = path
+
+  if (existsSync(path)) {
+    const buffer = readFileSync(path)
+    db = new SQL.Database(buffer)
+  } else {
+    db = new SQL.Database()
+  }
+
+  db.run(
+    'CREATE TABLE IF NOT EXISTS migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime(\'now\')))'
+  )
+
+  const applied = queryGet('SELECT id FROM migrations WHERE id = ?', ['001'])
+  if (!applied) {
+    db.exec(MIGRATION_001)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['001'])
+    persist()
+  }
+
+  const applied002 = queryGet('SELECT id FROM migrations WHERE id = ?', ['002'])
+  if (!applied002) {
+    db.exec(MIGRATION_002)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['002'])
+    persist()
+  }
+
+  const applied003 = queryGet('SELECT id FROM migrations WHERE id = ?', ['003'])
+  if (!applied003) {
+    db.exec(MIGRATION_003)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['003'])
+    persist()
+  }
+
+  const applied004 = queryGet('SELECT id FROM migrations WHERE id = ?', ['004'])
+  if (!applied004) {
+    db.exec(MIGRATION_004)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['004'])
+    persist()
+  }
+
+  const applied005 = queryGet('SELECT id FROM migrations WHERE id = ?', ['005'])
+  if (!applied005) {
+    db.exec(MIGRATION_005)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['005'])
+    persist()
+  }
+
+  const applied006 = queryGet('SELECT id FROM migrations WHERE id = ?', ['006'])
+  if (!applied006) {
+    db.exec(MIGRATION_006)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['006'])
+    persist()
+  }
+
+  const applied007 = queryGet('SELECT id FROM migrations WHERE id = ?', ['007'])
+  if (!applied007) {
+    db.exec(MIGRATION_007)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['007'])
+    persist()
+  }
+
+  const applied008 = queryGet('SELECT id FROM migrations WHERE id = ?', ['008'])
+  if (!applied008) {
+    db.exec(MIGRATION_008)
+    migrateTipsToProviderIdentity()
+    db.exec(`
+      DROP TABLE IF EXISTS tips;
+      ALTER TABLE tips_by_provider RENAME TO tips;
+      CREATE INDEX IF NOT EXISTS idx_tips_source ON tips(source_id);
+      CREATE INDEX IF NOT EXISTS idx_tips_provider ON tips(provider);
+      CREATE INDEX IF NOT EXISTS idx_tip_source_items_tip ON tip_source_items(tip_id);
+    `)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['008'])
+    persist()
+  }
+
+  const applied009 = queryGet('SELECT id FROM migrations WHERE id = ?', ['009'])
+  if (!applied009) {
+    db.exec(MIGRATION_009)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['009'])
+    persist()
+  }
+
+  const applied010 = queryGet('SELECT id FROM migrations WHERE id = ?', ['010'])
+  if (!applied010) {
+    db.exec(MIGRATION_010)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['010'])
+    persist()
+  }
+
+  const applied011 = queryGet('SELECT id FROM migrations WHERE id = ?', ['011'])
+  if (!applied011) {
+    db.exec(MIGRATION_011)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['011'])
+    persist()
+  }
+
+  const applied012 = queryGet('SELECT id FROM migrations WHERE id = ?', ['012'])
+  if (!applied012) {
+    db.exec(MIGRATION_012)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['012'])
+    persist()
+  }
+
+  const applied013 = queryGet('SELECT id FROM migrations WHERE id = ?', ['013'])
+  if (!applied013) {
+    db.exec(MIGRATION_013)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['013'])
+    persist()
+  }
+
+  const applied014 = queryGet('SELECT id FROM migrations WHERE id = ?', ['014'])
+  if (!applied014) {
+    db.exec(MIGRATION_014)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['014'])
+    persist()
+  }
+
+  const applied015 = queryGet('SELECT id FROM migrations WHERE id = ?', ['015'])
+  if (!applied015) {
+    db.exec(MIGRATION_015)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['015'])
+    persist()
+  }
+
+  const applied016 = queryGet('SELECT id FROM migrations WHERE id = ?', ['016'])
+  if (!applied016) {
+    db.exec(MIGRATION_016)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['016'])
+    persist()
+  }
+
+  const applied017 = queryGet('SELECT id FROM migrations WHERE id = ?', ['017'])
+  if (!applied017) {
+    db.exec(MIGRATION_017)
+    db.run('INSERT INTO migrations (id) VALUES (?)', ['017'])
+    persist()
+  }
+}
+
+function migrateTipsToProviderIdentity(): void {
+  const rows = queryAll<Record<string, unknown>>('SELECT * FROM tips')
+  const merged = new Map<string, {
+    sourceId: string | null
+    provider: string
+    marketType: string
+    selectionName: string
+    eventId: string
+    price: number
+    fetchedAt: string
+    enabled: boolean
+    sources: Set<string>
+  }>()
+
+  for (const row of rows) {
+    const provider = String(row.provider ?? '')
+    const marketType = String(row.market_type ?? '')
+    const selectionName = String(row.selection_name ?? '')
+    const eventId = String(row.event_id ?? '')
+    const id = `${provider}:${eventId}:${marketType}:${selectionName}`
+    const sourceId = row.source_id == null ? null : String(row.source_id)
+    const fetchedAt = String(row.fetched_at ?? '')
+    const enabled = row.enabled === undefined || row.enabled === null ? true : Boolean(row.enabled)
+    const current = merged.get(id)
+    if (!current) {
+      merged.set(id, {
+        sourceId,
+        provider,
+        marketType,
+        selectionName,
+        eventId,
+        price: Number(row.price),
+        fetchedAt,
+        enabled,
+        sources: new Set(sourceId ? [sourceId] : [])
+      })
+      continue
+    }
+    if (!enabled) current.enabled = false
+    if (sourceId) current.sources.add(sourceId)
+    if (fetchedAt >= current.fetchedAt) {
+      current.price = Number(row.price)
+      current.fetchedAt = fetchedAt
+      current.sourceId = sourceId
+    }
+  }
+
+  for (const [id, tip] of merged) {
+    db!.run(
+      `INSERT INTO tips_by_provider
+      (id, source_id, provider, market_type, selection_name, event_id, price, fetched_at, enabled)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        tip.sourceId,
+        tip.provider,
+        tip.marketType,
+        tip.selectionName,
+        tip.eventId,
+        tip.price,
+        tip.fetchedAt,
+        tip.enabled ? 1 : 0
+      ]
+    )
+    for (const sourceId of tip.sources) {
+      db!.run(
+        'INSERT OR IGNORE INTO tip_source_items (source_id, tip_id) VALUES (?, ?)',
+        [sourceId, id]
+      )
+    }
+  }
+}
+
+export function getDatabase(): SqlJsDatabase {
+  if (!db) throw new Error('Database not initialized')
+  return db
+}
+
+export function queryAll<T extends Record<string, unknown>>(
+  sql: string,
+  params: SqlValue[] = []
+): T[] {
+  const database = getDatabase()
+  const stmt = database.prepare(sql)
+  stmt.bind(params)
+  const rows: T[] = []
+  while (stmt.step()) {
+    rows.push(stmt.getAsObject() as T)
+  }
+  stmt.free()
+  return rows
+}
+
+export function queryGet<T extends Record<string, unknown>>(
+  sql: string,
+  params: SqlValue[] = []
+): T | undefined {
+  const rows = queryAll<T>(sql, params)
+  return rows[0]
+}
+
+export function runSql(sql: string, params: SqlValue[] = []): void {
+  getDatabase().run(sql, params)
+  if (!inTransaction) persist()
+}
+
+export function runTransaction(fn: () => void): void {
+  const database = getDatabase()
+  inTransaction = true
+  database.run('BEGIN TRANSACTION')
+  try {
+    fn()
+    database.run('COMMIT')
+    persist()
+  } catch (err) {
+    database.run('ROLLBACK')
+    throw err
+  } finally {
+    inTransaction = false
+  }
+}
+
+export function closeDatabase(): void {
+  if (db) {
+    persist()
+    db.close()
+    db = null
+    dbPath = null
+  }
+}

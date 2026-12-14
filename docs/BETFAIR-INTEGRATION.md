@@ -1,0 +1,81 @@
+# Integração Betfair
+
+Como o OpenBot entra na Exchange. Visão geral do produto: [GUIA.md](GUIA.md).
+
+## Modelo
+
+O app não usa usuário e senha da API Betfair. Ele abre o **Google Chrome já instalado** (Puppeteer Core), com perfil em `%APPDATA%/openbot/chrome-betfair-profile`.
+
+O usuário salva e-mail e senha no próprio Chrome. No login, o OpenBot espera o autofill e envia o formulário da página oficial (`identitysso`). A senha não é gravada pelo app.
+
+Com a sessão ativa, saldo, mercados e ordens são `fetch` feitos **dentro dessa página**, com os cookies do Chrome. As URLs ficam em `src/betfair/betfairApiEndpoints.ts`. O executor é `src/betfair/BetfairApiExecutor.ts`.
+
+Site padrão: `https://www.betfair.bet.br/exchange/plus/` (`src/betfair/betfairSite.ts`). Em Configurações dá para escolher `betfair.com`. Com essa opção, login, navegação e chamadas de API usam hosts `*.betfair.com`.
+
+```
+Barra superior "Fazer login"
+        │
+        ▼
+BetfairLoginService → externalChrome (Chrome visível)
+        │
+        ▼
+cookies sincronizados para a partição Electron persist:betfair
+        │
+        ▼
+BetfairProvider / BetfairApiExecutor (leitura e placeOrders)
+```
+
+Há um `BrowserView` antigo no `BrowserManager`. O fluxo de login e de apostas que importa é o Chrome externo.
+
+## Sessão
+
+Estados: `disconnected`, `connecting`, `connected`, `expired`, `error`.
+
+- Na abertura, o app tenta restaurar cookies. Se a Exchange abrir logada, não pede login.
+- Se aparecer o modal “A sessão expirou”, a sessão deixa de valer.
+- Login automático (fechar o modal e entrar de novo) só acontece com o **bot ligado**, ou no clique em **Iniciar bot**.
+- **Parar bot** desliga esse relogin.
+- **Desconectar** limpa a sessão e não entra de novo sozinho.
+
+Arquivos: `BrowserManager.ts`, `BetfairLoginService.ts`, `pageSessionCheck.ts`, `externalChrome.ts`.
+
+Intervalo de verificação com o poll ativo: 20s. Nova tentativa automática de login: no mínimo 2 minutos depois da anterior.
+
+## Ordem
+
+`PlaceBetRequest` (`src/types`): `marketId`, `selectionId`, `side` (`BACK` | `LAY`), `odds`, `stake`.
+
+Antes do envio:
+
+1. a odd entra na escada Betfair (`snapToOddsLadder`);
+2. ticks em desvantagem movem BACK para baixo e LAY para cima;
+3. o stake da estratégia já é inteiro.
+
+`SIMULATION` não chama `placeBet`. O `ExecutionEngine` só grava a linha local.
+
+Se a Betfair recusar, a mensagem fica no histórico (`status_message`). Status acompanhados incluem aceita, pendente, não casada (`UNMATCHED`) e liquidadas.
+
+## Mercados
+
+O catálogo de nomes (1x2, over/under, escanteios, mercados variáveis pelo placar) está em `src/betfair/betfairMarketCatalog.ts` e `dynamicScoreMarket.ts`.
+
+A UI só oferece o que esse catálogo lista. Mercado novo = entrada no catálogo + teste em `tests/betfair`.
+
+## Modo aprendizado
+
+Em **Configurações**. Grava as chamadas de rede do mesmo Chrome (CDP), com corpo mascarado.
+
+1. Iniciar gravação (Chrome).
+2. Navegar, abrir mercado ou enviar uma aposta manual pequena.
+3. Parar e exportar JSON.
+
+Arquivos em `%APPDATA%/openbot/diagnostics`. Implementação: `BetfairNetworkRecorder.ts` e `externalChrome.startNetworkCapture`.
+
+`BROWSER_NETWORK_DEBUG` no `.env` é um log mais antigo (URL e status), separado dessa gravação.
+
+## O que não fazer
+
+- Não guardar senha ou e-mail Betfair no OpenBot.
+- Não contornar CAPTCHA, 2FA ou verificação de localização: o usuário resolve no Chrome.
+- Não duplicar ordem real se a resposta não chegou. Consultar apostas abertas antes de tentar de novo.
+- Não inventar URL de `placeOrders`. Se a Betfair mudar o contrato, gravar de novo no modo aprendizado e ajustar `betfairApiEndpoints.ts` / `BetfairApiExecutor.ts` com o que foi capturado.

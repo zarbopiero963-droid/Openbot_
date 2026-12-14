@@ -1,0 +1,81 @@
+.bolt-session-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bolt-session-panel--compact .bolt-session-panel__actions {
+  flex-wrap: wrap;
+}
+
+.bolt-session-panel__toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.bolt-session-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bolt-session-panel__actions .bolt-betfair__btn {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.bolt-session-panel__hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  padding: 8px 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.bolt-session-panel__hint--error {
+  border-color: rgba(239, 68, 68, 0.35);
+  color: var(--danger);
+}
+
+.bolt-session-panel--topbar {
+  flex-direction: row;
+  align-items: center;
+}
+
+.bolt-session-panel--topbar .bolt-session-panel__toolbar {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+.bolt-session-panel--topbar .bolt-betfair__status {
+  font-size: 12px;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.bolt-session-panel--topbar .bolt-session-panel__actions {
+  flex-wrap: nowrap;
+}
+
+.bolt-session-panel--topbar .bolt-session-panel__actions .bolt-betfair__btn {
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.bolt-session-panel--topbar .bolt-betfair__login-error {
+  display: none;
+}

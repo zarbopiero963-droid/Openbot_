@@ -1,0 +1,348 @@
+.bolt-dashboard {
+  display: block;
+}
+
+.bolt-dashboard__main {
+  min-width: 0;
+}
+
+.bolt-dashboard__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.bolt-dashboard__grid--main {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.bolt-dashboard__grid--strategies {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .bolt-dashboard__grid--main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.bolt-stat-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.bolt-stat-card--strategy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bolt-stat-card__label {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+  margin-bottom: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bolt-stat-card__value {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.bolt-stat-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  line-height: 1.35;
+}
+
+.bolt-stat-card__market {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.bolt-stat-card__side {
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.bolt-stat-card__value--positive {
+  color: var(--success);
+}
+
+.bolt-stat-card__value--negative {
+  color: var(--danger);
+}
+
+.bolt-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.bolt-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.bolt-status-dot--connected {
+  background: var(--success);
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.5);
+}
+
+.bolt-status-dot--disconnected {
+  background: var(--text-muted);
+}
+
+.bolt-status-dot--error {
+  background: var(--danger);
+}
+
+.bolt-dashboard__section {
+  margin-top: 20px;
+}
+
+.bolt-dashboard__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.bolt-dashboard__section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+.bolt-dashboard__section-head .bolt-dashboard__section-title {
+  margin-bottom: 0;
+}
+
+.bolt-dashboard__games-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bolt-dashboard__games-toggle {
+  padding: 6px 14px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bolt-dashboard__games-toggle:hover {
+  background: var(--bg-elevated);
+  border-color: var(--text-muted);
+}
+
+.bolt-dashboard__games-search {
+  width: 180px;
+  min-width: 0;
+  padding: 6px 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.bolt-dashboard__games-search:focus {
+  border-color: var(--text-muted);
+  outline: none;
+}
+
+.bolt-dashboard__games {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.bolt-dashboard__games-wrap {
+  overflow: auto;
+}
+
+.bolt-dashboard__games-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.bolt-dashboard__col-time {
+  width: 88px;
+}
+
+.bolt-dashboard__col-score {
+  width: 64px;
+}
+
+.bolt-dashboard__col-phase {
+  width: 88px;
+}
+
+.bolt-dashboard__col-match {
+  width: 24%;
+}
+
+.bolt-dashboard__col-country {
+  width: 120px;
+}
+
+.bolt-dashboard__col-comp {
+  width: 22%;
+}
+
+.bolt-dashboard__col-event {
+  width: 140px;
+}
+
+.bolt-dashboard__col-link {
+  width: 64px;
+}
+
+.bolt-dashboard__games-table th {
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.bolt-dashboard__games-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  vertical-align: top;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bolt-dashboard__games-table tr:last-child td {
+  border-bottom: none;
+}
+
+.bolt-dashboard__games-table tr:hover td {
+  background: var(--bg-tertiary);
+}
+
+.bolt-dashboard__phase {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.bolt-dashboard__phase--live {
+  color: var(--success);
+}
+
+.bolt-dashboard__phase--prelive {
+  color: var(--text-muted);
+}
+
+.bolt-dashboard__event-id {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.bolt-dashboard__event-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.bolt-dashboard__event-link:hover {
+  color: var(--accent);
+}
+
+.bolt-dashboard__event-missing {
+  color: var(--text-muted);
+}
+
+.bolt-dashboard__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bolt-dashboard__pager--count {
+  justify-content: flex-end;
+}
+
+.bolt-dashboard__pager-btn {
+  padding: 5px 10px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bolt-dashboard__pager-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bolt-placeholder-card {
+  background: var(--bg-secondary);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}

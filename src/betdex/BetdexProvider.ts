@@ -1,0 +1,449 @@
+import { randomUUID } from 'crypto'
+import type {
+  BetRecord,
+  BetSide,
+  BetStatus,
+  BettingProvider,
+  Market,
+  PlaceBetRequest,
+  PlaceBetResult
+} from '@bolt-types/index'
+import type { MarketResolveContext } from '@betfair/betfairTeamNames'
+import { logger } from '@logging/index'
+import { futoddsClient } from '@futodds/index'
+import { deriveLinksEndpoint, loadConfig } from '@config/index'
+import { authManager } from '@auth/index'
+import { formatOddRangeExpected, isOddInRange } from '@strategies/conditionEvaluator'
+import { clampOrderDurationSeconds, normalizeExchangeMode } from '@strategies/orderExecutionOptions'
+import { betdexApi } from './BetdexApi'
+import { betdexCredentialStore } from './BetdexCredentialStore'
+import {
+  bestTakeablePrice,
+  findBetdexSelection,
+  isBetdexMarketTradable,
+  resolveBetdexTarget,
+  snapBetdexPrice,
+  takeableLevels,
+  takeablePriceForStake
+} from './betdexMarkets'
+import {
+  betdexAveragePrice,
+  betdexMatchedStake,
+  betdexSettledProfit,
+  classifyBetdexOrder,
+  describeBetdexCancellation,
+  isBetdexOrderOpen,
+  tradesOfOrder
+} from './betdexOrderStatus'
+import { BETDEX_CURRENCY, type BdxMarket, type BdxOrder, type BdxOutcome, type BdxTrade } from './types'
+
+const MARKETS_CACHE_MS = 30000
+/** Ao vivo a BetDEX aplica 5 s de atraso antes de processar a ordem no futebol. */
+const PENDING_WAIT_MS = 9000
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/** `betdex|<eventId>|<marketId>|<outcomeId>` */
+export function buildBetdexMarketId(eventId: string, marketId: string, outcomeId: string): string {
+  return `betdex|${eventId}|${marketId}|${outcomeId}`
+}
+
+export function parseBetdexMarketId(
+  value: string
+): { eventId: string; marketId: string; outcomeId: string } | undefined {
+  const [prefix, eventId, marketId, outcomeId] = value.split('|')
+  if (prefix !== 'betdex' || !eventId || !marketId || !outcomeId) return undefined
+  return { eventId, marketId, outcomeId }
+}
+
+export interface BetdexOrderSnapshot {
+  order: BdxOrder
+  trades: BdxTrade[]
+  status: BetStatus
+  open: boolean
+  matchedStake: number
+  matchedOdds?: number
+  profit?: number
+  reason: string
+}
+
+export class BetdexProvider implements BettingProvider {
+  private connected = false
+  private balance = 0
+  private balanceFetchedAt = 0
+  private readonly balanceCacheMs = 30000
+  private marketsCache = new Map<
+    string,
+    { at: number; markets: BdxMarket[]; outcomes: Map<string, BdxOutcome> }
+  >()
+  private expiryTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+  isConnected(): boolean {
+    return this.connected
+  }
+
+  getCachedBalance(): number {
+    return this.balance
+  }
+
+  async connect(): Promise<void> {
+    if (!betdexCredentialStore.hasStoredCredentials()) {
+      this.connected = false
+      throw new Error('Informe o Wallet ID e a API Key da BetDEX em Configurações.')
+    }
+    betdexApi.resetSession()
+    const check = await betdexApi.checkSession()
+    if (!check.ok) {
+      this.connected = false
+      throw new Error(`Credenciais BetDEX recusadas: ${check.error}`)
+    }
+    this.connected = true
+    this.balanceFetchedAt = 0
+    this.balance = await this.getBalance()
+    logger.info(`BetDEX conectada — saldo ${BETDEX_CURRENCY} ${this.balance.toFixed(2)}`, 'BetdexProvider')
+  }
+
+  async disconnect(): Promise<void> {
+    this.connected = false
+    this.marketsCache.clear()
+    for (const timer of this.expiryTimers.values()) clearTimeout(timer)
+    this.expiryTimers.clear()
+  }
+
+  /** Saldo disponível para apostar (USDC). */
+  async getBalance(): Promise<number> {
+    const now = Date.now()
+    if (this.balanceFetchedAt > 0 && now - this.balanceFetchedAt < this.balanceCacheMs) return this.balance
+    try {
+      const balances = await betdexApi.balances()
+      const usdc = balances.filter((item) => /USDC/i.test(item.currencyId))
+      const list = usdc.length > 0 ? usdc : balances
+      this.balance =
+        Math.round(list.reduce((sum, item) => sum + Number(item.balanceAvailable ?? item.balance ?? 0), 0) * 100) /
+        100
+      this.balanceFetchedAt = now
+    } catch (err) {
+      logger.warning(
+        `BetDEX: falha ao ler saldo — ${err instanceof Error ? err.message : String(err)}`,
+        'BetdexProvider'
+      )
+    }
+    return this.balance
+  }
+
+  invalidateBalanceCache(): void {
+    this.balanceFetchedAt = 0
+  }
+
+  clearMarketCache(): void {
+    this.marketsCache.clear()
+  }
+
+  async getMarkets(eventId: string): Promise<Market[]> {
+    const betdexEventId = await this.resolveBetdexEventId(eventId)
+    if (!betdexEventId) return []
+    const { markets } = await this.loadMarkets(betdexEventId)
+    return markets.map((market) => ({
+      id: market.id,
+      eventId,
+      name: market.name ?? market.id,
+      type: market.marketType?._ids?.[0] ?? 'BETDEX',
+      status: isBetdexMarketTradable(market) ? 'OPEN' : 'SUSPENDED',
+      selections: []
+    }))
+  }
+
+  async getMarketData(marketId: string): Promise<Market> {
+    const parsed = parseBetdexMarketId(marketId)
+    return {
+      id: marketId,
+      eventId: parsed?.eventId ?? '',
+      name: marketId,
+      type: 'BETDEX',
+      status: 'CLOSED',
+      selections: []
+    }
+  }
+
+  async resolveMarketSelection(
+    eventId: string,
+    marketKey: string,
+    selectionTemplate: string,
+    side: BetSide,
+    context?: MarketResolveContext
+  ): Promise<{ market: Market; selectionId: string; selectionName: string; odds: number } | null> {
+    const target = resolveBetdexTarget(marketKey, selectionTemplate, context)
+    if (!target) {
+      logger.warning(`Mercado ${marketKey} / ${selectionTemplate} não tem tradução na BetDEX`, 'BetdexProvider')
+      return null
+    }
+
+    const betdexEventId = await this.resolveBetdexEventId(eventId)
+    if (!betdexEventId) return null
+
+    const { markets, outcomes } = await this.loadMarkets(betdexEventId)
+    const found = findBetdexSelection(target, markets, outcomes)
+    if (!found) {
+      logger.warning(
+        `BetDEX ${betdexEventId}: mercado ${target.marketKey} / ${target.selectionName} não listado`,
+        'BetdexProvider'
+      )
+      return null
+    }
+    if (!isBetdexMarketTradable(found.market)) {
+      logger.warning(
+        `BetDEX ${betdexEventId}: ${found.market.name ?? found.market.id} suspenso/fechado`,
+        'BetdexProvider'
+      )
+      return null
+    }
+
+    const levels = takeableLevels(await betdexApi.prices([found.market.id]), found.outcome.id, side)
+    const odds = bestTakeablePrice(levels)
+    if (!odds) {
+      logger.warning(
+        `Sem liquidez BetDEX para ${found.market.name ?? found.market.id} · ${found.outcome.title} (${side === 'LAY' ? 'contra' : 'a favor'})`,
+        'BetdexProvider'
+      )
+      return null
+    }
+
+    const marketId = buildBetdexMarketId(betdexEventId, found.market.id, found.outcome.id)
+    logger.info(
+      `BetDEX ${betdexEventId}: ${found.market.name ?? found.market.id} · ${found.outcome.title} @ ${odds}`,
+      'BetdexProvider'
+    )
+    return {
+      market: {
+        id: marketId,
+        eventId,
+        name: found.market.name ?? target.marketKey,
+        type: target.marketKey,
+        status: 'OPEN',
+        selections: [
+          {
+            id: found.outcome.id,
+            name: target.selectionName,
+            backOdds: side === 'BACK' ? odds : undefined,
+            layOdds: side === 'LAY' ? odds : undefined
+          }
+        ]
+      },
+      selectionId: found.outcome.id,
+      selectionName: target.selectionName,
+      odds
+    }
+  }
+
+  async placeBet(request: PlaceBetRequest): Promise<PlaceBetResult> {
+    if (!this.connected) {
+      return { success: false, status: 'REJECTED', error: 'BetDEX desconectada' }
+    }
+    const parsed = parseBetdexMarketId(request.marketId)
+    if (!parsed) {
+      return { success: false, status: 'REJECTED', error: 'Seleção BetDEX incompleta' }
+    }
+
+    const exchangeMode = normalizeExchangeMode(request.exchangeMode)
+    const takeOnly = exchangeMode === 'take_only'
+    const stake = Math.floor(request.stake * 100) / 100
+
+    let orderPrice = request.odds
+    if (takeOnly) {
+      const levels = takeableLevels(await betdexApi.prices([parsed.marketId]), parsed.outcomeId, request.side)
+      const quoted = takeablePriceForStake(levels, stake) ?? bestTakeablePrice(levels)
+      if (!quoted) {
+        return { success: false, status: 'REJECTED', error: 'Sem liquidez na BetDEX agora' }
+      }
+      orderPrice = quoted
+    }
+    orderPrice = snapBetdexPrice(orderPrice, request.side)
+
+    if (!isOddInRange(orderPrice, request.minOdds, request.maxOdds)) {
+      return {
+        success: false,
+        status: 'REJECTED',
+        error: `Odd ${orderPrice.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
+      }
+    }
+
+    logger.info(
+      takeOnly
+        ? `BetDEX só tomar — ${orderPrice.toFixed(2)} (sinal tinha ${request.odds.toFixed(2)})`
+        : `BetDEX tomar e deixar — limite ${orderPrice.toFixed(2)} por ${clampOrderDurationSeconds(request.orderDurationSeconds)}s`,
+      'BetdexProvider'
+    )
+
+    const reference = randomUUID()
+    let created = await betdexApi.createOrder({
+      walletId: betdexApi.walletId,
+      marketId: parsed.marketId,
+      side: request.side === 'LAY' ? 'Against' : 'For',
+      outcomeId: parsed.outcomeId,
+      price: orderPrice,
+      stake,
+      keepWhenInPlay: request.persistenceType === 'PERSIST',
+      matchBehavior: takeOnly ? 'CancelUnmatched' : 'RetainUnmatched',
+      reference
+    })
+    if (!created.ok && (created.status === 0 || created.status >= 500)) {
+      // Sem resposta a ordem pode ter entrado: procura pelo reference antes de concluir.
+      await delay(2000)
+      const found = await betdexApi.findOrderByReference(reference)
+      if (found) {
+        logger.info(`BetDEX: ordem ${found.orders[0].id} encontrada pelo reference após falha de resposta`, 'BetdexProvider')
+        created = { ok: true, data: found }
+      } else if (found === undefined) {
+        return {
+          success: false,
+          status: 'UNKNOWN',
+          betId: `ref:${reference}`,
+          error: `Resposta da BetDEX não chegou (${created.error}). Confira em Minhas apostas; o bot não repete esta entrada.`
+        }
+      }
+    }
+    if (!created.ok) {
+      return { success: false, status: 'REJECTED', error: `BetDEX ${created.status}: ${created.error}` }
+    }
+    const placed = created.data.orders[0]
+    if (!placed) {
+      return { success: false, status: 'REJECTED', error: 'BetDEX não devolveu a ordem' }
+    }
+    this.invalidateBalanceCache()
+
+    let snapshot = this.snapshotFrom(placed, tradesOfOrder(placed.id, created.data.trades), request.side)
+    const started = Date.now()
+    while (snapshot.status === 'PENDING' && Date.now() - started < PENDING_WAIT_MS) {
+      await delay(500)
+      snapshot = (await this.readOrder(placed.id, request.side)) ?? snapshot
+    }
+
+    if (snapshot.open && !takeOnly) {
+      this.scheduleExpiry(placed.id, clampOrderDurationSeconds(request.orderDurationSeconds))
+    }
+
+    return this.toPlaceBetResult(placed.id, snapshot, orderPrice)
+  }
+
+  private toPlaceBetResult(orderId: string, snapshot: BetdexOrderSnapshot, orderPrice: number): PlaceBetResult {
+    switch (snapshot.status) {
+      case 'ACCEPTED':
+      case 'SETTLED':
+        return {
+          success: true,
+          status: snapshot.status,
+          betId: orderId,
+          matchedOdds: snapshot.matchedOdds ?? orderPrice,
+          matchedStake: snapshot.matchedStake,
+          matched: true
+        }
+      case 'UNMATCHED':
+      case 'PENDING':
+        return { success: true, status: 'UNMATCHED', betId: orderId, matched: false }
+      case 'LAPSED':
+        return { success: true, status: 'LAPSED', betId: orderId, message: snapshot.reason, matched: false }
+      case 'VOIDED':
+        return { success: true, status: 'VOIDED', betId: orderId, message: 'mercado anulado', matched: false }
+      default:
+        return { success: false, status: 'REJECTED', betId: orderId, error: snapshot.reason || 'Ordem falhou' }
+    }
+  }
+
+  /** Emula a duração da ordem: a BetDEX não tem validade, então o bot cancela o restante. */
+  private scheduleExpiry(orderId: string, seconds: number): void {
+    const previous = this.expiryTimers.get(orderId)
+    if (previous) clearTimeout(previous)
+    const timer = setTimeout(() => {
+      this.expiryTimers.delete(orderId)
+      void this.cancelIfOpen(orderId, 'tempo da ordem esgotado')
+    }, seconds * 1000)
+    this.expiryTimers.set(orderId, timer)
+  }
+
+  async cancelIfOpen(orderId: string, why: string): Promise<boolean> {
+    const doc = await betdexApi.getOrder(orderId)
+    const order = doc?.orders.find((item) => item.id === orderId) ?? doc?.orders[0]
+    if (!order || !isBetdexOrderOpen(order)) return false
+    const result = await betdexApi.cancelOrder(orderId)
+    if (result.ok) {
+      logger.info(`BetDEX ordem ${orderId}: restante não casado cancelado (${why})`, 'BetdexProvider')
+      this.invalidateBalanceCache()
+    } else {
+      logger.warning(`BetDEX ordem ${orderId}: falha ao cancelar — ${result.error}`, 'BetdexProvider')
+    }
+    return result.ok
+  }
+
+  async cancelBet(betId: string): Promise<boolean> {
+    const result = await betdexApi.cancelOrder(betId)
+    return result.ok
+  }
+
+  async getOpenBets(): Promise<BetRecord[]> {
+    return []
+  }
+
+  async getBetHistory(): Promise<BetRecord[]> {
+    return []
+  }
+
+  async readOrder(orderId: string, side: BetSide): Promise<BetdexOrderSnapshot | null> {
+    const doc = await betdexApi.getOrder(orderId)
+    const order = doc?.orders.find((item) => item.id === orderId) ?? doc?.orders[0]
+    if (!order || !doc) return null
+    let trades = tradesOfOrder(order.id, doc.trades)
+    if (trades.length === 0 && betdexMatchedStake(order, []) > 0) {
+      trades = await betdexApi.orderTrades(order.id)
+    }
+    return this.snapshotFrom(order, trades, side)
+  }
+
+  private snapshotFrom(order: BdxOrder, trades: BdxTrade[], side: BetSide): BetdexOrderSnapshot {
+    const status = classifyBetdexOrder(order, trades)
+    return {
+      order,
+      trades,
+      status,
+      open: isBetdexOrderOpen(order),
+      matchedStake: betdexMatchedStake(order, trades),
+      matchedOdds: betdexAveragePrice(order, trades),
+      profit: betdexSettledProfit(order, trades, side),
+      reason:
+        order.status === 'Failed'
+          ? `falha na BetDEX${order.cancellationReason ? ` (${order.cancellationReason})` : ''}`
+          : describeBetdexCancellation(order.cancellationReason)
+    }
+  }
+
+  private async resolveBetdexEventId(eventId: string): Promise<string | undefined> {
+    const known = futoddsClient.getKnownGames().find((game) => String(game.id) === String(eventId))
+    const fromCache = known?.betdexEventId ?? futoddsClient.getBetdexLink(known?.fixtureId)?.eventId
+    if (fromCache) return fromCache
+
+    const token = await authManager.getStoredToken()
+    if (token) {
+      await futoddsClient.enrichHouseLinks(deriveLinksEndpoint(loadConfig().futoddsApiEndpoint), token)
+    }
+    const refreshed = futoddsClient.getKnownGames().find((game) => String(game.id) === String(eventId))
+    return futoddsClient.getBetdexLink(refreshed?.fixtureId)?.eventId
+  }
+
+  private async loadMarkets(
+    betdexEventId: string
+  ): Promise<{ markets: BdxMarket[]; outcomes: Map<string, BdxOutcome> }> {
+    const cached = this.marketsCache.get(betdexEventId)
+    if (cached && Date.now() - cached.at < MARKETS_CACHE_MS) return cached
+    const result = await betdexApi.markets([betdexEventId])
+    const entry = {
+      at: Date.now(),
+      markets: result.markets,
+      outcomes: new Map(result.outcomes.map((outcome) => [outcome.id, outcome]))
+    }
+    this.marketsCache.set(betdexEventId, entry)
+    return entry
+  }
+}
+
+export const betdexProvider = new BetdexProvider()

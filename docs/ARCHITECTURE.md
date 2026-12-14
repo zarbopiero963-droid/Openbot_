@@ -1,0 +1,106 @@
+# Arquitetura OpenBot
+
+Visão técnica do código atual. Para personalizar o app, comece por [GUIA.md](GUIA.md).
+
+## Processos
+
+```
+UI React (src/ui)
+    │  window.boltAPI
+    ▼
+Preload (src/preload) ── IPC ── Main (src/main)
+                                  │
+                                  ▼
+                           AppOrchestrator
+                                  │
+          ┌───────────────┬───────┴────────┬────────────────┐
+          ▼               ▼                ▼                ▼
+     AuthManager    FutoddsClient    BotEngine         Storage
+     (token)        (jogos)          (ciclo)           (sql.js)
+                                          │
+                          StrategyEngine → RiskManager → ExecutionEngine
+                                          │
+                                          ▼
+                              getActiveProvider()  (BettingProvider)
+       ┌──────────────────┬───────────────┴──────┬──────────────────────┐
+       ▼                  ▼                      ▼                      ▼
+BetfairProvider   MagicMarketsProvider    BetdexProvider         FourcastersProvider    BetionalProvider
+(Chrome / sessão) (REST X-Api-Key)        (REST, Wallet ID +     (REST, login usuário +
+                                           API Key)               senha, token 30 dias)
+```
+
+A UI não acessa Betfair, Magic, BetDEX, 4casters, Futodds nem o banco direto. A casa ativa é escolhida no `HousePicker` e isolada no storage por `bookmaker`.
+
+## Responsabilidade de cada módulo
+
+| Módulo | Pasta | Faz | Não faz |
+|--------|-------|-----|---------|
+| AppOrchestrator | `src/api` | Sobe o app, login Betfair ao iniciar o bot, settings | Avaliar estratégia |
+| BotEngine | `src/api/BotEngine.ts` | Poll ao vivo e um ciclo por resposta | Apostar por conta própria |
+| AuthManager | `src/auth` | Valida e guarda o token Futodds com `safeStorage` | Guardar senha Betfair |
+| FutoddsClient | `src/futodds` | HTTP, normaliza em `Game`, cache live e upcoming | Escolher mercado Betfair |
+| StrategyEngine | `src/strategies` | Lê regras e devolve `Signal` | Chamar `placeBet` |
+| RiskManager | `src/execution` | Stake, exposição, limite do dia, saldo (só no modo real) | Alterar a odd |
+| ExecutionEngine | `src/execution` | Simula ou pede a ordem; evita duplicata | Montar filtro Futodds |
+| BetfairProvider | `src/betfair` | Saldo, mercado, seleção, ordem (casa Betfair) | Abrir o Chrome |
+| MagicMarketsProvider | `src/magicmarkets` | Saldo, betslip, ordem, status (casa Magic) | Usar Chrome |
+| BetdexProvider | `src/betdex` | Saldo, mercados/outcomes, livro, ordem, status (casa BetDEX) | Usar Chrome |
+| FourcastersProvider | `src/fourcasters` | Saldo, livro, ordem por `userReference`, status (casas 4casters e Golazo, uma instância por marca) | Usar Chrome |
+| BetionalProvider | `src/betional` | Saldo, mercados, ordem, cancelamento e posições da Betional | Reusar o Chrome da Betfair |
+| Browser / Chrome | `src/browser` | Perfil Chrome, login Betfair, cookies, aprendizado | Decidir a estratégia |
+| TipsService | `src/tips` | Baixa CSV; mapas Betfair→Magic, Betfair→BetDEX e Betfair→4casters nas dicas | Apostar |
+| Storage | `src/storage` | sql.js, migrations, dados por `bookmaker` | Rede |
+
+## Fluxo de uma entrada
+
+1. `FutoddsClient` entrega jogos ao vivo.
+2. `StrategyEngine.generateSignals` percorre estratégias ativas.
+3. Para cada candidata, `getActiveProvider().resolveMarketSelection` acha mercado, seleção e odd.
+4. Filtros da estratégia (minuto, placar, pressão, faixa de odd, dica) precisam passar.
+5. Na Betfair, a odd de envio passa pela escada e pelos ticks em desvantagem. Na Magic, odd/stake seguem a API (USDT, `exchange_mode`, `duration`). Na BetDEX, a odd vem do livro (escada da Betfair), stake em USDC, e a duração da ordem é cumprida pelo bot cancelando o restante. Na 4casters, a odd americana vem do livro, stake em USD, "contra" vira a favor do lado oposto (ou `no` no 1x2) e o bot cancela o restante pelo `userReference`.
+6. `RiskManager.check` pode recusar (stake, exposição, duplicata de escopo, saldo no modo real; limite simultâneo por estratégia).
+7. `ExecutionEngine.execute`:
+   - `SIMULATION`: grava `bets` com status simulado;
+   - `REAL`: `placeBet` no provider da casa ativa.
+8. Se a aposta foi registrada (simulação ou real ACCEPTED/UNMATCHED) e os alertas Telegram estão ativos, `TelegramNotifier` envia a mensagem (falha no Telegram não afeta a aposta).
+
+Chave de duplicidade: `strategyId:eventId:marketId`.
+
+## Contratos
+
+Tipos centrais em `src/types/index.ts`: `Game`, `Strategy`, `Signal`, `BetRecord`, `BettingProvider`, `PlaceBetRequest`, `Bookmaker`.
+
+`BettingProvider` é a fronteira da casa. Implementações: `BetfairProvider`, `MagicMarketsProvider`, `BetdexProvider`, `FourcastersProvider` e `BetionalProvider`. A casa ativa vem de `src/api/activeProvider.ts`; rótulos e moeda por casa ficam em `src/types/houses.ts`. `isBrowserHouse` cobre Betfair e Betional; `isApiExchange` não trata a Betional como Betfair. Evite espalhar `if (bookmaker === …)` na UI além da escolha de casa e telas específicas (login no Chrome vs credenciais de API).
+
+Detalhes: [BETFAIR-INTEGRATION.md](BETFAIR-INTEGRATION.md), [MAGIC-MARKETS-INTEGRATION.md](MAGIC-MARKETS-INTEGRATION.md), [BETDEX-INTEGRATION.md](BETDEX-INTEGRATION.md), [FOURCASTERS-INTEGRATION.md](FOURCASTERS-INTEGRATION.md), [BETIONAL-INTEGRATION.md](BETIONAL-INTEGRATION.md).
+
+## IPC
+
+Lista completa em `src/main/ipc.ts`. Grupos:
+
+- `app:*` — config, dashboard, settings, modo, start/stop do bot
+- `auth:*` — validar, guardar e limpar token Futodds
+- `betfair:*` — sessão, login, abrir evento, modo aprendizado
+- `betional:*` — sessão, login e status da Betional no Chrome
+- `magic:*` / settings — chave API Magic Markets
+- `betdex:*` — Wallet ID + API Key da BetDEX (status, salvar, remover)
+- `fourcasters:*` — usuário + senha da 4casters ou da Golazo; a marca vai no 1º argumento (status, salvar, remover)
+- `telegram:*` — token do bot (status, salvar, remover) e mensagem de teste
+- `strategies:*`, `bets:*`, `tips:*`
+- `logs:subscribe` — stream para a tela de logs
+
+## Persistência
+
+`StorageManager` aplica `src/storage/migrations.ts` no arquivo `%APPDATA%/openbot/openbot.db`.
+
+Não reescreva migrations já numeradas. Nova coluna ou tabela = nova função de migration no mesmo arquivo, no padrão das existentes.
+
+## Princípios
+
+1. Estratégia avalia. Execução aposta.
+2. Só `src/futodds` fala HTTP com a Futodds.
+3. Só `src/betfair` e `src/browser` falam com a Betfair; só `src/betional` fala com a Betional; só `src/magicmarkets` fala com a Magic; só `src/betdex` fala com a BetDEX; só `src/fourcasters` fala com a 4casters (e com a Golazo, que usa a mesma API); só `src/telegram` fala com a API do Telegram.
+4. Dados de estratégias/apostas/dicas ficam isolados por `bookmaker`.
+5. A mesma estratégia, o mesmo jogo e a mesma odd produzem a mesma decisão (na mesma casa).
+6. Token, cookie, senha e chave API não aparecem em log cru.
+7. Erro de rede em um ciclo não fecha o aplicativo.

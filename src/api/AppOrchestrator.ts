@@ -1,0 +1,1128 @@
+import {
+  deriveLinksEndpoint,
+  FUTODDS_UPCOMING_POLL_MS,
+  getDefaultSettings,
+  loadConfig
+} from '@config/index'
+import { authManager } from '@auth/index'
+import { betfairBrowser } from '@browser/index'
+import { betfairProvider } from '@betfair/index'
+import { betionalProvider, betionalSession } from '../betional/index'
+import { ex96Provider, ex96Session } from '../ex96/index'
+import { betfairApiExecutor } from '@betfair/BetfairApiExecutor'
+import { buildBetfairFootballEventUrl, exchangeUrlForBetfairSite } from '@betfair/betfairSite'
+import { futoddsClient } from '@futodds/index'
+import { strategyEngine } from '@strategies/index'
+import { executionEngine, settlementService, MAGIC_UNMATCHED_REFRESH_MS } from '@execution/index'
+import { storageManager } from '@storage/index'
+import { logger } from '@logging/index'
+import { botEngine } from './BotEngine'
+import { PROVIDERS, setActiveBookmaker, getActiveBookmaker } from './activeProvider'
+import { tipsService } from '../tips/TipsService'
+import { magicApiKeyStore, magicMarketsProvider } from '@magicmarkets/index'
+import { sanitizeBetfairToMagicMarketMap } from '@tips/betfairMagicMarketMap'
+import { sanitizeBetfairToBetdexMarketMap } from '@tips/betfairBetdexMarketMap'
+import { sanitizeBetfairToFourcastersMarketMap } from '@tips/betfairFourcastersMarketMap'
+import {
+  betdexAppIdFromWalletId,
+  betdexCredentialStore,
+  betdexProvider,
+  validateBetdexWalletId
+} from '@betdex/index'
+import {
+  FOURCASTERS_BRANDS,
+  FOURCASTERS_BRAND_IDS,
+  fourcastersApis,
+  fourcastersCredentialStores,
+  fourcastersProviders,
+  isFourcastersBrand,
+  type FourcastersBrandId
+} from '@fourcasters/index'
+import { telegramCredentialStore, telegramNotifier } from '@telegram/index'
+import {
+  BOOKMAKERS,
+  HOUSE_SITE_HOST,
+  bookmakerLabel,
+  houseGameLink,
+  isApiExchange,
+  isBookmaker,
+  usesHouseLinks,
+  type ApiExchange
+} from '@bolt-types/houses'
+import type {
+  AppSettings,
+  BetRecord,
+  BetfairLoginResult,
+  Bookmaker,
+  DashboardStats,
+  DiagnosticReport,
+  Game,
+  LogEntry,
+  BetfairSite,
+  OperationMode,
+  SessionInfo,
+  Strategy
+} from '@bolt-types/index'
+import { app, BrowserWindow, shell } from 'electron'
+
+export class AppOrchestrator {
+  private config = loadConfig()
+  private settings: AppSettings | null = null
+  private bookmaker: Bookmaker | null = null
+  private initialized = false
+  private unmatchedRefreshTimer: ReturnType<typeof setTimeout> | null = null
+  private unmatchedRefreshStarted = false
+
+  async initialize(): Promise<void> {
+    if (this.initialized) return
+
+    const userDataPath = app.getPath('userData')
+    authManager.initialize(userDataPath)
+    magicApiKeyStore.initialize(userDataPath)
+    betdexCredentialStore.initialize(userDataPath)
+    for (const brand of FOURCASTERS_BRAND_IDS) fourcastersCredentialStores[brand].initialize(userDataPath)
+    telegramCredentialStore.initialize(userDataPath)
+    betfairApiExecutor.setSiteUrl(this.config.betfairUrl)
+
+    const dbStatus = await storageManager.initialize(userDataPath)
+    if (!dbStatus.initialized) {
+      logger.error(
+        `SQLite indisponível: ${dbStatus.error ?? 'erro desconhecido'}. Usando modo degradado (sem persistência).`,
+        'AppOrchestrator'
+      )
+      this.settings = getDefaultSettings()
+    } else {
+      this.settings = await storageManager.getSettings()
+    }
+
+    executionEngine.setMode(this.settings.defaultMode)
+    logger.setMinLevel(this.settings.logLevel)
+    strategyEngine.loadStrategies([])
+
+    authManager.subscribe((session) => {
+      if (!session.authorized) {
+        this.broadcastAuthWarning()
+        botEngine.stop()
+        betfairBrowser.setAutoReloginEnabled(false)
+        betionalSession.setAutoReloginEnabled(false)
+        ex96Session.setAutoReloginEnabled(false)
+      }
+    })
+
+    if (dbStatus.initialized) {
+      this.startUnmatchedRefresh()
+    }
+
+    logger.info('OpenBot inicializado', 'AppOrchestrator')
+    this.initialized = true
+  }
+
+  async setupBetfairBrowser(mainWindow: BrowserWindow): Promise<void> {
+    betfairBrowser.setMainWindow(mainWindow)
+    betfairBrowser.setBetfairUrl(this.config.betfairUrl)
+    betfairBrowser.enableNetworkDebug(this.settings?.browserNetworkDebug ?? false)
+
+    betfairBrowser.subscribe((status) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send('betfair:status', status)
+        }
+      }
+    })
+
+    betionalSession.subscribe((status) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send('betional:status', status)
+        }
+      }
+    })
+
+    ex96Session.subscribe((status) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send('ex96:status', status)
+        }
+      }
+    })
+
+    betfairBrowser.subscribeDiagnosticEntries((entry) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send('betfair:diagnostic-entry', entry)
+        }
+      }
+    })
+
+    logger.info('BetfairBrowser configurado', 'AppOrchestrator')
+  }
+
+  private broadcastBetsUpdated(): void {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.webContents.send('bets:updated')
+    }
+  }
+
+  private startUnmatchedRefresh(): void {
+    if (this.unmatchedRefreshStarted) return
+    this.unmatchedRefreshStarted = true
+
+    const run = async () => {
+      try {
+        const updated = await settlementService.refreshUnmatchedBets(storageManager)
+        if (updated > 0) this.broadcastBetsUpdated()
+      } catch (err) {
+        logger.warning(
+          `Falha ao atualizar apostas unmatched: ${err instanceof Error ? err.message : String(err)}`,
+          'AppOrchestrator'
+        )
+      } finally {
+        this.unmatchedRefreshTimer = setTimeout(() => {
+          void run()
+        }, MAGIC_UNMATCHED_REFRESH_MS)
+      }
+    }
+
+    void run()
+    logger.info('Atualização automática de apostas unmatched ligada', 'AppOrchestrator')
+  }
+
+  private broadcastAuthWarning(): void {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) {
+        win.webContents.send('auth:unauthorized')
+      }
+    }
+  }
+
+  getBookmaker(): Bookmaker | null {
+    return this.bookmaker
+  }
+
+  async selectBookmaker(bookmaker: Bookmaker): Promise<OperationMode> {
+    if (!isBookmaker(bookmaker)) {
+      throw new Error('Casa de apostas inválida')
+    }
+    if (botEngine.isRunning()) this.stopBot()
+
+    this.bookmaker = bookmaker
+    setActiveBookmaker(bookmaker)
+    storageManager.setBookmaker(bookmaker)
+    authManager.setBookmaker(bookmaker)
+    futoddsClient.stopPolling()
+    futoddsClient.stopUpcomingPolling()
+    futoddsClient.setCachedGames([])
+    futoddsClient.setCachedUpcomingGames([])
+
+    this.settings = await storageManager.getSettings()
+    executionEngine.setMode(this.settings.defaultMode)
+    logger.setMinLevel(this.settings.logLevel)
+    strategyEngine.loadStrategies(await storageManager.getStrategies())
+    tipsService.stop()
+    tipsService.start()
+
+    const restored = await authManager.restoreSession(this.config.futoddsApiEndpoint)
+    if (restored.valid) {
+      const token = await authManager.getStoredToken()
+      if (token) {
+        await futoddsClient.fetchLiveGames(this.config.futoddsApiEndpoint, token)
+        this.startUpcomingCatalog(token)
+      }
+    }
+    authManager.startPeriodicRefresh(
+      this.config.futoddsApiEndpoint,
+      this.settings.authRefreshInterval
+    )
+
+    for (const other of BOOKMAKERS) {
+      if (other !== bookmaker && isApiExchange(other)) await PROVIDERS[other].disconnect()
+    }
+
+    if (bookmaker === 'betional') {
+      await betionalSession.ensureSession()
+      if (betionalSession.getStatus().status === 'connected') {
+        betionalProvider.invalidateBalanceCache()
+      }
+      await betionalProvider.connect()
+      if (this.settings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
+        try {
+          await this.startBot()
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
+          logger.warning(`Auto-start do bot falhou: ${message}`, 'AppOrchestrator')
+        }
+      }
+    } else if (bookmaker === 'ex96') {
+      await ex96Session.ensureSession()
+      if (ex96Session.getStatus().status === 'connected') {
+        ex96Provider.invalidateBalanceCache()
+      }
+      await ex96Provider.connect()
+      if (this.settings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
+        try {
+          await this.startBot()
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
+          logger.warning(`Auto-start do bot falhou: ${message}`, 'AppOrchestrator')
+        }
+      }
+    } else if (bookmaker === 'betfair') {
+      this.applyBetfairSite(this.settings.betfairSite)
+      betfairBrowser.enableNetworkDebug(this.settings.browserNetworkDebug)
+      await betfairBrowser.ensureSession()
+      if (betfairBrowser.getStatus().status === 'connected') {
+        betfairProvider.invalidateBalanceCache()
+      }
+      await betfairProvider.connect()
+      if (this.settings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
+        try {
+          await this.startBot()
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
+          logger.warning(`Auto-start do bot falhou: ${message}`, 'AppOrchestrator')
+        }
+      }
+    } else {
+      const hasCredentials = this.hasApiCredentials(bookmaker)
+      if (hasCredentials) {
+        try {
+          await PROVIDERS[bookmaker].connect()
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
+          logger.warning(`${bookmakerLabel(bookmaker)}: ${message}`, 'AppOrchestrator')
+        }
+      }
+      if (
+        this.settings.autoStartBot &&
+        authManager.isAuthorized() &&
+        hasCredentials &&
+        !botEngine.isRunning()
+      ) {
+        try {
+          await this.startBot()
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
+          logger.warning(`Auto-start do bot falhou: ${message}`, 'AppOrchestrator')
+        }
+      }
+    }
+
+    logger.info(`Casa ativa: ${bookmakerLabel(bookmaker)}`, 'AppOrchestrator')
+    return executionEngine.getMode()
+  }
+
+  private hasApiCredentials(bookmaker: Bookmaker): boolean {
+    if (bookmaker === 'magicmarkets') return magicApiKeyStore.hasStoredKey()
+    if (bookmaker === 'betdex') return betdexCredentialStore.hasStoredCredentials()
+    if (isFourcastersBrand(bookmaker)) return fourcastersCredentialStores[bookmaker].hasStoredCredentials()
+    return false
+  }
+
+  private missingCredentialsMessage(bookmaker: ApiExchange): string {
+    switch (bookmaker) {
+      case 'magicmarkets':
+        return 'Informe a chave da API Magic Markets em Configurações.'
+      case 'betdex':
+        return 'Informe o Wallet ID e a API Key da BetDEX em Configurações.'
+      case 'fourcasters':
+      case 'golazo':
+        return `Informe o usuário e a senha da ${FOURCASTERS_BRANDS[bookmaker].label} em Configurações.`
+    }
+  }
+
+  getBetionalStatus() {
+    return betionalSession.getStatus()
+  }
+
+  async openBetionalBrowser() {
+    return betionalSession.open()
+  }
+
+  async checkBetionalSession() {
+    return betionalSession.checkSession()
+  }
+
+  async disconnectBetional() {
+    await betionalSession.disconnectSession()
+    betionalProvider.clearMarketCache()
+    betionalProvider.invalidateBalanceCache()
+  }
+
+  async loginBetionalBrowser() {
+    return betionalSession.loginWithBrowser()
+  }
+
+  getEx96Status() {
+    return ex96Session.getStatus()
+  }
+
+  async openEx96Browser() {
+    return ex96Session.open()
+  }
+
+  async checkEx96Session() {
+    return ex96Session.checkSession()
+  }
+
+  async disconnectEx96() {
+    await ex96Session.disconnectSession()
+    ex96Provider.clearMarketCache()
+    ex96Provider.invalidateBalanceCache()
+  }
+
+  async loginEx96Browser() {
+    return ex96Session.loginWithBrowser()
+  }
+
+  getBetfairStatus() {
+    return betfairBrowser.getStatus()
+  }
+
+  async openBetfairBrowser() {
+    return betfairBrowser.open()
+  }
+
+  async openBetfairEvent(eventId: string) {
+    if (this.bookmaker !== 'betfair') {
+      throw new Error('A sessão Betfair não está ativa nesta casa.')
+    }
+    const url = buildBetfairFootballEventUrl(eventId, this.config.betfairUrl)
+    return betfairBrowser.openEvent(url)
+  }
+
+  async openMonitoredGame(gameId: string): Promise<void> {
+    if (this.bookmaker === 'betional') {
+      const { live, upcoming } = this.listMonitoredGames()
+      const game = [...live, ...upcoming].find((item) => item.id === gameId)
+      const url = game?.betionalEventUrl ?? (game?.betionalEventId
+        ? `https://betional.com/sport/football/event/${encodeURIComponent(game.betionalEventId)}`
+        : undefined)
+      if (!url) throw new Error('Este jogo não tem página na Betional.')
+      await betionalSession.openEvent(url)
+      return
+    }
+    if (this.bookmaker === 'ex96') {
+      await ex96Session.openEvent(gameId)
+      return
+    }
+    if (isApiExchange(this.bookmaker)) {
+      const label = bookmakerLabel(this.bookmaker)
+      const { live, upcoming } = this.listMonitoredGames()
+      const game = [...live, ...upcoming].find((item) => item.id === gameId)
+      const url = game ? houseGameLink(game, this.bookmaker).url : undefined
+      const allowedHost = HOUSE_SITE_HOST[this.bookmaker]
+      if (!url) {
+        throw new Error(`Este jogo não tem página na ${label}.`)
+      }
+      let host = ''
+      try {
+        host = new URL(url).hostname.toLowerCase()
+      } catch {
+        throw new Error(`Link da ${label} inválido.`)
+      }
+      if (host !== allowedHost && !host.endsWith(`.${allowedHost}`)) {
+        throw new Error(`Link da ${label} inválido.`)
+      }
+      await shell.openExternal(url)
+      return
+    }
+    await this.openBetfairEvent(gameId)
+  }
+
+  showBetfairBrowser(bounds: { x: number; y: number; width: number; height: number }) {
+    betfairBrowser.show(bounds)
+  }
+
+  hideBetfairBrowser() {
+    betfairBrowser.hide()
+  }
+
+  async checkBetfairSession() {
+    return betfairBrowser.checkSession()
+  }
+
+  async disconnectBetfair() {
+    await betfairBrowser.disconnectSession()
+    betfairProvider.clearMarketCache()
+    betfairProvider.invalidateBalanceCache()
+  }
+
+  async persistBetfairSession(): Promise<void> {
+    await betfairBrowser.shutdownBrowser()
+  }
+
+  async loginBetfairBrowser(): Promise<BetfairLoginResult> {
+    const result = await betfairBrowser.loginWithBrowser()
+
+    if (result.success) {
+      betfairProvider.invalidateBalanceCache()
+      await betfairProvider.connect()
+      logger.info('Login Betfair via navegador concluído', 'AppOrchestrator')
+    } else {
+      logger.warning(`Login Betfair falhou: ${result.error ?? 'erro'}`, 'AppOrchestrator')
+    }
+
+    return result
+  }
+
+  startUpcomingCatalog(token: string): void {
+    futoddsClient.startUpcomingPolling(
+      this.config.futoddsUpcomingEndpoint,
+      token,
+      FUTODDS_UPCOMING_POLL_MS,
+      () => {
+        for (const window of BrowserWindow.getAllWindows()) {
+          if (!window.isDestroyed()) window.webContents.send('tips:updated')
+        }
+      }
+    )
+  }
+
+  getConfig() {
+    return {
+      appName: this.config.appName,
+      appSubtitle: this.config.appSubtitle,
+      futoddsApiEndpoint: this.config.futoddsApiEndpoint,
+      futoddsUpcomingEndpoint: this.config.futoddsUpcomingEndpoint,
+      betfairUrl: this.config.betfairUrl
+    }
+  }
+
+  async getSettings(): Promise<AppSettings> {
+    if (!this.settings) {
+      this.settings = await storageManager.getSettings()
+    }
+    return { ...this.settings }
+  }
+
+  private applyBetfairSite(site: BetfairSite): void {
+    const url = exchangeUrlForBetfairSite(site === 'com' ? 'com' : 'br')
+    this.config = { ...this.config, betfairUrl: url }
+    betfairApiExecutor.setSiteUrl(url)
+    betfairBrowser.setBetfairUrl(url)
+  }
+
+  async saveSettings(partial: Partial<AppSettings>): Promise<AppSettings> {
+    const previousSite = this.settings?.betfairSite
+    const toSave: Partial<AppSettings> = { ...partial }
+    if (partial.betfairToMagicMarketMap !== undefined) {
+      toSave.betfairToMagicMarketMap = sanitizeBetfairToMagicMarketMap(partial.betfairToMagicMarketMap)
+    }
+    if (partial.betfairToBetdexMarketMap !== undefined) {
+      toSave.betfairToBetdexMarketMap = sanitizeBetfairToBetdexMarketMap(partial.betfairToBetdexMarketMap)
+    }
+    if (partial.betfairToFourcastersMarketMap !== undefined) {
+      toSave.betfairToFourcastersMarketMap = sanitizeBetfairToFourcastersMarketMap(
+        partial.betfairToFourcastersMarketMap
+      )
+    }
+    if (partial.betfairToGolazoMarketMap !== undefined) {
+      toSave.betfairToGolazoMarketMap = sanitizeBetfairToFourcastersMarketMap(partial.betfairToGolazoMarketMap)
+    }
+    await storageManager.saveSettings(toSave)
+    this.settings = await storageManager.getSettings()
+    if (partial.logLevel) logger.setMinLevel(partial.logLevel)
+    if (partial.betfairSite && partial.betfairSite !== previousSite) {
+      this.applyBetfairSite(this.settings.betfairSite)
+      try {
+        await betfairBrowser.reopenExchangeIfVisible()
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        logger.warning(`Falha ao abrir o site Betfair escolhido: ${message}`, 'AppOrchestrator')
+      }
+      logger.info(
+        `Site Betfair: ${this.settings.betfairSite === 'com' ? 'betfair.com' : 'betfair.bet.br'}`,
+        'AppOrchestrator'
+      )
+    }
+    return { ...this.settings }
+  }
+
+  getSession(): SessionInfo {
+    return authManager.getSession()
+  }
+
+  async getDashboardStats(): Promise<DashboardStats> {
+    const browserStatus = betfairBrowser.getStatus()
+    const betionalStatus = betionalSession.getStatus()
+    const ex96Status = ex96Session.getStatus()
+    const futoddsAuthorized = authManager.isAuthorized()
+    const liveCache = futoddsClient.getCachedGames()
+
+    const apiHouse = isApiExchange(this.bookmaker)
+    const betionalHouse = this.bookmaker === 'betional'
+    const ex96House = this.bookmaker === 'ex96'
+    if (
+      liveCache.length > 0 ||
+      browserStatus.status === 'connected' ||
+      betionalStatus.status === 'connected' ||
+      ex96Status.status === 'connected' ||
+      apiHouse
+    ) {
+      void settlementService.settleOpenBets(storageManager, liveCache)
+    }
+    const provider = PROVIDERS[this.bookmaker ?? 'betfair']
+    void provider.getBalance()
+
+    await this.ensureHouseLinks()
+    const games = this.listMonitoredGames()
+
+    const houseConnected = betionalHouse
+      ? betionalStatus.status === 'connected'
+      : ex96House
+        ? ex96Status.status === 'connected'
+        : apiHouse
+          ? provider.isConnected()
+          : browserStatus.status === 'connected'
+
+    return {
+      futoddsStatus: futoddsAuthorized ? 'connected' : 'disconnected',
+      betfairStatus: houseConnected ? 'connected' : 'disconnected',
+      mode: executionEngine.getMode(),
+      balance: provider.getCachedBalance(),
+      activeStrategies: strategyEngine.getActiveStrategies().length,
+      monitoredGames: games.live.length,
+      operationsToday: await storageManager.getOperationsTodayCount(),
+      profitLossToday: await storageManager.getProfitLossToday(),
+      liveGames: games.live,
+      upcomingGames: games.upcoming
+    }
+  }
+
+  async getMonitoredGames(): Promise<{ live: Game[]; upcoming: Game[] }> {
+    if (futoddsClient.getCachedUpcomingGames().length === 0) {
+      const token = await authManager.getStoredToken()
+      if (token) {
+        await futoddsClient.fetchUpcomingGames(this.config.futoddsUpcomingEndpoint, token)
+      }
+    }
+    await this.ensureHouseLinks()
+    return this.listMonitoredGames()
+  }
+
+  /** Exchanges por API só operam jogos com link da casa no endpoint de links da Futodds. */
+  private async ensureHouseLinks(): Promise<void> {
+    if (!usesHouseLinks(this.bookmaker)) return
+    const token = await authManager.getStoredToken()
+    if (!token) return
+    await futoddsClient.enrichHouseLinks(
+      deriveLinksEndpoint(this.config.futoddsApiEndpoint),
+      token
+    )
+  }
+
+  private listMonitoredGames(): { live: Game[]; upcoming: Game[] } {
+    const live = futoddsClient.getCachedGames().map(toDashboardGame)
+    const liveIds = new Set(live.map((game) => String(game.id)))
+    const upcoming = futoddsClient
+      .getCachedUpcomingGames()
+      .filter((game) => !liveIds.has(String(game.id)))
+      .map(toDashboardGame)
+
+    const house = this.bookmaker
+    const filterHouse = usesHouseLinks(house)
+      ? (games: Game[]) => games.filter((game) => Boolean(houseGameLink(game, house).id))
+      : (games: Game[]) => games
+
+    const liveFiltered = filterHouse(live)
+    const upcomingFiltered = filterHouse(upcoming)
+
+    liveFiltered.sort(
+      (a, b) => (b.minute ?? 0) - (a.minute ?? 0) || a.homeTeam.localeCompare(b.homeTeam)
+    )
+    upcomingFiltered.sort((a, b) => {
+      const kickoffA = a.kickoffAt ? Date.parse(a.kickoffAt) : Number.POSITIVE_INFINITY
+      const kickoffB = b.kickoffAt ? Date.parse(b.kickoffAt) : Number.POSITIVE_INFINITY
+      return kickoffA - kickoffB || a.homeTeam.localeCompare(b.homeTeam)
+    })
+
+    return { live: liveFiltered, upcoming: upcomingFiltered }
+  }
+
+  getLogs(): LogEntry[] {
+    return logger.getHistory()
+  }
+
+  setOperationMode(mode: OperationMode): void {
+    if (!authManager.isAuthorized()) {
+      logger.warning('Modo não alterado — autorização Futodds inválida', 'AppOrchestrator')
+      return
+    }
+    executionEngine.setMode(mode)
+    logger.info(`Modo alterado para ${mode}`, 'AppOrchestrator')
+  }
+
+  getOperationMode(): OperationMode {
+    return executionEngine.getMode()
+  }
+
+  isBotRunning(): boolean {
+    return botEngine.isRunning()
+  }
+
+  async startBot(): Promise<void> {
+    if (!this.bookmaker) {
+      throw new Error('Escolha a casa de apostas antes de iniciar o bot.')
+    }
+    if (!authManager.isAuthorized()) {
+      throw new Error('Informe o token Futodds em Configurações.')
+    }
+    if (this.bookmaker === 'betional') {
+      await this.ensureBetionalLoginForBot()
+      await this.ensureHouseLinks()
+    } else if (this.bookmaker === 'ex96') {
+      await this.ensureEx96LoginForBot()
+    } else if (isApiExchange(this.bookmaker)) {
+      if (!this.hasApiCredentials(this.bookmaker)) {
+        throw new Error(this.missingCredentialsMessage(this.bookmaker))
+      }
+      await PROVIDERS[this.bookmaker].connect()
+      await this.ensureHouseLinks()
+    } else {
+      await this.ensureBetfairLoginForBot()
+    }
+    const settings = await this.getSettings()
+    await botEngine.start(this.config.futoddsApiEndpoint, settings)
+  }
+
+  stopBot(): void {
+    botEngine.stop()
+    betfairBrowser.setAutoReloginEnabled(false)
+    betionalSession.setAutoReloginEnabled(false)
+    ex96Session.setAutoReloginEnabled(false)
+  }
+
+  private async ensureEx96LoginForBot(): Promise<void> {
+    ex96Session.setAutoReloginEnabled(true)
+    if (ex96Session.getStatus().status !== 'connected') {
+      await ex96Session.checkSession()
+    }
+    if (ex96Session.getStatus().status === 'connected') {
+      await ex96Provider.connect()
+      return
+    }
+
+    logger.info('Bot iniciando — sessão 96EX ausente ou expirada, fazendo login', 'AppOrchestrator')
+    const result = await ex96Session.loginWithBrowser()
+    if (!result.success) {
+      ex96Session.setAutoReloginEnabled(false)
+      throw new Error(result.error ?? 'Não foi possível fazer login na 96EX')
+    }
+    if (ex96Session.getStatus().status !== 'connected') {
+      ex96Session.setAutoReloginEnabled(false)
+      throw new Error('Sessão 96EX não confirmada. Faça login na janela do Chrome.')
+    }
+    await ex96Provider.connect()
+  }
+
+  private async ensureBetionalLoginForBot(): Promise<void> {
+    betionalSession.setAutoReloginEnabled(true)
+    if (betionalSession.getStatus().status !== 'connected') {
+      await betionalSession.checkSession()
+    }
+    if (betionalSession.getStatus().status === 'connected') return
+
+    logger.info('Bot iniciando — sessão Betional ausente ou expirada, fazendo login', 'AppOrchestrator')
+    const result = await betionalSession.loginWithBrowser()
+    if (!result.success) {
+      betionalSession.setAutoReloginEnabled(false)
+      throw new Error(result.error ?? 'Não foi possível fazer login na Betional')
+    }
+    if (betionalSession.getStatus().status !== 'connected') {
+      betionalSession.setAutoReloginEnabled(false)
+      throw new Error('Sessão Betional não confirmada. Faça login na janela do Chrome.')
+    }
+  }
+
+  private async ensureBetfairLoginForBot(): Promise<void> {
+    betfairBrowser.setAutoReloginEnabled(true)
+    if (betfairBrowser.getStatus().status !== 'connected') {
+      await betfairBrowser.checkSession()
+    }
+    if (betfairBrowser.getStatus().status === 'connected') {
+      return
+    }
+
+    logger.info('Bot iniciando — sessão Betfair ausente ou expirada, fazendo login', 'AppOrchestrator')
+    const result = await betfairBrowser.loginWithBrowser()
+    if (!result.success) {
+      betfairBrowser.setAutoReloginEnabled(false)
+      throw new Error(result.error ?? 'Não foi possível fazer login na Betfair')
+    }
+
+    betfairProvider.invalidateBalanceCache()
+    await betfairProvider.connect()
+  }
+
+  listTipSources() {
+    return tipsService.listSources()
+  }
+
+  listTips() {
+    return tipsService.listTips()
+  }
+
+  setTipEnabled(id: string, enabled: boolean) {
+    return tipsService.setTipEnabled(id, enabled)
+  }
+
+  deleteTips(ids: string[]) {
+    return tipsService.deleteTips(ids)
+  }
+
+  saveTipSource(input: Parameters<typeof tipsService.saveSource>[0]) {
+    return tipsService.saveSource(input)
+  }
+
+  deleteTipSource(id: string) {
+    return tipsService.deleteSource(id)
+  }
+
+  refreshTipSource(id: string) {
+    return tipsService.refreshSource(id)
+  }
+
+  refreshAllTips() {
+    return tipsService.refreshEnabledSources()
+  }
+
+  async getStrategies(): Promise<Strategy[]> {
+    return storageManager.getStrategies()
+  }
+
+  async saveStrategy(strategy: Strategy): Promise<void> {
+    await storageManager.saveStrategy(strategy)
+    await botEngine.reloadStrategies()
+  }
+
+  async deleteStrategy(id: string): Promise<void> {
+    await storageManager.deleteStrategy(id)
+    await botEngine.reloadStrategies()
+  }
+
+  private historyReconcileInflight: Promise<void> | null = null
+
+  async getBets(filter?: {
+    strategyId?: string
+    eventId?: string
+    mode?: OperationMode
+    status?: string
+    fromDate?: string
+    toDate?: string
+  }): Promise<BetRecord[]> {
+    // Lista imediata do SQLite — liquidação/reconcile não bloqueia a UI
+    const bets = await storageManager.getBets(filter)
+    void this.reconcileHistoryInBackground()
+    return bets
+  }
+
+  /** Futodds + status da casa em background; avisa a UI se algo mudar. */
+  private reconcileHistoryInBackground(): Promise<void> {
+    if (this.historyReconcileInflight) return this.historyReconcileInflight
+
+    this.historyReconcileInflight = (async () => {
+      const house = getActiveBookmaker() ?? this.bookmaker ?? storageManager.getBookmaker()
+      try {
+        const token = await authManager.getStoredToken()
+        if (token) {
+          await futoddsClient.fetchLiveGames(this.config.futoddsApiEndpoint, token)
+        }
+
+        let changed = 0
+        if (
+          isApiExchange(house) ||
+          house === 'betional' ||
+          house === 'ex96' ||
+          betfairBrowser.isConnected()
+        ) {
+          changed += await settlementService.refreshUnmatchedBets(storageManager)
+        }
+        changed += await settlementService.settleOpenBets(
+          storageManager,
+          futoddsClient.getKnownGames()
+        )
+        if (changed > 0) {
+          logger.info(`Histórico: ${changed} aposta(s) atualizada(s) em background`, 'History')
+          this.broadcastBetsUpdated()
+        }
+      } catch (err) {
+        logger.warning(
+          `Falha ao reconciliar histórico em background: ${err instanceof Error ? err.message : String(err)}`,
+          'History'
+        )
+      } finally {
+        this.historyReconcileInflight = null
+      }
+    })()
+
+    return this.historyReconcileInflight
+  }
+
+  async clearBets(ids: string[]): Promise<number> {
+    const count = await storageManager.deleteBets(ids)
+    strategyEngine.syncEntriesFromStats(await storageManager.getStrategyEntryStats())
+    logger.info(`Histórico visível limpo: ${count} aposta(s)`, 'History')
+    return count
+  }
+
+  getNetworkLogs() {
+    return betfairBrowser.getNetworkMonitor().getEntries()
+  }
+
+  exportNetworkReport() {
+    return betfairBrowser.getNetworkMonitor().exportReport()
+  }
+
+  async startBetfairDiagnostic(label?: string) {
+    return betfairBrowser.startDiagnosticRecording(label)
+  }
+
+  async stopBetfairDiagnostic() {
+    return betfairBrowser.stopDiagnosticRecording()
+  }
+
+  getBetfairDiagnosticStatus() {
+    return betfairBrowser.getDiagnosticRecorderStatus()
+  }
+
+  getBetfairDiagnosticEntries() {
+    return betfairBrowser.getDiagnosticEntries()
+  }
+
+  addBetfairDiagnosticMarker(label: string) {
+    return betfairBrowser.addDiagnosticMarker(label)
+  }
+
+  clearBetfairDiagnostic() {
+    betfairBrowser.clearDiagnosticEntries()
+  }
+
+  exportBetfairDiagnosticReport() {
+    return betfairBrowser.exportDiagnosticReport()
+  }
+
+  exportBetfairDiagnosticToFile() {
+    return betfairBrowser.exportDiagnosticToFile()
+  }
+
+  generateDiagnosticReport(): DiagnosticReport {
+    const futoddsAuthorized = authManager.isAuthorized()
+    const browserStatus = betfairBrowser.getStatus()
+    const recentErrors = logger
+      .getHistory()
+      .filter((e) => e.level === 'ERROR')
+      .slice(-10)
+      .map((e) => e.message)
+
+    return {
+      appVersion: app.getVersion(),
+      os: `${process.platform} ${process.arch}`,
+      futoddsStatus: futoddsAuthorized ? 'connected' : 'disconnected',
+      betfairStatus: browserStatus.status === 'connected' ? 'connected' : 'disconnected',
+      lastFutoddsSync: futoddsClient.getLastPollAt(),
+      gamesCount: futoddsClient.getCachedGames().length,
+      strategiesCount: strategyEngine.getActiveStrategies().length,
+      recentErrors,
+      generatedAt: new Date().toISOString()
+    }
+  }
+
+  async shutdown(): Promise<void> {
+    botEngine.stop()
+    tipsService.stop()
+    authManager.stopPeriodicRefresh()
+    futoddsClient.stopPolling()
+    futoddsClient.stopUpcomingPolling()
+    await betfairBrowser.shutdownBrowser()
+    await betionalSession.close()
+    await betionalProvider.disconnect()
+    await ex96Session.close()
+    await ex96Provider.disconnect()
+    await betfairProvider.disconnect()
+    await magicMarketsProvider.disconnect()
+    await betdexProvider.disconnect()
+    for (const brand of FOURCASTERS_BRAND_IDS) await fourcastersProviders[brand].disconnect()
+    await storageManager.close()
+    logger.info('OpenBot encerrado', 'AppOrchestrator')
+  }
+
+  getMagicApiStatus(): { stored: boolean; connected: boolean } {
+    return {
+      stored: magicApiKeyStore.hasStoredKey(),
+      connected: magicMarketsProvider.isConnected()
+    }
+  }
+
+  async storeMagicApiKey(apiKey: string): Promise<{ valid: boolean; error?: string }> {
+    const trimmed = apiKey.trim()
+    if (!trimmed) return { valid: false, error: 'Informe a chave da API Magic Markets.' }
+    magicApiKeyStore.store(trimmed)
+    try {
+      await magicMarketsProvider.connect()
+      return { valid: true }
+    } catch (err) {
+      magicApiKeyStore.clear()
+      await magicMarketsProvider.disconnect()
+      return { valid: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  async clearMagicApiKey(): Promise<void> {
+    magicApiKeyStore.clear()
+    await magicMarketsProvider.disconnect()
+  }
+
+  getBetdexApiStatus(): { stored: boolean; connected: boolean; walletId: string | null } {
+    return {
+      stored: betdexCredentialStore.hasStoredCredentials(),
+      connected: betdexProvider.isConnected(),
+      walletId: betdexCredentialStore.maskedWalletId()
+    }
+  }
+
+  async storeBetdexCredentials(
+    walletId: string,
+    apiKey: string
+  ): Promise<{ valid: boolean; error?: string }> {
+    const wallet = walletId.trim()
+    const key = apiKey.trim()
+    if (!wallet || !key) return { valid: false, error: 'Informe o Wallet ID e a API Key da BetDEX.' }
+    const walletError = validateBetdexWalletId(wallet)
+    if (walletError) return { valid: false, error: walletError }
+    if (key === wallet || key === betdexAppIdFromWalletId(wallet)) {
+      return {
+        valid: false,
+        error:
+          'O campo API Key está com o Wallet ID / App ID. Cole a API Key (a chave secreta mostrada ao clicar em Generate).'
+      }
+    }
+    betdexCredentialStore.store({ walletId: wallet, apiKey: key })
+    if (!betdexCredentialStore.hasStoredCredentials()) {
+      return { valid: false, error: 'Criptografia do sistema indisponível — credenciais não salvas.' }
+    }
+    try {
+      await betdexProvider.connect()
+      return { valid: true }
+    } catch (err) {
+      betdexCredentialStore.clear()
+      await betdexProvider.disconnect()
+      return { valid: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  async clearBetdexCredentials(): Promise<void> {
+    betdexCredentialStore.clear()
+    await betdexProvider.disconnect()
+  }
+
+  getFourcastersApiStatus(brand: FourcastersBrandId): { stored: boolean; connected: boolean; username: string | null } {
+    const store = fourcastersCredentialStores[brand]
+    return {
+      stored: store.hasStoredCredentials(),
+      connected: fourcastersProviders[brand].isConnected(),
+      username: store.username()
+    }
+  }
+
+  /** Testa o login antes de guardar: credencial errada nunca fica salva. */
+  async storeFourcastersCredentials(
+    brand: FourcastersBrandId,
+    username: string,
+    password: string
+  ): Promise<{ valid: boolean; error?: string }> {
+    const store = fourcastersCredentialStores[brand]
+    const api = fourcastersApis[brand]
+    const provider = fourcastersProviders[brand]
+    const user = username.trim()
+    if (!user || !password) {
+      return { valid: false, error: `Informe o usuário e a senha da ${FOURCASTERS_BRANDS[brand].label}.` }
+    }
+    const previous = store.retrieve()
+    store.store({ username: user, password })
+    if (!store.hasStoredCredentials()) {
+      return { valid: false, error: 'Criptografia do sistema indisponível — credenciais não salvas.' }
+    }
+    api.resetSession()
+    const check = await api.checkLogin()
+    if (!check.ok) {
+      if (previous) store.store(previous)
+      else store.clear()
+      api.resetSession()
+      await provider.disconnect()
+      return { valid: false, error: check.error }
+    }
+    try {
+      await provider.connect()
+      return { valid: true }
+    } catch (err) {
+      return { valid: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  async clearFourcastersCredentials(brand: FourcastersBrandId): Promise<void> {
+    fourcastersCredentialStores[brand].clear()
+    fourcastersApis[brand].resetSession()
+    await fourcastersProviders[brand].disconnect()
+  }
+
+  getTelegramStatus(): { stored: boolean; enabled: boolean; chatIdConfigured: boolean } {
+    const settings = this.settings ?? getDefaultSettings()
+    return {
+      stored: telegramCredentialStore.hasStoredToken(),
+      enabled: Boolean(settings.telegramAlertsEnabled),
+      chatIdConfigured: Boolean(settings.telegramChatId?.trim())
+    }
+  }
+
+  storeTelegramBotToken(token: string): { valid: boolean; error?: string } {
+    const value = token.trim()
+    if (!value) return { valid: false, error: 'Informe o token do bot Telegram.' }
+    if (!telegramCredentialStore.isAvailable()) {
+      return { valid: false, error: 'Criptografia do sistema indisponível — token não salvo.' }
+    }
+    telegramCredentialStore.store(value)
+    if (!telegramCredentialStore.hasStoredToken()) {
+      return { valid: false, error: 'Não foi possível gravar o token do Telegram.' }
+    }
+    return { valid: true }
+  }
+
+  clearTelegramBotToken(): void {
+    telegramCredentialStore.clear()
+  }
+
+  async sendTelegramTestMessage(): Promise<{ ok: boolean; error?: string }> {
+    const settings = await this.getSettings()
+    return telegramNotifier.sendTestMessage(settings)
+  }
+}
+
+function toDashboardGame(game: Game): Game {
+  const magic = futoddsClient.getMagicLink(game.fixtureId)
+  const betdex = futoddsClient.getBetdexLink(game.fixtureId)
+  const fourcasters = futoddsClient.getFourcastersLink(game.fixtureId)
+  const betional = futoddsClient.getBetionalLink(game.fixtureId)
+  return {
+    id: String(game.id),
+    fixtureId: game.fixtureId,
+    magicEventId: magic?.eventId,
+    magicEventUrl: magic?.url,
+    betdexEventId: betdex?.eventId,
+    betdexEventUrl: betdex?.url,
+    fourcastersGameId: fourcasters?.eventId,
+    fourcastersGameUrl: fourcasters?.url,
+    betionalEventId: betional?.eventId,
+    betionalEventUrl: betional?.url,
+    homeTeam: game.homeTeam,
+    awayTeam: game.awayTeam,
+    competition: game.competition,
+    countryCode: game.countryCode,
+    kickoffAt: game.kickoffAt,
+    minute: game.minute,
+    homeScore: game.homeScore,
+    awayScore: game.awayScore,
+    status: game.status
+  }
+}
+
+export const appOrchestrator = new AppOrchestrator()
