@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "package:linux": "npm run build && npx --yes electron-builder@26.0.12 --linux deb AppImage"
+    "package:linux": "npm run build && npx --yes electron-builder@26.0.12 --linux deb AppImage --publish never"
   },
   "dependencies": {
     "puppeteer-core": "^24.2.1",
