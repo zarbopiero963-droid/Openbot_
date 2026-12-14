@@ -81,10 +81,10 @@ jobs:
           ls -l /usr/bin/openbot
       - name: Install GUI smoke-test dependencies
         run: sudo apt-get install -y xvfb openbox dbus-x11
-      - name: Launch installed .deb under a virtual desktop
+      - name: Launch installed .deb and verify graceful shutdown
         run: |
           set +e
-          timeout -k 5s -s INT 20s xvfb-run -a bash -lc 'openbox >/tmp/openbox-deb.log 2>&1 & sleep 1; exec dbus-run-session -- /usr/bin/openbot --no-sandbox --disable-gpu --enable-logging=stderr --user-data-dir=/tmp/openbot-deb-profile' >/tmp/openbot-deb.log 2>&1
+          timeout --kill-after=5s 45s xvfb-run -a bash -lc 'openbox >/tmp/openbox-deb.log 2>&1 & sleep 1; exec dbus-run-session -- env OPENBOT_SMOKE_QUIT_AFTER_MS=8000 /usr/bin/openbot --no-sandbox --disable-gpu --enable-logging=stderr --user-data-dir=/tmp/openbot-deb-profile' >/tmp/openbot-deb.log 2>&1
           rc=$?
           set -e
           echo "DEB launcher exit code: $rc"
@@ -92,17 +92,18 @@ jobs:
           cat /tmp/openbot-deb.log || true
           echo "===== Openbox log ====="
           cat /tmp/openbox-deb.log || true
-          if [ "$rc" != "124" ] && [ "$rc" != "0" ]; then
-            echo "DEB launcher exited unexpectedly"
-            exit 1
-          fi
+          test "$rc" = "0" || { echo "DEB did not exit cleanly (timeout or non-zero exit)"; exit 1; }
           grep -Fq "OpenBot inicializado" /tmp/openbot-deb.log || { echo "Missing OpenBot initialization marker"; exit 1; }
           grep -Fq "BetfairBrowser configurado" /tmp/openbot-deb.log || { echo "Missing Betfair browser setup marker"; exit 1; }
-      - name: Launch AppImage under a virtual desktop
+          grep -Fq "CI graceful-shutdown smoke scheduled" /tmp/openbot-deb.log || { echo "Missing graceful shutdown trigger marker"; exit 1; }
+          grep -Fq "OpenBot encerrado" /tmp/openbot-deb.log || { echo "Missing completed orchestrator shutdown marker"; exit 1; }
+          ! grep -Fq "Shutdown fallito" /tmp/openbot-deb.log
+          ! grep -Fq "FATAL:bus.cc" /tmp/openbot-deb.log
+      - name: Launch AppImage and verify graceful shutdown
         run: |
           chmod +x /tmp/openbot-smoke/OpenBot-0.1.1.AppImage
           set +e
-          timeout -k 5s -s INT 20s xvfb-run -a bash -lc 'openbox >/tmp/openbox-appimage.log 2>&1 & sleep 1; exec dbus-run-session -- /tmp/openbot-smoke/OpenBot-0.1.1.AppImage --appimage-extract-and-run --no-sandbox --disable-gpu --enable-logging=stderr --user-data-dir=/tmp/openbot-appimage-profile' >/tmp/openbot-appimage.log 2>&1
+          timeout --kill-after=5s 45s xvfb-run -a bash -lc 'openbox >/tmp/openbox-appimage.log 2>&1 & sleep 1; exec dbus-run-session -- env OPENBOT_SMOKE_QUIT_AFTER_MS=8000 /tmp/openbot-smoke/OpenBot-0.1.1.AppImage --appimage-extract-and-run --no-sandbox --disable-gpu --enable-logging=stderr --user-data-dir=/tmp/openbot-appimage-profile' >/tmp/openbot-appimage.log 2>&1
           rc=$?
           set -e
           echo "AppImage launcher exit code: $rc"
@@ -110,12 +111,13 @@ jobs:
           cat /tmp/openbot-appimage.log || true
           echo "===== Openbox log ====="
           cat /tmp/openbox-appimage.log || true
-          if [ "$rc" != "124" ] && [ "$rc" != "0" ]; then
-            echo "AppImage launcher exited unexpectedly"
-            exit 1
-          fi
+          test "$rc" = "0" || { echo "AppImage did not exit cleanly (timeout or non-zero exit)"; exit 1; }
           grep -Fq "OpenBot inicializado" /tmp/openbot-appimage.log || { echo "Missing OpenBot initialization marker"; exit 1; }
           grep -Fq "BetfairBrowser configurado" /tmp/openbot-appimage.log || { echo "Missing Betfair browser setup marker"; exit 1; }
+          grep -Fq "CI graceful-shutdown smoke scheduled" /tmp/openbot-appimage.log || { echo "Missing graceful shutdown trigger marker"; exit 1; }
+          grep -Fq "OpenBot encerrado" /tmp/openbot-appimage.log || { echo "Missing completed orchestrator shutdown marker"; exit 1; }
+          ! grep -Fq "Shutdown fallito" /tmp/openbot-appimage.log
+          ! grep -Fq "FATAL:bus.cc" /tmp/openbot-appimage.log
       - name: Purge OpenBot and verify removal
         if: always()
         run: |
