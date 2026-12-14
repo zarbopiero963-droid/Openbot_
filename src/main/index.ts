@@ -6,6 +6,7 @@ import { registerIpcHandlers } from './ipc'
 import { createMainWindow } from './window'
 
 let isQuitting = false
+let shutdownStarted = false
 let betfairSessionPersisted = false
 
 // Mantém userData estável entre dev/prod em cada sistema operacional (openbot).
@@ -49,6 +50,8 @@ app.whenReady().then(async () => {
 app.on('before-quit', (event) => {
   if (isQuitting) return
   event.preventDefault()
+  if (shutdownStarted) return
+  shutdownStarted = true
   void appOrchestrator.shutdown().then(() => {
     isQuitting = true
     app.quit()
