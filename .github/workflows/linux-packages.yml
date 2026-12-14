@@ -45,3 +45,68 @@ jobs:
           path: release/*
           if-no-files-found: error
           retention-days: 14
+
+
+  linux-install-smoke:
+    runs-on: ubuntu-22.04
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build 0.1.0 packages
+        run: |
+          npm run package:linux
+          mkdir -p /tmp/openbot-smoke
+          cp release/openbot_0.1.0_amd64.deb /tmp/openbot-smoke/
+          cp release/OpenBot-0.1.0.AppImage /tmp/openbot-smoke/
+      - name: Build 0.1.1 upgrade candidate
+        run: |
+          npm version 0.1.1 --no-git-tag-version
+          npm run package:linux
+          cp release/openbot_0.1.1_amd64.deb /tmp/openbot-smoke/
+          cp release/OpenBot-0.1.1.AppImage /tmp/openbot-smoke/
+      - name: Install 0.1.0 and upgrade to 0.1.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y /tmp/openbot-smoke/openbot_0.1.0_amd64.deb
+          test "$(dpkg-query -W -f='${Version}' openbot)" = "0.1.0"
+          sudo apt-get install -y /tmp/openbot-smoke/openbot_0.1.1_amd64.deb
+          test "$(dpkg-query -W -f='${Version}' openbot)" = "0.1.1"
+          test -x /usr/bin/openbot
+          test -d /opt/OpenBot
+      - name: Install GUI smoke-test dependencies
+        run: |
+          sudo apt-get install -y xvfb openbox dbus-x11
+      - name: Launch installed .deb under a virtual desktop
+        run: |
+          set +e
+          timeout -k 3s -s INT 12s xvfb-run -a sh -c 'openbox >/tmp/openbox-deb.log 2>&1 & dbus-run-session -- /usr/bin/openbot --no-sandbox --disable-gpu --user-data-dir=/tmp/openbot-deb-profile' >/tmp/openbot-deb.log 2>&1
+          rc=$?
+          set -e
+          test "$rc" = "124" -o "$rc" = "0"
+          grep -Fq "OpenBot inizializzato" /tmp/openbot-deb.log
+          grep -Fq "BetfairBrowser configurado" /tmp/openbot-deb.log
+      - name: Launch AppImage under a virtual desktop
+        run: |
+          chmod +x /tmp/openbot-smoke/OpenBot-0.1.1.AppImage
+          set +e
+          timeout -k 3s -s INT 12s xvfb-run -a sh -c 'openbox >/tmp/openbox-appimage.log 2>&1 & dbus-run-session -- /tmp/openbot-smoke/OpenBot-0.1.1.AppImage --appimage-extract-and-run --no-sandbox --disable-gpu --user-data-dir=/tmp/openbot-appimage-profile' >/tmp/openbot-appimage.log 2>&1
+          rc=$?
+          set -e
+          test "$rc" = "124" -o "$rc" = "0"
+          grep -Fq "OpenBot inizializzato" /tmp/openbot-appimage.log
+          grep -Fq "BetfairBrowser configurado" /tmp/openbot-appimage.log
+      - name: Purge OpenBot and verify removal
+        if: always()
+        run: |
+          sudo apt-get purge -y openbot || true
+          if dpkg-query -W openbot >/dev/null 2>&1; then
+            echo "OpenBot package still registered after purge"
+            exit 1
+          fi
+          test ! -e /usr/bin/openbot
+          test ! -e /opt/OpenBot
