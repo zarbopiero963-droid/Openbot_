@@ -1,0 +1,179 @@
+# Integração 4casters
+
+Como o OpenBot opera na 4casters. Visão geral do produto: [GUIA.md](GUIA.md). Outras casas: [BETFAIR-INTEGRATION.md](BETFAIR-INTEGRATION.md), [MAGIC-MARKETS-INTEGRATION.md](MAGIC-MARKETS-INTEGRATION.md), [BETDEX-INTEGRATION.md](BETDEX-INTEGRATION.md).
+
+## Modelo
+
+A 4casters é uma **casa separada**, escolhida no `HousePicker` como as outras. Estratégias, histórico, dicas e settings ficam isolados por `bookmaker = 'fourcasters'` no SQLite. Só futebol, nos mercados principais.
+
+Autenticação: **usuário + senha** da conta (a 4casters não tem chave de API). `POST /user/login` devolve um token válido por 30 dias, enviado como `Authorization: Bearer`. Se a API mandar um token novo no cabeçalho `X-Auth-Token`, ele substitui o antigo. Num 401 o app faz login de novo sozinho (no máximo uma vez por minuto). Usuário, senha e token ficam criptografados com `safeStorage` em `fourcasters_credentials.enc` (`src/fourcasters/FourcastersCredentialStore.ts`), **não** no `.env`.
+
+REST base: `https://api.4casters.io` (`FOURCASTERS_API_BASE` em `src/fourcasters/types.ts`). Documentação oficial: [docs.4casters.io](https://docs.4casters.io/).
+
+```
+Configurações → usuário + senha
+        │
+        ▼
+FourcastersApi (REST, token) ← FourcastersProvider (BettingProvider)
+        │
+        ▼
+getSingleOrderbook → POST /session/v3/place → getBetByUserReference
+```
+
+Não usa Chrome. Stake e P/L são em **dólar (USD)**. O saldo é o saldo livre (`availableBalance`), explicado em [Saldo, mínimos e comissão](#saldo-mínimos-e-comissão-leia-antes-de-definir-a-stake).
+
+## Como configurar
+
+1. Casa **4casters** → **Configurações** → usuário (ou e-mail) e senha → **Verificar e salvar**. O app faz um login de teste e só grava se a 4casters aceitar; se falhar, mantém as credenciais anteriores.
+2. A própria 4casters recomenda uma conta só para o bot.
+
+Erros de login traduzidos: credenciais inválidas (400/401), conta bloqueada (403), desafio humano no site (428) e excesso de tentativas (429).
+
+## Golazo (white-label da 4casters)
+
+A [Golazo](https://golazo44.com) é a mesma plataforma com outra marca. O site dela chama a mesma API (`https://api.4casters.io`), com o mesmo login, os mesmos jogos (mesmo id) e as mesmas regras de saldo, mínimo e comissão. Testado em 25/10/2026: a conta de teste entrou pela Golazo com login novo e mostrou o mesmo saldo e o mesmo livro.
+
+No OpenBot a Golazo é uma **casa separada** (`bookmaker = 'golazo'`), escolhida no `HousePicker`. Ela tem estratégias, histórico, dicas, mapa Betfair → casa e credenciais próprios (`golazo_credentials.enc`). O código é o mesmo módulo `src/fourcasters`, parametrizado pela marca em `src/fourcasters/brands.ts`. O que muda é só o rótulo nas mensagens e o link do jogo (`https://golazo44.com/exchange-single/<id>`). Links da Futodds com domínio `golazo44.com` também são aceitos.
+
+Tudo o que está neste documento vale para as duas casas; onde estiver escrito "4casters", leia também "Golazo".
+
+## Saldo, mínimos e comissão (leia antes de definir a stake)
+
+Regras testadas com dinheiro real em 25/10/2026. Os valores ficam em `src/fourcasters/fourcastersLimits.ts`.
+
+| Regra | O que significa para a estratégia |
+|-------|-----------------------------------|
+| **Saldo livre** | O site mostra o saldo sem descontar as apostas em aberto (`displayBalance`). O OpenBot usa `displayBalance + liability + creditLimit`, ou seja, o que realmente sobra para apostar. Ordem ainda não casada não reserva saldo. |
+| **Mínimo para deixar no livro: US$ 10 do outro lado** | Quem for tomar a sua ordem precisa arriscar pelo menos US$ 10. A favor: `stake × (odd − 1) ≥ 10`. Contra: `stake ≥ 10`. |
+| **Abaixo do mínimo** | No modo "tomar e deixar", o bot envia como "só tomar" na mesma odd: casa o que existir na hora e o restante não fica anunciado. Sem isso a 4casters recusaria a ordem inteira (`rejected_order_too_small`). |
+| **Só tomar** | Aceita valores pequenos (US$ 0,50 testado). |
+| **Comissão de 1%** | Paga por quem toma liquidez. No place, `risk` vem um pouco acima do `bet` e `win` já vem descontado (`winWithoutCommission` é o bruto). O resultado no histórico já vem líquido. |
+
+Stake mínima a favor para a ordem poder ficar no livro, pela odd mínima da estratégia:
+
+| Odd mínima | Stake mínima |
+|-----------:|-------------:|
+| 1,50 | US$ 20 |
+| 1,80 | US$ 13 |
+| 2,00 | US$ 10 |
+| 3,00 | US$ 5 |
+| 6,00 | US$ 2 |
+
+No contra a stake mínima é sempre US$ 10.
+
+Onde o usuário vê isso no app:
+
+- **Estratégias** → "Stake e odds": resumo das regras e um aviso em destaque quando a stake ou a odd mínima não alcança o mínimo do livro, já com a stake sugerida.
+- **Configurações** → 4casters: quadro com as regras acima.
+- **Dashboard**: o card mostra "Saldo livre".
+- **Escolha da casa**: o cartão da 4casters cita o mínimo de US$ 10.
+
+## Jogo 4casters
+
+O endpoint de links da Futodds devolve, por `fixture_id`, o link da 4casters (`id_4casters` da tabela `fourcasters_brazil`), por exemplo `https://4casters.io/exchange-single/6acbed38b29da91e8f807019`. O último trecho (24 caracteres hex) é o id do jogo principal (`parseFourcastersLink` em `src/futodds/matchesLinks.ts`). O parser aceita os campos `fourcasters`, `4casters` ou `four_casters` e, se nenhum existir, procura qualquer link do domínio `4casters.io`.
+
+Com a casa 4casters ativa, o bot **só avalia jogos com** `fourcastersGameId`.
+
+Estrutura do jogo na 4casters (`GET /exchange/getSingleOrderbook?gameID=`):
+
+| Parte | Uso |
+|-------|-----|
+| `game` | Jogo principal (pré-jogo). Fecha no apito inicial. |
+| `childGames` com liga `*-LIVE` | Mercado ao vivo, outro `gameID`. |
+| `childGames` com `periodName = 1H` | 1º tempo (pré-jogo). |
+| `propGames` `…BOTH_TEAMS_TO_SCORE` | Ambos marcam (sim/não). |
+| `propGames` `…TT-HOME` / `…TT-AWAY` | Total de gols de cada time. |
+
+Os ids locais:
+
+- `marketId`: `4c|<jogo principal>|<mercado>` (ex.: `4c|6acb…|total:FT:2.5`). É o mesmo antes e depois do apito e para a favor/contra, porque é a chave do controle de entradas duplicadas.
+- `selectionId`: `<gameID>|<type>|<side>|<market>|<number>`, os campos exatos da ordem.
+- `betId`: `<gameID>/<userReference>`, com `userReference = ob-<uuid>`.
+
+Se a 4casters listar casa/visitante ao contrário do Futodds (comparação pelos nomes), o provider inverte os lados e avisa no log uma vez por jogo.
+
+## Catálogo de mercados
+
+Catálogo da UI: `src/fourcasters/fourcastersMarketCatalog.ts`, com as mesmas chaves do catálogo Betfair. A tradução chave → alvo é a mesma da BetDEX (`resolveBetdexTarget`).
+
+| Chave OpenBot | Na 4casters |
+|---------------|-------------|
+| `MATCH_ODDS`, `HALF_TIME_SCORE` | `moneyline1x2` (`market` = id do time ou `draw`) no jogo principal / 1º tempo |
+| `OVER_UNDER_X.5_GOALS`, `..._1ST_HALF` | `total` over/under na linha |
+| `OVER_UNDER_{TEAM_A}_X.5_GOALS` (e `TEAM_B`) | `total` no prop `TT-HOME` / `TT-AWAY` |
+| `ASIAN_HANDICAP`, `ASIAN_HANDICAP_1ST_HALF` | `spread` (linha do próprio time apostado) |
+| `BOTH_TEAMS_TO_SCORE` | `moneyline` no prop sim/não |
+| `VAR_*` (placar dinâmico) | resolvido para Mais/Menos do placar atual |
+
+Placar correto não existe na 4casters. **Handicap ao vivo fica bloqueado** até confirmar se a linha conta o placar do jogo inteiro.
+
+## Odds e "contra"
+
+As odds da 4casters são **americanas**. O livro mostra, em cada oferta, a odd de quem toma (`odds`) e quanto dá para arriscar nela (`sumUntaken`). O OpenBot converte para decimal (`src/fourcasters/fourcastersOdds.ts`). Ao enviar, arredonda a odd americana a favor do apostador.
+
+A 4casters não tem lado "contra". O provider traduz:
+
+| OpenBot | Ordem enviada |
+|---------|---------------|
+| Contra no 1x2 | `side: no` no mesmo resultado |
+| Contra Mais X | A favor de Menos X |
+| Contra Casa −0,5 | A favor do Visitante +0,5 |
+| Contra Ambos marcam Sim | A favor de Não |
+
+No histórico, a aposta contra guarda a odd contra (`D/(D−1)` da odd enviada) e a stake a favor. O valor arriscado na 4casters é a responsabilidade: `stake × (odd contra − 1)`.
+
+## Fluxo de ordem
+
+1. Achar o jogo pelo link Futodds e ler o livro (cache de 5 s; jogos filhos sempre lidos de novo).
+2. Escolher o jogo certo (principal, ao vivo, 1º tempo ou prop) e montar a ordem.
+3. Conferir a odd na faixa min/máx da estratégia.
+4. `POST /session/v3/place` com `orders: [{ gameID, type, side, market?, number?, odds, bet, orderType, expirationMinutes?, userReference }]`. Cada ordem volta em `createdSessions[i]` com `matched[]`, `unmatched` ou `error`.
+5. Se a resposta não chegar (rede ou erro 5xx), o provider espera 2 s e procura a ordem pelo `userReference`. Se não conseguir confirmar, a aposta fica como desconhecida, com o `betId` guardado para conferência.
+
+Modos de ordem (na estratégia):
+
+| Modo | Na 4casters |
+|------|-------------|
+| Tomar e deixar no livro | `limit`; o restante fica aberto até acabar a **duração** e então o bot cancela por `userReference` (há também `expirationMinutes` como rede de segurança) |
+| Só tomar liquidez | `fillAndKill` na odd que cobre a stake inteira; o restante é cancelado na hora |
+
+Antes de enviar "tomar e deixar", o provider calcula quanto o outro lado arriscaria (`risk × (odd enviada − 1)`). Abaixo de US$ 10 já envia como "só tomar". Se mesmo assim a 4casters recusar com `rejected_order_too_small` (nada entra), reenvia uma vez como "só tomar".
+
+Ordens no jogo principal são canceladas pela 4casters no apito inicial; ao vivo é outro jogo. Por isso a opção "Manter / Cancelar ao vivo" não aparece nesta casa. O modo "Oculta" da Magic não existe na 4casters.
+
+Status da ordem → OpenBot (`src/fourcasters/fourcastersOrderStatus.ts`, a partir de `GET /user/getBetByUserReference`):
+
+| 4casters | OpenBot |
+|----------|---------|
+| Só aberta (`unmatched`) | UNMATCHED |
+| Com casamento (`matched`) | ACCEPTED |
+| Liquidada (`graded`) | SETTLED |
+| Liquidada só com reembolso | VOIDED |
+| Cancelada sem casamento | LAPSED |
+
+## Liquidação
+
+Em modo **Real**, o resultado vem só da API: o `result` das linhas liquidadas, que já vem com a comissão descontada (quem toma liquidez paga `commissionCharged` da conta). Não há matemática por placar para apostas reais na 4casters.
+
+Em **Simulação**, vale a liquidação por placar Futodds, como nas outras casas.
+
+A cada ciclo o `SettlementService.refreshFourcastersOrders` atualiza as ordens abertas e as recusadas há menos de 24 h (caso a ordem tenha entrado apesar do erro), cancela o que passou da duração e só marca LAPSED depois de 60 s.
+
+## Dicas CSV e mapeamento Betfair → 4casters
+
+Em **Configurações → 4casters → Mapeamento de mercados (dicas CSV)** o usuário liga cada mercado Betfair ao mercado 4casters. Persistência: `AppSettings.betfairToFourcastersMarketMap`. Sem mapeamento explícito, vale a mesma chave quando ela existe no catálogo 4casters.
+
+Arquivos: `src/tips/betfairFourcastersMarketMap.ts`, `src/tips/mapTipMarket.ts` (`tipMarketMapFor`).
+
+## Ainda não confirmado
+
+- Se o handicap ao vivo conta o placar do jogo inteiro (por isso está bloqueado).
+- Se o 1º tempo tem 1x2 em todos os jogos.
+
+## O que não fazer
+
+- Não gravar usuário/senha em arquivo do repositório nem em log.
+- Não tratar `matched` como liquidado: só `graded` encerra a aposta.
+- Não liquidar aposta real da 4casters por placar local.
+- Não colocar o lado ou o jogo da ordem no `marketId` (quebra o controle de duplicadas entre pré-jogo e ao vivo).
+- Não avaliar jogos sem link 4casters na Futodds.

@@ -1,0 +1,136 @@
+# Integração Magic Markets
+
+Como o OpenBot opera na Magic Markets. Visão geral do produto: [GUIA.md](GUIA.md). Betfair: [BETFAIR-INTEGRATION.md](BETFAIR-INTEGRATION.md).
+
+## Modelo
+
+A Magic Markets é uma **casa separada** da Betfair. Na abertura do app o usuário escolhe a casa (`HousePicker`). Estratégias, histórico, dicas e settings ficam isolados por `bookmaker` no SQLite.
+
+Autenticação: **chave de API** no header `X-Api-Key`. Não há login por usuário/senha no bot. A chave é gravada com `safeStorage` (`src/magicmarkets/MagicApiKeyStore.ts`), **não** no `.env`.
+
+REST base: `https://magicmarkets.com/v2/` (`MAGIC_API_BASE` em `src/magicmarkets/types.ts`). Documentação oficial: [magicmarkets.com/docs](https://magicmarkets.com/docs) e [llms-full.txt](https://magicmarkets.com/llms-full.txt).
+
+```
+Configurações → chave API
+        │
+        ▼
+MagicApi (REST) ← MagicMarketsProvider (BettingProvider)
+        │
+        ▼
+betslip → order → GET order (fill / liquidação)
+```
+
+Não usa Chrome. Stake e P/L são em **USDT**.
+
+## Como obter a chave da API
+
+Tudo é feito no site da Magic — **não existe endpoint** na API para criar, listar ou revogar chaves.
+
+1. Abra [https://magicmarkets.com](https://magicmarkets.com) e faça login na sua conta.
+2. Vá em **Settings → API** (Configurações → API).
+3. Clique em **Add API Key** e dê um nome (ex.: `OpenBot`).
+4. **Copie a chave na hora** — o valor só é mostrado **uma vez** na criação. Guarde em local seguro.
+5. No OpenBot: casa **Magic Markets** → **Configurações** → cole a chave → **Salvar**. O app valida com `GET /v2/xrates/` (ou saldo) e só então grava.
+
+Na mesma página do site você pode **renomear** ou **revogar** chaves. Se a chave for revogada ou perdida, crie outra e substitua no OpenBot.
+
+Trate a chave como senha: não commit, não log, não compartilhe.
+
+## Fluxo de ordem
+
+1. Resolver `bet_type` Magic a partir do mercado/seleção da estratégia (`MagicBetType.ts`).
+2. `POST /v2/betslips/` com `sport`, `event_id`, `bet_type`.
+3. Esperar cotação (`waitForQuote` / poll do betslip).
+4. `POST /v2/orders/` com `price`, `stake` `["USDT", n]`, `duration`, `exchange_mode`, `request_uuid`, opcional `keep_open_ir` / `current_score`.
+5. Acompanhar a ordem com `GET /v2/orders/{order_id}/`.
+
+Modos de ordem (`exchange_mode`, configuráveis na estratégia):
+
+| Modo | Comportamento |
+|------|----------------|
+| `make_and_take` | Default: toma liquidez cruzada e anuncia o resto |
+| `take_only` | Só toma a cotação atual do betslip (se estiver na faixa de odd) |
+| `dark` | Anuncia o resto de forma invisível |
+
+`duration` é em **segundos** (default da API: 15).
+
+Status relevantes (docs Magic):
+
+- `open` / `pending` — ordem ainda no book
+- `done` — **matched, não liquidada**
+- `failed` — sem match / rejeitada (`close_reason`)
+- `reconciled` — liquidada
+
+Arquivos: `MagicApi.ts`, `MagicMarketsProvider.ts`, `magicOrderStatus.ts`.
+
+## Event id Magic
+
+O Futodds entrega jogos com `fixtureId`. O link Magic (`event_id` no formato `YYYY-MM-DD,homeId,awayId`) vem do enriquecimento de links (`src/futodds/matchesLinks.ts`). Com a casa Magic ativa, o bot **só avalia jogos que têm** `magicEventId` / link.
+
+`marketId` local na Magic: `sport|magicEventId|betType` (ex.: `fb|2026-05-18,1,2|for,over,2.5`).
+
+## Catálogo de mercados
+
+Nomes oficiais da UI Magic: `src/magicmarkets/magicMarketCatalog.ts` (mesmas chaves conceituais do catálogo Betfair onde faz sentido: `MATCH_ODDS`, `OVER_UNDER_2.5_GOALS`, etc.).
+
+Tradução chave → `bet_type` wire da API: `src/magicmarkets/MagicBetType.ts`.
+
+Mercado novo na Magic = entrada no catálogo + mapeamento em `MagicBetType` + teste em `tests/magicmarkets`.
+
+## Dicas CSV e mapeamento Betfair → Magic
+
+As dicas importadas usam **mercados no formato Betfair** (`MarketType` do CSV → `mapTipMarket.ts` → chave do `betfairMarketCatalog`).
+
+Na casa Magic isso não basta: o bot precisa da chave do catálogo Magic. Em **Configurações → Magic Markets → Mapeamento de mercados (dicas CSV)** o usuário liga:
+
+| Mercado Betfair (oficial) | Mercado Magic Markets (oficial) |
+|---------------------------|----------------------------------|
+| Gols over/under 2,5       | Gols over/under 2,5             |
+| …                         | …                               |
+
+Persistência: `AppSettings.betfairToMagicMarketMap` (`Record<chaveBetfair, chaveMagic>`).
+
+Resolução em runtime:
+
+1. CSV → chave Betfair (`resolveTipOrder` / `mapCsvMarketType`)
+2. Se casa = Magic → `resolveTipOrderForBookmaker` aplica o mapa (`betfairMagicMarketMap.ts`)
+3. `MagicMarketsProvider.resolveMarketSelection` usa a chave Magic
+
+Sem mapeamento explícito, só funciona se a **mesma chave** existir nos dois catálogos. Botão **Preencher iguais** na UI preenche esses casos.
+
+Arquivos: `src/tips/betfairMagicMarketMap.ts`, `src/tips/mapTipMarket.ts`, UI em `SettingsPage.tsx`.
+
+## Liquidação
+
+`done` ≠ liquidado. O `profit_loss` final chega depois do evento (docs Magic).
+
+Ordem de decisão em `SettlementService` + `magicSettlement.ts`:
+
+1. P/L confiável da API (`reconciled`, bets settled, ou `profit_loss` após o evento acabar)
+2. `winloss_grid` de `GET /v2/sports/{sport}/bet_types/{bet_type}/` + placar FT
+3. Placar Futodds / storage + matemática local
+
+`current_score` na ordem é o placar **na hora da aposta**, não o resultado final. Não usar como FT.
+
+O Histórico lista o SQLite na hora; reconcile/liquidação roda em **background** e atualiza a UI se algo mudar (`AppOrchestrator.getBets`).
+
+## Isolamento por casa
+
+| Dado | Isolado por `bookmaker` |
+|------|-------------------------|
+| Estratégias | sim |
+| Apostas / histórico | sim |
+| Dicas e fontes CSV | sim |
+| Settings (incl. mapa de mercados) | sim |
+| Token Futodds | compartilhado (mesmo feed) |
+| Chave Magic / sessão Betfair | só na casa correspondente |
+
+`activeProvider.ts` e `storageManager.setBookmaker` definem a casa ativa.
+
+## O que não fazer
+
+- Não usar host aposentado `pro.magicmarkets.com` (a API atual é `magicmarkets.com`).
+- Não tratar `done` como SETTLED sem P/L final / placar / `reconciled`.
+- Não inventar `bet_type` à mão: ler do book / catálogo e passar à API.
+- Não misturar stake Betfair (BRL) com Magic (USDT) na UI.
+- Não avaliar jogos Magic sem `event_id` linkado ao Futodds.

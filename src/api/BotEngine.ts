@@ -1,0 +1,287 @@
+import { authManager } from '@auth/index'
+import { getActiveProvider, getActiveBookmaker } from './activeProvider'
+import { resolveMarketDisplayName } from '@betfair/betfairMarketCatalog'
+import { findMagicMarketDefinition } from '@magicmarkets/magicMarketCatalog'
+import {
+  isDynamicScoreMarket,
+  resolveDynamicScoreMarket
+} from '@betfair/dynamicScoreMarket'
+import { futoddsClient } from '@futodds/index'
+import { strategyEngine } from '@strategies/index'
+import { executionEngine, riskManager, settlementService } from '@execution/index'
+import { buildBetScopeKey } from '@execution/betScope'
+import { storageManager } from '@storage/index'
+import { tipsService } from '@tips/index'
+import { logger } from '@logging/index'
+import type { AppSettings, Bookmaker, Game } from '@bolt-types/index'
+import {
+  bookmakerLabel,
+  currencyLabel,
+  houseGameLink,
+  isApiExchange,
+  isFourcastersFamily,
+  usesHouseLinks
+} from '@bolt-types/houses'
+import { betLiability } from '@execution/RiskManager'
+import { findBetdexMarketDefinition } from '@betdex/betdexMarketCatalog'
+import { findFourcastersMarketDefinition } from '@fourcasters/fourcastersMarketCatalog'
+import { findBetionalMarketDefinition } from '../betional/betionalMarketCatalog'
+
+function withHouseEventId(game: Game, house: Bookmaker | null): Game {
+  if (house === 'betional') {
+    const betionalEventId = game.betionalEventId ?? futoddsClient.getBetionalLink(game.fixtureId)?.eventId
+    const betionalEventUrl = game.betionalEventUrl ?? futoddsClient.getBetionalLink(game.fixtureId)?.url
+    return betionalEventId ? { ...game, betionalEventId, betionalEventUrl } : game
+  }
+  if (house === 'betdex') {
+    const betdexEventId = game.betdexEventId ?? futoddsClient.getBetdexLink(game.fixtureId)?.eventId
+    return betdexEventId ? { ...game, betdexEventId } : game
+  }
+  if (isFourcastersFamily(house)) {
+    const fourcastersGameId = game.fourcastersGameId ?? futoddsClient.getFourcastersLink(game.fixtureId)?.eventId
+    return fourcastersGameId ? { ...game, fourcastersGameId } : game
+  }
+  const magicEventId = game.magicEventId ?? futoddsClient.getMagicLink(game.fixtureId)?.eventId
+  return magicEventId ? { ...game, magicEventId } : game
+}
+
+function onlyHouseLinkedGames(games: Game[], house: Bookmaker | null): Game[] {
+  return games
+    .map((game) => withHouseEventId(game, house))
+    .filter((game) => Boolean(houseGameLink(game, house).id))
+}
+
+export class BotEngine {
+  private running = false
+  private cycleInFlight = false
+  private futoddsEndpoint = ''
+  private settings: AppSettings | null = null
+
+  isRunning(): boolean {
+    return this.running
+  }
+
+  async start(futoddsEndpoint: string, settings: AppSettings): Promise<void> {
+    if (this.running) return
+
+    this.futoddsEndpoint = futoddsEndpoint
+    this.settings = settings
+    this.running = true
+
+    const strategies = await storageManager.getStrategies()
+    strategyEngine.loadStrategies(strategies)
+
+    await getActiveProvider().connect()
+
+    const token = await authManager.getStoredToken()
+    if (!token) {
+      this.running = false
+      logger.warning('Bot não iniciado — token Futodds ausente', 'BotEngine')
+      return
+    }
+
+    futoddsClient.startPolling(
+      futoddsEndpoint,
+      token,
+      settings.futoddsPollInterval,
+      (games) => void this.runCycle(games)
+    )
+
+    logger.info('Bot iniciado', 'BotEngine')
+  }
+
+  stop(): void {
+    this.running = false
+    futoddsClient.stopPolling()
+    logger.info('Bot parado', 'BotEngine')
+  }
+
+  async runCycle(games: import('@bolt-types/index').Game[]): Promise<void> {
+    if (!this.running || !this.settings) return
+    if (this.cycleInFlight) {
+      logger.debug('Ciclo anterior ainda em execução — ignorando poll sobreposto', 'BotEngine')
+      return
+    }
+
+    this.cycleInFlight = true
+
+    try {
+      if (!authManager.isAuthorized()) {
+        logger.warning('Ciclo ignorado — autorização Futodds inválida', 'BotEngine')
+        return
+      }
+
+      const upcomingGames = futoddsClient.getCachedUpcomingGames()
+      const house = getActiveBookmaker()
+      const linkedOnly = usesHouseLinks(house)
+      const evalLive = linkedOnly ? onlyHouseLinkedGames(games, house) : games
+      const evalUpcoming = linkedOnly ? onlyHouseLinkedGames(upcomingGames, house) : upcomingGames
+      const skippedUnlinked =
+        linkedOnly ? games.length + upcomingGames.length - evalLive.length - evalUpcoming.length : 0
+
+      logger.info(
+        `Ciclo Futodds: ${games.length} ao vivo, ${upcomingGames.length} futuro(s) em cache${
+          linkedOnly
+            ? ` — ${bookmakerLabel(house)}: ${evalLive.length} ao vivo / ${evalUpcoming.length} futuro(s) com event_id${
+                skippedUnlinked > 0 ? ` (${skippedUnlinked} sem link ignorado(s))` : ''
+              }`
+            : ''
+        }`,
+        'BotEngine'
+      )
+      if (evalLive.length === 0 && evalUpcoming.length === 0) {
+        logger.info(
+          linkedOnly
+            ? `Nenhum jogo com event_id ${bookmakerLabel(house)} — nenhuma estratégia será avaliada`
+            : 'Futodds retornou 0 jogos — nenhuma estratégia será avaliada',
+          'BotEngine'
+        )
+      }
+
+      getActiveProvider().clearMarketCache()
+      await storageManager.upsertGames(games)
+
+      const settledCount = await settlementService.settleOpenBets(storageManager, games)
+      if (settledCount > 0) {
+        logger.info(`${settledCount} aposta(s) liquidada(s) neste ciclo`, 'BotEngine')
+      }
+
+      const balance = await getActiveProvider().getBalance()
+      await tipsService.disableTipsAlreadyUsedInBets()
+      const tips = await storageManager.getTips()
+      strategyEngine.syncEntriesFromStats(await storageManager.getStrategyEntryStats())
+      const signals = await strategyEngine.generateSignals(
+        evalLive,
+        balance,
+        this.settings,
+        async (eventId, marketKey, selectionTemplate, side, teams) => {
+          const resolved = await getActiveProvider().resolveMarketSelection(
+            eventId,
+            marketKey,
+            selectionTemplate,
+            side,
+            teams
+          )
+          if (!resolved) return null
+
+          let displayKey = marketKey
+          if (isDynamicScoreMarket(marketKey)) {
+            displayKey =
+              resolveDynamicScoreMarket(
+                marketKey,
+                teams?.homeScore ?? 0,
+                teams?.awayScore ?? 0
+              )?.marketKey ?? marketKey
+          }
+
+          const magicDefinition =
+            getActiveBookmaker() === 'magicmarkets'
+              ? findMagicMarketDefinition(displayKey) ?? findMagicMarketDefinition(marketKey)
+              : undefined
+          const houseDefinition =
+            getActiveBookmaker() === 'betdex'
+              ? findBetdexMarketDefinition(displayKey)
+              : getActiveBookmaker() === 'betional'
+                ? findBetionalMarketDefinition(displayKey)
+                : isFourcastersFamily(getActiveBookmaker())
+                  ? findFourcastersMarketDefinition(displayKey)
+                  : undefined
+          const marketName = magicDefinition
+            ? magicDefinition.displayName
+            : resolveMarketDisplayName(
+                displayKey,
+                teams,
+                houseDefinition?.displayName ?? resolved.market.name
+              )
+
+          return {
+            marketId: resolved.market.id,
+            marketName,
+            selectionId: resolved.selectionId,
+            selectionName: resolved.selectionName,
+            odds: resolved.odds
+          }
+        },
+        tips,
+        evalUpcoming
+      )
+
+      logger.info(`Ciclo concluído: ${signals.length} oportunidade(s) encontrada(s)`, 'BotEngine')
+
+      let openExposure = await storageManager.getOpenExposure()
+      const currency = currencyLabel(getActiveBookmaker())
+      const betsToday = await storageManager.getBetsTodayCount()
+      const openBetsByStrategy = new Map<string, number>()
+
+      for (const signal of signals) {
+        const game =
+          evalLive.find((item) => String(item.id) === String(signal.gameId)) ??
+          evalUpcoming.find((item) => String(item.id) === String(signal.gameId))
+        const eventName = game ? `${game.homeTeam} x ${game.awayTeam}` : signal.eventId
+
+        const scopeKey = buildBetScopeKey(signal.strategyId, signal.eventId, signal.marketId)
+        const betsByScope: Record<string, number> = {
+          [scopeKey]: await storageManager.getBetsCountByScope(
+            signal.strategyId,
+            signal.eventId,
+            signal.marketId
+          )
+        }
+
+        if (!openBetsByStrategy.has(signal.strategyId)) {
+          openBetsByStrategy.set(
+            signal.strategyId,
+            await storageManager.getOpenBetsCount(signal.strategyId)
+          )
+        }
+
+        const riskResult = riskManager.check(signal, this.settings, {
+          balance,
+          openExposure,
+          betsToday,
+          openBetsCount: openBetsByStrategy.get(signal.strategyId) ?? 0,
+          betsByScope,
+          mode: executionEngine.getMode(),
+          currency
+        })
+
+        if (!riskResult.approved) {
+          logger.warning(
+            `${eventName} — ${riskResult.reason ?? 'Rejeitado pelo Risk Manager'}`,
+            'BotEngine',
+            { strategyId: signal.strategyId }
+          )
+          continue
+        }
+
+        const result = await executionEngine.execute(
+          signal,
+          getActiveProvider(),
+          storageManager,
+          eventName,
+          signal.marketName
+        )
+
+        if (result.success) {
+          openExposure += betLiability(signal.side, signal.stake, signal.orderOdds ?? signal.odds)
+          openBetsByStrategy.set(
+            signal.strategyId,
+            (openBetsByStrategy.get(signal.strategyId) ?? 0) + 1
+          )
+          if (signal.tipId) {
+            await tipsService.disableTipAfterBet(signal.tipId, eventName)
+          }
+        }
+      }
+    } finally {
+      this.cycleInFlight = false
+    }
+  }
+
+  async reloadStrategies(): Promise<void> {
+    const strategies = await storageManager.getStrategies()
+    strategyEngine.loadStrategies(strategies)
+  }
+}
+
+export const botEngine = new BotEngine()

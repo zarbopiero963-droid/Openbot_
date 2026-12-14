@@ -1,0 +1,146 @@
+import type {
+  AppSettings,
+  AuthValidationResult,
+  BetfairBrowserStatus,
+  BetfairLoginResult,
+  BetRecord,
+  BrowserBounds,
+  DiagnosticExportResult,
+  DiagnosticNetworkEntry,
+  DiagnosticRecorderStatus,
+  DiagnosticSessionReport,
+  DashboardStats,
+  DiagnosticReport,
+  Game,
+  LogEntry,
+  OperationMode,
+  SessionInfo,
+  Strategy,
+  Tip,
+  TipSource
+} from '@bolt-types/index'
+
+export interface NetworkLogEntry {
+  id: string
+  timestamp: string
+  method: string
+  url: string
+  statusCode?: number
+  resourceType?: string
+  maskedHeaders?: string
+  error?: string
+}
+
+export interface BoltAPI {
+  getBookmaker: () => Promise<import('@bolt-types/index').Bookmaker | null>
+  selectBookmaker: (bookmaker: import('@bolt-types/index').Bookmaker) => Promise<OperationMode>
+  getConfig: () => Promise<{
+    appName: string
+    appSubtitle: string
+    futoddsApiEndpoint: string
+    futoddsUpcomingEndpoint: string
+    betfairUrl: string
+  }>
+  getDashboard: () => Promise<DashboardStats>
+  getMonitoredGames: () => Promise<{ live: Game[]; upcoming: Game[] }>
+  openMonitoredGame: (gameId: string) => Promise<void>
+  getSettings: () => Promise<AppSettings>
+  saveSettings: (partial: Partial<AppSettings>) => Promise<AppSettings>
+  getSession: () => Promise<SessionInfo>
+  getLogs: () => Promise<LogEntry[]>
+  getMode: () => Promise<OperationMode>
+  setMode: (mode: OperationMode) => Promise<OperationMode>
+  onModeChange: (callback: (mode: OperationMode) => void) => () => void
+  getDiagnostic: () => Promise<DiagnosticReport>
+  validateToken: (token: string) => Promise<AuthValidationResult>
+  storeToken: (token: string) => Promise<{ success: boolean }>
+  clearAuth: () => Promise<{ success: boolean }>
+  refreshAuth: () => Promise<AuthValidationResult>
+  onAuthUnauthorized: (callback: () => void) => () => void
+  getMagicApiStatus: () => Promise<{ stored: boolean; connected: boolean }>
+  storeMagicApiKey: (apiKey: string) => Promise<{ valid: boolean; error?: string }>
+  clearMagicApiKey: () => Promise<void>
+  getBetdexApiStatus: () => Promise<{ stored: boolean; connected: boolean; walletId: string | null }>
+  storeBetdexCredentials: (walletId: string, apiKey: string) => Promise<{ valid: boolean; error?: string }>
+  clearBetdexCredentials: () => Promise<void>
+  getFourcastersApiStatus: (
+    brand: 'fourcasters' | 'golazo'
+  ) => Promise<{ stored: boolean; connected: boolean; username: string | null }>
+  storeFourcastersCredentials: (
+    brand: 'fourcasters' | 'golazo',
+    username: string,
+    password: string
+  ) => Promise<{ valid: boolean; error?: string }>
+  clearFourcastersCredentials: (brand: 'fourcasters' | 'golazo') => Promise<void>
+  getTelegramStatus: () => Promise<{ stored: boolean; enabled: boolean; chatIdConfigured: boolean }>
+  storeTelegramBotToken: (token: string) => Promise<{ valid: boolean; error?: string }>
+  clearTelegramBotToken: () => Promise<{ success: boolean }>
+  sendTelegramTestMessage: () => Promise<{ ok: boolean; error?: string }>
+  getBetionalStatus: () => Promise<BetfairBrowserStatus>
+  openBetionalBrowser: () => Promise<BetfairBrowserStatus>
+  checkBetionalSession: () => Promise<BetfairBrowserStatus['status']>
+  disconnectBetional: () => Promise<{ success: boolean }>
+  loginBetional: () => Promise<BetfairLoginResult>
+  onBetionalStatus: (callback: (status: BetfairBrowserStatus) => void) => () => void
+  getEx96Status: () => Promise<BetfairBrowserStatus>
+  openEx96Browser: () => Promise<BetfairBrowserStatus>
+  checkEx96Session: () => Promise<BetfairBrowserStatus['status']>
+  disconnectEx96: () => Promise<{ success: boolean }>
+  loginEx96: () => Promise<BetfairLoginResult>
+  onEx96Status: (callback: (status: BetfairBrowserStatus) => void) => () => void
+  getBetfairStatus: () => Promise<BetfairBrowserStatus>
+  openBetfairBrowser: () => Promise<BetfairBrowserStatus>
+  openBetfairEvent: (eventId: string) => Promise<BetfairBrowserStatus>
+  checkBetfairSession: () => Promise<BetfairBrowserStatus['status']>
+  disconnectBetfair: () => Promise<{ success: boolean }>
+  loginBetfair: () => Promise<BetfairLoginResult>
+  setBetfairBounds: (bounds: BrowserBounds) => Promise<void>
+  hideBetfairBrowser: () => Promise<void>
+  onBetfairStatus: (callback: (status: BetfairBrowserStatus) => void) => () => void
+  onBetfairSyncBounds: (callback: () => void) => () => void
+  getNetworkLogs: () => Promise<NetworkLogEntry[]>
+  getNetworkReport: () => Promise<unknown>
+  startBetfairDiagnostic: (label?: string) => Promise<DiagnosticRecorderStatus>
+  stopBetfairDiagnostic: () => Promise<DiagnosticRecorderStatus>
+  getBetfairDiagnosticStatus: () => Promise<DiagnosticRecorderStatus>
+  getBetfairDiagnosticEntries: () => Promise<DiagnosticNetworkEntry[]>
+  addBetfairDiagnosticMarker: (label: string) => Promise<DiagnosticNetworkEntry>
+  clearBetfairDiagnostic: () => Promise<{ success: boolean }>
+  exportBetfairDiagnosticReport: () => Promise<DiagnosticSessionReport>
+  exportBetfairDiagnosticToFile: () => Promise<DiagnosticExportResult>
+  onBetfairDiagnosticEntry: (callback: (entry: DiagnosticNetworkEntry) => void) => () => void
+  getBotStatus: () => Promise<boolean>
+  startBot: () => Promise<void>
+  stopBot: () => Promise<void>
+  listTipSources: () => Promise<TipSource[]>
+  listTips: () => Promise<Tip[]>
+  saveTipSource: (input: Partial<TipSource> & Pick<TipSource, 'url' | 'label' | 'enabled' | 'pollIntervalSeconds'>) => Promise<TipSource>
+  deleteTipSource: (id: string) => Promise<void>
+  refreshTipSource: (id: string) => Promise<void>
+  refreshAllTips: () => Promise<void>
+  setTipEnabled: (id: string, enabled: boolean) => Promise<void>
+  deleteTips: (ids: string[]) => Promise<number>
+  onTipsUpdated: (callback: () => void) => () => void
+  listStrategies: () => Promise<Strategy[]>
+  saveStrategy: (strategy: Strategy) => Promise<void>
+  deleteStrategy: (id: string) => Promise<void>
+  listBets: (filter?: {
+    strategyId?: string
+    eventId?: string
+    mode?: OperationMode
+    status?: string
+    fromDate?: string
+    toDate?: string
+  }) => Promise<BetRecord[]>
+  clearBets: (ids: string[]) => Promise<number>
+  onBetsUpdated: (callback: () => void) => () => void
+  subscribeLogs: (callback: (entry: LogEntry) => void) => () => void
+}
+
+declare global {
+  interface Window {
+    boltAPI: BoltAPI
+  }
+}
+
+export {}

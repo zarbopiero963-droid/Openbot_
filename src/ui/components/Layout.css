@@ -1,0 +1,187 @@
+.bolt-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.bolt-topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  padding: 6px 16px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.bolt-topbar__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  flex-shrink: 0;
+  line-height: 1.1;
+}
+
+.bolt-topbar__house {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.bolt-topbar__brand h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.bolt-topbar__nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.bolt-topbar__nav::-webkit-scrollbar {
+  height: 0;
+}
+
+.bolt-topbar__link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: transparent;
+  transition: all 0.15s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.bolt-topbar__link:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.bolt-topbar__link--active {
+  background: var(--accent-glow);
+  color: var(--accent);
+}
+
+.bolt-topbar__icon {
+  font-size: 14px;
+  width: 16px;
+  text-align: center;
+}
+
+.bolt-topbar__controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.bolt-topbar__bot {
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.bolt-topbar__bot:hover {
+  border-color: var(--border-light);
+}
+
+.bolt-topbar__bot--running {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: var(--danger);
+}
+
+.bolt-topbar__modes {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+}
+
+.bolt-topbar__mode {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.bolt-topbar__mode:hover {
+  color: var(--text-primary);
+}
+
+.bolt-topbar__mode--simulation {
+  background: rgba(234, 179, 8, 0.15);
+  border-color: rgba(234, 179, 8, 0.4);
+  color: var(--simulation);
+}
+
+.bolt-topbar__mode--real {
+  background: rgba(34, 197, 94, 0.15);
+  border-color: rgba(34, 197, 94, 0.4);
+  color: var(--real);
+  animation: pulse-real 2s ease-in-out infinite;
+}
+
+@keyframes pulse-real {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.1);
+  }
+}
+
+.bolt-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  min-height: 0;
+}
+
+.bolt-content:has(.bolt-betfair),
+.bolt-content:has(.bolt-logs) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.bolt-content:has(.bolt-betfair) {
+  padding: 12px 16px;
+}
+
+.bolt-content:has(.bolt-logs) > *,
+.bolt-content:has(.bolt-betfair) > * {
+  flex: 1;
+  min-height: 0;
+}

@@ -1,0 +1,433 @@
+import type {
+  BetRecord,
+  BettingProvider,
+  Market,
+  PlaceBetRequest,
+  PlaceBetResult
+} from '@bolt-types/index'
+import type { MarketResolveContext } from '@betfair/betfairTeamNames'
+import { logger } from '@logging/index'
+import { futoddsClient } from '@futodds/index'
+import { deriveLinksEndpoint, loadConfig } from '@config/index'
+import { authManager } from '@auth/index'
+import { bestOfferPrice, bestOfferPriceForStake, magicApi } from './MagicApi'
+import { magicApiKeyStore } from './MagicApiKeyStore'
+import { resolveMagicBetType } from './MagicBetType'
+import { classifyMagicOrder, magicOrderHasFill, matchedPriceFromOrder } from './magicOrderStatus'
+import {
+  extractFinalScore,
+  extractTrustedSettledProfit,
+  isMagicEventFinished,
+  parseMagicMarketId
+} from './magicSettlement'
+import type { MagicOffer } from './types'
+import { formatOddRangeExpected, isOddInRange } from '@strategies/conditionEvaluator'
+import {
+  clampOrderDurationSeconds,
+  normalizeExchangeMode
+} from '@strategies/orderExecutionOptions'
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+export class MagicMarketsProvider implements BettingProvider {
+  private connected = false
+  private balance = 0
+  private balanceFetchedAt = 0
+  private readonly balanceCacheMs = 30000
+  private offerCache = new Map<string, { at: number; offers: MagicOffer[] }>()
+
+  isConnected(): boolean {
+    return this.connected
+  }
+
+  getCachedBalance(): number {
+    return this.balance
+  }
+
+  async connect(): Promise<void> {
+    if (!magicApiKeyStore.hasStoredKey()) {
+      this.connected = false
+      throw new Error('Informe a chave da API Magic Markets em Configurações.')
+    }
+    const check = await magicApi.validateKey()
+    if (!check.valid) {
+      this.connected = false
+      throw new Error(check.error ?? 'Chave da API Magic Markets inválida.')
+    }
+    this.connected = true
+    this.balance = (await this.getBalance()) ?? 0
+    logger.info(`Magic Markets conectada — saldo USDT ${this.balance.toFixed(2)}`, 'MagicMarketsProvider')
+  }
+
+  async disconnect(): Promise<void> {
+    this.connected = false
+    this.offerCache.clear()
+  }
+
+  async getBalance(): Promise<number> {
+    const now = Date.now()
+    if (now - this.balanceFetchedAt < this.balanceCacheMs && this.balanceFetchedAt > 0) {
+      return this.balance
+    }
+    const result = await magicApi.getBalance()
+    if (result.ok) {
+      this.balance = result.balance
+      this.balanceFetchedAt = now
+    }
+    return this.balance
+  }
+
+  invalidateBalanceCache(): void {
+    this.balanceFetchedAt = 0
+  }
+
+  clearMarketCache(): void {
+    this.offerCache.clear()
+  }
+
+  async getMarkets(eventId: string): Promise<Market[]> {
+    const magicEventId = await this.resolveMagicEventId(eventId)
+    if (!magicEventId) return []
+    const offers = await this.loadOffers('fb', magicEventId)
+    return offers.map((offer) => ({
+      id: `${offer.sport ?? 'fb'}|${magicEventId}|${offer.bet_type ?? ''}`,
+      eventId,
+      name: offer.bet_type ?? 'Magic',
+      type: offer.market_type ?? 'MAGIC',
+      status: 'OPEN',
+      selections: [
+        {
+          id: offer.bet_type ?? '',
+          name: offer.bet_type ?? '',
+          backOdds: offer.bet_type?.startsWith('for,') ? bestOfferPrice(offer) ?? undefined : undefined,
+          layOdds: offer.bet_type?.startsWith('against,') ? bestOfferPrice(offer) ?? undefined : undefined
+        }
+      ]
+    }))
+  }
+
+  async getMarketData(marketId: string): Promise<Market> {
+    const [eventId] = marketId.split('|')
+    const markets = await this.getMarkets(eventId)
+    return markets[0] ?? {
+      id: marketId,
+      eventId: '',
+      name: marketId,
+      type: 'MAGIC',
+      status: 'CLOSED',
+      selections: []
+    }
+  }
+
+  async resolveMarketSelection(
+    eventId: string,
+    marketKey: string,
+    selectionTemplate: string,
+    side: 'BACK' | 'LAY',
+    context?: MarketResolveContext
+  ): Promise<{ market: Market; selectionId: string; selectionName: string; odds: number } | null> {
+    const mapped = resolveMagicBetType(marketKey, selectionTemplate, side, context)
+    if (!mapped) {
+      logger.warning(
+        `Mercado ${marketKey} / ${selectionTemplate} não tem tradução na Magic Markets`,
+        'MagicMarketsProvider'
+      )
+      return null
+    }
+
+    const magicEventId = await this.resolveMagicEventId(eventId)
+    if (!magicEventId) {
+      return null
+    }
+
+    const offers = await this.loadOffers(mapped.sport, magicEventId, mapped.betType)
+    const offer =
+      offers.find((item) => item.bet_type === mapped.betType) ??
+      offers.find((item) => item.bet_type?.replace(/^against,/, 'for,') === mapped.betType.replace(/^against,/, 'for,'))
+    const odds = bestOfferPrice(offer)
+    if (!odds) {
+      logger.warning(
+        `Sem liquidez Magic Markets para ${mapped.betType} em ${magicEventId}`,
+        'MagicMarketsProvider'
+      )
+      return null
+    }
+
+    const market: Market = {
+      id: `${mapped.sport}|${magicEventId}|${mapped.betType}`,
+      eventId,
+      name: mapped.marketName,
+      type: mapped.marketName,
+      status: 'OPEN',
+      selections: [{ id: mapped.betType, name: mapped.selectionName, backOdds: odds, layOdds: odds }]
+    }
+
+    logger.info(
+      `Magic Markets ${mapped.sport} ${magicEventId}: ${mapped.betType} @ ${odds}`,
+      'MagicMarketsProvider'
+    )
+
+    return {
+      market,
+      selectionId: mapped.betType,
+      selectionName: mapped.selectionName,
+      odds
+    }
+  }
+
+  async placeBet(request: PlaceBetRequest): Promise<PlaceBetResult> {
+    if (!this.connected) {
+      return { success: false, status: 'REJECTED', error: 'Magic Markets desconectada' }
+    }
+
+    const parts = request.marketId.split('|')
+    const sport = parts[0] || 'fb'
+    const magicEventId = parts[1]
+    const betType = parts.length >= 3 ? parts.slice(2).join('|') : request.selectionId
+    if (!magicEventId || !betType) {
+      return { success: false, status: 'REJECTED', error: 'Seleção Magic Markets incompleta' }
+    }
+
+    const liveScore =
+      request.currentScore && request.currentScore.length === 2
+        ? { home: request.currentScore[0], away: request.currentScore[1] }
+        : undefined
+
+    const betslip = await magicApi.createBetslip({
+      sport,
+      eventId: magicEventId,
+      betType,
+      liveScore
+    })
+    if (!betslip.ok || !betslip.betslip?.betslip_id) {
+      return { success: false, status: 'REJECTED', error: betslip.error ?? 'Betslip recusado' }
+    }
+
+    const quotedSlip = await magicApi.waitForQuote(betslip.betslip.betslip_id)
+    const quotedPrice = bestOfferPriceForStake(quotedSlip as MagicOffer, request.stake)
+    if (!quotedPrice) {
+      return { success: false, status: 'REJECTED', error: 'Sem cotação na Magic Markets agora' }
+    }
+
+    const exchangeMode = normalizeExchangeMode(request.exchangeMode)
+    // take_only: toma a odd disponível agora, se estiver na faixa da estratégia.
+    // make_and_take/dark: envia o limite da sinalização (request.odds).
+    const orderPrice = exchangeMode === 'take_only' ? quotedPrice : request.odds
+    if (!isOddInRange(orderPrice, request.minOdds, request.maxOdds)) {
+      return {
+        success: false,
+        status: 'REJECTED',
+        error:
+          exchangeMode === 'take_only'
+            ? `Cotação ${quotedPrice.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
+            : `Odd de envio ${orderPrice.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
+      }
+    }
+
+    logger.info(
+      exchangeMode === 'take_only'
+        ? `Magic take_only — tomando cotação ${orderPrice.toFixed(2)} (sinal tinha ${request.odds.toFixed(2)})`
+        : `Magic ${exchangeMode} — limite ${orderPrice.toFixed(2)} (betslip ${quotedPrice.toFixed(2)})`,
+      'MagicMarketsProvider'
+    )
+
+    const order = await magicApi.createOrder({
+      betslipId: betslip.betslip.betslip_id,
+      price: orderPrice,
+      stake: request.stake,
+      duration: clampOrderDurationSeconds(request.orderDurationSeconds),
+      exchangeMode,
+      keepOpenIr: request.persistenceType === 'PERSIST',
+      requestUuid: crypto.randomUUID(),
+      currentScore: request.currentScore
+    })
+
+    if (!order.ok || !order.order?.order_id) {
+      return { success: false, status: 'REJECTED', error: order.error ?? 'Ordem recusada' }
+    }
+
+    const orderId = String(order.order.order_id)
+    let liveOrder = order.order
+
+    const refreshOrder = async (): Promise<void> => {
+      const refreshed = await magicApi.getOrder(orderId)
+      if (refreshed) liveOrder = refreshed
+    }
+
+    const isOpen = (): boolean => {
+      const value = (liveOrder.status ?? '').toLowerCase()
+      return value === 'open' || value === 'pending'
+    }
+
+    // take_only: `price` fica nulo enquanto open, mesmo com PARTIAL. Esperar o ciclo
+    // da ordem e só então ler o fill nos bets / close_reason.
+    if (isOpen() && exchangeMode === 'take_only') {
+      const waitMs = clampOrderDurationSeconds(request.orderDurationSeconds) * 1000
+      const started = Date.now()
+      while (Date.now() - started < waitMs && isOpen()) {
+        await delay(400)
+        await refreshOrder()
+        if (magicOrderHasFill(liveOrder) && !isOpen()) break
+      }
+      if (isOpen()) {
+        await magicApi.request('POST', `orders/${orderId}/close/`)
+        await delay(300)
+        await refreshOrder()
+      }
+    } else if (isOpen()) {
+      await refreshOrder()
+    }
+
+    const classified = classifyMagicOrder(liveOrder)
+    const matchedPrice = matchedPriceFromOrder(liveOrder) ?? orderPrice
+    const closeReason = (liveOrder.close_reason ?? '').toLowerCase()
+
+    if (classified === 'ACCEPTED' || classified === 'SETTLED') {
+      return {
+        success: true,
+        status: classified,
+        betId: orderId,
+        matchedOdds: matchedPrice,
+        matched: true
+      }
+    }
+
+    if (classified === 'LAPSED' || closeReason === 'timed_out') {
+      return {
+        success: true,
+        status: 'LAPSED',
+        betId: orderId,
+        message: 'tempo esgotado sem correspondência',
+        matched: false
+      }
+    }
+
+    if (classified === 'REJECTED' || liveOrder.status === 'failed') {
+      return {
+        success: false,
+        status: 'REJECTED',
+        error: liveOrder.close_reason ?? 'Ordem falhou',
+        betId: orderId
+      }
+    }
+
+    const unmatched = isOpen()
+    return {
+      success: true,
+      status: unmatched ? 'UNMATCHED' : classified ?? 'ACCEPTED',
+      betId: orderId,
+      matchedOdds: matchedPrice,
+      matched: !unmatched
+    }
+  }
+
+  async cancelBet(betId: string): Promise<boolean> {
+    const result = await magicApi.request('POST', `orders/${betId}/close/`)
+    return result.ok
+  }
+
+  async getOpenBets(): Promise<BetRecord[]> {
+    return []
+  }
+
+  async getBetHistory(): Promise<BetRecord[]> {
+    return []
+  }
+
+  async readOrderProfit(
+    orderId: string,
+    options?: { fallbackMagicEventId?: string; marketId?: string }
+  ): Promise<{
+    status: string
+    classified: ReturnType<typeof classifyMagicOrder>
+    hasFill: boolean
+    /** P/L final (reconciled ou pós-evento, conforme docs). */
+    profit?: number
+    matchedOdds?: number
+    closeReason?: string | null
+    closed?: boolean
+    eventFinished: boolean
+    finalScore?: [number, number]
+    homeTeam?: string
+    awayTeam?: string
+    magicEventId?: string
+    sport?: string
+    betType?: string
+    winlossGrid?: string[][]
+  } | null> {
+    const order = await magicApi.getOrder(orderId)
+    if (!order) return null
+
+    const fromMarket = options?.marketId ? parseMagicMarketId(options.marketId) : undefined
+    let final = extractFinalScore(order)
+    const magicEventId =
+      order.event_info?.event_id ??
+      order.bets?.map((bet) => bet.event_id).find((id): id is string => Boolean(id)) ??
+      options?.fallbackMagicEventId ??
+      fromMarket?.eventId
+    const sport = order.sport || fromMarket?.sport || 'fb'
+    const betType = order.bet_type || fromMarket?.betType
+
+    // /events/ só lista eventos com preço — jogos FT costumam sumir; ainda assim tenta.
+    if (!final && magicEventId) {
+      const event = await magicApi.getEvent(sport, magicEventId)
+      const ftHome = Number(event?.result?.ft_home)
+      const ftAway = Number(event?.result?.ft_away)
+      if (Number.isFinite(ftHome) && Number.isFinite(ftAway)) {
+        final = { home: ftHome, away: ftAway }
+      }
+    }
+
+    const eventFinished = isMagicEventFinished(order) || Boolean(final)
+    const trusted = extractTrustedSettledProfit(order, { eventFinished })
+
+    let winlossGrid: string[][] | undefined
+    if (betType && final) {
+      winlossGrid = await magicApi.getBetTypeWinlossGrid(sport, betType)
+    }
+
+    return {
+      status: order.status ?? '',
+      classified: classifyMagicOrder(order),
+      hasFill: magicOrderHasFill(order),
+      profit: trusted,
+      matchedOdds: matchedPriceFromOrder(order),
+      closeReason: order.close_reason,
+      closed: Boolean(order.closed),
+      eventFinished,
+      finalScore: final ? [final.home, final.away] : undefined,
+      homeTeam: order.event_info?.home_team,
+      awayTeam: order.event_info?.away_team,
+      magicEventId: magicEventId || undefined,
+      sport,
+      betType,
+      winlossGrid
+    }
+  }
+
+  private async resolveMagicEventId(eventId: string): Promise<string | undefined> {
+    const known = futoddsClient.getKnownGames().find((game) => String(game.id) === String(eventId))
+    const fromCache = known?.magicEventId ?? futoddsClient.getMagicLink(known?.fixtureId)?.eventId
+    if (fromCache) return fromCache
+
+    const token = await authManager.getStoredToken()
+    if (token) {
+      await futoddsClient.enrichHouseLinks(deriveLinksEndpoint(loadConfig().futoddsApiEndpoint), token)
+    }
+    const refreshed = futoddsClient.getKnownGames().find((game) => String(game.id) === String(eventId))
+    return futoddsClient.getMagicLink(refreshed?.fixtureId)?.eventId
+  }
+
+  private async loadOffers(sport: string, magicEventId: string, betType?: string): Promise<MagicOffer[]> {
+    const cacheKey = `${sport}|${magicEventId}|${betType ?? '*'}`
+    const cached = this.offerCache.get(cacheKey)
+    if (cached && Date.now() - cached.at < 2000) return cached.offers
+    const offers = await magicApi.getOffers(sport, magicEventId, betType)
+    this.offerCache.set(cacheKey, { at: Date.now(), offers })
+    return offers
+  }
+}
+
+export const magicMarketsProvider = new MagicMarketsProvider()

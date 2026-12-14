@@ -1,0 +1,266 @@
+import { logger } from '@logging/index'
+import { FOURCASTERS_BRANDS, FOURCASTERS_BRAND_IDS, type FourcastersBrandId } from './brands'
+import { fourcastersCredentialStores } from './FourcastersCredentialStore'
+import {
+  FOURCASTERS_API_BASE,
+  type FcBetsByReference,
+  type FcPlaceOrder,
+  type FcPlaceResult,
+  type FcResult,
+  type FcSingleOrderbook,
+  type FcUser,
+  type FourcastersCredentials
+} from './types'
+
+/** O servidor aborta em 15 s (503); um pouco mais de folga no cliente. */
+const REQUEST_TIMEOUT_MS = 20000
+/** Login tem limite por IP e por conta: nunca refaz mais de um por minuto. */
+const RELOGIN_MIN_INTERVAL_MS = 60000
+const USER_AGENT = 'OpenBot/1.0 (4casters API client)'
+
+type Query = Record<string, string | number | undefined>
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
+/** Erros vêm como `{ error: "msg" }` ou `{ error: { message, code } }`. */
+function apiError(json: unknown, status: number): string {
+  const error = (json as { error?: unknown } | null)?.error
+  if (typeof error === 'string' && error) return error
+  if (error && typeof error === 'object') {
+    const message = (error as { message?: unknown }).message
+    if (typeof message === 'string' && message) return message
+  }
+  return `HTTP ${status}`
+}
+
+function loginErrorMessage(label: string, status: number, detail: string): string {
+  switch (status) {
+    case 400:
+    case 401:
+      return `Usuário ou senha da ${label} incorretos.`
+    case 403:
+      return `Conta ${label} bloqueada, fechada ou congelada. Fale com o suporte da ${label}.`
+    case 428:
+      return `A ${label} está pedindo verificação humana no login agora. Tente de novo mais tarde.`
+    case 429:
+      return `Muitas tentativas de login na ${label}. Aguarde alguns minutos e tente de novo.`
+    default:
+      return `${label} recusou o login (${status}): ${detail}`
+  }
+}
+
+export interface FourcastersApiOptions {
+  brand?: FourcastersBrandId
+  credentials?: () => FourcastersCredentials | null
+  saveToken?: (token: string) => void
+  baseUrl?: string
+}
+
+/**
+ * Cliente REST da 4casters (https://docs.4casters.io). Login com usuário e senha; token renovado sozinho.
+ * Marcas white-label (Golazo) usam a mesma API; muda só o nome nas mensagens e o cofre de credenciais.
+ */
+export class FourcastersApi {
+  private token?: string
+  private loginPromise?: Promise<string>
+  private lastLoginAt = 0
+  private readonly credentials: () => FourcastersCredentials | null
+  private readonly saveToken: (token: string) => void
+  private readonly baseUrl: string
+  private readonly label: string
+
+  constructor(options: FourcastersApiOptions = {}) {
+    const brand = options.brand ?? 'fourcasters'
+    const store = fourcastersCredentialStores[brand]
+    this.label = FOURCASTERS_BRANDS[brand].label
+    this.credentials = options.credentials ?? (() => store.retrieve())
+    this.saveToken = options.saveToken ?? ((token) => store.saveToken(token))
+    this.baseUrl = options.baseUrl ?? FOURCASTERS_API_BASE
+  }
+
+  resetSession(): void {
+    this.token = undefined
+  }
+
+  private async login(): Promise<string> {
+    if (this.loginPromise) return this.loginPromise
+    this.loginPromise = (async () => {
+      const creds = this.credentials()
+      if (!creds) throw new Error(`Informe o usuário e a senha da ${this.label} em Configurações.`)
+      this.lastLoginAt = Date.now()
+      const res = await fetch(`${this.baseUrl}/user/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': USER_AGENT },
+        body: JSON.stringify({ username: creds.username, password: creds.password }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      })
+      const json = (await res.json().catch(() => ({}))) as { data?: { user?: { auth?: string } } }
+      if (!res.ok) throw new Error(loginErrorMessage(this.label, res.status, apiError(json, res.status)))
+      const token = json.data?.user?.auth
+      if (!token) throw new Error(`${this.label} não devolveu o token de acesso`)
+      this.token = token
+      this.saveToken(token)
+      logger.info(`${this.label}: login feito, token novo guardado`, 'FourcastersApi')
+      return token
+    })()
+    try {
+      return await this.loginPromise
+    } finally {
+      this.loginPromise = undefined
+    }
+  }
+
+  private async ensureToken(): Promise<string> {
+    if (this.token) return this.token
+    const stored = this.credentials()?.token
+    if (stored) {
+      this.token = stored
+      return stored
+    }
+    return this.login()
+  }
+
+  private async request<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    opts: { query?: Query; body?: unknown; retries?: number } = {}
+  ): Promise<FcResult<T>> {
+    const url = new URL(`${this.baseUrl}/${path.replace(/^\//, '')}`)
+    for (const [k, v] of Object.entries(opts.query ?? {})) {
+      if (v !== undefined) url.searchParams.set(k, String(v))
+    }
+    const retries = opts.retries ?? 2
+    let last: FcResult<T> = { ok: false, status: 0, error: 'sem resposta' }
+    let relogged = false
+
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const token = await this.ensureToken()
+        const res = await fetch(url, {
+          method,
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'User-Agent': USER_AGENT,
+            Authorization: `Bearer ${token}`
+          },
+          body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+        })
+        const rotated = res.headers.get('x-auth-token')
+        if (rotated && rotated !== token) {
+          this.token = rotated
+          this.saveToken(rotated)
+        }
+        const text = await res.text()
+        let json: unknown
+        try {
+          json = text ? JSON.parse(text) : {}
+        } catch {
+          json = { error: text.slice(0, 200) }
+        }
+        if (res.ok) return { ok: true, data: json as T }
+
+        last = { ok: false, status: res.status, error: apiError(json, res.status) }
+        if (res.status === 401 && !relogged && Date.now() - this.lastLoginAt > RELOGIN_MIN_INTERVAL_MS) {
+          // Token vencido ou invalidado: um novo login e a mesma chamada de novo.
+          relogged = true
+          this.token = undefined
+          await this.login()
+          attempt -= 1
+          continue
+        }
+        if ((res.status === 429 || res.status >= 500) && attempt < retries) {
+          const wait = Number(res.headers.get('retry-after')) * 1000 || 1000 * 2 ** attempt
+          await delay(Math.min(wait, 15000))
+          continue
+        }
+        return last
+      } catch (err) {
+        last = { ok: false, status: 0, error: errorMessage(err) }
+        if (/usuário ou senha|bloqueada|verificação humana|tentativas de login|Informe o usuário/i.test(last.error)) {
+          return last
+        }
+        if (attempt < retries) await delay(1000 * 2 ** attempt)
+      }
+    }
+    return last
+  }
+
+  /** Faz login com as credenciais atuais e lê a conta. */
+  async checkLogin(): Promise<FcResult<FcUser>> {
+    try {
+      this.token = undefined
+      await this.login()
+    } catch (err) {
+      return { ok: false, status: 0, error: errorMessage(err) }
+    }
+    return this.me()
+  }
+
+  async me(): Promise<FcResult<FcUser>> {
+    const result = await this.request<{ data?: { user?: FcUser } }>('GET', '/user/getMe')
+    if (!result.ok) return result
+    const user = result.data.data?.user
+    return user ? { ok: true, data: user } : { ok: false, status: 200, error: 'conta não veio na resposta' }
+  }
+
+  /** Livro aninhado do jogo, com ids dos jogos filhos (ao vivo, 1º tempo, props). */
+  async singleOrderbook(gameID: string): Promise<FcSingleOrderbook | undefined> {
+    const result = await this.request<{ data?: FcSingleOrderbook }>('GET', '/exchange/getSingleOrderbook', {
+      query: { gameID }
+    })
+    if (!result.ok) {
+      logger.warning(`${this.label} livro ${gameID}: ${result.error}`, 'FourcastersApi')
+      return undefined
+    }
+    return result.data.data
+  }
+
+  /** Envia uma ordem. Sem novas tentativas: sem resposta, quem chama procura pelo userReference. */
+  async placeOrder(order: FcPlaceOrder): Promise<FcResult<FcPlaceResult>> {
+    const result = await this.request<{ data?: { createdSessions?: FcPlaceResult[] } }>('POST', '/session/v3/place', {
+      body: { orders: [order] },
+      retries: 0
+    })
+    if (!result.ok) {
+      logger.warning(`${this.label} place recusado (${result.status}): ${result.error}`, 'FourcastersApi')
+      return result
+    }
+    const placed = result.data.data?.createdSessions?.[0]
+    if (!placed) return { ok: false, status: 200, error: `${this.label} não devolveu o resultado da ordem` }
+    return { ok: true, data: placed }
+  }
+
+  /** Tudo que saiu de uma ordem do bot; undefined se a consulta falhou. */
+  async betsByReference(userReference: string, gameID: string): Promise<FcBetsByReference | undefined> {
+    const result = await this.request<{ data?: Partial<FcBetsByReference> }>('GET', '/user/getBetByUserReference', {
+      query: { userReference, gameID }
+    })
+    if (!result.ok) {
+      logger.debug(`${this.label} getBetByUserReference ${userReference}: ${result.error}`, 'FourcastersApi')
+      return undefined
+    }
+    const data = result.data.data ?? {}
+    return { unmatched: data.unmatched ?? [], matched: data.matched ?? [], graded: data.graded ?? [] }
+  }
+
+  async cancelByReference(gameID: string, userReference: string): Promise<FcResult<unknown>> {
+    return this.request('POST', '/session/cancelByReference', {
+      body: { gameID, userReferences: [userReference] },
+      retries: 1
+    })
+  }
+}
+
+export const fourcastersApis = Object.fromEntries(
+  FOURCASTERS_BRAND_IDS.map((brand) => [brand, new FourcastersApi({ brand })])
+) as Record<FourcastersBrandId, FourcastersApi>
+
+export const fourcastersApi = fourcastersApis.fourcasters

@@ -1,0 +1,94 @@
+.bolt-logs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.bolt-logs__filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.bolt-logs__filters select {
+  padding: 8px 12px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: 13px;
+  min-width: 220px;
+}
+
+.bolt-logs__filter-count {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bolt-logs__panel {
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.bolt-logs__entry {
+  display: flex;
+  gap: 12px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.bolt-logs__entry:hover {
+  background: var(--bg-tertiary);
+}
+
+.bolt-logs__time {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.bolt-logs__level {
+  flex-shrink: 0;
+  font-weight: 600;
+  width: 64px;
+}
+
+.bolt-logs__level--DEBUG {
+  color: var(--text-muted);
+}
+
+.bolt-logs__level--INFO {
+  color: var(--accent);
+}
+
+.bolt-logs__level--WARNING {
+  color: var(--warning);
+}
+
+.bolt-logs__level--ERROR {
+  color: var(--danger);
+}
+
+.bolt-logs__message {
+  color: var(--text-secondary);
+  flex: 1;
+}
+
+.bolt-logs__empty {
+  padding: 32px;
+  text-align: center;
+  color: var(--text-muted);
+}

@@ -1,0 +1,411 @@
+export const MIGRATION_001 = `
+
+CREATE TABLE IF NOT EXISTS session (
+
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+
+  futodds_user TEXT,
+
+  futodds_plan TEXT,
+
+  futodds_expires_at TEXT,
+
+  authorized INTEGER NOT NULL DEFAULT 0,
+
+  last_validated_at TEXT,
+
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+
+);
+
+
+
+CREATE TABLE IF NOT EXISTS strategies (
+
+  id TEXT PRIMARY KEY,
+
+  name TEXT NOT NULL,
+
+  enabled INTEGER NOT NULL DEFAULT 1,
+
+  market TEXT NOT NULL,
+
+  side TEXT NOT NULL CHECK (side IN ('BACK', 'LAY')),
+
+  stake_type TEXT NOT NULL,
+
+  stake_value REAL NOT NULL,
+
+  cooldown_minutes INTEGER,
+
+  max_entries_per_event INTEGER,
+
+  max_entries_total INTEGER,
+
+  created_at TEXT NOT NULL,
+
+  updated_at TEXT NOT NULL
+
+);
+
+
+
+CREATE TABLE IF NOT EXISTS strategy_conditions (
+
+  id TEXT PRIMARY KEY,
+
+  strategy_id TEXT NOT NULL REFERENCES strategies(id) ON DELETE CASCADE,
+
+  field TEXT NOT NULL,
+
+  operator TEXT NOT NULL,
+
+  value TEXT NOT NULL,
+
+  sort_order INTEGER NOT NULL DEFAULT 0
+
+);
+
+
+
+CREATE TABLE IF NOT EXISTS events (
+
+  id TEXT PRIMARY KEY,
+
+  external_id TEXT,
+
+  home_team TEXT,
+
+  away_team TEXT,
+
+  competition TEXT,
+
+  status TEXT,
+
+  home_score INTEGER,
+
+  away_score INTEGER,
+
+  minute INTEGER,
+
+  last_updated_at TEXT
+
+);
+
+
+
+CREATE TABLE IF NOT EXISTS bets (
+
+  id TEXT PRIMARY KEY,
+
+  strategy_id TEXT NOT NULL,
+
+  strategy_name TEXT NOT NULL,
+
+  event_id TEXT NOT NULL,
+
+  event_name TEXT NOT NULL,
+
+  market_id TEXT NOT NULL,
+
+  market_name TEXT NOT NULL,
+
+  selection_id TEXT NOT NULL,
+
+  selection_name TEXT NOT NULL,
+
+  side TEXT NOT NULL,
+
+  odds REAL NOT NULL,
+
+  stake REAL NOT NULL,
+
+  result REAL,
+
+  status TEXT NOT NULL,
+
+  mode TEXT NOT NULL CHECK (mode IN ('SIMULATION', 'REAL')),
+
+  external_bet_id TEXT,
+
+  duplication_key TEXT,
+
+  placed_at TEXT NOT NULL,
+
+  settled_at TEXT,
+
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+
+);
+
+
+
+CREATE INDEX IF NOT EXISTS idx_bets_strategy ON bets(strategy_id);
+
+CREATE INDEX IF NOT EXISTS idx_bets_event ON bets(event_id);
+
+CREATE INDEX IF NOT EXISTS idx_bets_duplication ON bets(duplication_key);
+
+CREATE INDEX IF NOT EXISTS idx_bets_placed_at ON bets(placed_at);
+
+
+
+CREATE TABLE IF NOT EXISTS logs (
+
+  id TEXT PRIMARY KEY,
+
+  timestamp TEXT NOT NULL,
+
+  level TEXT NOT NULL,
+
+  message TEXT NOT NULL,
+
+  context TEXT,
+
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+
+);
+
+
+
+CREATE INDEX IF NOT EXISTS idx_logs_timestamp ON logs(timestamp);
+
+CREATE INDEX IF NOT EXISTS idx_logs_level ON logs(level);
+
+
+
+CREATE TABLE IF NOT EXISTS settings (
+
+  key TEXT PRIMARY KEY,
+
+  value TEXT NOT NULL,
+
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+
+);
+
+`
+
+
+
+export const MIGRATION_002 = `
+
+ALTER TABLE strategies ADD COLUMN min_odds REAL;
+
+ALTER TABLE strategies ADD COLUMN max_odds REAL;
+
+`
+
+export const MIGRATION_003 = `
+
+ALTER TABLE strategies ADD COLUMN selection_template TEXT NOT NULL DEFAULT 'Empate';
+
+`
+
+export const MIGRATION_004 = `
+
+ALTER TABLE strategies ADD COLUMN disadvantage_ticks INTEGER NOT NULL DEFAULT 0;
+
+`
+
+export const MIGRATION_005 = `
+
+ALTER TABLE strategies ADD COLUMN description TEXT NOT NULL DEFAULT '';
+
+`
+
+export const MIGRATION_006 = `
+
+CREATE TABLE IF NOT EXISTS tip_sources (
+
+  id TEXT PRIMARY KEY,
+
+  label TEXT NOT NULL,
+
+  url TEXT NOT NULL,
+
+  enabled INTEGER NOT NULL DEFAULT 1,
+
+  poll_interval_seconds INTEGER NOT NULL DEFAULT 60,
+
+  last_fetched_at TEXT,
+
+  last_error TEXT,
+
+  last_tip_count INTEGER NOT NULL DEFAULT 0,
+
+  created_at TEXT NOT NULL,
+
+  updated_at TEXT NOT NULL
+
+);
+
+
+
+CREATE TABLE IF NOT EXISTS tips (
+
+  id TEXT PRIMARY KEY,
+
+  source_id TEXT NOT NULL REFERENCES tip_sources(id) ON DELETE CASCADE,
+
+  provider TEXT NOT NULL,
+
+  market_type TEXT NOT NULL,
+
+  selection_name TEXT NOT NULL,
+
+  event_id TEXT NOT NULL,
+
+  price REAL NOT NULL,
+
+  fetched_at TEXT NOT NULL
+
+);
+
+
+
+CREATE INDEX IF NOT EXISTS idx_tips_source ON tips(source_id);
+
+CREATE INDEX IF NOT EXISTS idx_tips_provider ON tips(provider);
+
+`
+
+export const MIGRATION_007 = `
+
+ALTER TABLE tips ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;
+
+`
+
+export const MIGRATION_008 = `
+
+CREATE TABLE IF NOT EXISTS tips_by_provider (
+
+  id TEXT PRIMARY KEY,
+
+  source_id TEXT REFERENCES tip_sources(id) ON DELETE SET NULL,
+
+  provider TEXT NOT NULL,
+
+  market_type TEXT NOT NULL,
+
+  selection_name TEXT NOT NULL,
+
+  event_id TEXT NOT NULL,
+
+  price REAL NOT NULL,
+
+  fetched_at TEXT NOT NULL,
+
+  enabled INTEGER NOT NULL DEFAULT 1
+
+);
+
+
+
+CREATE TABLE IF NOT EXISTS tip_source_items (
+
+  source_id TEXT NOT NULL REFERENCES tip_sources(id) ON DELETE CASCADE,
+
+  tip_id TEXT NOT NULL,
+
+  PRIMARY KEY (source_id, tip_id)
+
+);
+
+`
+
+export const MIGRATION_009 = `
+
+ALTER TABLE events ADD COLUMN kickoff_at TEXT;
+
+ALTER TABLE events ADD COLUMN finished_at TEXT;
+
+ALTER TABLE bets ADD COLUMN tip_id TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_bets_tip ON bets(tip_id);
+
+`
+
+export const MIGRATION_010 = `
+
+ALTER TABLE strategies ADD COLUMN use_imported_tips INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE strategies ADD COLUMN tip_provider TEXT;
+
+`
+
+export const MIGRATION_011 = `
+
+ALTER TABLE strategies ADD COLUMN use_tip_market INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE tips ADD COLUMN side TEXT NOT NULL DEFAULT 'BACK';
+
+`
+
+export const MIGRATION_012 = `
+
+ALTER TABLE strategies ADD COLUMN use_tip_price INTEGER NOT NULL DEFAULT 0;
+
+`
+
+export const MIGRATION_013 = `
+
+ALTER TABLE strategies ADD COLUMN persist_in_play INTEGER NOT NULL DEFAULT 0;
+
+`
+
+export const MIGRATION_014 = `
+
+ALTER TABLE bets ADD COLUMN status_message TEXT;
+
+`
+
+export const MIGRATION_015 = `
+
+ALTER TABLE strategies ADD COLUMN bookmaker TEXT NOT NULL DEFAULT 'betfair';
+
+ALTER TABLE bets ADD COLUMN bookmaker TEXT NOT NULL DEFAULT 'betfair';
+
+ALTER TABLE tip_sources ADD COLUMN bookmaker TEXT NOT NULL DEFAULT 'betfair';
+
+ALTER TABLE tips ADD COLUMN bookmaker TEXT NOT NULL DEFAULT 'betfair';
+
+CREATE INDEX IF NOT EXISTS idx_strategies_bookmaker ON strategies(bookmaker);
+
+CREATE INDEX IF NOT EXISTS idx_bets_bookmaker ON bets(bookmaker);
+
+CREATE INDEX IF NOT EXISTS idx_tips_bookmaker ON tips(bookmaker);
+
+CREATE TABLE IF NOT EXISTS settings_v2 (
+  bookmaker TEXT NOT NULL,
+  key TEXT NOT NULL,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (bookmaker, key)
+);
+
+INSERT INTO settings_v2 (bookmaker, key, value, updated_at)
+SELECT 'betfair', key, value, updated_at FROM settings;
+
+DROP TABLE settings;
+
+ALTER TABLE settings_v2 RENAME TO settings;
+
+`
+
+export const MIGRATION_016 = `
+
+ALTER TABLE strategies ADD COLUMN exchange_mode TEXT NOT NULL DEFAULT 'make_and_take';
+
+ALTER TABLE strategies ADD COLUMN order_duration_seconds INTEGER NOT NULL DEFAULT 15;
+
+`
+
+export const MIGRATION_017 = `
+
+ALTER TABLE strategies ADD COLUMN max_entries_per_market INTEGER NOT NULL DEFAULT 1;
+
+`
+
