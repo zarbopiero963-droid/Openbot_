@@ -46,7 +46,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-
   linux-install-smoke:
     runs-on: ubuntu-22.04
     needs: verify
@@ -78,28 +77,45 @@ jobs:
           test "$(dpkg-query -W -f='${Version}' openbot)" = "0.1.1"
           test -x /usr/bin/openbot
           test -d /opt/OpenBot
+          echo "Resolved launcher: $(readlink -f /usr/bin/openbot)"
+          ls -l /usr/bin/openbot
       - name: Install GUI smoke-test dependencies
-        run: |
-          sudo apt-get install -y xvfb openbox dbus-x11
+        run: sudo apt-get install -y xvfb openbox dbus-x11
       - name: Launch installed .deb under a virtual desktop
         run: |
           set +e
-          timeout -k 3s -s INT 12s xvfb-run -a sh -c 'openbox >/tmp/openbox-deb.log 2>&1 & dbus-run-session -- /usr/bin/openbot --no-sandbox --disable-gpu --user-data-dir=/tmp/openbot-deb-profile' >/tmp/openbot-deb.log 2>&1
+          timeout -k 5s -s INT 20s xvfb-run -a bash -lc 'openbox >/tmp/openbox-deb.log 2>&1 & sleep 1; exec dbus-run-session -- /usr/bin/openbot --no-sandbox --disable-gpu --enable-logging=stderr --user-data-dir=/tmp/openbot-deb-profile' >/tmp/openbot-deb.log 2>&1
           rc=$?
           set -e
-          test "$rc" = "124" -o "$rc" = "0"
-          grep -Fq "OpenBot inizializzato" /tmp/openbot-deb.log
-          grep -Fq "BetfairBrowser configurado" /tmp/openbot-deb.log
+          echo "DEB launcher exit code: $rc"
+          echo "===== DEB application and display log ====="
+          cat /tmp/openbot-deb.log || true
+          echo "===== Openbox log ====="
+          cat /tmp/openbox-deb.log || true
+          if [ "$rc" != "124" ] && [ "$rc" != "0" ]; then
+            echo "DEB launcher exited unexpectedly"
+            exit 1
+          fi
+          grep -Fq "OpenBot inicializado" /tmp/openbot-deb.log || { echo "Missing OpenBot initialization marker"; exit 1; }
+          grep -Fq "BetfairBrowser configurado" /tmp/openbot-deb.log || { echo "Missing Betfair browser setup marker"; exit 1; }
       - name: Launch AppImage under a virtual desktop
         run: |
           chmod +x /tmp/openbot-smoke/OpenBot-0.1.1.AppImage
           set +e
-          timeout -k 3s -s INT 12s xvfb-run -a sh -c 'openbox >/tmp/openbox-appimage.log 2>&1 & dbus-run-session -- /tmp/openbot-smoke/OpenBot-0.1.1.AppImage --appimage-extract-and-run --no-sandbox --disable-gpu --user-data-dir=/tmp/openbot-appimage-profile' >/tmp/openbot-appimage.log 2>&1
+          timeout -k 5s -s INT 20s xvfb-run -a bash -lc 'openbox >/tmp/openbox-appimage.log 2>&1 & sleep 1; exec dbus-run-session -- /tmp/openbot-smoke/OpenBot-0.1.1.AppImage --appimage-extract-and-run --no-sandbox --disable-gpu --enable-logging=stderr --user-data-dir=/tmp/openbot-appimage-profile' >/tmp/openbot-appimage.log 2>&1
           rc=$?
           set -e
-          test "$rc" = "124" -o "$rc" = "0"
-          grep -Fq "OpenBot inizializzato" /tmp/openbot-appimage.log
-          grep -Fq "BetfairBrowser configurado" /tmp/openbot-appimage.log
+          echo "AppImage launcher exit code: $rc"
+          echo "===== AppImage application and display log ====="
+          cat /tmp/openbot-appimage.log || true
+          echo "===== Openbox log ====="
+          cat /tmp/openbox-appimage.log || true
+          if [ "$rc" != "124" ] && [ "$rc" != "0" ]; then
+            echo "AppImage launcher exited unexpectedly"
+            exit 1
+          fi
+          grep -Fq "OpenBot inicializado" /tmp/openbot-appimage.log || { echo "Missing OpenBot initialization marker"; exit 1; }
+          grep -Fq "BetfairBrowser configurado" /tmp/openbot-appimage.log || { echo "Missing Betfair browser setup marker"; exit 1; }
       - name: Purge OpenBot and verify removal
         if: always()
         run: |
