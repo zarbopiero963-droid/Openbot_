@@ -12,7 +12,8 @@
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "package:linux": "npm run build && electron-builder --linux deb AppImage"
   },
   "dependencies": {
     "puppeteer-core": "^24.2.1",
@@ -24,11 +25,47 @@
     "@types/sql.js": "^1.4.11",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^34.2.0",
+    "electron-builder": "^26.0.12",
     "electron-vite": "^3.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "typescript": "^5.7.3",
     "vite": "^6.1.0",
     "vitest": "^3.0.5"
+  },
+  "build": {
+    "appId": "com.openbot.desktop",
+    "productName": "OpenBot",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "node_modules/**/*",
+      "package.json",
+      "!**/*.map",
+      "!**/*.tsbuildinfo",
+      "!**/test/**",
+      "!**/tests/**"
+    ],
+    "linux": {
+      "category": "Finance",
+      "synopsis": "OpenBot desktop trading assistant",
+      "description": "OpenBot desktop application for exchange integrations and strategy management.",
+      "target": [
+        {
+          "target": "deb",
+          "arch": ["x64"]
+        },
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "deb": {
+      "depends": ["libgtk-3-0", "libnss3", "libxss1", "libasound2"]
+    }
   }
 }
