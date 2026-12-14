@@ -12,9 +12,11 @@ describe('findChromeExecutable on Linux', () => {
     delete process.env.PUPPETEER_EXECUTABLE_PATH
   })
 
-  it('finds the system Chromium binary on the Agent37 Debian host', async () => {
+  it('finds an installed Chrome/Chromium executable on Linux', async () => {
     const { findChromeExecutable } = await import('../../src/browser/externalChrome')
-    expect(findChromeExecutable()).toBe('/usr/bin/chromium')
+    const executable = findChromeExecutable()
+    expect(executable).not.toBeNull()
+    expect(executable).toMatch(/(?:^|\\/)(?:google-chrome(?:-stable)?|chromium(?:-browser)?)$/)
   })
 
   it('honors an explicit CHROME_PATH override', async () => {
