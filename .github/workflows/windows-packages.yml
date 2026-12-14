@@ -1,0 +1,160 @@
+name: Windows packages
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  windows-packages:
+    runs-on: windows-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build Windows installer and portable executable
+        run: npm run package:windows
+      - name: Verify Windows artifacts
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release -Filter 'OpenBot-Setup-*-win-x64.exe' | Select-Object -First 1
+          $portable = Get-ChildItem release -Filter 'OpenBot-Portable-*-win-x64.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'NSIS installer artifact missing' }
+          if (-not $portable) { throw 'Portable executable artifact missing' }
+          Get-ChildItem release | Format-Table Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openbot-windows-x64
+          path: |
+            release/OpenBot-Setup-*-win-x64.exe
+            release/OpenBot-Portable-*-win-x64.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-install-smoke:
+    runs-on: windows-latest
+    needs: verify
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build 0.1.0 installer and portable candidate
+        shell: pwsh
+        run: |
+          npm run package:windows
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\openbot-smoke" | Out-Null
+          Copy-Item 'release/OpenBot-Setup-0.1.0-win-x64.exe' "$env:RUNNER_TEMP\openbot-smoke/"
+          Copy-Item 'release/OpenBot-Portable-0.1.0-win-x64.exe' "$env:RUNNER_TEMP\openbot-smoke/"
+      - name: Build 0.1.1 upgrade candidate
+        shell: pwsh
+        run: |
+          npm version 0.1.1 --no-git-tag-version
+          npm run package:windows
+          Copy-Item 'release/OpenBot-Setup-0.1.1-win-x64.exe' "$env:RUNNER_TEMP\openbot-smoke/"
+          Copy-Item 'release/OpenBot-Portable-0.1.1-win-x64.exe' "$env:RUNNER_TEMP\openbot-smoke/"
+      - name: Install 0.1.0 and upgrade to 0.1.1
+        shell: pwsh
+        run: |
+          $smoke = Join-Path $env:RUNNER_TEMP 'openbot-smoke'
+          $installDir = Join-Path $smoke 'installed'
+          $oldInstaller = Join-Path $smoke 'OpenBot-Setup-0.1.0-win-x64.exe'
+          $newInstaller = Join-Path $smoke 'OpenBot-Setup-0.1.1-win-x64.exe'
+          $first = Start-Process -FilePath $oldInstaller -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
+          if ($first.ExitCode -ne 0) { throw "0.1.0 installer failed: $($first.ExitCode)" }
+          if (-not (Test-Path (Join-Path $installDir 'OpenBot.exe'))) { throw 'Installed OpenBot.exe missing after 0.1.0 install' }
+          $upgrade = Start-Process -FilePath $newInstaller -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "0.1.1 upgrade failed: $($upgrade.ExitCode)" }
+          if (-not (Test-Path (Join-Path $installDir 'OpenBot.exe'))) { throw 'OpenBot.exe missing after upgrade' }
+          Write-Host 'Install 0.1.0 and upgrade to 0.1.1 passed'
+      - name: Launch installed app and verify graceful shutdown
+        shell: pwsh
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP 'openbot-smoke\installed'
+          $app = Join-Path $installDir 'OpenBot.exe'
+          $stdout = Join-Path $env:RUNNER_TEMP 'openbot-installed.stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'openbot-installed.stderr.log'
+          $env:OPENBOT_SMOKE_QUIT_AFTER_MS = '8000'
+          $process = Start-Process -FilePath $app -ArgumentList @('--no-sandbox', '--disable-gpu') -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          if (-not $process.WaitForExit(60000)) {
+            Stop-Process -Id $process.Id -Force
+            throw 'Installed app did not exit within 60 seconds'
+          }
+          $log = (Get-Content $stdout -Raw -ErrorAction SilentlyContinue) + (Get-Content $stderr -Raw -ErrorAction SilentlyContinue)
+          $log | Set-Content (Join-Path $env:RUNNER_TEMP 'openbot-installed.log')
+          Write-Host $log
+          if ($process.ExitCode -ne 0) { throw "Installed app exited with code $($process.ExitCode)" }
+          foreach ($marker in @('OpenBot inicializado', 'BetfairBrowser configurado', 'CI graceful-shutdown smoke scheduled', 'OpenBot encerrado')) {
+            if ($log -notlike "*$marker*") { throw "Missing installed-app marker: $marker" }
+          }
+          if ($log -like '*Shutdown fallito*') { throw 'Installed app reported shutdown failure' }
+      - name: Launch portable app and verify graceful shutdown
+        shell: pwsh
+        run: |
+          $portable = Join-Path $env:RUNNER_TEMP 'openbot-smoke\OpenBot-Portable-0.1.1-win-x64.exe'
+          $stdout = Join-Path $env:RUNNER_TEMP 'openbot-portable.stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'openbot-portable.stderr.log'
+          $env:OPENBOT_SMOKE_QUIT_AFTER_MS = '8000'
+          $process = Start-Process -FilePath $portable -ArgumentList @('--no-sandbox', '--disable-gpu') -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          if (-not $process.WaitForExit(60000)) {
+            Stop-Process -Id $process.Id -Force
+            throw 'Portable app did not exit within 60 seconds'
+          }
+          $log = (Get-Content $stdout -Raw -ErrorAction SilentlyContinue) + (Get-Content $stderr -Raw -ErrorAction SilentlyContinue)
+          $log | Set-Content (Join-Path $env:RUNNER_TEMP 'openbot-portable.log')
+          Write-Host $log
+          if ($process.ExitCode -ne 0) { throw "Portable app exited with code $($process.ExitCode)" }
+          foreach ($marker in @('OpenBot inicializado', 'BetfairBrowser configurado', 'CI graceful-shutdown smoke scheduled', 'OpenBot encerrado')) {
+            if ($log -notlike "*$marker*") { throw "Missing portable-app marker: $marker" }
+          }
+          if ($log -like '*Shutdown fallito*') { throw 'Portable app reported shutdown failure' }
+      - name: Uninstall OpenBot and verify removal
+        if: always()
+        shell: pwsh
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP 'openbot-smoke\installed'
+          $uninstaller = Join-Path $installDir 'Uninstall OpenBot.exe'
+          if (Test-Path $uninstaller) {
+            $result = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+            if ($result.ExitCode -ne 0) { throw "Uninstaller failed: $($result.ExitCode)" }
+          }
+          if (Test-Path (Join-Path $installDir 'OpenBot.exe')) { throw 'OpenBot.exe remains after uninstall' }
+          if (Test-Path $uninstaller) { throw 'Uninstaller remains after uninstall' }
+          Write-Host 'Uninstall verification passed'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: openbot-windows-smoke-logs
+          path: |
+            ${{ runner.temp }}/openbot-installed.log
+            ${{ runner.temp }}/openbot-portable.log
+            ${{ runner.temp }}/openbot-installed.stdout.log
+            ${{ runner.temp }}/openbot-installed.stderr.log
+            ${{ runner.temp }}/openbot-portable.stdout.log
+            ${{ runner.temp }}/openbot-portable.stderr.log
+          if-no-files-found: ignore
+          retention-days: 7
