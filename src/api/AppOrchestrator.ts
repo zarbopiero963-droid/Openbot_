@@ -72,6 +72,8 @@ export class AppOrchestrator {
   private initialized = false
   private unmatchedRefreshTimer: ReturnType<typeof setTimeout> | null = null
   private unmatchedRefreshStarted = false
+  private simulationReconciliationTimer: ReturnType<typeof setTimeout> | null = null
+  private simulationReconciliationStarted = false
 
   async initialize(): Promise<void> {
     if (this.initialized) return
@@ -187,6 +189,37 @@ export class AppOrchestrator {
     logger.info('Atualização automática de apostas unmatched ligada', 'AppOrchestrator')
   }
 
+  private startSimulationReconciliation(): void {
+    if (this.simulationReconciliationStarted) return
+    this.simulationReconciliationStarted = true
+
+    const run = async () => {
+      try {
+        if (this.settings?.defaultMode === 'SIMULATION' && this.bookmaker) {
+          const report = await executionEngine.reconcileSimulationOrders(storageManager)
+          if (report.scanned > 0) {
+            logger.info(`Riconciliazione SIM: ${report.reconciled}/${report.scanned} recuperati, ${report.unresolved} ancora incerti`, 'AppOrchestrator')
+          }
+        }
+      } catch (error) {
+        logger.warning(`Riconciliazione SIM non completata: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator')
+      } finally {
+        if (this.simulationReconciliationStarted) {
+          this.simulationReconciliationTimer = setTimeout(() => { void run() }, 15000)
+        }
+      }
+    }
+
+    void run()
+    logger.info('Riconciliazione automatica SIM attiva (intervallo 15s)', 'AppOrchestrator')
+  }
+
+  private stopSimulationReconciliation(): void {
+    this.simulationReconciliationStarted = false
+    if (this.simulationReconciliationTimer) clearTimeout(this.simulationReconciliationTimer)
+    this.simulationReconciliationTimer = null
+  }
+
   private broadcastAuthWarning(): void {
     for (const win of BrowserWindow.getAllWindows()) {
       if (!win.isDestroyed()) {
@@ -216,16 +249,7 @@ export class AppOrchestrator {
 
     this.settings = await storageManager.getSettings()
     executionEngine.setMode(this.settings.defaultMode)
-    if (this.settings.defaultMode === 'SIMULATION') {
-      try {
-        const report = await executionEngine.reconcileSimulationOrders(storageManager)
-        if (report.scanned > 0) {
-          logger.info(`Riconciliazione SIM all'avvio: ${report.reconciled}/${report.scanned} recuperati, ${report.unresolved} ancora incerti`, 'AppOrchestrator')
-        }
-      } catch (error) {
-        logger.warning(`Riconciliazione SIM all'avvio non completata: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator')
-      }
-    }
+    if (this.settings.defaultMode === 'SIMULATION') this.startSimulationReconciliation()
     logger.setMinLevel(this.settings.logLevel)
     strategyEngine.loadStrategies(await storageManager.getStrategies())
     tipsService.stop()
@@ -531,6 +555,8 @@ export class AppOrchestrator {
     }
     await storageManager.saveSettings(toSave)
     this.settings = await storageManager.getSettings()
+    if (partial.defaultMode === 'SIMULATION' && this.bookmaker) this.startSimulationReconciliation()
+    if (partial.defaultMode === 'REAL') this.stopSimulationReconciliation()
     if (partial.logLevel) logger.setMinLevel(partial.logLevel)
     if (partial.betfairSite && partial.betfairSite !== previousSite) {
       this.applyBetfairSite(this.settings.betfairSite)
@@ -938,6 +964,7 @@ export class AppOrchestrator {
   }
 
   async shutdown(): Promise<void> {
+    this.stopSimulationReconciliation()
     botEngine.stop()
     tipsService.stop()
     authManager.stopPeriodicRefresh()
@@ -1109,30 +1136,3 @@ export class AppOrchestrator {
 
 function toDashboardGame(game: Game): Game {
   const magic = futoddsClient.getMagicLink(game.fixtureId)
-  const betdex = futoddsClient.getBetdexLink(game.fixtureId)
-  const fourcasters = futoddsClient.getFourcastersLink(game.fixtureId)
-  const betional = futoddsClient.getBetionalLink(game.fixtureId)
-  return {
-    id: String(game.id),
-    fixtureId: game.fixtureId,
-    magicEventId: magic?.eventId,
-    magicEventUrl: magic?.url,
-    betdexEventId: betdex?.eventId,
-    betdexEventUrl: betdex?.url,
-    fourcastersGameId: fourcasters?.eventId,
-    fourcastersGameUrl: fourcasters?.url,
-    betionalEventId: betional?.eventId,
-    betionalEventUrl: betional?.url,
-    homeTeam: game.homeTeam,
-    awayTeam: game.awayTeam,
-    competition: game.competition,
-    countryCode: game.countryCode,
-    kickoffAt: game.kickoffAt,
-    minute: game.minute,
-    homeScore: game.homeScore,
-    awayScore: game.awayScore,
-    status: game.status
-  }
-}
-
-export const appOrchestrator = new AppOrchestrator()

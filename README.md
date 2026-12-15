@@ -157,6 +157,6 @@ OpenBot persists a client-generated `clientReference` on an order before placeme
 - **Betfair:** forwards the reference as `customerRef`, but is not advertised as lookup-capable because this fork does not yet implement a verified read-by-reference endpoint.
 - **Other adapters:** are not considered reconcilable unless they expose a verified native read-by-reference capability.
 
-SIMULATION uses a separate SQLite-backed paper provider ledger. It does not call an exchange adapter. The app persists the local order as `PENDING`, records the paper-provider result, and leaves it `UNKNOWN` if the response is interrupted. On bookmaker selection/startup, the SIM-only reconciler looks up the persisted reference and repairs the local record. The simulation ledger is idempotent and survives a process restart.
+SIMULATION uses a separate SQLite-backed paper provider ledger. It does not call an exchange adapter. The app persists the local order as `PENDING`, records the paper-provider result, and leaves it `UNKNOWN` if the response is interrupted. On bookmaker selection/startup, the SIM-only reconciler looks up the persisted reference and repairs the local record; it retries unresolved lookups every 15 seconds while SIMULATION remains active. The simulation ledger is idempotent and survives a process restart.
 
 The reconciliation service rejects lookup adapters tagged `REAL` while running in SIMULATION. No live order is placed or queried by this recovery path; LIVE remains OFF.
