@@ -125,6 +125,28 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     expect(orders).toHaveLength(1)
   })
 
+  it('rejects a repeated client reference when stake or limit odds differ', async () => {
+    const { storage, orders } = createStorage()
+    const provider = new StorageBackedSimulationProvider(storage)
+    await provider.placeSimulatedOrder(request(), bet(), marketDataSource)
+
+    await expect(provider.placeSimulatedOrder(request({ stake: 6 }), bet({ stake: 6 }), marketDataSource))
+      .rejects.toThrow('different stake or limit odds')
+    await expect(provider.placeSimulatedOrder(request({ odds: 2.1 }), bet({ odds: 2.1 }), marketDataSource))
+      .rejects.toThrow('different stake or limit odds')
+    expect(orders).toHaveLength(1)
+  })
+
+  it('rejects a request that does not match its persisted bet before any market read', async () => {
+    const { storage, orders } = createStorage()
+    const provider = new StorageBackedSimulationProvider(storage)
+    const source = { getMarketData: async () => { throw new Error('must not read market') } } as unknown as Pick<BettingProvider, 'getMarketData'>
+
+    await expect(provider.placeSimulatedOrder(request({ stake: 6 }), bet(), source))
+      .rejects.toThrow('does not match the persisted bet')
+    expect(orders).toHaveLength(0)
+  })
+
   it('rejects a reference reused for a different order identity', async () => {
     const { storage, orders } = createStorage()
     const provider = new StorageBackedSimulationProvider(storage)
