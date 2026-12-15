@@ -82,10 +82,12 @@ export class OrderReconciliationService {
     storage: ReconciliationStorage,
     provider: OrderReferenceLookup | null | undefined,
     mode: OperationMode,
+    expectedAccountKey: string,
     options: ReconciliationOptions = {}
   ): Promise<ReconciliationReport> {
     const report: ReconciliationReport = { scanned: 0, reconciled: 0, unresolved: 0, skipped: 0, outcomes: [] }
     if (mode !== 'SIMULATION') throw new Error('Order reconciliation is restricted to SIMULATION mode')
+    if (!expectedAccountKey.trim()) throw new Error('Expected provider account key is required')
 
     const pending = await storage.getOrdersAwaitingReconciliation('SIMULATION')
     report.scanned = pending.length
@@ -104,7 +106,7 @@ export class OrderReconciliationService {
         report.outcomes.push({ betId: bet.id, outcome: 'skipped' })
         continue
       }
-      if (!provider || typeof provider.findOrdersByClientReference !== 'function' || !provider.accountKey?.trim() || provider.bookmaker !== storage.getBookmaker()) {
+      if (!provider || typeof provider.findOrdersByClientReference !== 'function' || !provider.accountKey?.trim() || provider.accountKey !== expectedAccountKey || provider.bookmaker !== storage.getBookmaker()) {
         report.unresolved++
         report.outcomes.push({ betId: bet.id, outcome: 'unsupported' })
         continue
