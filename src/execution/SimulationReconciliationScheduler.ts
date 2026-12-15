@@ -1,5 +1,3 @@
-import type { OperationMode } from '../types/index'
-
 export type ReconciliationTimer = ReturnType<typeof setTimeout>
 
 export class SimulationReconciliationScheduler {
