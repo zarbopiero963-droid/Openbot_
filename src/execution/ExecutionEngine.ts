@@ -11,7 +11,7 @@ import { describeBetionalDisadvantageOdds } from '../betional/betionalOdds'
 import type { StorageManager } from '@storage/index'
 import { getActiveBookmaker } from '@api/activeProvider'
 import { telegramNotifier } from '@telegram/index'
-import { buildOrderIdempotencyKey, persistedOrderStatus } from './orderLifecycle'
+import { buildLegacyOrderIdempotencyKey, buildOrderIdempotencyKey, persistedOrderStatus } from './orderLifecycle'
 
 export class ExecutionEngine {
   private mode: OperationMode = 'SIMULATION'
@@ -62,7 +62,12 @@ export class ExecutionEngine {
       }
     }
 
-    const existing = await storage.getBetByDuplicationKey(dupKey)
+    const legacyDupKey = buildLegacyOrderIdempotencyKey({
+      strategyId: signal.strategyId,
+      eventId: signal.eventId,
+      marketId: signal.marketId
+    })
+    const existing = await storage.getBetByDuplicationKey(dupKey, legacyDupKey)
     if (
       existing &&
       (['ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED'].includes(
