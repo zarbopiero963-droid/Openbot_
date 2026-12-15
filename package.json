@@ -40,22 +40,59 @@
     "appId": "com.openbot.desktop",
     "productName": "OpenBot",
     "asar": true,
-    "directories": { "output": "release" },
-    "files": ["out/**/*", "node_modules/**/*", "package.json", "!**/*.map", "!**/*.tsbuildinfo", "!**/test/**", "!**/tests/**"],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "node_modules/**/*",
+      "package.json",
+      "!**/*.map",
+      "!**/*.tsbuildinfo",
+      "!**/test/**",
+      "!**/tests/**"
+    ],
     "linux": {
       "category": "Finance",
       "synopsis": "OpenBot desktop trading assistant",
       "description": "OpenBot desktop application for exchange integrations and strategy management.",
       "target": [
-        { "target": "deb", "arch": ["x64"] },
-        { "target": "AppImage", "arch": ["x64"] }
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
-    "deb": { "depends": ["libgtk-3-0", "libnss3", "libxss1", "libasound2"] },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnss3",
+        "libxss1",
+        "libasound2"
+      ]
+    },
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {
@@ -70,5 +107,6 @@
     "portable": {
       "artifactName": "OpenBot-Portable-${version}-win-${arch}.${ext}"
     }
-  }
+  },
+  "homepage": "https://github.com/zarbopiero963-droid/Openbot_"
 }
