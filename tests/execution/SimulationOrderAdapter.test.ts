@@ -143,8 +143,24 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     const source = { getMarketData: async () => { throw new Error('must not read market') } } as unknown as Pick<BettingProvider, 'getMarketData'>
 
     await expect(provider.placeSimulatedOrder(request({ stake: 6 }), bet(), source))
-      .rejects.toThrow('does not match the persisted bet')
+      .rejects.toThrow('stake or limit odds do not match the persisted bet')
     expect(orders).toHaveLength(0)
+  })
+
+  it('keeps a partial-fill retry idempotent after the bet stores matched stake', async () => {
+    const { storage, orders } = createStorage()
+    const provider = new StorageBackedSimulationProvider(storage)
+    const partialSource = { async getMarketData(marketId: string) {
+      return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
+        selections: [{ id: 'selection-home', name: 'Home', layOdds: 2, layAvailable: 2, backOdds: 1.99, backAvailable: 5 }] }
+    } } as unknown as Pick<BettingProvider, 'getMarketData'>
+
+    const first = await provider.placeSimulatedOrder(request(), bet(), partialSource)
+    const retry = await provider.placeSimulatedOrder(request(), bet({ stake: 2, odds: 2 }), partialSource)
+
+    expect(first).toMatchObject({ status: 'UNMATCHED', matchedStake: 2 })
+    expect(retry).toMatchObject({ success: true, matchedStake: 2, matchedOdds: 2 })
+    expect(orders).toHaveLength(1)
   })
 
   it('rejects a reference reused for a different order identity', async () => {
