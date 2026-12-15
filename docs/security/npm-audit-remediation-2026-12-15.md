@@ -32,4 +32,4 @@ No `npm audit fix --force` was used. The direct major upgrades were explicit and
 
 ## Status
 
-Dependency audit and local regression checks pass. The final Node 22 lockfile, Linux/Windows GitHub Actions, packaging and install-smoke evidence remain required before merge.
+Dependency audit and Node 22 lockfile validation pass. Merge remains blocked until both Linux and Windows package/install-smoke workflows complete successfully on the final candidate commit.
