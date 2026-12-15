@@ -403,7 +403,15 @@ export class StorageManager {
 
     const keys = [...new Set([key, legacyKey].filter((value): value is string => Boolean(value)))]
     const row = queryGet<Record<string, unknown>>(
-      `SELECT * FROM bets WHERE bookmaker = ? AND duplication_key IN (${keys.map(() => '?').join(', ')}) ORDER BY placed_at DESC LIMIT 1`,
+      `SELECT * FROM bets
+       WHERE bookmaker = ?
+         AND duplication_key IN (${keys.map(() => '?').join(', ')})
+         AND (
+           status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
+           OR (status = 'REJECTED' AND external_bet_id IS NOT NULL AND TRIM(external_bet_id) != '')
+         )
+       ORDER BY placed_at DESC
+       LIMIT 1`,
       [this.bookmaker, ...keys]
     )
 
