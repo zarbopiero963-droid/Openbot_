@@ -11,6 +11,7 @@ import { describeBetionalDisadvantageOdds } from '../betional/betionalOdds'
 import type { StorageManager } from '@storage/index'
 import { getActiveBookmaker } from '@api/activeProvider'
 import { telegramNotifier } from '@telegram/index'
+import { buildOrderIdempotencyKey, persistedOrderStatus } from './orderLifecycle'
 
 export class ExecutionEngine {
   private mode: OperationMode = 'SIMULATION'
@@ -35,12 +36,12 @@ export class ExecutionEngine {
     return this.mode
   }
 
-  buildDuplicationKey(strategyId: string, eventId: string, marketId: string): string {
-    return `${strategyId}:${eventId}:${marketId}`
+  buildDuplicationKey(strategyId: string, eventId: string, marketId: string, selectionId = '', side: Signal['side'] = 'BACK'): string {
+    return buildOrderIdempotencyKey({ strategyId, eventId, marketId, selectionId, side })
   }
 
-  isDuplicate(strategyId: string, eventId: string, marketId: string): boolean {
-    const key = this.buildDuplicationKey(strategyId, eventId, marketId)
+  isDuplicate(strategyId: string, eventId: string, marketId: string, selectionId = '', side: Signal['side'] = 'BACK'): boolean {
+    const key = this.buildDuplicationKey(strategyId, eventId, marketId, selectionId, side)
     return this.pendingKeys.has(key)
   }
 
@@ -51,7 +52,7 @@ export class ExecutionEngine {
     eventName: string,
     marketName: string
   ): Promise<PlaceBetResult> {
-    const dupKey = this.buildDuplicationKey(signal.strategyId, signal.eventId, signal.marketId)
+    const dupKey = this.buildDuplicationKey(signal.strategyId, signal.eventId, signal.marketId, signal.selectionId, signal.side)
 
     if (this.pendingKeys.has(dupKey)) {
       return {
@@ -64,7 +65,7 @@ export class ExecutionEngine {
     const existing = await storage.getBetByDuplicationKey(dupKey)
     if (
       existing &&
-      (['ACCEPTED', 'PENDING', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED'].includes(
+      (['ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED'].includes(
         existing.status
       ) ||
         (existing.status === 'REJECTED' && Boolean(existing.externalBetId)))
@@ -170,13 +171,7 @@ export class ExecutionEngine {
       })
 
       if (result.success) {
-        const nextStatus =
-          result.status === 'UNMATCHED' ||
-          result.status === 'LAPSED' ||
-          result.status === 'CANCELLED' ||
-          result.status === 'VOIDED'
-            ? result.status
-            : 'ACCEPTED'
+        const nextStatus = persistedOrderStatus(result)
         const recordedOdds = result.matchedOdds ?? orderOdds
         const closedWithoutFill = nextStatus === 'LAPSED' || nextStatus === 'CANCELLED' || nextStatus === 'VOIDED'
         await storage.updateBetStatus(
@@ -213,18 +208,12 @@ export class ExecutionEngine {
           )
         }
       } else {
-        // UNKNOWN = a casa pode ter aceitado; gravar o id bloqueia o reenvio pela chave de duplicidade.
-        await storage.updateBetStatus(
-          betId,
-          'REJECTED',
-          undefined,
-          result.status === 'UNKNOWN' ? result.betId : undefined,
-          undefined,
-          result.error
-        )
-        logger.warning(`${eventName} — ordem rejeitada — ${result.error}`, 'ExecutionEngine', {
-          strategyId: signal.strategyId
-        })
+        const uncertain = result.status === 'PENDING' || result.status === 'UNKNOWN'
+        await storage.updateBetStatus(betId, uncertain ? result.status : 'REJECTED', undefined,
+          uncertain ? result.betId : undefined, undefined, result.error)
+        logger.warning(uncertain
+          ? `${eventName} — resultado incerto (${result.status}); reinvio bloqueado até reconciliação`
+          : `${eventName} — ordem rejeitada — ${result.error}`, 'ExecutionEngine', { strategyId: signal.strategyId })
       }
 
       return result
