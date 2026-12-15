@@ -15,6 +15,7 @@ import { futoddsClient } from '@futodds/index'
 import { strategyEngine } from '@strategies/index'
 import { executionEngine, settlementService, MAGIC_UNMATCHED_REFRESH_MS } from '@execution/index'
 import { shouldRunSimulationReconciliation } from '../execution/simulationReconciliation'
+import { SimulationReconciliationScheduler } from '../execution/SimulationReconciliationScheduler'
 import { storageManager } from '@storage/index'
 import { logger } from '@logging/index'
 import { botEngine } from './BotEngine'
@@ -73,8 +74,17 @@ export class AppOrchestrator {
   private initialized = false
   private unmatchedRefreshTimer: ReturnType<typeof setTimeout> | null = null
   private unmatchedRefreshStarted = false
-  private simulationReconciliationTimer: ReturnType<typeof setTimeout> | null = null
-  private simulationReconciliationStarted = false
+  private readonly simulationReconciliation = new SimulationReconciliationScheduler(
+    () => shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker),
+    async () => {
+      const report = await executionEngine.reconcileSimulationOrders(storageManager)
+      if (report.scanned > 0) {
+        logger.info(`Riconciliazione SIM: ${report.reconciled}/${report.scanned} recuperati, ${report.unresolved} ancora incerti`, 'AppOrchestrator')
+      }
+    },
+    (error) => logger.warning(`Riconciliazione SIM non completata: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator'),
+    15000
+  )
 
   async initialize(): Promise<void> {
     if (this.initialized) return
@@ -191,34 +201,13 @@ export class AppOrchestrator {
   }
 
   private startSimulationReconciliation(): void {
-    if (this.simulationReconciliationStarted) return
-    this.simulationReconciliationStarted = true
-
-    const run = async () => {
-      try {
-        if (shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker)) {
-          const report = await executionEngine.reconcileSimulationOrders(storageManager)
-          if (report.scanned > 0) {
-            logger.info(`Riconciliazione SIM: ${report.reconciled}/${report.scanned} recuperati, ${report.unresolved} ancora incerti`, 'AppOrchestrator')
-          }
-        }
-      } catch (error) {
-        logger.warning(`Riconciliazione SIM non completata: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator')
-      } finally {
-        if (this.simulationReconciliationStarted) {
-          this.simulationReconciliationTimer = setTimeout(() => { void run() }, 15000)
-        }
-      }
-    }
-
-    void run()
+    if (this.simulationReconciliation.isRunning()) return
+    this.simulationReconciliation.start()
     logger.info('Riconciliazione automatica SIM attiva (intervallo 15s)', 'AppOrchestrator')
   }
 
   private stopSimulationReconciliation(): void {
-    this.simulationReconciliationStarted = false
-    if (this.simulationReconciliationTimer) clearTimeout(this.simulationReconciliationTimer)
-    this.simulationReconciliationTimer = null
+    this.simulationReconciliation.stop()
   }
 
   private broadcastAuthWarning(): void {
