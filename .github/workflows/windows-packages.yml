@@ -112,6 +112,11 @@ jobs:
             if ($log -notlike "*$marker*") { throw "Missing installed-app marker: $marker" }
           }
           if ($log -like '*Shutdown fallito*') { throw 'Installed app reported shutdown failure' }
+      - name: Verify single-instance lock for installed app
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:RUNNER_TEMP 'openbot-smoke\\installed\\OpenBot.exe'
+          node tests/helpers/single-instance-smoke.mjs $app --no-sandbox --disable-gpu
       - name: Launch portable app and verify graceful shutdown
         shell: pwsh
         run: |
