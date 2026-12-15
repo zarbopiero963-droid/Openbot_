@@ -170,9 +170,19 @@ export async function initDatabase(path: string): Promise<void> {
 
   const applied018 = queryGet('SELECT id FROM migrations WHERE id = ?', ['018'])
   if (!applied018) {
-    db.exec(MIGRATION_018)
-    db.run('INSERT INTO migrations (id) VALUES (?)', ['018'])
-    persist()
+    const snapshot = db.export()
+    db.run('BEGIN TRANSACTION')
+    try {
+      db.exec(MIGRATION_018)
+      db.run('INSERT INTO migrations (id) VALUES (?)', ['018'])
+      db.run('COMMIT')
+      persist()
+    } catch (error) {
+      try { db.run('ROLLBACK') } catch { /* transaction may already have rolled back */ }
+      db.close()
+      db = new SQL.Database(snapshot)
+      throw error
+    }
   }
 }
 
@@ -298,9 +308,14 @@ export function runTransaction(fn: () => void): void {
   }
 }
 
-export function closeDatabase(): void {
+export async function reloadDatabase(path: string): Promise<void> {
+  closeDatabase(false)
+  await initDatabase(path)
+}
+
+export function closeDatabase(persistBeforeClose = true): void {
   if (db) {
-    persist()
+    if (persistBeforeClose) persist()
     db.close()
     db = null
     dbPath = null
