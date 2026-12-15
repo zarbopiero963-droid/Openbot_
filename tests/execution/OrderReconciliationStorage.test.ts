@@ -23,7 +23,7 @@ const record = (id: string, status: BetRecord['status'], mode: BetRecord['mode']
 })
 
 describe('StorageManager reconciliation persistence', () => {
-  it('recovers PENDING and UNKNOWN without external ids, scoped to SIMULATION', async () => {
+  it('recovers PENDING and UNKNOWN without external ids through a simulated provider', async () => {
     activeDir = mkdtempSync(join(tmpdir(), 'openbot-reconcile-'))
     activeStorage = new StorageManager()
     activeStorage.setBookmaker('betfair')
@@ -42,12 +42,14 @@ describe('StorageManager reconciliation persistence', () => {
     const report = await service.reconcile(activeStorage, {
       bookmaker: 'betfair', accountKey: 'sim-account-1',
       findOrdersByClientReference: async (reference) => reference === 'pending-no-id' ? [{
-        externalBetId: 'provider-pending', bookmaker: 'betfair', accountKey: 'sim-account-1', status: 'ACCEPTED', strategyId: 's1',
-        eventId: 'e1', marketId: 'm1', selectionId: 'home', side: 'BACK'
+        externalBetId: 'provider-pending', bookmaker: 'betfair', accountKey: 'sim-account-1',
+        status: 'ACCEPTED', strategyId: 's1', eventId: 'e1', marketId: 'm1',
+        selectionId: 'home', side: 'BACK'
       }] : null
     }, 'SIMULATION')
     expect(report).toMatchObject({ scanned: 2, reconciled: 1, unresolved: 1 })
     expect(report.outcomes.map((item) => item.outcome)).toEqual(['reconciled', 'not-found'])
+
     expect(await activeStorage.applyReconciliationResult('unknown-no-id', 'SIMULATION', 'UNMATCHED', 'provider-1')).toBe(true)
     expect(await activeStorage.applyReconciliationResult('unknown-no-id', 'SIMULATION', 'ACCEPTED', 'provider-2')).toBe(false)
     const after = await activeStorage.getOrdersAwaitingReconciliation('SIMULATION')
@@ -55,5 +57,35 @@ describe('StorageManager reconciliation persistence', () => {
     const all = await activeStorage.getBets({ mode: 'SIMULATION' })
     expect(all.find((bet) => bet.id === 'pending-no-id')).toMatchObject({ status: 'ACCEPTED', externalBetId: 'provider-pending' })
     expect(all.find((bet) => bet.id === 'unknown-no-id')).toMatchObject({ status: 'UNMATCHED', externalBetId: 'provider-1' })
+  })
+
+  it('blocks legacy-key collisions and rows from old databases with no duplication key', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-legacy-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+
+    await activeStorage.saveBet(record('legacy-home', 'PENDING'), 's1:e1:m1')
+    await activeStorage.saveBet(record('legacy-away', 'UNKNOWN'), 's1:e1:m1')
+    const legacy = await activeStorage.getBetByDuplicationKey(
+      JSON.stringify(['s1', 'e1', 'm1', 'draw', 'LAY']),
+      's1:e1:m1',
+      { strategyId: 's1', eventId: 'e1', marketId: 'm1' }
+    )
+    expect(legacy).not.toBeNull()
+    expect(['legacy-home', 'legacy-away']).toContain(legacy?.id)
+
+    const oldRow = record('old-row-without-key', 'PENDING')
+    oldRow.strategyId = 's2'
+    oldRow.eventId = 'e2'
+    oldRow.marketId = 'm2'
+    await activeStorage.saveBet(oldRow)
+    const withoutKey = await activeStorage.getBetByDuplicationKey(
+      JSON.stringify(['s2', 'e2', 'm2', 'away', 'BACK']),
+      's2:e2:m2',
+      { strategyId: 's2', eventId: 'e2', marketId: 'm2' }
+    )
+    expect(withoutKey).not.toBeNull()
+    expect(withoutKey?.id).toBe('old-row-without-key')
   })
 })
