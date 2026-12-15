@@ -46,7 +46,7 @@ describe('StorageManager reconciliation persistence', () => {
         status: 'ACCEPTED', strategyId: 's1', eventId: 'e1', marketId: 'm1',
         selectionId: 'home', side: 'BACK'
       }] : null
-    }, 'SIMULATION')
+    }, 'SIMULATION', 'sim-account-1')
     expect(report).toMatchObject({ scanned: 2, reconciled: 1, unresolved: 1 })
     expect(report.outcomes.map((item) => item.outcome)).toEqual(['reconciled', 'not-found'])
 
