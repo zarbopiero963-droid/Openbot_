@@ -542,6 +542,12 @@ export class StorageManager {
     externalBetId: string
   ): Promise<boolean> {
     if (!this.initialized || !this.bookmaker || !externalBetId.trim()) return false
+    const current = queryGet<{ status: string; external_bet_id: string | null }>(
+      'SELECT status, external_bet_id FROM bets WHERE id = ? AND bookmaker = ? AND mode = ?',
+      [betId, this.bookmaker, mode]
+    )
+    if (!current || !['PENDING', 'UNKNOWN'].includes(current.status)) return false
+    if (current.external_bet_id && current.external_bet_id !== externalBetId) return false
     runSql(
       `UPDATE bets SET status = ?, external_bet_id = ?, status_message = 'Reconciled by stable client reference'
        WHERE id = ? AND bookmaker = ? AND mode = ?
