@@ -67,7 +67,9 @@ export class ExecutionEngine {
       eventId: signal.eventId,
       marketId: signal.marketId
     })
-    const existing = await storage.getBetByDuplicationKey(dupKey, legacyDupKey)
+    const existing = await storage.getBetByDuplicationKey(dupKey, legacyDupKey, {
+      strategyId: signal.strategyId, eventId: signal.eventId, marketId: signal.marketId
+    })
     if (
       existing &&
       (['ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED'].includes(
