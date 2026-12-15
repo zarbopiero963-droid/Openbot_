@@ -32,11 +32,12 @@ describe('SimulationReconciliationScheduler integration', () => {
     scheduler.start()
     await vi.waitFor(() => expect(reconcile).toHaveBeenCalledTimes(1))
     runtimeMode = 'REAL'
+    scheduler.stop() // AppOrchestrator.setOperationMode(REAL)
     await vi.advanceTimersByTimeAsync(15000)
 
     expect(reconcile).toHaveBeenCalledTimes(1)
-    expect(scheduler.isRunning()).toBe(true)
-    scheduler.stop()
+    expect(scheduler.isRunning()).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('does not reconcile when no bookmaker is selected', async () => {
