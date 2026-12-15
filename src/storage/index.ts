@@ -1,3 +1,6 @@
+import { randomUUID } from 'crypto'
+import { open, readFile, stat, unlink } from 'fs/promises'
+import { setTimeout as delay } from 'timers/promises'
 import type { SqlValue } from 'sql.js'
 import type {
   AppSettings,
@@ -26,7 +29,8 @@ import {
   queryGet,
   runSql,
   runTransaction,
-  closeDatabase
+  closeDatabase,
+  reloadDatabase
 } from './database'
 
 /** Ids de dica ganham prefixo por casa para não colidir na tabela `tips`. */
@@ -134,6 +138,55 @@ export interface DatabaseStatus {
   error?: string
 }
 
+async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promise<void>> {
+  const token = randomUUID()
+  const deadline = Date.now() + 120000
+  while (Date.now() < deadline) {
+    try {
+      const handle = await open(lockPath, 'wx', 0o600)
+      await handle.writeFile(JSON.stringify({ pid: process.pid, token, createdAt: Date.now() }))
+      await handle.close()
+      return async () => {
+        try {
+          const owner = JSON.parse(await readFile(lockPath, 'utf8')) as { token?: string }
+          if (owner.token === token) await unlink(lockPath)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        }
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      try {
+        const owner = JSON.parse(await readFile(lockPath, 'utf8')) as { pid?: number; createdAt?: number }
+        let alive = false
+        if (Number.isInteger(owner.pid) && owner.pid! > 0) {
+          try { process.kill(owner.pid!, 0); alive = true }
+          catch (probeError) {
+            if ((probeError as NodeJS.ErrnoException).code === 'EPERM') alive = true
+            else if ((probeError as NodeJS.ErrnoException).code !== 'ESRCH') throw probeError
+          }
+        }
+        if (!alive && Date.now() - (owner.createdAt ?? 0) > 1000) {
+          await unlink(lockPath).catch((unlinkError) => {
+            if ((unlinkError as NodeJS.ErrnoException).code !== 'ENOENT') throw unlinkError
+          })
+          continue
+        }
+      } catch (readError) {
+        if ((readError as NodeJS.ErrnoException).code === 'ENOENT') continue
+        if (readError instanceof SyntaxError) {
+          const info = await stat(lockPath).catch(() => undefined)
+          if (info && Date.now() - info.mtimeMs > 30000) await unlink(lockPath).catch(() => undefined)
+        } else {
+          throw readError
+        }
+      }
+      await delay(25)
+    }
+  }
+  throw new Error('Timed out waiting for cross-process order execution lock')
+}
+
 export class StorageManager {
   private initialized = false
   private dbPath?: string
@@ -162,6 +215,20 @@ export class StorageManager {
   isInitialized(): boolean {
     return this.initialized
   }
+
+  async withOrderExecutionLock<T>(operation: () => Promise<T>): Promise<T> {
+    if (!this.initialized || !this.dbPath) throw new Error('Storage must be initialized before acquiring the order lock')
+    const release = await acquireOrderExecutionLock(`${this.dbPath}.order.lock`)
+    try {
+      // sql.js keeps a process-local in-memory copy. Reload only after owning the
+      // inter-process lock, otherwise a second app instance could overwrite newer rows.
+      await reloadDatabase(this.dbPath)
+      return await operation()
+    } finally {
+      await release()
+    }
+  }
+
 
   async getSettings(): Promise<AppSettings> {
     if (!this.initialized || !this.bookmaker) return getDefaultSettings()
