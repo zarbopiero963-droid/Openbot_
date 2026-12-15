@@ -313,7 +313,7 @@ export async function reloadDatabase(path: string): Promise<void> {
   await initDatabase(path)
 }
 
-export function closeDatabase(persistBeforeClose = true): void {
+export function closeDatabase(persistBeforeClose = false): void {
   if (db) {
     if (persistBeforeClose) persist()
     db.close()
