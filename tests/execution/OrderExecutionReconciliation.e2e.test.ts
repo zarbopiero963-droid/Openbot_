@@ -235,8 +235,15 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     const [first, second] = await Promise.all([runChild(), runChild()])
     expect(first.code, first.stderr || first.stdout).toBe(0)
     expect(second.code, second.stderr || second.stdout).toBe(0)
-    const firstOutput = JSON.parse(first.stdout.trim().split('\\n').at(-1) ?? '{}') as { result: { success: boolean; status: string } }
-    const secondOutput = JSON.parse(second.stdout.trim().split('\\n').at(-1) ?? '{}') as { result: { success: boolean; status: string } }
+    const parseChildResult = (stdout: string) => {
+      const line = stdout.split('\\n').find((entry) => entry.startsWith('CROSS_PROCESS_RESULT:'))
+      if (!line) throw new Error(`Child did not emit a result. Output: ${stdout}`)
+      return JSON.parse(line.slice('CROSS_PROCESS_RESULT:'.length)) as {
+        result: { success: boolean; status: string }
+      }
+    }
+    const firstOutput = parseChildResult(first.stdout)
+    const secondOutput = parseChildResult(second.stdout)
     expect([firstOutput.result, secondOutput.result].filter((result) => result.success)).toHaveLength(1)
     expect([firstOutput.result, secondOutput.result].filter((result) => result.status === 'REJECTED')).toHaveLength(1)
 
