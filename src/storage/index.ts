@@ -121,4 +121,1293 @@ function rowToStrategy(
         ? (row.max_entries_per_market as number)
         : 1,
     maxEntriesTotal: row.max_entries_total as number | undefined,
-    useImportedTips: Boolean(row.use_imported_
+    useImportedTips: Boolean(row.use_imported_tips),
+    tipProvider: typeof row.tip_provider === 'string' ? row.tip_provider : '',
+    useTipMarket: Boolean(row.use_tip_market),
+    useTipPrice: Boolean(row.use_tip_price),
+    persistInPlay: Boolean(row.persist_in_play),
+    exchangeMode: normalizeExchangeMode(row.exchange_mode),
+    orderDurationSeconds: clampOrderDurationSeconds(row.order_duration_seconds),
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string
+  })
+}
+
+export interface DatabaseStatus {
+  initialized: boolean
+  path?: string
+  error?: string
+}
+
+async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promise<void>> {
+  const token = randomUUID()
+  const deadline = Date.now() + 120000
+  while (Date.now() < deadline) {
+    try {
+      const handle = await open(lockPath, 'wx', 0o600)
+      await handle.writeFile(JSON.stringify({ pid: process.pid, token, createdAt: Date.now() }))
+      await handle.close()
+      return async () => {
+        try {
+          const owner = JSON.parse(await readFile(lockPath, 'utf8')) as { token?: string }
+          if (owner.token === token) await unlink(lockPath)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        }
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      try {
+        const owner = JSON.parse(await readFile(lockPath, 'utf8')) as { pid?: number; createdAt?: number }
+        let alive = false
+        if (Number.isInteger(owner.pid) && owner.pid! > 0) {
+          try { process.kill(owner.pid!, 0); alive = true }
+          catch (probeError) {
+            if ((probeError as NodeJS.ErrnoException).code === 'EPERM') alive = true
+            else if ((probeError as NodeJS.ErrnoException).code !== 'ESRCH') throw probeError
+          }
+        }
+        if (!alive && Date.now() - (owner.createdAt ?? 0) > 1000) {
+          await unlink(lockPath).catch((unlinkError) => {
+            if ((unlinkError as NodeJS.ErrnoException).code !== 'ENOENT') throw unlinkError
+          })
+          continue
+        }
+      } catch (readError) {
+        if ((readError as NodeJS.ErrnoException).code === 'ENOENT') continue
+        if (readError instanceof SyntaxError) {
+          const info = await stat(lockPath).catch(() => undefined)
+          if (info && Date.now() - info.mtimeMs > 30000) await unlink(lockPath).catch(() => undefined)
+        } else {
+          throw readError
+        }
+      }
+      await delay(25)
+    }
+  }
+  throw new Error('Timed out waiting for cross-process order execution lock')
+}
+
+export class StorageManager {
+  private initialized = false
+  private dbPath?: string
+  private bookmaker: Bookmaker | null = null
+
+  setBookmaker(bookmaker: Bookmaker): void {
+    this.bookmaker = bookmaker
+  }
+
+  getBookmaker(): Bookmaker | null {
+    return this.bookmaker
+  }
+
+  async initialize(userDataPath: string): Promise<DatabaseStatus> {
+    try {
+      this.dbPath = `${userDataPath}/openbot.db`
+      await initDatabase(this.dbPath)
+      this.initialized = true
+      return { initialized: true, path: this.dbPath }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      return { initialized: false, error: message }
+    }
+  }
+
+  isInitialized(): boolean {
+    return this.initialized
+  }
+
+  async withOrderExecutionLock<T>(operation: () => Promise<T>): Promise<T> {
+    if (!this.initialized || !this.dbPath) throw new Error('Storage must be initialized before acquiring the order lock')
+    const release = await acquireOrderExecutionLock(`${this.dbPath}.order.lock`)
+    try {
+      // sql.js keeps a process-local in-memory copy. Reload only after owning the
+      // inter-process lock, otherwise a second app instance could overwrite newer rows.
+      await reloadDatabase(this.dbPath)
+      return await operation()
+    } finally {
+      await release()
+    }
+  }
+
+
+  async getSettings(): Promise<AppSettings> {
+    if (!this.initialized || !this.bookmaker) return getDefaultSettings()
+
+    const rows = queryAll<{ key: string; value: string }>(
+      'SELECT key, value FROM settings WHERE bookmaker = ?',
+      [this.bookmaker]
+    )
+    if (rows.length === 0) return getDefaultSettings()
+
+    const partial: Record<string, unknown> = {}
+    for (const row of rows) {
+      try {
+        partial[row.key] = JSON.parse(row.value)
+      } catch {
+        partial[row.key] = row.value
+      }
+    }
+
+    return mergeSettingsWithDefaults(partial as Partial<AppSettings>)
+  }
+
+  async saveSettings(settings: Partial<AppSettings>): Promise<void> {
+    if (!this.initialized || !this.bookmaker) return
+
+    for (const [key, value] of Object.entries(settings)) {
+      runSql(
+        `INSERT OR REPLACE INTO settings (bookmaker, key, value, updated_at)
+         VALUES (?, ?, ?, datetime('now'))`,
+        [this.bookmaker, key, JSON.stringify(value)]
+      )
+    }
+  }
+
+  async getStrategies(): Promise<Strategy[]> {
+    if (!this.initialized || !this.bookmaker) return []
+
+    const rows = queryAll<Record<string, unknown>>(
+      'SELECT * FROM strategies WHERE bookmaker = ? ORDER BY created_at DESC',
+      [this.bookmaker]
+    )
+
+    return rows.map((row) => {
+      const conditionRows = queryAll<{
+        field: string
+        operator: StrategyCondition['operator']
+        value: string
+      }>(
+        'SELECT field, operator, value FROM strategy_conditions WHERE strategy_id = ? ORDER BY sort_order',
+        [row.id as string]
+      )
+
+      const conditions: StrategyCondition[] = conditionRows.map((c) => {
+        const num = Number(c.value)
+        const value = c.value !== '' && !Number.isNaN(num) ? num : c.value
+        return { field: c.field, operator: c.operator, value }
+      })
+
+      return rowToStrategy(row, conditions)
+    })
+  }
+
+  async getStrategy(id: string): Promise<Strategy | null> {
+    if (!this.initialized || !this.bookmaker) return null
+
+    const row = queryGet<Record<string, unknown>>(
+      'SELECT * FROM strategies WHERE id = ? AND bookmaker = ?',
+      [id, this.bookmaker]
+    )
+    if (!row) return null
+
+    const conditionRows = queryAll<{
+      field: string
+      operator: StrategyCondition['operator']
+      value: string
+    }>(
+      'SELECT field, operator, value FROM strategy_conditions WHERE strategy_id = ? ORDER BY sort_order',
+      [id]
+    )
+
+    const conditions: StrategyCondition[] = conditionRows.map((c) => {
+      const num = Number(c.value)
+      const value = c.value !== '' && !Number.isNaN(num) ? num : c.value
+      return { field: c.field, operator: c.operator, value }
+    })
+
+    return rowToStrategy(row, conditions)
+  }
+
+  async saveStrategy(strategy: Strategy): Promise<void> {
+    if (!this.initialized || !this.bookmaker) return
+
+    runTransaction(() => {
+      runSql(
+        `INSERT OR REPLACE INTO strategies
+        (id, name, description, enabled, market, selection_template, side, stake_type, stake_value, min_odds, max_odds,
+         disadvantage_ticks, cooldown_minutes,
+         max_entries_per_event, max_entries_per_market, max_entries_total, use_imported_tips, tip_provider, use_tip_market, use_tip_price,
+         persist_in_play, exchange_mode, order_duration_seconds, bookmaker, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          strategy.id,
+          strategy.name,
+          strategy.description?.trim() ?? '',
+          strategy.enabled ? 1 : 0,
+          strategy.market,
+          strategy.selection,
+          strategy.side,
+          strategy.stake.type,
+          normalizeFixedStake(strategy.stake.value),
+          strategy.minOdds ?? null,
+          strategy.maxOdds ?? null,
+          strategy.disadvantageTicks ?? 0,
+          strategy.cooldownMinutes ?? null,
+          strategy.maxEntriesPerEvent ?? 1,
+          strategy.maxEntriesPerMarket ?? 1,
+          strategy.maxEntriesTotal ?? null,
+          strategy.useImportedTips ? 1 : 0,
+          strategy.tipProvider?.trim() ?? '',
+          strategy.useTipMarket ? 1 : 0,
+          strategy.useTipPrice ? 1 : 0,
+          strategy.persistInPlay ? 1 : 0,
+          normalizeExchangeMode(strategy.exchangeMode),
+          clampOrderDurationSeconds(strategy.orderDurationSeconds),
+          this.bookmaker,
+          strategy.createdAt,
+          strategy.updatedAt
+        ]
+      )
+
+      runSql('DELETE FROM strategy_conditions WHERE strategy_id = ?', [strategy.id])
+
+      strategy.conditions.forEach((cond, index) => {
+        runSql(
+          'INSERT INTO strategy_conditions (id, strategy_id, field, operator, value, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
+          [
+            crypto.randomUUID(),
+            strategy.id,
+            cond.field,
+            cond.operator,
+            String(cond.value),
+            index
+          ]
+        )
+      })
+    })
+  }
+
+  async deleteStrategy(strategyId: string): Promise<void> {
+    if (!this.initialized || !this.bookmaker) return
+    runSql('DELETE FROM strategies WHERE id = ? AND bookmaker = ?', [strategyId, this.bookmaker])
+  }
+
+  async deleteBets(ids: string[]): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+
+    const betIds = [...new Set(ids.map((id) => String(id).trim()).filter(Boolean))]
+    if (betIds.length === 0) return 0
+
+    for (let index = 0; index < betIds.length; index += 400) {
+      const chunk = betIds.slice(index, index + 400)
+      runSql(
+        `DELETE FROM bets WHERE bookmaker = ? AND id IN (${chunk.map(() => '?').join(', ')})`,
+        [this.bookmaker, ...chunk]
+      )
+    }
+
+    return betIds.length
+  }
+
+  async getBets(filter?: {
+    strategyId?: string
+    eventId?: string
+    mode?: OperationMode
+    status?: string
+    fromDate?: string
+    toDate?: string
+  }): Promise<BetRecord[]> {
+    if (!this.initialized || !this.bookmaker) return []
+
+    let query = 'SELECT * FROM bets WHERE bookmaker = ?'
+    const params: SqlValue[] = [this.bookmaker]
+
+    if (filter?.strategyId) {
+      query += ' AND strategy_id = ?'
+      params.push(filter.strategyId)
+    }
+    if (filter?.eventId) {
+      query += ' AND event_id = ?'
+      params.push(filter.eventId)
+    }
+    if (filter?.mode) {
+      query += ' AND mode = ?'
+      params.push(filter.mode)
+    }
+    if (filter?.status) {
+      query += ' AND status = ?'
+      params.push(filter.status)
+    }
+    if (filter?.fromDate) {
+      query += ' AND placed_at >= ?'
+      params.push(filter.fromDate)
+    }
+    if (filter?.toDate) {
+      query += ' AND placed_at <= ?'
+      params.push(filter.toDate)
+    }
+
+    query += ' ORDER BY placed_at DESC'
+
+    const rows = queryAll<Record<string, unknown>>(query, params)
+
+    return rows.map((row) => ({
+      id: row.id as string,
+      strategyId: row.strategy_id as string,
+      strategyName: row.strategy_name as string,
+      eventId: row.event_id as string,
+      eventName: row.event_name as string,
+      marketId: row.market_id as string,
+      marketName: row.market_name as string,
+      selectionId: row.selection_id as string,
+      selectionName: row.selection_name as string,
+      side: row.side as BetSide,
+      odds: row.odds as number,
+      stake: row.stake as number,
+      result: row.result === null || row.result === undefined ? undefined : Number(row.result),
+      status: row.status as BetRecord['status'],
+      mode: row.mode as OperationMode,
+      placedAt: row.placed_at as string,
+      settledAt: row.settled_at as string | undefined,
+      externalBetId: (row.external_bet_id as string | null) ?? undefined,
+      clientReference: (row.client_reference as string | null) ?? undefined,
+      tipId: (row.tip_id as string | null) ?? undefined,
+      statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
+    }))
+  }
+
+  async getBetByDuplicationKey(
+    key: string,
+    legacyKey?: string,
+    legacyIdentity?: { strategyId: string; eventId: string; marketId: string }
+  ): Promise<BetRecord | null> {
+    if (!this.initialized || !this.bookmaker) return null
+
+    const keys = [...new Set([key, legacyKey].filter((value): value is string => Boolean(value)))]
+    const row = queryGet<Record<string, unknown>>(
+      `SELECT * FROM bets
+       WHERE bookmaker = ?
+         AND (
+           duplication_key IN (${keys.map(() => '?').join(', ')})
+           OR (
+             duplication_key IS NULL
+             AND strategy_id = ? AND event_id = ? AND market_id = ?
+           )
+         )
+         AND (
+           status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
+           OR (status = 'REJECTED' AND external_bet_id IS NOT NULL AND TRIM(external_bet_id) != '')
+         )
+       ORDER BY placed_at DESC
+       LIMIT 1`,
+      [this.bookmaker, ...keys, legacyIdentity?.strategyId ?? '', legacyIdentity?.eventId ?? '', legacyIdentity?.marketId ?? '']
+    )
+
+    if (!row) return null
+
+    return {
+      id: row.id as string,
+      strategyId: row.strategy_id as string,
+      strategyName: row.strategy_name as string,
+      eventId: row.event_id as string,
+      eventName: row.event_name as string,
+      marketId: row.market_id as string,
+      marketName: row.market_name as string,
+      selectionId: row.selection_id as string,
+      selectionName: row.selection_name as string,
+      side: row.side as BetSide,
+      odds: row.odds as number,
+      stake: row.stake as number,
+      result: row.result === null || row.result === undefined ? undefined : Number(row.result),
+      status: row.status as BetRecord['status'],
+      mode: row.mode as OperationMode,
+      placedAt: row.placed_at as string,
+      settledAt: row.settled_at as string | undefined,
+      externalBetId: (row.external_bet_id as string | null) ?? undefined,
+      clientReference: (row.client_reference as string | null) ?? undefined,
+      tipId: (row.tip_id as string | null) ?? undefined,
+      statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
+    }
+  }
+
+  async saveBet(bet: BetRecord, duplicationKey?: string): Promise<void> {
+    if (!this.initialized || !this.bookmaker) return
+
+    runSql(
+      `INSERT OR REPLACE INTO bets
+      (id, strategy_id, strategy_name, event_id, event_name, market_id, market_name,
+       selection_id, selection_name, side, odds, stake, result, status, mode,
+       external_bet_id, duplication_key, placed_at, settled_at, tip_id, status_message, bookmaker, client_reference)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        bet.id,
+        bet.strategyId,
+        bet.strategyName,
+        bet.eventId,
+        bet.eventName,
+        bet.marketId,
+        bet.marketName,
+        bet.selectionId,
+        bet.selectionName,
+        bet.side,
+        bet.odds,
+        bet.stake,
+        bet.result ?? null,
+        bet.status,
+        bet.mode,
+        bet.externalBetId ?? null,
+        duplicationKey ?? null,
+        bet.placedAt,
+        bet.settledAt ?? null,
+        bet.tipId ?? null,
+        bet.statusMessage ?? null,
+        this.bookmaker,
+        bet.clientReference ?? null
+      ]
+    )
+  }
+
+  async updateBetStatus(
+    betId: string,
+    status: BetRecord['status'],
+    result?: number,
+    externalBetId?: string,
+    odds?: number,
+    statusMessage?: string
+  ): Promise<void> {
+    if (!this.initialized || !this.bookmaker) return
+
+    const message =
+      status === 'REJECTED' ? statusMessage ?? null : statusMessage === undefined ? null : statusMessage
+
+    if (status === 'SETTLED' || status === 'CANCELLED' || status === 'LAPSED' || status === 'VOIDED') {
+      runSql(
+        `UPDATE bets SET status = ?, result = ?, external_bet_id = COALESCE(?, external_bet_id),
+         settled_at = datetime('now'),
+         odds = COALESCE(?, odds),
+         status_message = COALESCE(?, status_message) WHERE id = ? AND bookmaker = ?`,
+        [status, result ?? null, externalBetId ?? null, odds ?? null, message, betId, this.bookmaker]
+      )
+      return
+    }
+
+    // ACCEPTED/PENDING/UNMATCHED: limpa result/settled_at residuais (ex.: 0 de LAPSED → fill)
+    runSql(
+      `UPDATE bets SET status = ?,
+       result = NULL,
+       settled_at = NULL,
+       external_bet_id = COALESCE(?, external_bet_id),
+       odds = COALESCE(?, odds),
+       status_message = ?
+       WHERE id = ? AND bookmaker = ?`,
+      [
+        status,
+        externalBetId ?? null,
+        odds ?? null,
+        message,
+        betId,
+        this.bookmaker
+      ]
+    )
+  }
+
+  async saveSimulatedProviderOrder(order: {
+    clientReference: string
+    externalBetId: string
+    bookmaker: Bookmaker
+    accountKey: string
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED'
+    eventId: string
+    marketId: string
+    selectionId: string
+    side: BetSide
+    execution?: {
+      requestedStake: number
+      limitOdds: number
+      bookSnapshot: SimulationBookSnapshot
+      matchedStake: number
+      remainingStake: number
+      averageMatchedOdds?: number
+      snapshotAt: string
+      expiresAt?: string
+      fills: Array<{ odds: number; stake: number; capturedAt: string }>
+    }
+  }): Promise<{ externalBetId: string; clientReference: string }> {
+    if (!this.initialized || !order.clientReference.trim() || !order.accountKey.trim()) {
+      throw new Error('Simulation provider order requires an initialized store and stable identity')
+    }
+    const existing = await this.findSimulatedProviderOrdersByReference(order.clientReference)
+    if (existing.length > 1) throw new Error('Ambiguous simulated provider reference; refusing duplicate placement')
+    if (existing.length === 1) {
+      const previous = existing[0]
+      if (previous.bookmaker !== order.bookmaker || previous.accountKey !== order.accountKey ||
+          previous.eventId !== order.eventId || previous.marketId !== order.marketId ||
+          previous.selectionId !== order.selectionId || previous.side !== order.side) {
+        throw new Error('Client reference already belongs to a different simulated order identity')
+      }
+      return { externalBetId: previous.externalBetId, clientReference: previous.clientReference }
+    }
+    runTransaction(() => {
+      runSql(
+        `INSERT INTO simulated_provider_orders
+         (client_reference, external_bet_id, bookmaker, account_key, status, event_id, market_id, selection_id, side)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [order.clientReference, order.externalBetId, order.bookmaker, order.accountKey, order.status,
+          order.eventId, order.marketId, order.selectionId, order.side]
+      )
+      if (order.execution) {
+        runSql(
+          `INSERT INTO simulation_execution_details
+           (bookmaker, account_key, client_reference, requested_stake, limit_odds, book_snapshot_json,
+            matched_stake, remaining_stake, average_matched_odds, snapshot_at, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [order.bookmaker, order.accountKey, order.clientReference, order.execution.requestedStake,
+            order.execution.limitOdds, JSON.stringify(order.execution.bookSnapshot),
+            order.execution.matchedStake, order.execution.remainingStake,
+            order.execution.averageMatchedOdds ?? null, order.execution.snapshotAt, order.execution.expiresAt ?? null]
+        )
+        order.execution.fills.forEach((fill, index) => runSql(
+          `INSERT INTO simulation_order_fills
+           (bookmaker, account_key, client_reference, fill_index, odds, stake, captured_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [order.bookmaker, order.accountKey, order.clientReference, index, fill.odds, fill.stake, fill.capturedAt]
+        ))
+      }
+    })
+    const saved = await this.findSimulatedProviderOrdersByReference(order.clientReference)
+    if (saved.length !== 1) throw new Error('Simulated provider ledger did not persist a unique reference')
+    const persisted = saved[0]
+    if (persisted.bookmaker !== order.bookmaker || persisted.accountKey !== order.accountKey ||
+        persisted.eventId !== order.eventId || persisted.marketId !== order.marketId ||
+        persisted.selectionId !== order.selectionId || persisted.side !== order.side) {
+      throw new Error('Concurrent simulated placement reused a reference for a different order identity')
+    }
+    return { externalBetId: persisted.externalBetId, clientReference: persisted.clientReference }
+  }
+
+  async findSimulatedProviderOrdersByReference(reference: string): Promise<Array<{
+    clientReference: string
+    externalBetId: string
+    bookmaker: Bookmaker
+    accountKey: string
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'CANCELLED'
+    eventId: string
+    marketId: string
+    selectionId: string
+    side: BetSide
+    execution?: {
+      requestedStake: number
+      limitOdds: number
+      bookSnapshot: SimulationBookSnapshot
+      matchedStake: number
+      remainingStake: number
+      averageMatchedOdds?: number
+      snapshotAt: string
+      expiresAt?: string
+      fills: Array<{ odds: number; stake: number; capturedAt: string }>
+    }
+  }>> {
+    if (!this.initialized || !this.bookmaker || !reference.trim()) return []
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT * FROM simulated_provider_orders WHERE bookmaker = ? AND client_reference = ?`,
+      [this.bookmaker, reference]
+    )
+    return rows.map((row) => {
+      const detail = queryGet<Record<string, unknown>>(
+        `SELECT * FROM simulation_execution_details
+         WHERE bookmaker = ? AND account_key = ? AND client_reference = ?`,
+        [row.bookmaker as string, row.account_key as string, row.client_reference as string]
+      )
+      const fills = detail ? queryAll<Record<string, unknown>>(
+        `SELECT odds, stake, captured_at FROM simulation_order_fills
+         WHERE bookmaker = ? AND account_key = ? AND client_reference = ? ORDER BY fill_index ASC`,
+        [row.bookmaker as string, row.account_key as string, row.client_reference as string]
+      ) : []
+      return {
+        clientReference: row.client_reference as string,
+        externalBetId: row.external_bet_id as string,
+        bookmaker: row.bookmaker as Bookmaker,
+        accountKey: row.account_key as string,
+        status: row.status as 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'CANCELLED',
+        eventId: row.event_id as string,
+        marketId: row.market_id as string,
+        selectionId: row.selection_id as string,
+        side: row.side as BetSide,
+        execution: detail ? {
+          requestedStake: Number(detail.requested_stake),
+          limitOdds: Number(detail.limit_odds),
+          bookSnapshot: JSON.parse(String(detail.book_snapshot_json)) as SimulationBookSnapshot,
+          matchedStake: Number(detail.matched_stake),
+          remainingStake: Number(detail.remaining_stake),
+          averageMatchedOdds: detail.average_matched_odds == null ? undefined : Number(detail.average_matched_odds),
+          snapshotAt: String(detail.snapshot_at),
+          expiresAt: typeof detail.expires_at === 'string' ? detail.expires_at : undefined,
+          fills: fills.map((fill) => ({ odds: Number(fill.odds), stake: Number(fill.stake), capturedAt: String(fill.captured_at) }))
+        } : undefined
+      }
+    })
+  }
+
+  /** Keep the local SIM bet equal to its executed exposure; the unmatched remainder lives in the fill ledger. */
+  async updateSimulatedBetMatchedStake(betId: string, matchedStake: number, averageMatchedOdds?: number): Promise<void> {
+    if (!this.initialized || !this.bookmaker || !Number.isFinite(matchedStake) || matchedStake < 0) return
+    runSql(
+      `UPDATE bets SET stake = ?, odds = COALESCE(?, odds),
+       status_message = 'SIM matched exposure updated from execution ledger'
+       WHERE id = ? AND bookmaker = ? AND mode = 'SIMULATION'`,
+      [matchedStake, averageMatchedOdds ?? null, betId, this.bookmaker]
+    )
+  }
+
+  /** Expires SIM unmatched orders without losing already matched exposure. */
+  async expireSimulatedOrders(now: Date = new Date()): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT o.external_bet_id, o.client_reference, d.matched_stake, d.average_matched_odds
+       FROM simulated_provider_orders o
+       JOIN simulation_execution_details d
+         ON d.bookmaker = o.bookmaker AND d.account_key = o.account_key AND d.client_reference = o.client_reference
+       WHERE o.bookmaker = ? AND o.status = 'UNMATCHED' AND d.expires_at IS NOT NULL AND d.expires_at <= ?`,
+      [this.bookmaker, now.toISOString()]
+    )
+    for (const row of rows) {
+      const matched = Number(row.matched_stake ?? 0)
+      const nextStatus = matched > 0 ? 'ACCEPTED' : 'LAPSED'
+      runTransaction(() => {
+        runSql(`UPDATE simulated_provider_orders SET status = ? WHERE bookmaker = ? AND external_bet_id = ? AND status = 'UNMATCHED'`,
+          [nextStatus, this.bookmaker, row.external_bet_id as string])
+        if (matched > 0) {
+          runSql(`UPDATE bets SET status = 'ACCEPTED', stake = ?, odds = COALESCE(?, odds),
+            status_message = 'SIM order expired after partial match; unmatched remainder lapsed'
+            WHERE bookmaker = ? AND mode = 'SIMULATION' AND client_reference = ? AND status IN ('PENDING','UNKNOWN','UNMATCHED')`,
+            [matched, row.average_matched_odds == null ? null : Number(row.average_matched_odds), this.bookmaker, row.client_reference as string])
+        } else {
+          runSql(`UPDATE bets SET status = 'LAPSED', result = 0, settled_at = datetime('now'),
+            status_message = 'SIM order expired without a match'
+            WHERE bookmaker = ? AND mode = 'SIMULATION' AND client_reference = ? AND status IN ('PENDING','UNKNOWN','UNMATCHED')`,
+            [this.bookmaker, row.client_reference as string])
+        }
+      })
+    }
+    return rows.length
+  }
+
+  /** Cancels only a still-unmatched SIM order; any matched portion remains settleable. */
+  async cancelSimulatedProviderOrder(externalBetId: string): Promise<boolean> {
+    if (!this.initialized || !this.bookmaker || !externalBetId.trim()) return false
+    const row = queryGet<Record<string, unknown>>(
+      `SELECT o.client_reference, d.matched_stake, d.average_matched_odds
+       FROM simulated_provider_orders o
+       JOIN simulation_execution_details d
+         ON d.bookmaker = o.bookmaker AND d.account_key = o.account_key AND d.client_reference = o.client_reference
+       WHERE o.bookmaker = ? AND o.external_bet_id = ? AND o.status = 'UNMATCHED'`,
+      [this.bookmaker, externalBetId]
+    )
+    if (!row) return false
+    const matched = Number(row.matched_stake ?? 0)
+    const nextStatus = matched > 0 ? 'ACCEPTED' : 'CANCELLED'
+    runTransaction(() => {
+      runSql(`UPDATE simulated_provider_orders SET status = ? WHERE bookmaker = ? AND external_bet_id = ? AND status = 'UNMATCHED'`,
+        [nextStatus, this.bookmaker, externalBetId])
+      if (matched > 0) {
+        runSql(`UPDATE bets SET status = 'ACCEPTED', stake = ?, odds = COALESCE(?, odds),
+          status_message = 'SIM order cancelled after partial match; matched portion retained'
+          WHERE bookmaker = ? AND mode = 'SIMULATION' AND client_reference = ? AND status IN ('PENDING','UNKNOWN','UNMATCHED')`,
+          [matched, row.average_matched_odds == null ? null : Number(row.average_matched_odds), this.bookmaker, row.client_reference as string])
+      } else {
+        runSql(`UPDATE bets SET status = 'CANCELLED', result = 0, settled_at = datetime('now'),
+          status_message = 'SIM order cancelled without a match'
+          WHERE bookmaker = ? AND mode = 'SIMULATION' AND client_reference = ? AND status IN ('PENDING','UNKNOWN','UNMATCHED')`,
+          [this.bookmaker, row.client_reference as string])
+      }
+    })
+    return true
+  }
+
+  /** Returns persisted uncertain orders, including rows without a provider bet id. */
+  async getOrdersAwaitingReconciliation(mode: OperationMode): Promise<BetRecord[]> {
+    if (!this.initialized || !this.bookmaker) return []
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT * FROM bets
+       WHERE bookmaker = ? AND mode = ?
+         AND status IN ('PENDING', 'UNKNOWN')
+       ORDER BY placed_at ASC`,
+      [this.bookmaker, mode]
+    )
+    return rows.map((row) => this.rowToBet(row))
+  }
+
+  /** Apply a read-only lookup result only while the row is still uncertain. */
+  async applyReconciliationResult(
+    betId: string,
+    mode: OperationMode,
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED',
+    externalBetId: string,
+    matchedStake?: number,
+    matchedOdds?: number
+  ): Promise<boolean> {
+    if (!this.initialized || !this.bookmaker || !externalBetId.trim()) return false
+    const current = queryGet<{ status: string; external_bet_id: string | null }>(
+      'SELECT status, external_bet_id FROM bets WHERE id = ? AND bookmaker = ? AND mode = ?',
+      [betId, this.bookmaker, mode]
+    )
+    if (!current || !['PENDING', 'UNKNOWN'].includes(current.status)) return false
+    if (current.external_bet_id && current.external_bet_id !== externalBetId) return false
+    runSql(
+      `UPDATE bets SET status = ?, external_bet_id = ?,
+       stake = CASE WHEN mode = 'SIMULATION' AND ? IS NOT NULL THEN ? ELSE stake END,
+       odds = CASE WHEN mode = 'SIMULATION' AND ? IS NOT NULL THEN ? ELSE odds END,
+       status_message = 'Reconciled by stable client reference'
+       WHERE id = ? AND bookmaker = ? AND mode = ?
+         AND status IN ('PENDING', 'UNKNOWN')
+         AND (external_bet_id IS NULL OR TRIM(external_bet_id) = '' OR external_bet_id = ?)`,
+      [status, externalBetId, matchedStake ?? null, matchedStake ?? null, matchedOdds ?? null, matchedOdds ?? null, betId, this.bookmaker, mode, externalBetId]
+    )
+    const row = queryGet<{ status: string; external_bet_id: string }>(
+      'SELECT status, external_bet_id FROM bets WHERE id = ? AND bookmaker = ? AND mode = ?',
+      [betId, this.bookmaker, mode]
+    )
+    return Boolean(row && row.status === status && row.external_bet_id === externalBetId)
+  }
+
+  async getUnsettedBets(): Promise<BetRecord[]> {
+    if (!this.initialized || !this.bookmaker) return []
+
+    // status é a fonte da verdade: ACCEPTED com settled_at/result=0 residual
+    // (ex.: veio de LAPSED e depois fill) ainda precisa liquidar.
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT * FROM bets
+       WHERE bookmaker = ?
+         AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN')
+       ORDER BY placed_at ASC`,
+      [this.bookmaker]
+    )
+
+    return rows.map((row) => this.rowToBet(row))
+  }
+
+  async getOpenRealBets(): Promise<BetRecord[]> {
+    if (!this.initialized || !this.bookmaker) return []
+
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT * FROM bets
+       WHERE bookmaker = ?
+         AND mode = 'REAL'
+         AND status IN ('UNMATCHED', 'PENDING', 'UNKNOWN', 'ACCEPTED')
+       ORDER BY placed_at ASC`,
+      [this.bookmaker]
+    )
+
+    return rows.map((row) => this.rowToBet(row))
+  }
+
+  async getRealBetsToReconcile(): Promise<BetRecord[]> {
+    if (!this.initialized || !this.bookmaker) return []
+
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT * FROM bets
+       WHERE bookmaker = ?
+         AND mode = 'REAL'
+         AND external_bet_id IS NOT NULL
+         AND TRIM(external_bet_id) != ''
+         AND status IN ('UNMATCHED', 'PENDING', 'UNKNOWN', 'ACCEPTED', 'LAPSED', 'CANCELLED', 'REJECTED')
+         AND placed_at >= datetime('now', '-7 days')
+       ORDER BY placed_at ASC`,
+      [this.bookmaker]
+    )
+
+    return rows.map((row) => this.rowToBet(row))
+  }
+
+  async getEvent(eventId: string): Promise<{
+    id: string
+    homeTeam: string
+    awayTeam: string
+    competition?: string
+    status: string
+    homeScore?: number
+    awayScore?: number
+    minute?: number
+  } | null> {
+    if (!this.initialized) return null
+    const row = queryGet<Record<string, unknown>>('SELECT * FROM events WHERE id = ?', [eventId])
+    if (!row) return null
+    return {
+      id: row.id as string,
+      homeTeam: row.home_team as string,
+      awayTeam: row.away_team as string,
+      competition: row.competition as string | undefined,
+      status: row.status as string,
+      homeScore: row.home_score as number | undefined,
+      awayScore: row.away_score as number | undefined,
+      minute: row.minute as number | undefined
+    }
+  }
+
+  private rowToBet(row: Record<string, unknown>): BetRecord {
+    return {
+      id: row.id as string,
+      strategyId: row.strategy_id as string,
+      strategyName: row.strategy_name as string,
+      eventId: row.event_id as string,
+      eventName: row.event_name as string,
+      marketId: row.market_id as string,
+      marketName: row.market_name as string,
+      selectionId: row.selection_id as string,
+      selectionName: row.selection_name as string,
+      side: row.side as BetSide,
+      odds: row.odds as number,
+      stake: row.stake as number,
+      result: row.result === null || row.result === undefined ? undefined : Number(row.result),
+      status: row.status as BetRecord['status'],
+      mode: row.mode as OperationMode,
+      placedAt: row.placed_at as string,
+      settledAt: row.settled_at as string | undefined,
+      externalBetId: (row.external_bet_id as string | null) ?? undefined,
+      clientReference: (row.client_reference as string | null) ?? undefined,
+      tipId: (row.tip_id as string | null) ?? undefined,
+      statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
+    }
+  }
+
+  async getBetsTodayCount(): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+    const row = queryGet<{ count: number }>(
+      `SELECT COUNT(*) as count FROM bets
+       WHERE bookmaker = ? AND placed_at >= date('now') AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED')`,
+      [this.bookmaker]
+    )
+    return row?.count ?? 0
+  }
+
+  async getOpenExposure(): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+    const row = queryGet<{ total: number }>(
+      `SELECT COALESCE(SUM(
+         CASE WHEN side = 'LAY' THEN stake * MAX(odds - 1, 0) ELSE stake END
+       ), 0) as total FROM bets
+       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
+      [this.bookmaker]
+    )
+    return row?.total ?? 0
+  }
+
+  async getOpenBetsCount(strategyId?: string): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+    if (strategyId) {
+      const row = queryGet<{ count: number }>(
+        `SELECT COUNT(*) as count FROM bets
+         WHERE bookmaker = ? AND strategy_id = ?
+           AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
+        [this.bookmaker, strategyId]
+      )
+      return row?.count ?? 0
+    }
+    const row = queryGet<{ count: number }>(
+      `SELECT COUNT(*) as count FROM bets
+       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
+      [this.bookmaker]
+    )
+    return row?.count ?? 0
+  }
+
+  async getStrategyEntryStats(): Promise<
+    Array<{
+      strategyId: string
+      eventId: string
+      marketId: string
+      count: number
+      lastPlacedAt?: string
+    }>
+  > {
+    if (!this.initialized || !this.bookmaker) return []
+    return queryAll<{
+      strategy_id: string
+      event_id: string
+      market_id: string
+      count: number
+      last_placed_at: string | null
+    }>(
+      `SELECT strategy_id, event_id, market_id, COUNT(*) as count, MAX(placed_at) as last_placed_at
+       FROM bets
+       WHERE bookmaker = ?
+         AND (
+           status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
+           OR (status = 'REJECTED' AND external_bet_id IS NOT NULL AND TRIM(external_bet_id) != '')
+         )
+       GROUP BY strategy_id, event_id, market_id`,
+      [this.bookmaker]
+    ).map((row) => ({
+      strategyId: String(row.strategy_id),
+      eventId: String(row.event_id),
+      marketId: String(row.market_id),
+      count: Number(row.count) || 0,
+      lastPlacedAt: row.last_placed_at ?? undefined
+    }))
+  }
+
+  async getBetsCountByScope(
+    strategyId: string,
+    eventId: string,
+    marketId: string
+  ): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+    const row = queryGet<{ count: number }>(
+      `SELECT COUNT(*) as count FROM bets
+       WHERE bookmaker = ? AND strategy_id = ? AND event_id = ? AND market_id = ?
+         AND (
+           status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
+           OR (status = 'REJECTED' AND external_bet_id IS NOT NULL AND TRIM(external_bet_id) != '')
+         )`,
+      [this.bookmaker, strategyId, eventId, marketId]
+    )
+    return row?.count ?? 0
+  }
+
+  async getBetsCountByEvent(eventId: string): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+    const row = queryGet<{ count: number }>(
+      `SELECT COUNT(*) as count FROM bets
+       WHERE bookmaker = ? AND event_id = ? AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
+      [this.bookmaker, eventId]
+    )
+    return row?.count ?? 0
+  }
+
+  async getProfitLossToday(): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+    const row = queryGet<{ total: number }>(
+      `SELECT COALESCE(SUM(result), 0) as total FROM bets
+       WHERE bookmaker = ? AND placed_at >= date('now') AND result IS NOT NULL`,
+      [this.bookmaker]
+    )
+    return row?.total ?? 0
+  }
+
+  async getOperationsTodayCount(): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+    const row = queryGet<{ count: number }>(
+      `SELECT COUNT(*) as count FROM bets
+       WHERE bookmaker = ? AND placed_at >= date('now') AND status != 'REJECTED'`,
+      [this.bookmaker]
+    )
+    return row?.count ?? 0
+  }
+
+  async saveLog(entry: LogEntry): Promise<void> {
+    if (!this.initialized) return
+    runSql('INSERT OR IGNORE INTO logs (id, timestamp, level, message, context) VALUES (?, ?, ?, ?, ?)', [
+      entry.id,
+      entry.timestamp,
+      entry.level,
+      entry.message,
+      entry.context ?? null
+    ])
+  }
+
+  async upsertGames(games: Array<{
+    id: string
+    homeTeam: string
+    awayTeam: string
+    competition?: string
+    status: string
+    homeScore?: number
+    awayScore?: number
+    minute?: number
+    kickoffAt?: string
+  }>): Promise<void> {
+    if (!this.initialized || games.length === 0) return
+    runTransaction(() => {
+      for (const game of games) {
+        writeEventRow(game)
+      }
+    })
+  }
+
+  async getEventNameMap(): Promise<Map<string, string>> {
+    const names = new Map<string, string>()
+    if (!this.initialized) return names
+    const rows = queryAll<{ id: string; home_team: string; away_team: string }>(
+      'SELECT id, home_team, away_team FROM events'
+    )
+    for (const row of rows) {
+      const id = String(row.id)
+      names.set(id, `${row.home_team} x ${row.away_team}`)
+    }
+    return names
+  }
+
+  async upsertEvent(event: {
+    id: string
+    homeTeam: string
+    awayTeam: string
+    competition?: string
+    status: string
+    homeScore?: number
+    awayScore?: number
+    minute?: number
+    kickoffAt?: string
+  }): Promise<void> {
+    if (!this.initialized) return
+    writeEventRow(event)
+  }
+
+  async getTipSources(): Promise<TipSource[]> {
+    if (!this.initialized || !this.bookmaker) return []
+    return queryAll<Record<string, unknown>>(
+      'SELECT * FROM tip_sources WHERE bookmaker = ? ORDER BY created_at DESC',
+      [this.bookmaker]
+    ).map((row) => this.rowToTipSource(row))
+  }
+
+  async getTipSource(id: string): Promise<TipSource | null> {
+    if (!this.initialized || !this.bookmaker) return null
+    const row = queryGet<Record<string, unknown>>(
+      'SELECT * FROM tip_sources WHERE id = ? AND bookmaker = ?',
+      [id, this.bookmaker]
+    )
+    return row ? this.rowToTipSource(row) : null
+  }
+
+  async saveTipSource(source: TipSource): Promise<void> {
+    if (!this.initialized || !this.bookmaker) return
+    runSql(
+      `INSERT OR REPLACE INTO tip_sources
+      (id, label, url, enabled, poll_interval_seconds, last_fetched_at, last_error, last_tip_count, bookmaker, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        source.id,
+        source.label,
+        source.url,
+        source.enabled ? 1 : 0,
+        source.pollIntervalSeconds,
+        source.lastFetchedAt ?? null,
+        source.lastError ?? null,
+        source.lastTipCount,
+        this.bookmaker,
+        source.createdAt,
+        source.updatedAt
+      ]
+    )
+  }
+
+  async deleteTipSource(id: string): Promise<void> {
+    if (!this.initialized || !this.bookmaker) return
+    runTransaction(() => {
+      runSql('DELETE FROM tip_source_items WHERE source_id = ?', [id])
+      runSql(
+        `UPDATE tips
+         SET source_id = (
+           SELECT source_id FROM tip_source_items WHERE tip_id = tips.id LIMIT 1
+         )
+         WHERE source_id = ?`,
+        [id]
+      )
+      runSql('DELETE FROM tip_sources WHERE id = ? AND bookmaker = ?', [id, this.bookmaker])
+    })
+  }
+
+  async getTips(): Promise<Tip[]> {
+    if (!this.initialized || !this.bookmaker) return []
+    return queryAll<Record<string, unknown>>(
+      `SELECT t.*, s.label AS source_label
+       FROM tips t
+       LEFT JOIN tip_sources s ON s.id = t.source_id
+       WHERE t.bookmaker = ?
+       ORDER BY t.provider, t.event_id`,
+      [this.bookmaker]
+    ).map((row) => ({
+      id: row.id as string,
+      sourceId: (row.source_id as string | null) ?? '',
+      sourceLabel: (row.source_label as string | null) ?? '',
+      provider: row.provider as string,
+      marketType: row.market_type as string,
+      selectionName: row.selection_name as string,
+      eventId: row.event_id as string,
+      price: row.price as number,
+      fetchedAt: row.fetched_at as string,
+      enabled: row.enabled === undefined || row.enabled === null ? true : Boolean(row.enabled),
+      side: row.side === 'LAY' ? 'LAY' : 'BACK'
+    }))
+  }
+
+  async setTipEnabled(id: string, enabled: boolean): Promise<void> {
+    if (!this.initialized || !this.bookmaker) return
+    runSql('UPDATE tips SET enabled = ? WHERE id = ? AND bookmaker = ?', [
+      enabled ? 1 : 0,
+      id,
+      this.bookmaker
+    ])
+  }
+
+  async deleteTips(ids: string[]): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+
+    const tipIds = [...new Set(ids.map((id) => String(id).trim()).filter(Boolean))]
+    if (tipIds.length === 0) return 0
+
+    runTransaction(() => {
+      for (let index = 0; index < tipIds.length; index += 400) {
+        const chunk = tipIds.slice(index, index + 400)
+        const placeholders = chunk.map(() => '?').join(', ')
+        runSql(`DELETE FROM tip_source_items WHERE tip_id IN (${placeholders})`, chunk)
+        runSql(
+          `DELETE FROM tips WHERE bookmaker = ? AND id IN (${placeholders})`,
+          [this.bookmaker, ...chunk]
+        )
+      }
+    })
+
+    return tipIds.length
+  }
+
+  async disableTipsUsedInBets(): Promise<string[]> {
+    if (!this.initialized || !this.bookmaker) return []
+    const used = queryAll<{ tip_id: string }>(
+      `SELECT DISTINCT tip_id FROM bets WHERE bookmaker = ? AND tip_id IS NOT NULL AND tip_id != ''`,
+      [this.bookmaker]
+    ).map((row) => String(row.tip_id))
+    if (used.length === 0) return []
+    const active = queryAll<{ id: string }>(
+      `SELECT id FROM tips
+       WHERE bookmaker = ? AND enabled != 0 AND id IN (${used.map(() => '?').join(', ')})`,
+      [this.bookmaker, ...used]
+    ).map((row) => String(row.id))
+    if (active.length === 0) return []
+    runSql(
+      `UPDATE tips SET enabled = 0 WHERE bookmaker = ? AND id IN (${active.map(() => '?').join(', ')})`,
+      [this.bookmaker, ...active]
+    )
+    return active
+  }
+
+  async replaceTipsForSource(sourceId: string, tips: Tip[]): Promise<void> {
+    if (!this.initialized || !this.bookmaker) return
+    const idPrefix = TIP_ID_PREFIX[this.bookmaker]
+    const storedIdFor = (id: string) => (idPrefix && !id.startsWith(idPrefix) ? `${idPrefix}${id}` : id)
+    const incomingIds = [...new Set(tips.map((tip) => storedIdFor(tip.id)))]
+    const previous = incomingIds.length === 0
+      ? []
+      : queryAll<{ id: string; enabled: number | null }>(
+          `SELECT id, enabled FROM tips WHERE id IN (${incomingIds.map(() => '?').join(', ')})`,
+          incomingIds
+        )
+    const enabledById = new Map(
+      previous.map((row) => [row.id, row.enabled === undefined || row.enabled === null ? true : Boolean(row.enabled)])
+    )
+    runTransaction(() => {
+      for (const tip of tips) {
+        const tipId = storedIdFor(tip.id)
+        const existing = queryGet<{ id: string }>(
+          'SELECT id FROM tips WHERE id = ? AND bookmaker = ?',
+          [tipId, this.bookmaker]
+        )
+        if (existing) {
+          runSql(
+            `UPDATE tips
+             SET source_id = ?, provider = ?, market_type = ?, selection_name = ?, event_id = ?, price = ?, fetched_at = ?, side = ?, bookmaker = ?
+             WHERE id = ?`,
+            [
+              tip.sourceId,
+              tip.provider,
+              tip.marketType,
+              tip.selectionName,
+              tip.eventId,
+              tip.price,
+              tip.fetchedAt,
+              tip.side === 'LAY' ? 'LAY' : 'BACK',
+              this.bookmaker,
+              tipId
+            ]
+          )
+        } else {
+          runSql(
+            `INSERT INTO tips
+            (id, source_id, provider, market_type, selection_name, event_id, price, fetched_at, enabled, side, bookmaker)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              tipId,
+              tip.sourceId,
+              tip.provider,
+              tip.marketType,
+              tip.selectionName,
+              tip.eventId,
+              tip.price,
+              tip.fetchedAt,
+              (enabledById.get(tipId) ?? tip.enabled ?? true) ? 1 : 0,
+              tip.side === 'LAY' ? 'LAY' : 'BACK',
+              this.bookmaker
+            ]
+          )
+        }
+        runSql(
+          'INSERT OR IGNORE INTO tip_source_items (source_id, tip_id) VALUES (?, ?)',
+          [sourceId, tipId]
+        )
+      }
+    })
+  }
+
+  async purgeExpiredTips(knownKickoffs?: Map<string, string>): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+    const events = queryAll<{
+      id: string
+      kickoff_at: string | null
+    }>('SELECT id, kickoff_at FROM events')
+    const kickoffsByEvent = new Map<string, string>()
+    for (const [eventId, kickoff] of knownKickoffs ?? []) {
+      if (kickoff) kickoffsByEvent.set(String(eventId), kickoff)
+    }
+    for (const row of events) {
+      if (row.kickoff_at) kickoffsByEvent.set(String(row.id), row.kickoff_at)
+    }
+    const protectedTipIds = new Set(
+      queryAll<{ tip_id: string }>(
+        'SELECT tip_id FROM bets WHERE bookmaker = ? AND tip_id IS NOT NULL',
+        [this.bookmaker]
+      ).map((row) => String(row.tip_id))
+    )
+    const protectedEventIds = new Set(
+      queryAll<{ event_id: string }>(
+        'SELECT DISTINCT event_id FROM bets WHERE bookmaker = ?',
+        [this.bookmaker]
+      ).map((row) => String(row.event_id))
+    )
+    const tips = queryAll<{ id: string; event_id: string }>(
+      'SELECT id, event_id FROM tips WHERE bookmaker = ?',
+      [this.bookmaker]
+    )
+    const expiredIds = tips
+      .filter((tip) => {
+        if (protectedTipIds.has(tip.id) || protectedEventIds.has(String(tip.event_id))) return false
+        return isTipPastRetention({ kickoffAt: kickoffsByEvent.get(String(tip.event_id)) })
+      })
+      .map((tip) => tip.id)
+
+    if (expiredIds.length === 0) return 0
+    runTransaction(() => {
+      runSql(
+        `DELETE FROM tip_source_items WHERE tip_id IN (${expiredIds.map(() => '?').join(', ')})`,
+        expiredIds
+      )
+      runSql(
+        `DELETE FROM tips WHERE bookmaker = ? AND id IN (${expiredIds.map(() => '?').join(', ')})`,
+        [this.bookmaker, ...expiredIds]
+      )
+    })
+    return expiredIds.length
+  }
+
+  private rowToTipSource(row: Record<string, unknown>): TipSource {
+    return {
+      id: row.id as string,
+      label: row.label as string,
+      url: row.url as string,
+      enabled: Boolean(row.enabled),
+      pollIntervalSeconds: (row.poll_interval_seconds as number) ?? 60,
+      lastFetchedAt: (row.last_fetched_at as string | null) ?? undefined,
+      lastError: (row.last_error as string | null) ?? undefined,
+      lastTipCount: (row.last_tip_count as number) ?? 0,
+      createdAt: row.created_at as string,
+      updatedAt: row.updated_at as string
+    }
+  }
+
+  async close(): Promise<void> {
+    closeDatabase()
+    this.initialized = false
+  }
+}
+
+export const storageManager = new StorageManager()
