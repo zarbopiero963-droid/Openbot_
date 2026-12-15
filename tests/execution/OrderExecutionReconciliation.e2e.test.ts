@@ -68,7 +68,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     // which reopens the same SQLite file and runs the read-only reconciliation service.
     await activeStorage.close()
     const child = spawnSync(process.execPath, [
-      join(process.cwd(), 'node_modules/vite-node/vite-node.mjs'),
+      join(process.cwd(), 'tests/helpers/run-typescript-child.mjs'),
       '--config', join(process.cwd(), 'vitest.config.ts'),
       join(process.cwd(), 'tests/helpers/reconcile-simulation-child.ts'),
       activeDir
@@ -156,7 +156,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     await activeStorage.close()
 
     const child = spawnSync(process.execPath, [
-      join(process.cwd(), 'node_modules/vite-node/vite-node.mjs'), '--config', join(process.cwd(), 'vitest.config.ts'),
+      join(process.cwd(), 'tests/helpers/run-typescript-child.mjs'), '--config', join(process.cwd(), 'vitest.config.ts'),
       join(process.cwd(), 'tests/helpers/crash-during-simulated-order-child.ts'), activeDir, 'before-submit'
     ], { cwd: process.cwd(), encoding: 'utf8', timeout: 30000 })
     expect(child.status).toBe(72)
@@ -189,7 +189,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     await activeStorage.close()
 
     const child = spawnSync(process.execPath, [
-      join(process.cwd(), 'node_modules/vite-node/vite-node.mjs'), '--config', join(process.cwd(), 'vitest.config.ts'),
+      join(process.cwd(), 'tests/helpers/run-typescript-child.mjs'), '--config', join(process.cwd(), 'vitest.config.ts'),
       join(process.cwd(), 'tests/helpers/crash-during-simulated-order-child.ts'), activeDir, 'after-provider-persist'
     ], { cwd: process.cwd(), encoding: 'utf8', timeout: 30000 })
     expect(child.status).toBe(73)
