@@ -409,3 +409,31 @@ ALTER TABLE strategies ADD COLUMN max_entries_per_market INTEGER NOT NULL DEFAUL
 
 `
 
+
+
+export const MIGRATION_018 = `
+
+ALTER TABLE bets ADD COLUMN client_reference TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_bets_client_reference
+ON bets(bookmaker, client_reference)
+WHERE client_reference IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS simulated_provider_orders (
+  client_reference TEXT NOT NULL,
+  external_bet_id TEXT NOT NULL,
+  bookmaker TEXT NOT NULL,
+  account_key TEXT NOT NULL,
+  status TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  market_id TEXT NOT NULL,
+  selection_id TEXT NOT NULL,
+  side TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (bookmaker, account_key, client_reference)
+);
+
+CREATE INDEX IF NOT EXISTS idx_simulated_provider_reference
+ON simulated_provider_orders(client_reference);
+
+`

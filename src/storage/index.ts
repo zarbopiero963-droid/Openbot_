@@ -1,3 +1,6 @@
+import { randomUUID } from 'crypto'
+import { open, readFile, stat, unlink } from 'fs/promises'
+import { setTimeout as delay } from 'timers/promises'
 import type { SqlValue } from 'sql.js'
 import type {
   AppSettings,
@@ -26,7 +29,8 @@ import {
   queryGet,
   runSql,
   runTransaction,
-  closeDatabase
+  closeDatabase,
+  reloadDatabase
 } from './database'
 
 /** Ids de dica ganham prefixo por casa para não colidir na tabela `tips`. */
@@ -134,6 +138,55 @@ export interface DatabaseStatus {
   error?: string
 }
 
+async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promise<void>> {
+  const token = randomUUID()
+  const deadline = Date.now() + 120000
+  while (Date.now() < deadline) {
+    try {
+      const handle = await open(lockPath, 'wx', 0o600)
+      await handle.writeFile(JSON.stringify({ pid: process.pid, token, createdAt: Date.now() }))
+      await handle.close()
+      return async () => {
+        try {
+          const owner = JSON.parse(await readFile(lockPath, 'utf8')) as { token?: string }
+          if (owner.token === token) await unlink(lockPath)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        }
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      try {
+        const owner = JSON.parse(await readFile(lockPath, 'utf8')) as { pid?: number; createdAt?: number }
+        let alive = false
+        if (Number.isInteger(owner.pid) && owner.pid! > 0) {
+          try { process.kill(owner.pid!, 0); alive = true }
+          catch (probeError) {
+            if ((probeError as NodeJS.ErrnoException).code === 'EPERM') alive = true
+            else if ((probeError as NodeJS.ErrnoException).code !== 'ESRCH') throw probeError
+          }
+        }
+        if (!alive && Date.now() - (owner.createdAt ?? 0) > 1000) {
+          await unlink(lockPath).catch((unlinkError) => {
+            if ((unlinkError as NodeJS.ErrnoException).code !== 'ENOENT') throw unlinkError
+          })
+          continue
+        }
+      } catch (readError) {
+        if ((readError as NodeJS.ErrnoException).code === 'ENOENT') continue
+        if (readError instanceof SyntaxError) {
+          const info = await stat(lockPath).catch(() => undefined)
+          if (info && Date.now() - info.mtimeMs > 30000) await unlink(lockPath).catch(() => undefined)
+        } else {
+          throw readError
+        }
+      }
+      await delay(25)
+    }
+  }
+  throw new Error('Timed out waiting for cross-process order execution lock')
+}
+
 export class StorageManager {
   private initialized = false
   private dbPath?: string
@@ -162,6 +215,20 @@ export class StorageManager {
   isInitialized(): boolean {
     return this.initialized
   }
+
+  async withOrderExecutionLock<T>(operation: () => Promise<T>): Promise<T> {
+    if (!this.initialized || !this.dbPath) throw new Error('Storage must be initialized before acquiring the order lock')
+    const release = await acquireOrderExecutionLock(`${this.dbPath}.order.lock`)
+    try {
+      // sql.js keeps a process-local in-memory copy. Reload only after owning the
+      // inter-process lock, otherwise a second app instance could overwrite newer rows.
+      await reloadDatabase(this.dbPath)
+      return await operation()
+    } finally {
+      await release()
+    }
+  }
+
 
   async getSettings(): Promise<AppSettings> {
     if (!this.initialized || !this.bookmaker) return getDefaultSettings()
@@ -392,18 +459,38 @@ export class StorageManager {
       mode: row.mode as OperationMode,
       placedAt: row.placed_at as string,
       settledAt: row.settled_at as string | undefined,
-      externalBetId: row.external_bet_id as string | undefined,
+      externalBetId: (row.external_bet_id as string | null) ?? undefined,
+      clientReference: (row.client_reference as string | null) ?? undefined,
       tipId: (row.tip_id as string | null) ?? undefined,
       statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
     }))
   }
 
-  async getBetByDuplicationKey(key: string): Promise<BetRecord | null> {
+  async getBetByDuplicationKey(
+    key: string,
+    legacyKey?: string,
+    legacyIdentity?: { strategyId: string; eventId: string; marketId: string }
+  ): Promise<BetRecord | null> {
     if (!this.initialized || !this.bookmaker) return null
 
+    const keys = [...new Set([key, legacyKey].filter((value): value is string => Boolean(value)))]
     const row = queryGet<Record<string, unknown>>(
-      'SELECT * FROM bets WHERE bookmaker = ? AND duplication_key = ? ORDER BY placed_at DESC LIMIT 1',
-      [this.bookmaker, key]
+      `SELECT * FROM bets
+       WHERE bookmaker = ?
+         AND (
+           duplication_key IN (${keys.map(() => '?').join(', ')})
+           OR (
+             duplication_key IS NULL
+             AND strategy_id = ? AND event_id = ? AND market_id = ?
+           )
+         )
+         AND (
+           status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
+           OR (status = 'REJECTED' AND external_bet_id IS NOT NULL AND TRIM(external_bet_id) != '')
+         )
+       ORDER BY placed_at DESC
+       LIMIT 1`,
+      [this.bookmaker, ...keys, legacyIdentity?.strategyId ?? '', legacyIdentity?.eventId ?? '', legacyIdentity?.marketId ?? '']
     )
 
     if (!row) return null
@@ -426,7 +513,8 @@ export class StorageManager {
       mode: row.mode as OperationMode,
       placedAt: row.placed_at as string,
       settledAt: row.settled_at as string | undefined,
-      externalBetId: row.external_bet_id as string | undefined,
+      externalBetId: (row.external_bet_id as string | null) ?? undefined,
+      clientReference: (row.client_reference as string | null) ?? undefined,
       tipId: (row.tip_id as string | null) ?? undefined,
       statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
     }
@@ -439,8 +527,8 @@ export class StorageManager {
       `INSERT OR REPLACE INTO bets
       (id, strategy_id, strategy_name, event_id, event_name, market_id, market_name,
        selection_id, selection_name, side, odds, stake, result, status, mode,
-       external_bet_id, duplication_key, placed_at, settled_at, tip_id, status_message, bookmaker)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       external_bet_id, duplication_key, placed_at, settled_at, tip_id, status_message, bookmaker, client_reference)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         bet.id,
         bet.strategyId,
@@ -463,7 +551,8 @@ export class StorageManager {
         bet.settledAt ?? null,
         bet.tipId ?? null,
         bet.statusMessage ?? null,
-        this.bookmaker
+        this.bookmaker,
+        bet.clientReference ?? null
       ]
     )
   }
@@ -512,6 +601,120 @@ export class StorageManager {
     )
   }
 
+  async saveSimulatedProviderOrder(order: {
+    clientReference: string
+    externalBetId: string
+    bookmaker: Bookmaker
+    accountKey: string
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED'
+    eventId: string
+    marketId: string
+    selectionId: string
+    side: BetSide
+  }): Promise<{ externalBetId: string; clientReference: string }> {
+    if (!this.initialized || !order.clientReference.trim() || !order.accountKey.trim()) {
+      throw new Error('Simulation provider order requires an initialized store and stable identity')
+    }
+    const existing = await this.findSimulatedProviderOrdersByReference(order.clientReference)
+    if (existing.length > 1) throw new Error('Ambiguous simulated provider reference; refusing duplicate placement')
+    if (existing.length === 1) {
+      const previous = existing[0]
+      if (previous.bookmaker !== order.bookmaker || previous.accountKey !== order.accountKey ||
+          previous.eventId !== order.eventId || previous.marketId !== order.marketId ||
+          previous.selectionId !== order.selectionId || previous.side !== order.side) {
+        throw new Error('Client reference already belongs to a different simulated order identity')
+      }
+      return { externalBetId: previous.externalBetId, clientReference: previous.clientReference }
+    }
+    runSql(
+      `INSERT OR IGNORE INTO simulated_provider_orders
+       (client_reference, external_bet_id, bookmaker, account_key, status, event_id, market_id, selection_id, side)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [order.clientReference, order.externalBetId, order.bookmaker, order.accountKey, order.status,
+        order.eventId, order.marketId, order.selectionId, order.side]
+    )
+    const saved = await this.findSimulatedProviderOrdersByReference(order.clientReference)
+    if (saved.length !== 1) throw new Error('Simulated provider ledger did not persist a unique reference')
+    const persisted = saved[0]
+    if (persisted.bookmaker !== order.bookmaker || persisted.accountKey !== order.accountKey ||
+        persisted.eventId !== order.eventId || persisted.marketId !== order.marketId ||
+        persisted.selectionId !== order.selectionId || persisted.side !== order.side) {
+      throw new Error('Concurrent simulated placement reused a reference for a different order identity')
+    }
+    return { externalBetId: persisted.externalBetId, clientReference: persisted.clientReference }
+  }
+
+  async findSimulatedProviderOrdersByReference(reference: string): Promise<Array<{
+    clientReference: string
+    externalBetId: string
+    bookmaker: Bookmaker
+    accountKey: string
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED'
+    eventId: string
+    marketId: string
+    selectionId: string
+    side: BetSide
+  }>> {
+    if (!this.initialized || !this.bookmaker || !reference.trim()) return []
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT * FROM simulated_provider_orders
+       WHERE bookmaker = ? AND client_reference = ?`,
+      [this.bookmaker, reference]
+    )
+    return rows.map((row) => ({
+      clientReference: row.client_reference as string,
+      externalBetId: row.external_bet_id as string,
+      bookmaker: row.bookmaker as Bookmaker,
+      accountKey: row.account_key as string,
+      status: row.status as 'ACCEPTED' | 'UNMATCHED' | 'REJECTED',
+      eventId: row.event_id as string,
+      marketId: row.market_id as string,
+      selectionId: row.selection_id as string,
+      side: row.side as BetSide
+    }))
+  }
+
+  /** Returns persisted uncertain orders, including rows without a provider bet id. */
+  async getOrdersAwaitingReconciliation(mode: OperationMode): Promise<BetRecord[]> {
+    if (!this.initialized || !this.bookmaker) return []
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT * FROM bets
+       WHERE bookmaker = ? AND mode = ?
+         AND status IN ('PENDING', 'UNKNOWN')
+       ORDER BY placed_at ASC`,
+      [this.bookmaker, mode]
+    )
+    return rows.map((row) => this.rowToBet(row))
+  }
+
+  /** Apply a read-only lookup result only while the row is still uncertain. */
+  async applyReconciliationResult(
+    betId: string,
+    mode: OperationMode,
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED',
+    externalBetId: string
+  ): Promise<boolean> {
+    if (!this.initialized || !this.bookmaker || !externalBetId.trim()) return false
+    const current = queryGet<{ status: string; external_bet_id: string | null }>(
+      'SELECT status, external_bet_id FROM bets WHERE id = ? AND bookmaker = ? AND mode = ?',
+      [betId, this.bookmaker, mode]
+    )
+    if (!current || !['PENDING', 'UNKNOWN'].includes(current.status)) return false
+    if (current.external_bet_id && current.external_bet_id !== externalBetId) return false
+    runSql(
+      `UPDATE bets SET status = ?, external_bet_id = ?, status_message = 'Reconciled by stable client reference'
+       WHERE id = ? AND bookmaker = ? AND mode = ?
+         AND status IN ('PENDING', 'UNKNOWN')
+         AND (external_bet_id IS NULL OR TRIM(external_bet_id) = '' OR external_bet_id = ?)`,
+      [status, externalBetId, betId, this.bookmaker, mode, externalBetId]
+    )
+    const row = queryGet<{ status: string; external_bet_id: string }>(
+      'SELECT status, external_bet_id FROM bets WHERE id = ? AND bookmaker = ? AND mode = ?',
+      [betId, this.bookmaker, mode]
+    )
+    return Boolean(row && row.status === status && row.external_bet_id === externalBetId)
+  }
+
   async getUnsettedBets(): Promise<BetRecord[]> {
     if (!this.initialized || !this.bookmaker) return []
 
@@ -520,7 +723,7 @@ export class StorageManager {
     const rows = queryAll<Record<string, unknown>>(
       `SELECT * FROM bets
        WHERE bookmaker = ?
-         AND status IN ('ACCEPTED', 'PENDING')
+         AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN')
        ORDER BY placed_at ASC`,
       [this.bookmaker]
     )
@@ -535,7 +738,7 @@ export class StorageManager {
       `SELECT * FROM bets
        WHERE bookmaker = ?
          AND mode = 'REAL'
-         AND status IN ('UNMATCHED', 'PENDING', 'ACCEPTED')
+         AND status IN ('UNMATCHED', 'PENDING', 'UNKNOWN', 'ACCEPTED')
        ORDER BY placed_at ASC`,
       [this.bookmaker]
     )
@@ -552,7 +755,7 @@ export class StorageManager {
          AND mode = 'REAL'
          AND external_bet_id IS NOT NULL
          AND TRIM(external_bet_id) != ''
-         AND status IN ('UNMATCHED', 'PENDING', 'ACCEPTED', 'LAPSED', 'CANCELLED', 'REJECTED')
+         AND status IN ('UNMATCHED', 'PENDING', 'UNKNOWN', 'ACCEPTED', 'LAPSED', 'CANCELLED', 'REJECTED')
          AND placed_at >= datetime('now', '-7 days')
        ORDER BY placed_at ASC`,
       [this.bookmaker]
@@ -605,7 +808,8 @@ export class StorageManager {
       mode: row.mode as OperationMode,
       placedAt: row.placed_at as string,
       settledAt: row.settled_at as string | undefined,
-      externalBetId: row.external_bet_id as string | undefined,
+      externalBetId: (row.external_bet_id as string | null) ?? undefined,
+      clientReference: (row.client_reference as string | null) ?? undefined,
       tipId: (row.tip_id as string | null) ?? undefined,
       statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
     }
@@ -615,7 +819,7 @@ export class StorageManager {
     if (!this.initialized || !this.bookmaker) return 0
     const row = queryGet<{ count: number }>(
       `SELECT COUNT(*) as count FROM bets
-       WHERE bookmaker = ? AND placed_at >= date('now') AND status IN ('ACCEPTED', 'PENDING', 'UNMATCHED', 'SETTLED')`,
+       WHERE bookmaker = ? AND placed_at >= date('now') AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED')`,
       [this.bookmaker]
     )
     return row?.count ?? 0
@@ -627,7 +831,7 @@ export class StorageManager {
       `SELECT COALESCE(SUM(
          CASE WHEN side = 'LAY' THEN stake * MAX(odds - 1, 0) ELSE stake END
        ), 0) as total FROM bets
-       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNMATCHED')`,
+       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
       [this.bookmaker]
     )
     return row?.total ?? 0
@@ -639,14 +843,14 @@ export class StorageManager {
       const row = queryGet<{ count: number }>(
         `SELECT COUNT(*) as count FROM bets
          WHERE bookmaker = ? AND strategy_id = ?
-           AND status IN ('ACCEPTED', 'PENDING', 'UNMATCHED')`,
+           AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
         [this.bookmaker, strategyId]
       )
       return row?.count ?? 0
     }
     const row = queryGet<{ count: number }>(
       `SELECT COUNT(*) as count FROM bets
-       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNMATCHED')`,
+       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
       [this.bookmaker]
     )
     return row?.count ?? 0
@@ -673,7 +877,7 @@ export class StorageManager {
        FROM bets
        WHERE bookmaker = ?
          AND (
-           status IN ('ACCEPTED', 'PENDING', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
+           status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
            OR (status = 'REJECTED' AND external_bet_id IS NOT NULL AND TRIM(external_bet_id) != '')
          )
        GROUP BY strategy_id, event_id, market_id`,
@@ -697,7 +901,7 @@ export class StorageManager {
       `SELECT COUNT(*) as count FROM bets
        WHERE bookmaker = ? AND strategy_id = ? AND event_id = ? AND market_id = ?
          AND (
-           status IN ('ACCEPTED', 'PENDING', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
+           status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
            OR (status = 'REJECTED' AND external_bet_id IS NOT NULL AND TRIM(external_bet_id) != '')
          )`,
       [this.bookmaker, strategyId, eventId, marketId]
@@ -709,7 +913,7 @@ export class StorageManager {
     if (!this.initialized || !this.bookmaker) return 0
     const row = queryGet<{ count: number }>(
       `SELECT COUNT(*) as count FROM bets
-       WHERE bookmaker = ? AND event_id = ? AND status IN ('ACCEPTED', 'PENDING', 'UNMATCHED')`,
+       WHERE bookmaker = ? AND event_id = ? AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
       [this.bookmaker, eventId]
     )
     return row?.count ?? 0

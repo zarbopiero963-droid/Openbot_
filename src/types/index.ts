@@ -208,6 +208,8 @@ export interface PlaceBetRequest {
   eventName?: string
   selectionName?: string
   currentScore?: [number, number]
+  /** Stable client-generated idempotency/reference token passed to providers. */
+  clientReference?: string
 }
 
 export interface PlaceBetResult {
@@ -270,6 +272,8 @@ export interface BetRecord {
   placedAt: string
   settledAt?: string
   externalBetId?: string
+  /** Stable client reference persisted before provider placement. */
+  clientReference?: string
   tipId?: string
   statusMessage?: string
 }
@@ -459,6 +463,8 @@ export interface BettingProvider {
   getBalance(): Promise<number>
   getMarkets(eventId: string): Promise<Market[]>
   getMarketData(marketId: string): Promise<Market>
+  /** Optional pure local reference generator for providers with native reference lookup. */
+  createClientReference?(request: PlaceBetRequest): string
   placeBet(request: PlaceBetRequest): Promise<PlaceBetResult>
   cancelBet(betId: string): Promise<boolean>
   getOpenBets(): Promise<BetRecord[]>

@@ -36,6 +36,7 @@ import {
   tradesOfOrder
 } from './betdexOrderStatus'
 import { BETDEX_CURRENCY, type BdxMarket, type BdxOrder, type BdxOutcome, type BdxTrade } from './types'
+import type { OrderReferenceLookup, ProviderOrderMatch } from '../execution/OrderReconciliationService'
 
 const MARKETS_CACHE_MS = 30000
 /** Ao vivo a BetDEX aplica 5 s de atraso antes de processar a ordem no futebol. */
@@ -69,7 +70,42 @@ export interface BetdexOrderSnapshot {
   reason: string
 }
 
-export class BetdexProvider implements BettingProvider {
+export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
+  readonly bookmaker = 'betdex' as const
+  readonly referenceLookupMode = 'REAL' as const
+
+  get accountKey(): string {
+    return betdexApi.walletId
+  }
+
+  createClientReference(): string {
+    return randomUUID()
+  }
+
+  async findOrdersByClientReference(reference: string): Promise<ProviderOrderMatch[] | null | undefined> {
+    if (!reference.trim() || !this.accountKey) return undefined
+    const doc = await betdexApi.findOrderByReference(reference)
+    if (doc === undefined) return undefined
+    if (doc === null || doc.orders.length === 0) return null
+    const matches: ProviderOrderMatch[] = []
+    for (const order of doc.orders) {
+      let status: ProviderOrderMatch['status']
+      if (['Pending', 'Unmatched'].includes(order.status)) status = 'UNMATCHED'
+      else if (['Cancelled', 'Failed', 'Voided'].includes(order.status)) status = 'REJECTED'
+      else if (['Matched', 'PartiallyMatched', 'Won', 'Lost', 'HalfWon', 'HalfLost', 'Push'].includes(order.status)) status = 'ACCEPTED'
+      else return undefined
+      matches.push({
+        clientReference: order.reference ?? '',
+        externalBetId: order.id,
+        bookmaker: this.bookmaker,
+        accountKey: order.walletId ?? this.accountKey,
+        status,
+        selectionId: order.outcomeId,
+        side: order.side === 'Against' ? 'LAY' : order.side === 'For' ? 'BACK' : undefined
+      })
+    }
+    return matches
+  }
   private connected = false
   private balance = 0
   private balanceFetchedAt = 0
@@ -276,7 +312,7 @@ export class BetdexProvider implements BettingProvider {
       'BetdexProvider'
     )
 
-    const reference = randomUUID()
+    const reference = request.clientReference ?? randomUUID()
     let created = await betdexApi.createOrder({
       walletId: betdexApi.walletId,
       marketId: parsed.marketId,
@@ -299,7 +335,6 @@ export class BetdexProvider implements BettingProvider {
         return {
           success: false,
           status: 'UNKNOWN',
-          betId: `ref:${reference}`,
           error: `Resposta da BetDEX não chegou (${created.error}). Confira em Minhas apostas; o bot não repete esta entrada.`
         }
       }

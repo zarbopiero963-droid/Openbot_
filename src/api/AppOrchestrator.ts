@@ -14,6 +14,8 @@ import { buildBetfairFootballEventUrl, exchangeUrlForBetfairSite } from '@betfai
 import { futoddsClient } from '@futodds/index'
 import { strategyEngine } from '@strategies/index'
 import { executionEngine, settlementService, MAGIC_UNMATCHED_REFRESH_MS } from '@execution/index'
+import { shouldRunSimulationReconciliation } from '../execution/simulationReconciliation'
+import { SimulationReconciliationScheduler } from '../execution/SimulationReconciliationScheduler'
 import { storageManager } from '@storage/index'
 import { logger } from '@logging/index'
 import { botEngine } from './BotEngine'
@@ -72,6 +74,17 @@ export class AppOrchestrator {
   private initialized = false
   private unmatchedRefreshTimer: ReturnType<typeof setTimeout> | null = null
   private unmatchedRefreshStarted = false
+  private readonly simulationReconciliation = new SimulationReconciliationScheduler(
+    () => shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker),
+    async () => {
+      const report = await executionEngine.reconcileSimulationOrders(storageManager)
+      if (report.scanned > 0) {
+        logger.info(`Riconciliazione SIM: ${report.reconciled}/${report.scanned} recuperati, ${report.unresolved} ancora incerti`, 'AppOrchestrator')
+      }
+    },
+    (error) => logger.warning(`Riconciliazione SIM non completata: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator'),
+    15000
+  )
 
   async initialize(): Promise<void> {
     if (this.initialized) return
@@ -187,6 +200,16 @@ export class AppOrchestrator {
     logger.info('Atualização automática de apostas unmatched ligada', 'AppOrchestrator')
   }
 
+  private startSimulationReconciliation(): void {
+    if (this.simulationReconciliation.isRunning()) return
+    this.simulationReconciliation.start()
+    logger.info('Riconciliazione automatica SIM attiva (intervallo 15s)', 'AppOrchestrator')
+  }
+
+  private stopSimulationReconciliation(): void {
+    this.simulationReconciliation.stop()
+  }
+
   private broadcastAuthWarning(): void {
     for (const win of BrowserWindow.getAllWindows()) {
       if (!win.isDestroyed()) {
@@ -216,6 +239,8 @@ export class AppOrchestrator {
 
     this.settings = await storageManager.getSettings()
     executionEngine.setMode(this.settings.defaultMode)
+    if (shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker)) this.startSimulationReconciliation()
+    else this.stopSimulationReconciliation()
     logger.setMinLevel(this.settings.logLevel)
     strategyEngine.loadStrategies(await storageManager.getStrategies())
     tipsService.stop()
@@ -649,7 +674,9 @@ export class AppOrchestrator {
       return
     }
     executionEngine.setMode(mode)
-    logger.info(`Modo alterado para ${mode}`, 'AppOrchestrator')
+    if (shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker)) this.startSimulationReconciliation()
+    else this.stopSimulationReconciliation()
+    logger.info(`Modo alterato per ${mode}`, 'AppOrchestrator')
   }
 
   getOperationMode(): OperationMode {
@@ -928,6 +955,7 @@ export class AppOrchestrator {
   }
 
   async shutdown(): Promise<void> {
+    this.stopSimulationReconciliation()
     botEngine.stop()
     tipsService.stop()
     authManager.stopPeriodicRefresh()

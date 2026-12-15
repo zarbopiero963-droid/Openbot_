@@ -4,6 +4,7 @@ import { appOrchestrator } from '@api/index'
 import { logger } from '@logging/index'
 import { registerIpcHandlers } from './ipc'
 import { createMainWindow } from './window'
+import { acquireSingleInstanceGuard } from './singleInstance'
 
 let isQuitting = false
 let shutdownStarted = false
@@ -16,6 +17,14 @@ logger.info(`userData Chromium: ${app.getPath('userData')}`, 'Main')
 // Ajuda o gerenciador de senhas do Chromium no navegador embutido
 app.commandLine.appendSwitch('disable-blink-features', 'AutomationControlled')
 
+const ownsSingleInstance = acquireSingleInstanceGuard(
+  () => app.requestSingleInstanceLock(),
+  () => app.quit(),
+  (listener) => { app.on('second-instance', listener) },
+  () => BrowserWindow.getAllWindows()
+)
+
+if (ownsSingleInstance) {
 app.whenReady().then(async () => {
   await appOrchestrator.initialize()
   registerIpcHandlers()
@@ -66,6 +75,8 @@ app.on('window-all-closed', () => {
     app.quit()
   }
 })
+
+}
 
 process.on('uncaughtException', (error) => {
   logger.error(`Exceção não tratada: ${error.message}`, 'Main')
