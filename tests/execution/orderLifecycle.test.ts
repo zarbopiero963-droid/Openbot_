@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { buildOrderIdempotencyKey, persistedOrderStatus } from '../../src/execution/orderLifecycle'
+import { buildLegacyOrderIdempotencyKey, buildOrderIdempotencyKey, persistedOrderStatus } from '../../src/execution/orderLifecycle'
 
 describe('order lifecycle identity and uncertain results', () => {
+  it('builds the legacy key in the historical strategy:event:market format', () => {
+    expect(buildLegacyOrderIdempotencyKey({ strategyId: 's1', eventId: 'e1', marketId: 'm1' })).toBe('s1:e1:m1')
+  })
+  it('keeps the legacy key deliberately broader than the new selection/side key', () => {
+    const identity = { strategyId: 's1', eventId: 'e1', marketId: 'm1' }
+    expect(buildLegacyOrderIdempotencyKey(identity)).toBe('s1:e1:m1')
+    expect(buildOrderIdempotencyKey({ ...identity, selectionId: 'home', side: 'BACK' })).not.toBe(buildLegacyOrderIdempotencyKey(identity))
+  })
   it('distinguishes selections in the same event and market', () => {
     const base = { strategyId: 's1', eventId: 'e1', marketId: 'm1', side: 'BACK' as const }
     expect(buildOrderIdempotencyKey({ ...base, selectionId: 'home' })).not.toBe(buildOrderIdempotencyKey({ ...base, selectionId: 'away' }))
