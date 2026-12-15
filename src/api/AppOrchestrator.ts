@@ -240,6 +240,7 @@ export class AppOrchestrator {
     this.settings = await storageManager.getSettings()
     executionEngine.setMode(this.settings.defaultMode)
     if (shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker)) this.startSimulationReconciliation()
+    else this.stopSimulationReconciliation()
     logger.setMinLevel(this.settings.logLevel)
     strategyEngine.loadStrategies(await storageManager.getStrategies())
     tipsService.stop()
