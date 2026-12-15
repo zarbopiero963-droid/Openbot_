@@ -1,0 +1,31 @@
+name: Security final CI dispatch
+
+on:
+  push:
+    branches: [security/npm-audit-remediation]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  dispatch-final-ci:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: security/npm-audit-remediation
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Remove temporary dispatcher and pin final branch commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/security-ci-dispatch.yml
+          git commit -m "ci(security): remove temporary final-CI dispatcher"
+          git push origin HEAD:security/npm-audit-remediation
+      - name: Dispatch Linux and Windows workflows on the final commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run linux-packages.yml --ref security/npm-audit-remediation
+          gh workflow run windows-packages.yml --ref security/npm-audit-remediation
