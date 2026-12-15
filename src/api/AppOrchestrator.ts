@@ -555,8 +555,6 @@ export class AppOrchestrator {
     }
     await storageManager.saveSettings(toSave)
     this.settings = await storageManager.getSettings()
-    if (partial.defaultMode === 'SIMULATION' && this.bookmaker) this.startSimulationReconciliation()
-    if (partial.defaultMode === 'REAL') this.stopSimulationReconciliation()
     if (partial.logLevel) logger.setMinLevel(partial.logLevel)
     if (partial.betfairSite && partial.betfairSite !== previousSite) {
       this.applyBetfairSite(this.settings.betfairSite)
@@ -685,7 +683,9 @@ export class AppOrchestrator {
       return
     }
     executionEngine.setMode(mode)
-    logger.info(`Modo alterado para ${mode}`, 'AppOrchestrator')
+    if (mode === 'SIMULATION' && this.bookmaker) this.startSimulationReconciliation()
+    else this.stopSimulationReconciliation()
+    logger.info(`Modo alterato per ${mode}`, 'AppOrchestrator')
   }
 
   getOperationMode(): OperationMode {
