@@ -398,12 +398,13 @@ export class StorageManager {
     }))
   }
 
-  async getBetByDuplicationKey(key: string): Promise<BetRecord | null> {
+  async getBetByDuplicationKey(key: string, legacyKey?: string): Promise<BetRecord | null> {
     if (!this.initialized || !this.bookmaker) return null
 
+    const keys = [...new Set([key, legacyKey].filter((value): value is string => Boolean(value)))]
     const row = queryGet<Record<string, unknown>>(
-      'SELECT * FROM bets WHERE bookmaker = ? AND duplication_key = ? ORDER BY placed_at DESC LIMIT 1',
-      [this.bookmaker, key]
+      `SELECT * FROM bets WHERE bookmaker = ? AND duplication_key IN (${keys.map(() => '?').join(', ')}) ORDER BY placed_at DESC LIMIT 1`,
+      [this.bookmaker, ...keys]
     )
 
     if (!row) return null
