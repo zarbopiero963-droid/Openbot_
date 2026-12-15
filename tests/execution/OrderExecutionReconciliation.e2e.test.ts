@@ -6,7 +6,7 @@ vi.mock('@logging/index', () => ({ logger: { info: vi.fn(), warning: vi.fn(), de
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { spawnSync } from 'child_process'
+import { spawn, spawnSync } from 'child_process'
 import type { BettingProvider, Signal } from '@bolt-types/index'
 import { StorageManager } from '@storage/index'
 import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
@@ -208,6 +208,46 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     const secondPass = await new OrderReconciliationService().reconcile(activeStorage, provider, 'SIMULATION', provider.accountKey)
     expect(secondPass.scanned).toBe(0)
     expect(await activeStorage.findSimulatedProviderOrdersByReference('sim-crash-after-provider')).toHaveLength(1)
+  })
+
+
+  it('serializes the same SIM order across two independent Node processes sharing one database', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-cross-process-order-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    await activeStorage.close()
+    activeStorage = undefined
+
+    const runChild = () => new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+      const child = spawn(process.execPath, [
+        join(process.cwd(), 'node_modules/vite-node/vite-node.mjs'), '--config', join(process.cwd(), 'vitest.config.ts'),
+        join(process.cwd(), 'tests/helpers/execute-simulated-order-child.ts'), activeDir!
+      ], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] })
+      let stdout = ''
+      let stderr = ''
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => { stdout += chunk })
+      child.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr += chunk })
+      child.on('error', reject)
+      child.on('close', (code) => resolve({ code, stdout, stderr }))
+    })
+
+    const [first, second] = await Promise.all([runChild(), runChild()])
+    expect(first.code, first.stderr || first.stdout).toBe(0)
+    expect(second.code, second.stderr || second.stdout).toBe(0)
+    const firstOutput = JSON.parse(first.stdout.trim().split('\\n').at(-1) ?? '{}') as { result: { success: boolean; status: string } }
+    const secondOutput = JSON.parse(second.stdout.trim().split('\\n').at(-1) ?? '{}') as { result: { success: boolean; status: string } }
+    expect([firstOutput.result, secondOutput.result].filter((result) => result.success)).toHaveLength(1)
+    expect([firstOutput.result, secondOutput.result].filter((result) => result.status === 'REJECTED')).toHaveLength(1)
+
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const persisted = await activeStorage.getBets({ mode: 'SIMULATION' })
+    expect(persisted).toHaveLength(1)
+    expect(persisted[0]).toMatchObject({ status: 'ACCEPTED', mode: 'SIMULATION' })
+    const paperOrders = await activeStorage.findSimulatedProviderOrdersByReference(persisted[0].clientReference!)
+    expect(paperOrders).toHaveLength(1)
   })
 
 })
