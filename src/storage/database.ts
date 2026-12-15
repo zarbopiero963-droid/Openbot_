@@ -1,5 +1,5 @@
 import initSqlJs, { type Database as SqlJsDatabase, type SqlValue } from 'sql.js'
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from 'fs'
 import { dirname, join } from 'path'
 import { createRequire } from 'module'
 import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_005, MIGRATION_006, MIGRATION_007, MIGRATION_008, MIGRATION_009, MIGRATION_010, MIGRATION_011, MIGRATION_012, MIGRATION_013, MIGRATION_014, MIGRATION_015, MIGRATION_016, MIGRATION_017, MIGRATION_018 } from './migrations'
@@ -16,7 +16,16 @@ function persist(): void {
   const dir = dirname(dbPath)
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   const data = db.export()
-  writeFileSync(dbPath, Buffer.from(data))
+  const temporaryPath = `${dbPath}.${process.pid}.${Date.now()}.tmp`
+  writeFileSync(temporaryPath, Buffer.from(data))
+  try {
+    // Replace the database atomically: a failed write must never leave a truncated
+    // SQLite file behind during migration or process shutdown.
+    renameSync(temporaryPath, dbPath)
+  } catch (error) {
+    try { unlinkSync(temporaryPath) } catch { /* temporary file may already be gone */ }
+    throw error
+  }
 }
 
 export async function initDatabase(path: string): Promise<void> {
