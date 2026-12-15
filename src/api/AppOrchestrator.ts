@@ -14,6 +14,7 @@ import { buildBetfairFootballEventUrl, exchangeUrlForBetfairSite } from '@betfai
 import { futoddsClient } from '@futodds/index'
 import { strategyEngine } from '@strategies/index'
 import { executionEngine, settlementService, MAGIC_UNMATCHED_REFRESH_MS } from '@execution/index'
+import { shouldRunSimulationReconciliation } from '../execution/simulationReconciliation'
 import { storageManager } from '@storage/index'
 import { logger } from '@logging/index'
 import { botEngine } from './BotEngine'
@@ -195,7 +196,7 @@ export class AppOrchestrator {
 
     const run = async () => {
       try {
-        if (this.settings?.defaultMode === 'SIMULATION' && this.bookmaker) {
+        if (shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker)) {
           const report = await executionEngine.reconcileSimulationOrders(storageManager)
           if (report.scanned > 0) {
             logger.info(`Riconciliazione SIM: ${report.reconciled}/${report.scanned} recuperati, ${report.unresolved} ancora incerti`, 'AppOrchestrator')
@@ -249,7 +250,7 @@ export class AppOrchestrator {
 
     this.settings = await storageManager.getSettings()
     executionEngine.setMode(this.settings.defaultMode)
-    if (this.settings.defaultMode === 'SIMULATION') this.startSimulationReconciliation()
+    if (shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker)) this.startSimulationReconciliation()
     logger.setMinLevel(this.settings.logLevel)
     strategyEngine.loadStrategies(await storageManager.getStrategies())
     tipsService.stop()
@@ -683,7 +684,7 @@ export class AppOrchestrator {
       return
     }
     executionEngine.setMode(mode)
-    if (mode === 'SIMULATION' && this.bookmaker) this.startSimulationReconciliation()
+    if (shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker)) this.startSimulationReconciliation()
     else this.stopSimulationReconciliation()
     logger.info(`Modo alterato per ${mode}`, 'AppOrchestrator')
   }
