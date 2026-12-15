@@ -11,3 +11,5 @@ export {
   resolveOverUnderOutcomeAtFullTime,
   resolveMatchOddsOutcome
 } from './betSettlementMath'
+
+export * from './OrderReconciliationService'
