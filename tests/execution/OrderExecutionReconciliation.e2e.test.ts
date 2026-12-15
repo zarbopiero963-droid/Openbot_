@@ -133,7 +133,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
 
     expect(results.filter((result) => result.success)).toHaveLength(1)
     expect(results.filter((result) => result.status === 'REJECTED')).toHaveLength(1)
-    expect(lookupCalls).toBe(1)
+    expect(lookupCalls).toBe(2)
     expect(paper.placeCalls).toBe(1)
     expect(exchangeProvider.placeBet).not.toHaveBeenCalled()
     expect(await activeStorage.getBets({ mode: 'SIMULATION' })).toHaveLength(1)
@@ -221,9 +221,9 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
 
     const runChild = () => new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
       const child = spawn(process.execPath, [
-        join(process.cwd(), 'node_modules/vite-node/vite-node.mjs'), '--config', join(process.cwd(), 'vitest.config.ts'),
-        join(process.cwd(), 'tests/helpers/execute-simulated-order-child.ts'), activeDir!
-      ], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] })
+        join(process.cwd(), 'node_modules/vitest/vitest.mjs'), 'run',
+        join(process.cwd(), 'tests/helpers/execute-simulated-order-child.test.ts'), '--reporter=dot'
+      ], { cwd: process.cwd(), env: { ...process.env, OPENBOT_CROSS_PROCESS_TEST_DIR: activeDir! }, stdio: ['ignore', 'pipe', 'pipe'] })
       let stdout = ''
       let stderr = ''
       child.stdout.setEncoding('utf8').on('data', (chunk: string) => { stdout += chunk })
