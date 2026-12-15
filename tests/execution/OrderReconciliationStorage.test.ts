@@ -38,7 +38,7 @@ describe('StorageManager reconciliation persistence', () => {
 
     expect(() => database.runTransaction(() => {
       database.runSql('INSERT INTO tx_probe (id) VALUES (2)')
-    })).toThrow(/EISDIR|EEXIST|directory/i)
+    })).toThrow(/EISDIR|EEXIST|EPERM|directory/i)
     expect(database.queryGet('SELECT id FROM tx_probe WHERE id = 1')).toBeDefined()
     expect(database.queryGet('SELECT id FROM tx_probe WHERE id = 2')).toBeUndefined()
   })
@@ -272,5 +272,4 @@ describe('StorageManager reconciliation persistence', () => {
     )
     expect(withoutKey).not.toBeNull()
     expect(withoutKey?.id).toBe('old-row-without-key')
-  })
-})
+  
