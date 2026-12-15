@@ -25,6 +25,7 @@ import {
 } from '@magicmarkets/magicSettlement'
 import {
   calculateSettledProfit,
+  calculateNetSettledProfit,
   isGameFinishedStatus,
   resolveMatchOddsOutcome,
   resolveOverUnderOutcome,
@@ -325,7 +326,13 @@ export class SettlementService {
       }
     }
 
-    return this.resolveFromGameScore(bet, game)
+    const gross = this.resolveFromGameScore(bet, game)
+    if (gross === null || bet.mode !== 'SIMULATION') return gross
+    const settings = await storage.getSettings()
+    const configuredRate = house ? settings.commissionRatesByBookmaker?.[house as keyof typeof settings.commissionRatesByBookmaker] : undefined
+    if (configuredRate === undefined) return gross
+    const outcomeWon = gross > 0 && bet.side === 'BACK' || gross < 0 && bet.side === 'LAY'
+    return calculateNetSettledProfit(bet.side, bet.odds, bet.stake, outcomeWon, configuredRate).netProfit
   }
 
   private async resolveFromBetional(bet: BetRecord, storage: StorageManager): Promise<number | null> {

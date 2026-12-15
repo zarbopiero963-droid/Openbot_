@@ -355,6 +355,8 @@ export interface AppSettings {
   browserNetworkDebug: boolean
   /** Exchange usada no Chrome e nas APIs: betfair.bet.br ou betfair.com. */
   betfairSite: BetfairSite
+  /** Optional verified exchange commission rate by bookmaker/account (0..1). Missing means unknown, never zero by assumption. */
+  commissionRatesByBookmaker: Partial<Record<Bookmaker, number>>
   /**
    * Dicas CSV usam mercados Betfair. Na Magic, cada chave Betfair pode apontar
    * para a chave oficial do catálogo Magic Markets.

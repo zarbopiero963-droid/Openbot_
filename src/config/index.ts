@@ -1,4 +1,4 @@
-import type { AppSettings, OperationMode } from '@bolt-types/index'
+import type { AppSettings, Bookmaker, OperationMode } from '@bolt-types/index'
 import {
   betfairSiteFromUrl,
   DEFAULT_BETFAIR_EXCHANGE_URL,
@@ -59,6 +59,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   logLevel: 'INFO',
   browserNetworkDebug: false,
   betfairSite: betfairSiteFromUrl(process.env.BETFAIR_URL ?? DEFAULT_BETFAIR_EXCHANGE_URL),
+  commissionRatesByBookmaker: {},
   betfairToMagicMarketMap: {},
   betfairToBetdexMarketMap: {},
   betfairToFourcastersMarketMap: {},
@@ -107,6 +108,7 @@ export function mergeSettingsWithDefaults(partial?: Partial<AppSettings>): AppSe
   const merged = { ...DEFAULT_SETTINGS, ...partial }
   const site = partial?.betfairSite
   merged.betfairSite = site === 'com' || site === 'br' ? site : DEFAULT_SETTINGS.betfairSite
+  merged.commissionRatesByBookmaker = cleanCommissionRates(merged.commissionRatesByBookmaker)
   merged.betfairToMagicMarketMap = cleanMarketMap(merged.betfairToMagicMarketMap)
   merged.betfairToBetdexMarketMap = cleanMarketMap(merged.betfairToBetdexMarketMap)
   merged.betfairToFourcastersMarketMap = cleanMarketMap(merged.betfairToFourcastersMarketMap)
@@ -149,3 +151,15 @@ export const CONFIG_KEYS = {
   BROWSER_NETWORK_DEBUG: 'BROWSER_NETWORK_DEBUG',
   BETFAIR_URL: 'BETFAIR_URL'
 } as const
+
+function cleanCommissionRates(value: unknown): Partial<Record<Bookmaker, number>> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const allowed = new Set(['betfair', 'magicmarkets', 'betdex', 'fourcasters', 'golazo', 'betional', 'ex96'])
+  const result: Partial<Record<Bookmaker, number>> = {}
+  for (const [key, rate] of Object.entries(value)) {
+    if (allowed.has(key) && typeof rate === 'number' && Number.isFinite(rate) && rate >= 0 && rate <= 1) {
+      result[key as Bookmaker] = rate
+    }
+  }
+  return result
+}
