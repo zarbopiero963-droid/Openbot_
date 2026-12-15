@@ -35,6 +35,12 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
       throw new Error('Simulation placement requires a persisted stable client reference')
     }
 
+    if (request.marketId !== bet.marketId || request.selectionId !== bet.selectionId ||
+        request.side !== bet.side || (request.eventId && request.eventId !== bet.eventId) ||
+        request.stake !== bet.stake || request.odds !== bet.odds) {
+      throw new Error('Simulation request does not match the persisted bet identity, stake, or limit odds')
+    }
+
     const existing = await this.storage.findSimulatedProviderOrdersByReference(bet.clientReference)
     if (existing.length > 1) throw new Error('Ambiguous simulated provider reference; refusing duplicate placement')
     if (existing.length === 1) {
@@ -43,6 +49,9 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
           previous.eventId !== bet.eventId || previous.marketId !== bet.marketId ||
           previous.selectionId !== bet.selectionId || previous.side !== bet.side) {
         throw new Error('Client reference already belongs to a different simulated order identity')
+      }
+      if (previous.execution?.requestedStake !== request.stake || previous.execution?.limitOdds !== request.odds) {
+        throw new Error('Client reference already belongs to a simulated order with different stake or limit odds')
       }
       return {
         success: previous.status !== 'REJECTED',
