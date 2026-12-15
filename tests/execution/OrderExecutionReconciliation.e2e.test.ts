@@ -280,6 +280,19 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     await activeStorage.close()
     activeStorage = undefined
 
+    const runChild = (action: 'execute' | 'reconcile' = 'execute') => new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+      const child = spawn(process.execPath, [
+        join(process.cwd(), 'node_modules/vitest/vitest.mjs'), 'run',
+        join(process.cwd(), 'tests/helpers/execute-simulated-order-child.test.ts'), '--reporter=dot'
+      ], { cwd: process.cwd(), env: { ...process.env, OPENBOT_CROSS_PROCESS_TEST_DIR: activeDir!, OPENBOT_CROSS_PROCESS_TEST_ACTION: action }, stdio: ['ignore', 'pipe', 'pipe'] })
+      let stdout = ''
+      let stderr = ''
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => { stdout += chunk })
+      child.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr += chunk })
+      child.on('error', reject)
+      child.on('close', (code) => resolve({ code, stdout, stderr }))
+    })
+
     const [first, second] = await Promise.all([runChild('reconcile'), runChild('reconcile')])
     expect(first.code, first.stderr || first.stdout).toBe(0)
     expect(second.code, second.stderr || second.stdout).toBe(0)
