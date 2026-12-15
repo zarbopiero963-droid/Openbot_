@@ -521,6 +521,41 @@ export class StorageManager {
     )
   }
 
+  /** Returns persisted uncertain orders, including rows without a provider bet id. */
+  async getOrdersAwaitingReconciliation(mode: OperationMode): Promise<BetRecord[]> {
+    if (!this.initialized || !this.bookmaker) return []
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT * FROM bets
+       WHERE bookmaker = ? AND mode = ?
+         AND status IN ('PENDING', 'UNKNOWN')
+       ORDER BY placed_at ASC`,
+      [this.bookmaker, mode]
+    )
+    return rows.map((row) => this.rowToBet(row))
+  }
+
+  /** Apply a read-only lookup result only while the row is still uncertain. */
+  async applyReconciliationResult(
+    betId: string,
+    mode: OperationMode,
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED',
+    externalBetId: string
+  ): Promise<boolean> {
+    if (!this.initialized || !this.bookmaker || !externalBetId.trim()) return false
+    runSql(
+      `UPDATE bets SET status = ?, external_bet_id = ?, status_message = 'Reconciled by stable client reference'
+       WHERE id = ? AND bookmaker = ? AND mode = ?
+         AND status IN ('PENDING', 'UNKNOWN')
+         AND (external_bet_id IS NULL OR TRIM(external_bet_id) = '' OR external_bet_id = ?)`,
+      [status, externalBetId, betId, this.bookmaker, mode, externalBetId]
+    )
+    const row = queryGet<{ status: string; external_bet_id: string }>(
+      'SELECT status, external_bet_id FROM bets WHERE id = ? AND bookmaker = ? AND mode = ?',
+      [betId, this.bookmaker, mode]
+    )
+    return Boolean(row && row.status === status && row.external_bet_id === externalBetId)
+  }
+
   async getUnsettedBets(): Promise<BetRecord[]> {
     if (!this.initialized || !this.bookmaker) return []
 
