@@ -75,9 +75,10 @@ export class AppOrchestrator {
   private unmatchedRefreshTimer: ReturnType<typeof setTimeout> | null = null
   private unmatchedRefreshStarted = false
   private readonly simulationReconciliation = new SimulationReconciliationScheduler(
-    () => shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker),
+    () => shouldRunSimulationReconciliation(this.bookmaker),
     async () => {
       const report = await executionEngine.reconcileSimulationOrders(storageManager)
+      if (report.expired && report.expired > 0) this.broadcastBetsUpdated()
       if (report.scanned > 0) {
         logger.info(`Riconciliazione SIM: ${report.reconciled}/${report.scanned} recuperati, ${report.unresolved} ancora incerti`, 'AppOrchestrator')
       }
@@ -239,7 +240,7 @@ export class AppOrchestrator {
 
     this.settings = await storageManager.getSettings()
     executionEngine.setMode(this.settings.defaultMode)
-    if (shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker)) this.startSimulationReconciliation()
+    if (shouldRunSimulationReconciliation(this.bookmaker)) this.startSimulationReconciliation()
     else this.stopSimulationReconciliation()
     logger.setMinLevel(this.settings.logLevel)
     strategyEngine.loadStrategies(await storageManager.getStrategies())
@@ -674,7 +675,7 @@ export class AppOrchestrator {
       return
     }
     executionEngine.setMode(mode)
-    if (shouldRunSimulationReconciliation(executionEngine.getMode(), this.bookmaker)) this.startSimulationReconciliation()
+    if (shouldRunSimulationReconciliation(this.bookmaker)) this.startSimulationReconciliation()
     else this.stopSimulationReconciliation()
     logger.info(`Modo alterato per ${mode}`, 'AppOrchestrator')
   }

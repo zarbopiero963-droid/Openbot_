@@ -1,4 +1,5 @@
 import type { BetSide } from '@bolt-types/index'
+import { quotedMeetsLimit } from '@strategies/orderExecutionOptions'
 
 export interface SimulationBookLevel {
   odds: number
@@ -54,8 +55,8 @@ function normalizeQuantity(value: number): number {
 /**
  * Deterministic price-time matching against one immutable read-only book snapshot.
  * No randomness, provider writes, or hidden liquidity assumptions are used.
- * BACK consumes opposing lay offers at or below its limit; LAY consumes opposing
- * back offers at or above its limit. Levels are sorted by best executable price before matching.
+ * BACK consumes opposing lay offers at or above its limit; LAY consumes opposing
+ * back offers at or below its limit. Levels are sorted by best executable price before matching.
  */
 export function matchSimulationLimitOrder(
   order: SimulationLimitOrder,
@@ -76,20 +77,17 @@ export function matchSimulationLimitOrder(
     }
   }
 
-  const levels = (order.side === 'BACK' ? book.layOffers : book.backOffers).slice().sort((a, b) =>
-    order.side === 'BACK' ? a.odds - b.odds : b.odds - a.odds
+  const levels = (order.side === 'BACK' ? book.layOffers : book.backOffers).filter(validLevel).slice().sort((a, b) =>
+    order.side === 'BACK' ? b.odds - a.odds : a.odds - b.odds
   )
   let remaining = normalizeQuantity(order.stake)
   const fills: SimulationFill[] = []
 
   for (const level of levels) {
-    if (!validLevel(level)) continue
-    const crosses = order.side === 'BACK'
-      ? level.odds <= order.limitOdds
-      : level.odds >= order.limitOdds
+    const crosses = quotedMeetsLimit(order.side, order.limitOdds, level.odds)
     if (!crosses || remaining <= MONEY_EPSILON) continue
 
-    const quantity = normalizeQuantity(Math.min(remaining, level.available))
+    const quantity = Math.min(remaining, level.available, normalizeQuantity(Math.min(remaining, level.available)))
     if (quantity <= 0) continue
     fills.push({ odds: level.odds, stake: quantity, capturedAt: book.capturedAt })
     remaining = normalizeQuantity(Math.max(0, remaining - quantity))
@@ -101,7 +99,7 @@ export function matchSimulationLimitOrder(
     : undefined
 
   return {
-    status: remaining <= MONEY_EPSILON ? 'ACCEPTED' : 'UNMATCHED',
+    status: matchedStake > 0 && remaining <= MONEY_EPSILON ? 'ACCEPTED' : 'UNMATCHED',
     requestedStake: normalizeQuantity(order.stake),
     matchedStake,
     remainingStake: remaining,

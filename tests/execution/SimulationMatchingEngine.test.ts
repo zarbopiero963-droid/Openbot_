@@ -10,35 +10,57 @@ const book = (overrides: Partial<SimulationBookSnapshot> = {}): SimulationBookSn
 })
 
 describe('matchSimulationLimitOrder', () => {
-  it('fully matches BACK against opposing lay liquidity at or below the limit', () => {
-    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2.1, stake: 5 }, book()))
-      .toMatchObject({ status: 'ACCEPTED', matchedStake: 5, remainingStake: 0, averageMatchedOdds: 2 })
-  })
-
-  it('fully matches LAY against opposing back liquidity at or above the limit', () => {
-    expect(matchSimulationLimitOrder({ side: 'LAY', limitOdds: 1.9, stake: 5 }, book()))
-      .toMatchObject({ status: 'ACCEPTED', matchedStake: 5, remainingStake: 0, averageMatchedOdds: 2 })
-  })
-
-  it('does not cross a price worse than the submitted limit', () => {
+  it('fully matches BACK against opposing lay liquidity at or above the limit', () => {
     expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 1.9, stake: 5 }, book()))
-      .toMatchObject({ status: 'UNMATCHED', matchedStake: 0, remainingStake: 5, fills: [] })
+      .toMatchObject({ status: 'ACCEPTED', matchedStake: 5, remainingStake: 0, averageMatchedOdds: 2 })
+  })
+
+  it('fully matches LAY against opposing back liquidity at or below the limit', () => {
     expect(matchSimulationLimitOrder({ side: 'LAY', limitOdds: 2.1, stake: 5 }, book()))
+      .toMatchObject({ status: 'ACCEPTED', matchedStake: 5, remainingStake: 0, averageMatchedOdds: 2 })
+  })
+
+  it('does not cross a price that fails the side-specific limit', () => {
+    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2.1, stake: 5 }, book()))
       .toMatchObject({ status: 'UNMATCHED', matchedStake: 0, remainingStake: 5, fills: [] })
+    expect(matchSimulationLimitOrder({ side: 'LAY', limitOdds: 1.9, stake: 5 }, book()))
+      .toMatchObject({ status: 'UNMATCHED', matchedStake: 0, remainingStake: 5, fills: [] })
+  })
+
+  it('applies the canonical BACK and LAY limit boundaries independently', () => {
+    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2, stake: 1 }, book({
+      layOffers: [{ odds: 1.99, available: 1 }, { odds: 2, available: 1 }, { odds: 2.01, available: 1 }]
+    })).fills).toEqual([{ odds: 2.01, stake: 1, capturedAt: '2026-12-15T20:00:00.000Z' }])
+    expect(matchSimulationLimitOrder({ side: 'LAY', limitOdds: 2, stake: 1 }, book({
+      backOffers: [{ odds: 2.01, available: 1 }, { odds: 2, available: 1 }, { odds: 1.99, available: 1 }]
+    })).fills).toEqual([{ odds: 1.99, stake: 1, capturedAt: '2026-12-15T20:00:00.000Z' }])
   })
 
   it('records partial fills and the exact unmatched remainder', () => {
-    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2, stake: 8 }, book()))
+    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 1.9, stake: 8 }, book()))
       .toMatchObject({ status: 'UNMATCHED', matchedStake: 5, remainingStake: 3, fills: [{ odds: 2, stake: 5 }] })
   })
 
   it('consumes multiple levels in price order and calculates weighted average odds', () => {
-    const result = matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2.2, stake: 7 }, book({
-      layOffers: [{ odds: 2.1, available: 4 }, { odds: 2, available: 3 }]
+    const result = matchSimulationLimitOrder({ side: 'BACK', limitOdds: 1.9, stake: 7 }, book({
+      layOffers: [{ odds: 2, available: 3 }, { odds: 2.1, available: 4 }]
     }))
     expect(result).toMatchObject({ status: 'ACCEPTED', matchedStake: 7, remainingStake: 0 })
     expect(result.averageMatchedOdds).toBe(2.0571)
-    expect(result.fills).toHaveLength(2)
+    expect(result.fills).toEqual([{ odds: 2.1, stake: 4, capturedAt: '2026-12-15T20:00:00.000Z' }, { odds: 2, stake: 3, capturedAt: '2026-12-15T20:00:00.000Z' }])
+  })
+
+  it('uses best executable price first for LAY and ignores malformed levels before sorting', () => {
+    const lay = matchSimulationLimitOrder({ side: 'LAY', limitOdds: 2.2, stake: 7 }, book({
+      backOffers: [{ odds: Number.NaN, available: 100 }, { odds: 2.1, available: 4 }, { odds: 2, available: 3 }]
+    }))
+    expect(lay.fills.map((fill) => fill.odds)).toEqual([2, 2.1])
+    expect(lay.fills.reduce((sum, fill) => sum + fill.stake, 0)).toBeLessThanOrEqual(7)
+  })
+
+  it('does not report a full fill when a tiny order has no executable liquidity', () => {
+    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2, stake: 0.00000001 }, book({ layOffers: [] })))
+      .toMatchObject({ status: 'UNMATCHED', matchedStake: 0, remainingStake: 0.00000001 })
   })
 
   it('rejects invalid stake, odds, and suspended or unknown markets', () => {
@@ -49,15 +71,15 @@ describe('matchSimulationLimitOrder', () => {
   })
 
   it('ignores malformed and zero-liquidity levels without inventing fills', () => {
-    const result = matchSimulationLimitOrder({ side: 'BACK', limitOdds: 3, stake: 5 }, book({
-      layOffers: [{ odds: 0, available: 100 }, { odds: 2, available: 0 }, { odds: 2.5, available: 2 }]
+    const result = matchSimulationLimitOrder({ side: 'BACK', limitOdds: 1.7, stake: 5 }, book({
+      layOffers: [{ odds: 0, available: 100 }, { odds: 2, available: 0 }, { odds: 1.8, available: 2 }]
     }))
     expect(result).toMatchObject({ status: 'UNMATCHED', matchedStake: 2, remainingStake: 3 })
   })
 
 
   it('preserves fractional stake precision instead of rounding to an assumed currency scale', () => {
-    const result = matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2, stake: 1.2345 }, book({
+    const result = matchSimulationLimitOrder({ side: 'BACK', limitOdds: 1.9, stake: 1.2345 }, book({
       layOffers: [{ odds: 2, available: 0.1234 }]
     }))
     expect(result).toMatchObject({ status: 'UNMATCHED', requestedStake: 1.2345, matchedStake: 0.1234, remainingStake: 1.1111 })
@@ -65,7 +87,7 @@ describe('matchSimulationLimitOrder', () => {
 
   it('is deterministic for identical order and snapshot inputs', () => {
     const order = { side: 'BACK' as const, limitOdds: 2.2, stake: 7 }
-    const snapshot = book({ layOffers: [{ odds: 2.1, available: 4 }, { odds: 2, available: 3 }] })
+    const snapshot = book({ layOffers: [{ odds: 2, available: 3 }, { odds: 2.1, available: 4 }] })
     expect(matchSimulationLimitOrder(order, snapshot)).toEqual(matchSimulationLimitOrder(order, snapshot))
   })
 })

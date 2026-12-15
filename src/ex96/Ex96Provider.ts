@@ -183,7 +183,8 @@ export class Ex96Provider implements BettingProvider {
 
   private async readPrices(
     eventId: string,
-    marketIds: string[]
+    marketIds: string[],
+    allowStaleFallback = true
   ): Promise<Map<string, Ex96MarketPrices>> {
     const prices = new Map<string, Ex96MarketPrices>()
     if (marketIds.length === 0) return prices
@@ -245,10 +246,12 @@ export class Ex96Provider implements BettingProvider {
       )
     }
 
-    for (const marketId of marketIds) {
-      if (prices.has(marketId)) continue
-      const cached = this.priceCache.get(marketId)
-      if (cached) prices.set(marketId, cached)
+    if (allowStaleFallback) {
+      for (const marketId of marketIds) {
+        if (prices.has(marketId)) continue
+        const cached = this.priceCache.get(marketId)
+        if (cached) prices.set(marketId, cached)
+      }
     }
     return prices
   }
@@ -268,11 +271,21 @@ export class Ex96Provider implements BettingProvider {
   }
 
   async getMarketData(marketId: string): Promise<Market> {
-    for (const markets of this.marketCache.values()) {
-      const found = markets.find((market) => market.id === marketId)
-      if (found) return found
+    const cachedMarket = [...this.marketCache.values()].flat().find((market) => market.id === marketId)
+    if (!cachedMarket) throw new Error(`Mercado ${marketId} não encontrado no catálogo 96EX`)
+    const catalogues = await this.getCatalogues(cachedMarket.eventId)
+    if (!catalogues.some((item) => item.marketId === marketId)) {
+      throw new Error(`Mercado ${marketId} não encontrado no catálogo atualizado 96EX`)
     }
-    throw new Error(`Mercado ${marketId} não encontrado`)
+    const prices = await this.readPrices(cachedMarket.eventId, [marketId], false)
+    const freshMarket = buildMarkets(cachedMarket.eventId, catalogues, prices)
+      .find((market) => market.id === marketId)
+    if (!freshMarket || freshMarket.selections.every((selection) =>
+      selection.backAvailable === undefined && selection.layAvailable === undefined
+    )) {
+      throw new Error(`Prezzi eseguibili aggiornati non disponibili per il mercato 96EX ${marketId}`)
+    }
+    return freshMarket
   }
 
   async resolveMarketSelection(

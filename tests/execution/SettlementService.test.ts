@@ -45,6 +45,20 @@ describe('SettlementService SIM commission integration', () => {
     expect(storage.getSettings).toHaveBeenCalledOnce()
   })
 
+  it('never score-settles a PENDING SIM order after a placement crash', async () => {
+    const pendingBet = { ...bet, status: 'PENDING' as const }
+    const storage = {
+      getUnsettedBets: vi.fn().mockResolvedValue([pendingBet]),
+      updateBetStatus: vi.fn(),
+      getSettings: vi.fn().mockResolvedValue({ commissionRatesByBookmaker: { betfair: 0 } })
+    }
+    const service = new SettlementService()
+    const settled = await service.settleOpenBets(storage as any, [game])
+    expect(settled).toBe(0)
+    expect(storage.updateBetStatus).not.toHaveBeenCalled()
+    expect(storage.getSettings).not.toHaveBeenCalled()
+  })
+
   it('does not apply SIM configuration to REAL provider-reported settlement', async () => {
     const realBet = { ...bet, mode: 'REAL' as const }
     const storage = { getSettings: vi.fn() }

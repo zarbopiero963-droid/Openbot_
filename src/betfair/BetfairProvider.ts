@@ -174,11 +174,7 @@ export class BetfairProvider implements BettingProvider {
   }
 
   async getMarketData(marketId: string): Promise<Market> {
-    for (const markets of this.marketCache.values()) {
-      const found = markets.find((m) => m.id === marketId)
-      if (found) return found
-    }
-
+    // SIM matching must use a fresh market book, never the older catalogue cache.
     if (!betfairBrowser.isConnected()) throw new Error('Sessão Betfair não disponível')
 
     const bookResult = await betfairApiExecutor.getMarketBook(betfairBrowser.getWebContents(), [marketId])

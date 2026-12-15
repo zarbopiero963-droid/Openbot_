@@ -5,7 +5,7 @@ export interface ProviderOrderMatch {
   externalBetId: string
   bookmaker: Bookmaker
   accountKey: string
-  status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED'
+  status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'CANCELLED'
   eventId?: string
   marketId?: string
   selectionId?: string
@@ -44,6 +44,7 @@ export interface ReconciliationReport {
   reconciled: number
   unresolved: number
   skipped: number
+  expired?: number
   outcomes: Array<{ betId: string; outcome: 'reconciled' | 'not-found' | 'ambiguous' | 'mismatch' | 'unsupported' | 'timeout' | 'error' | 'skipped' }>
 }
 

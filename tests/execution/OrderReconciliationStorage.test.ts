@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'fs'
+import { mkdirSync, mkdtempSync, rmSync, unlinkSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import type { BetRecord } from '@bolt-types/index'
@@ -23,6 +23,45 @@ const record = (id: string, status: BetRecord['status'], mode: BetRecord['mode']
 })
 
 describe('StorageManager reconciliation persistence', () => {
+  it('restores the in-memory database and preserves the persistence error when commit cannot be persisted', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-transaction-rollback-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const database = await import('../../src/storage/database')
+    database.runSql('CREATE TABLE tx_probe (id INTEGER PRIMARY KEY)')
+    database.runSql('INSERT INTO tx_probe (id) VALUES (1)')
+
+    const databasePath = join(activeDir, 'openbot.db')
+    unlinkSync(databasePath)
+    mkdirSync(databasePath)
+
+    expect(() => database.runTransaction(() => {
+      database.runSql('INSERT INTO tx_probe (id) VALUES (2)')
+    })).toThrow(/EISDIR|EEXIST|directory/i)
+    expect(database.queryGet('SELECT id FROM tx_probe WHERE id = 1')).toBeDefined()
+    expect(database.queryGet('SELECT id FROM tx_probe WHERE id = 2')).toBeUndefined()
+  })
+
+  it('exposes only confirmed SIM fills to settlement while preserving REAL pending rows', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-settlement-eligibility-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+
+    await activeStorage.saveBet(record('sim-pending', 'PENDING'), 'sim-pending-key')
+    await activeStorage.saveBet(record('sim-unknown', 'UNKNOWN'), 'sim-unknown-key')
+    await activeStorage.saveBet(record('sim-accepted', 'ACCEPTED'), 'sim-accepted-key')
+    await activeStorage.saveBet(record('real-pending', 'PENDING', 'REAL'), 'real-pending-key')
+    await activeStorage.saveBet(record('real-unknown', 'UNKNOWN', 'REAL'), 'real-unknown-key')
+    await activeStorage.saveBet(record('real-accepted', 'ACCEPTED', 'REAL'), 'real-accepted-key')
+
+    const eligible = await activeStorage.getUnsettedBets()
+    expect(eligible.map((bet) => bet.id).sort()).toEqual([
+      'real-accepted', 'real-pending', 'real-unknown', 'sim-accepted'
+    ])
+  })
+
   it('recovers PENDING and UNKNOWN without external ids through a simulated provider', async () => {
     activeDir = mkdtempSync(join(tmpdir(), 'openbot-reconcile-'))
     activeStorage = new StorageManager()
@@ -70,11 +109,11 @@ describe('StorageManager reconciliation persistence', () => {
 
     const order = {
       clientReference: 'sim-stable-ref', externalBetId: 'sim-order-first', bookmaker: 'betfair' as const,
-      accountKey: 'simulation:betfair', status: 'ACCEPTED' as const, eventId: 'e1', marketId: 'm1',
+      accountKey: 'simulation:betfair', status: 'UNMATCHED' as const, eventId: 'e1', marketId: 'm1',
       selectionId: 'home', side: 'BACK' as const
     }
     const execution = {
-      requestedStake: 8, limitOdds: 2.1,
+      requestedStake: 8, limitOdds: 2.0,
       bookSnapshot: { marketId: 'm1', eventId: 'e1', selectionId: 'home', status: 'OPEN',
         capturedAt: '2026-12-15T20:00:00.000Z', layOffers: [{ odds: 2.04, available: 5 }], backOffers: [] },
       matchedStake: 5, remainingStake: 3, averageMatchedOdds: 2.04,
@@ -89,14 +128,41 @@ describe('StorageManager reconciliation persistence', () => {
     expect(retry).toEqual(first)
     const persisted = await activeStorage.findSimulatedProviderOrdersByReference('sim-stable-ref')
     expect(persisted).toHaveLength(1)
+    expect(persisted[0].status).toBe('UNMATCHED')
     expect(persisted[0].execution).toEqual(execution)
     const { matchSimulationLimitOrder } = await import('../../src/execution/SimulationMatchingEngine')
     const replay = matchSimulationLimitOrder({ side: 'BACK', limitOdds: persisted[0].execution!.limitOdds, stake: persisted[0].execution!.requestedStake }, persisted[0].execution!.bookSnapshot)
-    expect(replay).toMatchObject({ matchedStake: persisted[0].execution!.matchedStake, remainingStake: persisted[0].execution!.remainingStake, averageMatchedOdds: persisted[0].execution!.averageMatchedOdds })
+    expect(replay.status).toBe(persisted[0].status)
+    expect(replay).toMatchObject({ matchedStake: persisted[0].execution!.matchedStake, remainingStake: persisted[0].execution!.remainingStake, averageMatchedOdds: persisted[0].execution!.averageMatchedOdds, fills: persisted[0].execution!.fills })
     await expect(activeStorage.saveSimulatedProviderOrder({ ...order, eventId: 'different-event' }))
       .rejects.toThrow('already belongs to a different simulated order identity')
   })
 
+
+  it('returns one stored order to concurrent same-reference inserts', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-sim-concurrent-reference-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const base = {
+      clientReference: 'sim-concurrent-ref', bookmaker: 'betfair' as const,
+      accountKey: 'simulation:betfair', status: 'ACCEPTED' as const,
+      eventId: 'e1', marketId: 'm1', selectionId: 'home', side: 'BACK' as const,
+      execution: {
+        requestedStake: 5, limitOdds: 2,
+        bookSnapshot: { marketId: 'm1', eventId: 'e1', selectionId: 'home', status: 'OPEN',
+          capturedAt: '2026-12-15T20:00:00.000Z', layOffers: [{ odds: 2, available: 5 }], backOffers: [] },
+        matchedStake: 5, remainingStake: 0, averageMatchedOdds: 2,
+        snapshotAt: '2026-12-15T20:00:00.000Z', fills: [{ odds: 2, stake: 5, capturedAt: '2026-12-15T20:00:00.000Z' }]
+      }
+    }
+    const [first, second] = await Promise.all([
+      activeStorage.saveSimulatedProviderOrder({ ...base, externalBetId: 'sim-concurrent-a' }),
+      activeStorage.saveSimulatedProviderOrder({ ...base, externalBetId: 'sim-concurrent-b' })
+    ])
+    expect(first).toEqual(second)
+    expect((await activeStorage.findSimulatedProviderOrdersByReference('sim-concurrent-ref'))).toHaveLength(1)
+  })
 
   it('expires a partially matched SIM order and preserves only the matched exposure', async () => {
     activeDir = mkdtempSync(join(tmpdir(), 'openbot-sim-expiry-'))
@@ -122,7 +188,7 @@ describe('StorageManager reconciliation persistence', () => {
     })
     expect(await activeStorage.expireSimulatedOrders(new Date('2026-12-15T20:00:02.000Z'))).toBe(1)
     const updated = (await activeStorage.getBets({ mode: 'SIMULATION' })).find((item) => item.id === 'partial-expiry')
-    expect(updated).toMatchObject({ status: 'ACCEPTED', stake: 3, odds: 2.1 })
+    expect(updated).toMatchObject({ status: 'ACCEPTED', stake: 3, odds: 2.1, externalBetId: 'sim-expiry-order' })
     expect(await activeStorage.expireSimulatedOrders(new Date('2026-12-15T20:00:03.000Z'))).toBe(0)
     expect((await activeStorage.findSimulatedProviderOrdersByReference('sim-expiry-ref'))[0].status).toBe('ACCEPTED')
   })
@@ -147,10 +213,35 @@ describe('StorageManager reconciliation persistence', () => {
         expiresAt: '2026-12-15T20:01:00.000Z', fills: []
       }
     })
-    expect(await activeStorage.cancelSimulatedProviderOrder('sim-cancel-order')).toBe(true)
+    expect(await activeStorage.cancelSimulatedProviderOrder('sim-cancel-order', new Date('2026-12-15T20:00:00.000Z'))).toBe(true)
     const updated = (await activeStorage.getBets({ mode: 'SIMULATION' })).find((item) => item.id === 'zero-fill-cancel')
-    expect(updated).toMatchObject({ status: 'CANCELLED', result: 0 })
+    expect(updated).toMatchObject({ status: 'CANCELLED', result: 0, stake: 0, externalBetId: 'sim-cancel-order' })
     expect(await activeStorage.cancelSimulatedProviderOrder('sim-cancel-order')).toBe(false)
+  })
+
+  it('expires rather than cancels an unmatched SIM order when cancellation arrives after its deadline', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-sim-cancel-expired-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const bet = record('expired-before-cancel', 'UNMATCHED')
+    bet.clientReference = 'sim-expired-cancel-ref'
+    await activeStorage.saveBet(bet, 'expired-before-cancel-key')
+    await activeStorage.saveSimulatedProviderOrder({
+      clientReference: 'sim-expired-cancel-ref', externalBetId: 'sim-expired-cancel-order', bookmaker: 'betfair',
+      accountKey: 'simulation:betfair', status: 'UNMATCHED', eventId: 'e1', marketId: 'm1',
+      selectionId: 'home', side: 'BACK',
+      execution: {
+        requestedStake: 5, limitOdds: 2,
+        bookSnapshot: { marketId: 'm1', eventId: 'e1', selectionId: 'home', status: 'OPEN',
+          capturedAt: '2026-12-15T20:00:00.000Z', layOffers: [], backOffers: [] },
+        matchedStake: 0, remainingStake: 5, snapshotAt: '2026-12-15T20:00:00.000Z',
+        expiresAt: '2026-12-15T20:00:01.000Z', fills: []
+      }
+    })
+    expect(await activeStorage.cancelSimulatedProviderOrder('sim-expired-cancel-order', new Date('2026-12-15T20:00:02.000Z'))).toBe(false)
+    const updated = (await activeStorage.getBets({ mode: 'SIMULATION' })).find((item) => item.id === 'expired-before-cancel')
+    expect(updated).toMatchObject({ status: 'LAPSED', stake: 0, externalBetId: 'sim-expired-cancel-order' })
   })
 
   it('blocks legacy-key collisions and rows from old databases with no duplication key', async () => {

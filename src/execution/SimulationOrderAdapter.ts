@@ -5,6 +5,8 @@ import type { OrderReferenceLookup, ProviderOrderMatch } from './OrderReconcilia
 import { matchSimulationLimitOrder } from './SimulationMatchingEngine'
 import { clampOrderDurationSeconds } from '@strategies/orderExecutionOptions'
 
+const MARKET_SNAPSHOT_TIMEOUT_MS = 3000
+
 export interface SimulationExecutionAdapter extends OrderReferenceLookup {
   placeSimulatedOrder(
     request: PlaceBetRequest,
@@ -67,18 +69,47 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
       throw new Error('Simulation request stake or limit odds do not match the persisted bet')
     }
 
+    if (this.storage.getBookmaker() !== this.bookmaker) {
+      return { success: false, status: 'REJECTED', error: 'SIM bookmaker scope changed before market snapshot' }
+    }
+
     let market
+    let timeout: ReturnType<typeof setTimeout> | undefined
     try {
-      market = await marketDataSource.getMarketData(request.marketId)
+      market = await Promise.race([
+        marketDataSource.getMarketData(request.marketId),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('market snapshot timed out')), MARKET_SNAPSHOT_TIMEOUT_MS)
+        })
+      ])
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       return { success: false, status: 'REJECTED', error: `SIM market snapshot unavailable: ${message}` }
+    } finally {
+      if (timeout) clearTimeout(timeout)
+    }
+
+    if (this.storage.getBookmaker() !== this.bookmaker) {
+      return { success: false, status: 'REJECTED', error: 'SIM bookmaker scope changed during market snapshot' }
     }
     if (market.id !== request.marketId || (request.eventId && market.eventId !== request.eventId)) {
       return { success: false, status: 'REJECTED', error: 'SIM market snapshot identity mismatch' }
     }
+    if (!/^(OPEN|ACTIVE|TRADING)$/i.test(market.status)) {
+      return { success: false, status: 'REJECTED', error: `SIM market snapshot unsupported or not tradable for ${this.bookmaker}` }
+    }
     const selection = market.selections.find((item) => item.id === request.selectionId)
     if (!selection) return { success: false, status: 'REJECTED', error: 'SIM selection missing from market snapshot' }
+    const opposingOdds = request.side === 'BACK' ? selection.layOdds : selection.backOdds
+    const opposingAvailable = request.side === 'BACK' ? selection.layAvailable : selection.backAvailable
+    if (!Number.isFinite(opposingOdds) || (opposingOdds ?? 0) <= 1 ||
+        !Number.isFinite(opposingAvailable) || (opposingAvailable ?? 0) <= 0) {
+      return {
+        success: false,
+        status: 'REJECTED',
+        error: `SIM executable liquidity unavailable for ${this.bookmaker}; provider depth is not implemented or certified`
+      }
+    }
 
     const snapshotAt = new Date().toISOString()
     const durationSeconds = clampOrderDurationSeconds(request.orderDurationSeconds)
@@ -101,13 +132,16 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
       return { success: false, status: 'REJECTED', error: match.reason ?? 'SIM market is not tradable' }
     }
 
+    const finalStatus = request.exchangeMode === 'take_only'
+      ? (match.matchedStake > 0 ? 'ACCEPTED' : 'LAPSED')
+      : match.status
     const candidateExternalBetId = `sim-order-${randomUUID()}`
     const saved = await this.storage.saveSimulatedProviderOrder({
       clientReference: bet.clientReference,
       externalBetId: candidateExternalBetId,
       bookmaker: this.bookmaker,
       accountKey: this.accountKey,
-      status: match.status,
+      status: finalStatus,
       eventId: bet.eventId,
       marketId: bet.marketId,
       selectionId: bet.selectionId,
@@ -126,14 +160,18 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
     })
     return {
       success: true,
-      status: match.status,
+      status: finalStatus,
       betId: saved.externalBetId,
       matchedOdds: match.averageMatchedOdds,
       matchedStake: match.matchedStake,
       matched: match.matchedStake > 0,
-      message: match.status === 'ACCEPTED'
-        ? `SIM fully matched: ${match.matchedStake.toFixed(2)}`
-        : `SIM partially matched ${match.matchedStake.toFixed(2)}; unmatched ${match.remainingStake.toFixed(2)}`
+      message: request.exchangeMode === 'take_only'
+        ? (match.matchedStake > 0
+          ? `SIM take_only matched ${match.matchedStake.toFixed(2)}; unmatched remainder closed`
+          : 'SIM take_only found no executable liquidity; order lapsed')
+        : (match.status === 'ACCEPTED'
+          ? `SIM fully matched: ${match.matchedStake.toFixed(2)}`
+          : `SIM partially matched ${match.matchedStake.toFixed(2)}; unmatched ${match.remainingStake.toFixed(2)}`)
     }
   }
 
@@ -142,7 +180,6 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
     if (rows.length === 0) return null
     const matches: ProviderOrderMatch[] = []
     for (const row of rows) {
-      if (row.status === 'LAPSED' || row.status === 'CANCELLED') continue
       matches.push({
         clientReference: row.clientReference,
         externalBetId: row.externalBetId,

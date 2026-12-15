@@ -20,23 +20,23 @@ describe('SimulationReconciliationScheduler integration', () => {
     scheduler.stop()
   })
 
-  it('stops future cycles when the runtime mode changes from SIMULATION to REAL', async () => {
+  it('continues existing SIM order maintenance after the runtime mode changes to REAL', async () => {
     vi.useFakeTimers()
     let runtimeMode: 'REAL' | 'SIMULATION' = 'SIMULATION'
     const reconcile = vi.fn(async () => undefined)
     const scheduler = new SimulationReconciliationScheduler(
-      () => runtimeMode === 'SIMULATION',
+      () => true,
       reconcile
     )
 
     scheduler.start()
     await vi.waitFor(() => expect(reconcile).toHaveBeenCalledTimes(1))
     runtimeMode = 'REAL'
-    scheduler.stop() // AppOrchestrator.setOperationMode(REAL)
     await vi.advanceTimersByTimeAsync(15000)
 
-    expect(reconcile).toHaveBeenCalledTimes(1)
-    expect(scheduler.isRunning()).toBe(false)
+    expect(reconcile).toHaveBeenCalledTimes(2)
+    expect(scheduler.isRunning()).toBe(true)
+    scheduler.stop()
     expect(vi.getTimerCount()).toBe(0)
   })
 

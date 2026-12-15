@@ -225,6 +225,10 @@ export class SettlementService {
     const house = getActiveBookmaker() ?? storage.getBookmaker()
 
     for (const bet of openBets) {
+      if (bet.mode === 'SIMULATION' && bet.status !== 'ACCEPTED') {
+        logger.info(`Liquidação SIM ignorada sem fill confermato: ${bet.id} (${bet.status})`, 'SettlementService')
+        continue
+      }
       try {
         const game = gamesById.get(String(bet.eventId))
         const profit = await this.resolveProfit(bet, game, storage, house)

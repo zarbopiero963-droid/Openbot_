@@ -10,6 +10,7 @@ let db: SqlJsDatabase | null = null
 let dbPath: string | null = null
 let SQL: Awaited<ReturnType<typeof initSqlJs>> | null = null
 let inTransaction = false
+let dbNeedsInitializationRetry = false
 
 function persist(): void {
   if (!db || !dbPath || !SQL) return
@@ -29,7 +30,13 @@ function persist(): void {
 }
 
 export async function initDatabase(path: string): Promise<void> {
-  if (db) return
+  if (db && !dbNeedsInitializationRetry) return
+  if (db && dbNeedsInitializationRetry) {
+    try { db.close() } catch { /* failed migration handle may already be closed */ }
+    db = null
+    dbPath = null
+    dbNeedsInitializationRetry = false
+  }
 
   const sqlWasmJs = require.resolve('sql.js/dist/sql-wasm.js')
   const sqlDistDir = dirname(sqlWasmJs)
@@ -188,8 +195,9 @@ export async function initDatabase(path: string): Promise<void> {
       persist()
     } catch (error) {
       try { db.run('ROLLBACK') } catch { /* transaction may already have rolled back */ }
-      db.close()
+      try { db.close() } catch { /* the handle may already be closed */ }
       db = new SQL.Database(snapshot)
+      dbNeedsInitializationRetry = true
       throw error
     }
   }
@@ -205,8 +213,9 @@ export async function initDatabase(path: string): Promise<void> {
       persist()
     } catch (error) {
       try { db.run('ROLLBACK') } catch { /* transaction may already have rolled back */ }
-      db.close()
+      try { db.close() } catch { /* the handle may already be closed */ }
       db = new SQL.Database(snapshot)
+      dbNeedsInitializationRetry = true
       throw error
     }
   }
@@ -321,14 +330,24 @@ export function runSql(sql: string, params: SqlValue[] = []): void {
 
 export function runTransaction(fn: () => void): void {
   const database = getDatabase()
+  const snapshot = database.export()
   inTransaction = true
-  database.run('BEGIN TRANSACTION')
   try {
+    database.run('BEGIN TRANSACTION')
     fn()
     database.run('COMMIT')
     persist()
   } catch (err) {
-    database.run('ROLLBACK')
+    try { database.run('ROLLBACK') } catch { /* COMMIT may already have completed before persistence failed. */ }
+    // sql.js commits in memory before the exported file is atomically replaced.
+    // Restore the exact pre-call state on every failure and preserve the original error.
+    try {
+      database.close()
+      if (SQL) db = new SQL.Database(snapshot)
+      else db = null
+    } catch {
+      db = null
+    }
     throw err
   } finally {
     inTransaction = false
@@ -346,5 +365,6 @@ export function closeDatabase(persistBeforeClose = false): void {
     db.close()
     db = null
     dbPath = null
+    dbNeedsInitializationRetry = false
   }
 }

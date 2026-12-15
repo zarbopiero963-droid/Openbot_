@@ -27,21 +27,18 @@ export class ExecutionEngine {
   }
 
   async reconcileSimulationOrders(storage: StorageManager): Promise<ReconciliationReport> {
-    if (this.mode !== 'SIMULATION') {
-      throw new Error('Automatic order reconciliation is disabled outside SIMULATION mode')
-    }
     return storage.withOrderExecutionLock(async () => {
       // Refresh and serialize reconciliation with placements from other app instances.
-      await storage.expireSimulatedOrders()
+      const expired = await storage.expireSimulatedOrders()
       const adapter = this.simulationAdapterFactory(storage)
-      return new OrderReconciliationService().reconcile(
+      const report = await new OrderReconciliationService().reconcile(
         storage, adapter, 'SIMULATION', adapter.accountKey
       )
+      return { ...report, expired }
     })
   }
 
   async cancelSimulationOrder(externalBetId: string, storage: StorageManager): Promise<boolean> {
-    if (this.mode !== 'SIMULATION') throw new Error('SIM order cancellation is disabled outside SIMULATION mode')
     return storage.withOrderExecutionLock(() => storage.cancelSimulatedProviderOrder(externalBetId))
   }
 
@@ -92,6 +89,8 @@ export class ExecutionEngine {
     eventName: string,
     marketName: string
   ): Promise<PlaceBetResult> {
+    // Freeze the mode for this in-flight placement; UI mode changes affect only later orders.
+    const executionMode = this.mode
     const dupKey = this.buildDuplicationKey(signal.strategyId, signal.eventId, signal.marketId, signal.selectionId, signal.side)
 
     if (this.pendingKeys.has(dupKey)) {
@@ -161,11 +160,11 @@ export class ExecutionEngine {
           selectionName: signal.selectionName,
           currentScore: signal.currentScore
         }
-        const clientReference = this.mode === 'SIMULATION'
+        const clientReference = executionMode === 'SIMULATION'
           ? `sim-${crypto.randomUUID()}`
           : (provider.createClientReference?.(requestWithoutReference) ?? crypto.randomUUID().replace(/-/g, ''))
         const placementRequest: PlaceBetRequest = { ...requestWithoutReference, clientReference }
-      if (this.mode === 'SIMULATION') {
+      if (executionMode === 'SIMULATION') {
         logger.info(
           `[SIMULAÇÃO] ${eventName} — ${signal.strategyName} — ${signal.selectionName} @ ${placementLabel} stake ${signal.stake}`,
           'ExecutionEngine',
