@@ -56,7 +56,7 @@ describe('OrderReconciliationService', () => {
       expect(reference).toBe('local-ref-001')
       return [matchingOrder()]
     })
-    const report = await new OrderReconciliationService().reconcile(storage, providerWith(lookup), 'SIMULATION')
+    const report = await new OrderReconciliationService().reconcile(storage, providerWith(lookup), 'SIMULATION', 'sim-account-1')
     expect(report).toMatchObject({ scanned: 1, reconciled: 1, unresolved: 0 })
     expect(storage.records[0]).toMatchObject({ status: 'UNMATCHED', externalBetId: 'provider-order-99' })
     expect(lookup).toHaveBeenCalledTimes(1)
@@ -68,12 +68,12 @@ describe('OrderReconciliationService', () => {
       { provider: null, outcome: 'unsupported' },
       { provider: providerWith(async () => [matchingOrder(), matchingOrder({ externalBetId: 'second' })]), outcome: 'ambiguous' },
       { provider: providerWith(async () => [matchingOrder({ selectionId: 'other' })]), outcome: 'mismatch' },
-      { provider: providerWith(async () => [matchingOrder()], { accountKey: 'wrong-account' }), outcome: 'mismatch' },
+      { provider: providerWith(async () => [matchingOrder()], { accountKey: 'wrong-account' }), outcome: 'unsupported' },
       { provider: providerWith(async () => [matchingOrder({ bookmaker: 'ex96' })]), outcome: 'mismatch' }
     ]
     for (const testCase of cases) {
       const storage = new FakeStorage([uncertainBet()])
-      const report = await new OrderReconciliationService().reconcile(storage, testCase.provider, 'SIMULATION')
+      const report = await new OrderReconciliationService().reconcile(storage, testCase.provider, 'SIMULATION', 'sim-account-1')
       expect(report.outcomes[0].outcome).toBe(testCase.outcome)
       expect(storage.records[0].status).toBe('UNKNOWN')
       expect(storage.records[0].externalBetId).toBeUndefined()
@@ -85,7 +85,7 @@ describe('OrderReconciliationService', () => {
     const storage = new FakeStorage([uncertainBet()])
     let release!: (value: ProviderOrderMatch[]) => void
     const pending = new Promise<ProviderOrderMatch[]>((resolve) => { release = resolve })
-    const report = await new OrderReconciliationService().reconcile(storage, providerWith(() => pending), 'SIMULATION', { timeoutMs: 5 })
+    const report = await new OrderReconciliationService().reconcile(storage, providerWith(() => pending), 'SIMULATION', 'sim-account-1', { timeoutMs: 5 })
     expect(report.outcomes[0].outcome).toBe('timeout')
     release([matchingOrder()])
     await Promise.resolve()
@@ -97,12 +97,12 @@ describe('OrderReconciliationService', () => {
   it('does not apply duplicate provider rows and never regresses a terminal row', async () => {
     const storage = new FakeStorage([uncertainBet()])
     const duplicates = [matchingOrder(), matchingOrder()]
-    const report = await new OrderReconciliationService().reconcile(storage, providerWith(async () => duplicates), 'SIMULATION')
+    const report = await new OrderReconciliationService().reconcile(storage, providerWith(async () => duplicates), 'SIMULATION', 'sim-account-1')
     expect(report.outcomes[0].outcome).toBe('ambiguous')
     expect(storage.applyCalls).toHaveLength(0)
 
     storage.records[0].status = 'ACCEPTED'
-    const second = await new OrderReconciliationService().reconcile(storage, providerWith(async () => [matchingOrder()]), 'SIMULATION')
+    const second = await new OrderReconciliationService().reconcile(storage, providerWith(async () => [matchingOrder()]), 'SIMULATION', 'sim-account-1')
     expect(second.scanned).toBe(0)
     expect(storage.records[0].status).toBe('ACCEPTED')
   })
@@ -112,12 +112,12 @@ describe('OrderReconciliationService', () => {
     storage.failNextApply = true
     const lookup = vi.fn(async () => [matchingOrder()])
     const service = new OrderReconciliationService()
-    const first = await service.reconcile(storage, providerWith(lookup), 'SIMULATION')
+    const first = await service.reconcile(storage, providerWith(lookup), 'SIMULATION', 'sim-account-1')
     expect(first.outcomes[0].outcome).toBe('error')
     expect(storage.records[0].status).toBe('UNKNOWN')
 
     const restartedService = new OrderReconciliationService()
-    const second = await restartedService.reconcile(storage, providerWith(lookup), 'SIMULATION')
+    const second = await restartedService.reconcile(storage, providerWith(lookup), 'SIMULATION', 'sim-account-1')
     expect(second.reconciled).toBe(1)
     expect(storage.records[0].status).toBe('UNMATCHED')
     expect(lookup).toHaveBeenCalledTimes(2)
@@ -127,7 +127,7 @@ describe('OrderReconciliationService', () => {
   it('rejects REAL mode before reading or contacting a provider', async () => {
     const storage = new FakeStorage([uncertainBet({ mode: 'REAL' })])
     const lookup = vi.fn(async () => [matchingOrder()])
-    await expect(new OrderReconciliationService().reconcile(storage, providerWith(lookup), 'REAL'))
+    await expect(new OrderReconciliationService().reconcile(storage, providerWith(lookup), 'REAL', 'sim-account-1'))
       .rejects.toThrow('restricted to SIMULATION')
     expect(lookup).not.toHaveBeenCalled()
   })
