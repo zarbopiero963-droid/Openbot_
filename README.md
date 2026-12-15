@@ -146,3 +146,17 @@ No Debian/Ubuntu, instale Chromium e, se necessário, defina `CHROME_PATH=/usr/b
 Para sessões visíveis do Puppeteer, é necessário um display gráfico ativo (desktop local ou X server,
 por exemplo Xvfb). Execute o aplicativo como usuário sem privilégios; não habilite `--no-sandbox`
 como solução padrão. Esta adaptação ainda requer validação funcional de cada exchange no Linux.
+
+
+## Order references and SIM reconciliation
+
+OpenBot persists a client-generated `clientReference` on an order before placement. It is separate from the provider's `externalBetId` and is retained when a placement result is uncertain.
+
+- **BetDEX:** sends the persisted value as the native `reference` and exposes a wallet-scoped read-only lookup. The current API lookup scans up to the latest 1,000 wallet orders; a full page without a match is treated as inconclusive, never as proof that no order exists.
+- **4casters / Golazo:** sends the persisted value as `userReference` (scoped to the game ID) and looks it up through `getBetByUserReference`.
+- **Betfair:** forwards the reference as `customerRef`, but is not advertised as lookup-capable because this fork does not yet implement a verified read-by-reference endpoint.
+- **Other adapters:** are not considered reconcilable unless they expose a verified native read-by-reference capability.
+
+SIMULATION uses a separate SQLite-backed paper provider ledger. It does not call an exchange adapter. The app persists the local order as `PENDING`, records the paper-provider result, and leaves it `UNKNOWN` if the response is interrupted. On bookmaker selection/startup, the SIM-only reconciler looks up the persisted reference and repairs the local record. The simulation ledger is idempotent and survives a process restart.
+
+The reconciliation service rejects lookup adapters tagged `REAL` while running in SIMULATION. No live order is placed or queried by this recovery path; LIVE remains OFF.
