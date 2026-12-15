@@ -272,4 +272,5 @@ describe('StorageManager reconciliation persistence', () => {
     )
     expect(withoutKey).not.toBeNull()
     expect(withoutKey?.id).toBe('old-row-without-key')
-  
+  })
+})
