@@ -42,6 +42,19 @@ export function calculateNetSettledProfit(
   return { grossProfit, commission, netProfit: roundMoney(grossProfit - commission) }
 }
 
+/** Returns null when the provider/account commission is unknown; never labels gross as net. */
+export function calculateNetProfitFromGross(
+  grossProfit: number,
+  commissionRate: number | undefined
+): number | null {
+  if (commissionRate === undefined) return null
+  if (!Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 1) {
+    throw new Error('Commission rate must be a finite value between 0 and 1')
+  }
+  const commission = grossProfit > 0 ? Math.round(grossProfit * commissionRate * 100) / 100 : 0
+  return Math.round((grossProfit - commission) * 100) / 100
+}
+
 export type SettlementOutcome = 'WON' | 'LOST' | 'PENDING'
 
 /** Extrai linha Over/Under de nomes como "Mais de 0,5 gols" / "Menos de 2.5". */

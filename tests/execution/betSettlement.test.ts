@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  calculateNetProfitFromGross,
   calculateNetSettledProfit,
   calculateSettledProfit,
   parseOverUnderLine,
@@ -154,5 +155,23 @@ describe('calculateNetSettledProfit', () => {
   it('requires an explicit valid commission rate', () => {
     expect(() => calculateNetSettledProfit('BACK', 2, 10, true, -0.01)).toThrow('Commission rate')
     expect(() => calculateNetSettledProfit('BACK', 2, 10, true, 1.01)).toThrow('Commission rate')
+  })
+})
+
+
+describe('calculateNetProfitFromGross', () => {
+  it('deducts commission only from positive gross profit', () => {
+    expect(calculateNetProfitFromGross(10, 0.05)).toBe(9.5)
+    expect(calculateNetProfitFromGross(-10, 0.05)).toBe(-10)
+    expect(calculateNetProfitFromGross(0, 0.05)).toBe(0)
+  })
+
+  it('does not report gross profit as net when the rate is unknown', () => {
+    expect(calculateNetProfitFromGross(10, undefined)).toBeNull()
+  })
+
+  it('rejects invalid commission rates', () => {
+    expect(() => calculateNetProfitFromGross(10, -0.01)).toThrow('Commission rate')
+    expect(() => calculateNetProfitFromGross(10, 1.01)).toThrow('Commission rate')
   })
 })
