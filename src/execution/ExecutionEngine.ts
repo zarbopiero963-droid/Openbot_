@@ -71,6 +71,18 @@ export class ExecutionEngine {
     eventName: string,
     marketName: string
   ): Promise<PlaceBetResult> {
+    return storage.withOrderExecutionLock(() =>
+      this.executeLocked(signal, provider, storage, eventName, marketName)
+    )
+  }
+
+  private async executeLocked(
+    signal: Signal,
+    provider: BettingProvider,
+    storage: StorageManager,
+    eventName: string,
+    marketName: string
+  ): Promise<PlaceBetResult> {
     const dupKey = this.buildDuplicationKey(signal.strategyId, signal.eventId, signal.marketId, signal.selectionId, signal.side)
 
     if (this.pendingKeys.has(dupKey)) {
