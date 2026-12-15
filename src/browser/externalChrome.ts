@@ -293,13 +293,11 @@ export class ExternalChromeSession {
 
       logger.info('Chrome: digitando credenciais (TypeSlowly)', 'ExternalChrome')
 
-      await page.click(USERNAME_SEL)
-      await page.keyboard.press('Control+A')
+      await page.locator(USERNAME_SEL).fill('')
       await page.keyboard.type(creds.username, { delay: 30 })
       await delay(500)
 
-      await page.click(PASSWORD_SEL)
-      await page.keyboard.press('Control+A')
+      await page.locator(PASSWORD_SEL).fill('')
       await page.keyboard.type(creds.password, { delay: 30 })
       await delay(500)
 
