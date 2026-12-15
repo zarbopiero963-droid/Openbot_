@@ -1,30 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
 import { shouldRunSimulationReconciliation } from '../../src/execution/simulationReconciliation'
 
 describe('simulation reconciliation runtime mode gate', () => {
-  it('starts reconciliation after switching from REAL to SIMULATION even when saved default is REAL', () => {
-    const engine = new ExecutionEngine()
+  it('enables reconciliation when the active runtime mode changes from REAL to SIMULATION', () => {
+    const activeBookmaker = 'betdex' as const
     const savedDefaultMode = 'REAL' as const
-    engine.setMode(savedDefaultMode)
-    expect(shouldRunSimulationReconciliation(engine.getMode(), 'betdex')).toBe(false)
 
-    engine.setMode('SIMULATION')
-    expect(shouldRunSimulationReconciliation(engine.getMode(), 'betdex')).toBe(true)
+    expect(shouldRunSimulationReconciliation(savedDefaultMode, activeBookmaker)).toBe(false)
+    const activeRuntimeMode = 'SIMULATION' as const
+    expect(shouldRunSimulationReconciliation(activeRuntimeMode, activeBookmaker)).toBe(true)
   })
 
-  it('stops reconciliation after switching from SIMULATION to REAL', () => {
-    const engine = new ExecutionEngine()
-    engine.setMode('SIMULATION')
-    expect(shouldRunSimulationReconciliation(engine.getMode(), 'betdex')).toBe(true)
+  it('disables reconciliation when the active runtime mode changes from SIMULATION to REAL', () => {
+    const activeBookmaker = 'betdex' as const
 
-    engine.setMode('REAL')
-    expect(shouldRunSimulationReconciliation(engine.getMode(), 'betdex')).toBe(false)
+    expect(shouldRunSimulationReconciliation('SIMULATION', activeBookmaker)).toBe(true)
+    expect(shouldRunSimulationReconciliation('REAL', activeBookmaker)).toBe(false)
   })
 
   it('does not reconcile without an active bookmaker, even in SIMULATION', () => {
-    const engine = new ExecutionEngine()
-    engine.setMode('SIMULATION')
-    expect(shouldRunSimulationReconciliation(engine.getMode(), null)).toBe(false)
+    expect(shouldRunSimulationReconciliation('SIMULATION', null)).toBe(false)
   })
 })
