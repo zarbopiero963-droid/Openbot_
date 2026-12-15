@@ -639,14 +639,14 @@ export class StorageManager {
       const row = queryGet<{ count: number }>(
         `SELECT COUNT(*) as count FROM bets
          WHERE bookmaker = ? AND strategy_id = ?
-           AND status IN ('ACCEPTED', 'PENDING', 'UNMATCHED')`,
+           AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
         [this.bookmaker, strategyId]
       )
       return row?.count ?? 0
     }
     const row = queryGet<{ count: number }>(
       `SELECT COUNT(*) as count FROM bets
-       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNMATCHED')`,
+       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
       [this.bookmaker]
     )
     return row?.count ?? 0
@@ -673,7 +673,7 @@ export class StorageManager {
        FROM bets
        WHERE bookmaker = ?
          AND (
-           status IN ('ACCEPTED', 'PENDING', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
+           status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
            OR (status = 'REJECTED' AND external_bet_id IS NOT NULL AND TRIM(external_bet_id) != '')
          )
        GROUP BY strategy_id, event_id, market_id`,
@@ -697,7 +697,7 @@ export class StorageManager {
       `SELECT COUNT(*) as count FROM bets
        WHERE bookmaker = ? AND strategy_id = ? AND event_id = ? AND market_id = ?
          AND (
-           status IN ('ACCEPTED', 'PENDING', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
+           status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
            OR (status = 'REJECTED' AND external_bet_id IS NOT NULL AND TRIM(external_bet_id) != '')
          )`,
       [this.bookmaker, strategyId, eventId, marketId]
@@ -709,7 +709,7 @@ export class StorageManager {
     if (!this.initialized || !this.bookmaker) return 0
     const row = queryGet<{ count: number }>(
       `SELECT COUNT(*) as count FROM bets
-       WHERE bookmaker = ? AND event_id = ? AND status IN ('ACCEPTED', 'PENDING', 'UNMATCHED')`,
+       WHERE bookmaker = ? AND event_id = ? AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
       [this.bookmaker, eventId]
     )
     return row?.count ?? 0
