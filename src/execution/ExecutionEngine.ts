@@ -30,10 +30,13 @@ export class ExecutionEngine {
     if (this.mode !== 'SIMULATION') {
       throw new Error('Automatic order reconciliation is disabled outside SIMULATION mode')
     }
-    const adapter = this.simulationAdapterFactory(storage)
-    return new OrderReconciliationService().reconcile(
-      storage, adapter, 'SIMULATION', adapter.accountKey
-    )
+    return storage.withOrderExecutionLock(async () => {
+      // Refresh and serialize reconciliation with placements from other app instances.
+      const adapter = this.simulationAdapterFactory(storage)
+      return new OrderReconciliationService().reconcile(
+        storage, adapter, 'SIMULATION', adapter.accountKey
+      )
+    })
   }
 
   private async notifyTelegram(bet: BetRecord, storage: StorageManager): Promise<void> {
