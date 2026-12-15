@@ -520,7 +520,7 @@ export class StorageManager {
     const rows = queryAll<Record<string, unknown>>(
       `SELECT * FROM bets
        WHERE bookmaker = ?
-         AND status IN ('ACCEPTED', 'PENDING')
+         AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN')
        ORDER BY placed_at ASC`,
       [this.bookmaker]
     )
@@ -535,7 +535,7 @@ export class StorageManager {
       `SELECT * FROM bets
        WHERE bookmaker = ?
          AND mode = 'REAL'
-         AND status IN ('UNMATCHED', 'PENDING', 'ACCEPTED')
+         AND status IN ('UNMATCHED', 'PENDING', 'UNKNOWN', 'ACCEPTED')
        ORDER BY placed_at ASC`,
       [this.bookmaker]
     )
@@ -552,7 +552,7 @@ export class StorageManager {
          AND mode = 'REAL'
          AND external_bet_id IS NOT NULL
          AND TRIM(external_bet_id) != ''
-         AND status IN ('UNMATCHED', 'PENDING', 'ACCEPTED', 'LAPSED', 'CANCELLED', 'REJECTED')
+         AND status IN ('UNMATCHED', 'PENDING', 'UNKNOWN', 'ACCEPTED', 'LAPSED', 'CANCELLED', 'REJECTED')
          AND placed_at >= datetime('now', '-7 days')
        ORDER BY placed_at ASC`,
       [this.bookmaker]
@@ -615,7 +615,7 @@ export class StorageManager {
     if (!this.initialized || !this.bookmaker) return 0
     const row = queryGet<{ count: number }>(
       `SELECT COUNT(*) as count FROM bets
-       WHERE bookmaker = ? AND placed_at >= date('now') AND status IN ('ACCEPTED', 'PENDING', 'UNMATCHED', 'SETTLED')`,
+       WHERE bookmaker = ? AND placed_at >= date('now') AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED')`,
       [this.bookmaker]
     )
     return row?.count ?? 0
@@ -627,7 +627,7 @@ export class StorageManager {
       `SELECT COALESCE(SUM(
          CASE WHEN side = 'LAY' THEN stake * MAX(odds - 1, 0) ELSE stake END
        ), 0) as total FROM bets
-       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNMATCHED')`,
+       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
       [this.bookmaker]
     )
     return row?.total ?? 0
