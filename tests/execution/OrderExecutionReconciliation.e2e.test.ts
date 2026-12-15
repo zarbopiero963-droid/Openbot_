@@ -139,4 +139,75 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     expect(await activeStorage.getBets({ mode: 'SIMULATION' })).toHaveLength(1)
   })
 
+
+  it('recovers after an abrupt process crash before provider submission without retrying the placement', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-crash-before-submit-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const pendingBet = {
+      id: 'crash-before-submit', strategyId: 'crash-strategy', strategyName: 'Crash SIM',
+      eventId: 'crash-event', eventName: 'Home v Away', marketId: 'crash-market', marketName: 'Match Odds',
+      selectionId: 'home', selectionName: 'Home', side: 'BACK' as const, odds: 2, stake: 5,
+      status: 'PENDING' as const, mode: 'SIMULATION' as const, placedAt: new Date().toISOString(),
+      clientReference: 'sim-crash-before-submit'
+    }
+    await activeStorage.saveBet(pendingBet, JSON.stringify(['crash-strategy', 'crash-event', 'crash-market', 'home', 'BACK']))
+    await activeStorage.close()
+
+    const child = spawnSync(process.execPath, [
+      join(process.cwd(), 'node_modules/vite-node/vite-node.mjs'), '--config', join(process.cwd(), 'vitest.config.ts'),
+      join(process.cwd(), 'tests/helpers/crash-during-simulated-order-child.ts'), activeDir, 'before-submit'
+    ], { cwd: process.cwd(), encoding: 'utf8', timeout: 30000 })
+    expect(child.status).toBe(72)
+    expect(child.stdout).toContain('CRASH_BEFORE_PROVIDER_SUBMIT')
+
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const provider = new StorageBackedSimulationProvider(activeStorage)
+    const report = await new OrderReconciliationService().reconcile(activeStorage, provider, 'SIMULATION', provider.accountKey)
+    expect(report).toMatchObject({ scanned: 1, reconciled: 0, unresolved: 1 })
+    expect(report.outcomes[0].outcome).toBe('not-found')
+    expect((await activeStorage.getBets({ mode: 'SIMULATION' }))[0].status).toBe('PENDING')
+    expect(await activeStorage.findSimulatedProviderOrdersByReference('sim-crash-before-submit')).toHaveLength(0)
+  })
+
+  it('recovers after an abrupt process crash after provider persistence but before local status update', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-crash-after-provider-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const pendingBet = {
+      id: 'crash-after-provider', strategyId: 'crash-strategy', strategyName: 'Crash SIM',
+      eventId: 'crash-event', eventName: 'Home v Away', marketId: 'crash-market', marketName: 'Match Odds',
+      selectionId: 'home', selectionName: 'Home', side: 'BACK' as const, odds: 2, stake: 5,
+      status: 'PENDING' as const, mode: 'SIMULATION' as const, placedAt: new Date().toISOString(),
+      clientReference: 'sim-crash-after-provider'
+    }
+    await activeStorage.saveBet(pendingBet, JSON.stringify(['crash-strategy', 'crash-event', 'crash-market', 'home', 'BACK']))
+    await activeStorage.close()
+
+    const child = spawnSync(process.execPath, [
+      join(process.cwd(), 'node_modules/vite-node/vite-node.mjs'), '--config', join(process.cwd(), 'vitest.config.ts'),
+      join(process.cwd(), 'tests/helpers/crash-during-simulated-order-child.ts'), activeDir, 'after-provider-persist'
+    ], { cwd: process.cwd(), encoding: 'utf8', timeout: 30000 })
+    expect(child.status).toBe(73)
+    expect(child.stdout).toContain('CRASH_AFTER_PROVIDER_PERSISTED:sim-order-')
+
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const provider = new StorageBackedSimulationProvider(activeStorage)
+    const report = await new OrderReconciliationService().reconcile(activeStorage, provider, 'SIMULATION', provider.accountKey)
+    expect(report).toMatchObject({ scanned: 1, reconciled: 1, unresolved: 0 })
+    const recovered = await activeStorage.getBets({ mode: 'SIMULATION' })
+    expect(recovered).toHaveLength(1)
+    expect(recovered[0]).toMatchObject({ status: 'ACCEPTED', clientReference: 'sim-crash-after-provider' })
+    expect(await activeStorage.findSimulatedProviderOrdersByReference('sim-crash-after-provider')).toHaveLength(1)
+    const secondPass = await new OrderReconciliationService().reconcile(activeStorage, provider, 'SIMULATION', provider.accountKey)
+    expect(secondPass.scanned).toBe(0)
+    expect(await activeStorage.findSimulatedProviderOrdersByReference('sim-crash-after-provider')).toHaveLength(1)
+  })
+
 })
