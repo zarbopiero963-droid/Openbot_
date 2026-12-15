@@ -32,11 +32,17 @@ export class ExecutionEngine {
     }
     return storage.withOrderExecutionLock(async () => {
       // Refresh and serialize reconciliation with placements from other app instances.
+      await storage.expireSimulatedOrders()
       const adapter = this.simulationAdapterFactory(storage)
       return new OrderReconciliationService().reconcile(
         storage, adapter, 'SIMULATION', adapter.accountKey
       )
     })
+  }
+
+  async cancelSimulationOrder(externalBetId: string, storage: StorageManager): Promise<boolean> {
+    if (this.mode !== 'SIMULATION') throw new Error('SIM order cancellation is disabled outside SIMULATION mode')
+    return storage.withOrderExecutionLock(() => storage.cancelSimulatedProviderOrder(externalBetId))
   }
 
   private async notifyTelegram(bet: BetRecord, storage: StorageManager): Promise<void> {
@@ -190,7 +196,7 @@ export class ExecutionEngine {
         let result: PlaceBetResult
         try {
           const simulationAdapter = this.simulationAdapterFactory(storage)
-          result = await simulationAdapter.placeSimulatedOrder(placementRequest, pendingBet)
+          result = await simulationAdapter.placeSimulatedOrder(placementRequest, pendingBet, provider)
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error)
           await storage.updateBetStatus(betId, 'UNKNOWN', undefined, undefined, undefined, message)
@@ -199,6 +205,9 @@ export class ExecutionEngine {
         }
 
         const nextStatus = result.success ? persistedOrderStatus(result) : result.status
+        if (result.success && result.matchedStake !== undefined) {
+          await storage.updateSimulatedBetMatchedStake(betId, result.matchedStake, result.matchedOdds)
+        }
         await storage.updateBetStatus(
           betId,
           nextStatus,
@@ -210,6 +219,7 @@ export class ExecutionEngine {
         const completedBet: BetRecord = {
           ...pendingBet,
           status: nextStatus,
+          stake: result.matchedStake ?? pendingBet.stake,
           externalBetId: result.betId,
           statusMessage: result.message ?? result.error,
           odds: result.matchedOdds ?? pendingBet.odds

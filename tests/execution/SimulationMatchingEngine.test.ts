@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { matchSimulationLimitOrder, type SimulationBookSnapshot } from '../../src/execution/SimulationMatchingEngine'
+
+const book = (overrides: Partial<SimulationBookSnapshot> = {}): SimulationBookSnapshot => ({
+  marketId: 'market-1', eventId: 'event-1', selectionId: 'selection-1',
+  status: 'OPEN', capturedAt: '2026-12-15T20:00:00.000Z',
+  layOffers: [{ odds: 2, available: 5 }],
+  backOffers: [{ odds: 2, available: 5 }],
+  ...overrides
+})
+
+describe('matchSimulationLimitOrder', () => {
+  it('fully matches BACK against opposing lay liquidity at or below the limit', () => {
+    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2.1, stake: 5 }, book()))
+      .toMatchObject({ status: 'ACCEPTED', matchedStake: 5, remainingStake: 0, averageMatchedOdds: 2 })
+  })
+
+  it('fully matches LAY against opposing back liquidity at or above the limit', () => {
+    expect(matchSimulationLimitOrder({ side: 'LAY', limitOdds: 1.9, stake: 5 }, book()))
+      .toMatchObject({ status: 'ACCEPTED', matchedStake: 5, remainingStake: 0, averageMatchedOdds: 2 })
+  })
+
+  it('does not cross a price worse than the submitted limit', () => {
+    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 1.9, stake: 5 }, book()))
+      .toMatchObject({ status: 'UNMATCHED', matchedStake: 0, remainingStake: 5, fills: [] })
+    expect(matchSimulationLimitOrder({ side: 'LAY', limitOdds: 2.1, stake: 5 }, book()))
+      .toMatchObject({ status: 'UNMATCHED', matchedStake: 0, remainingStake: 5, fills: [] })
+  })
+
+  it('records partial fills and the exact unmatched remainder', () => {
+    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2, stake: 8 }, book()))
+      .toMatchObject({ status: 'UNMATCHED', matchedStake: 5, remainingStake: 3, fills: [{ odds: 2, stake: 5 }] })
+  })
+
+  it('consumes multiple levels in price order and calculates weighted average odds', () => {
+    const result = matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2.2, stake: 7 }, book({
+      layOffers: [{ odds: 2.1, available: 4 }, { odds: 2, available: 3 }]
+    }))
+    expect(result).toMatchObject({ status: 'ACCEPTED', matchedStake: 7, remainingStake: 0 })
+    expect(result.averageMatchedOdds).toBe(2.0571)
+    expect(result.fills).toHaveLength(2)
+  })
+
+  it('rejects invalid stake, odds, and suspended or unknown markets', () => {
+    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 1, stake: 5 }, book()).status).toBe('REJECTED')
+    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2, stake: 0 }, book()).status).toBe('REJECTED')
+    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2, stake: 5 }, book({ status: 'SUSPENDED' })).status).toBe('REJECTED')
+    expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2, stake: 5 }, book({ capturedAt: '' })).status).toBe('REJECTED')
+  })
+
+  it('ignores malformed and zero-liquidity levels without inventing fills', () => {
+    const result = matchSimulationLimitOrder({ side: 'BACK', limitOdds: 3, stake: 5 }, book({
+      layOffers: [{ odds: 0, available: 100 }, { odds: 2, available: 0 }, { odds: 2.5, available: 2 }]
+    }))
+    expect(result).toMatchObject({ status: 'UNMATCHED', matchedStake: 2, remainingStake: 3 })
+  })
+
+
+  it('preserves fractional stake precision instead of rounding to an assumed currency scale', () => {
+    const result = matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2, stake: 1.2345 }, book({
+      layOffers: [{ odds: 2, available: 0.1234 }]
+    }))
+    expect(result).toMatchObject({ status: 'UNMATCHED', requestedStake: 1.2345, matchedStake: 0.1234, remainingStake: 1.1111 })
+  })
+
+  it('is deterministic for identical order and snapshot inputs', () => {
+    const order = { side: 'BACK' as const, limitOdds: 2.2, stake: 7 }
+    const snapshot = book({ layOffers: [{ odds: 2.1, available: 4 }, { odds: 2, available: 3 }] })
+    expect(matchSimulationLimitOrder(order, snapshot)).toEqual(matchSimulationLimitOrder(order, snapshot))
+  })
+})

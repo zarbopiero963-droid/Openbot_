@@ -2,7 +2,7 @@ import initSqlJs, { type Database as SqlJsDatabase, type SqlValue } from 'sql.js
 import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from 'fs'
 import { dirname, join } from 'path'
 import { createRequire } from 'module'
-import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_005, MIGRATION_006, MIGRATION_007, MIGRATION_008, MIGRATION_009, MIGRATION_010, MIGRATION_011, MIGRATION_012, MIGRATION_013, MIGRATION_014, MIGRATION_015, MIGRATION_016, MIGRATION_017, MIGRATION_018 } from './migrations'
+import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_005, MIGRATION_006, MIGRATION_007, MIGRATION_008, MIGRATION_009, MIGRATION_010, MIGRATION_011, MIGRATION_012, MIGRATION_013, MIGRATION_014, MIGRATION_015, MIGRATION_016, MIGRATION_017, MIGRATION_018, MIGRATION_019 } from './migrations'
 
 const require = createRequire(import.meta.url)
 
@@ -193,6 +193,24 @@ export async function initDatabase(path: string): Promise<void> {
       throw error
     }
   }
+
+  const applied019 = queryGet('SELECT id FROM migrations WHERE id = ?', ['019'])
+  if (!applied019) {
+    const snapshot = db.export()
+    db.run('BEGIN TRANSACTION')
+    try {
+      db.exec(MIGRATION_019)
+      db.run('INSERT INTO migrations (id) VALUES (?)', ['019'])
+      db.run('COMMIT')
+      persist()
+    } catch (error) {
+      try { db.run('ROLLBACK') } catch { /* transaction may already have rolled back */ }
+      db.close()
+      db = new SQL.Database(snapshot)
+      throw error
+    }
+  }
+
 }
 
 function migrateTipsToProviderIdentity(): void {

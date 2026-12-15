@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BetRecord, PlaceBetRequest } from '@bolt-types/index'
+import type { BettingProvider } from '@bolt-types/index'
 import type { StorageManager } from '@storage/index'
 import { StorageBackedSimulationProvider } from '../../src/execution/SimulationOrderAdapter'
 
@@ -64,6 +65,13 @@ const bet = (overrides: Partial<BetRecord> = {}): BetRecord => ({
   ...overrides
 })
 
+const marketDataSource = {
+  async getMarketData(marketId: string) {
+    return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
+      selections: [{ id: 'selection-home', name: 'Home', layOdds: 2, layAvailable: 5, backOdds: 1.99, backAvailable: 5 }] }
+  }
+} as unknown as Pick<BettingProvider, 'getMarketData'>
+
 const request = (overrides: Partial<PlaceBetRequest> = {}): PlaceBetRequest => ({
   marketId: 'market-1',
   selectionId: 'selection-home',
@@ -81,11 +89,14 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     const { storage, orders } = createStorage()
     const provider = new StorageBackedSimulationProvider(storage)
 
-    const result = await provider.placeSimulatedOrder(request(), bet())
+    const result = await provider.placeSimulatedOrder(request(), bet(), marketDataSource)
 
     expect(result).toMatchObject({
       success: true,
       status: 'ACCEPTED',
+      matched: true,
+      matchedStake: 5,
+      matchedOdds: 2,
       betId: expect.stringMatching(/^sim-order-/)
     })
     expect(orders).toHaveLength(1)
@@ -106,21 +117,22 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     const { storage, orders } = createStorage()
     const provider = new StorageBackedSimulationProvider(storage)
 
-    const first = await provider.placeSimulatedOrder(request(), bet())
-    const retry = await provider.placeSimulatedOrder(request(), bet())
+    const first = await provider.placeSimulatedOrder(request(), bet(), marketDataSource)
+    const retry = await provider.placeSimulatedOrder(request(), bet(), marketDataSource)
 
     expect(first.betId).toBe(retry.betId)
+    expect(retry).toMatchObject({ matchedStake: 5, matchedOdds: 2, matched: true })
     expect(orders).toHaveLength(1)
   })
 
   it('rejects a reference reused for a different order identity', async () => {
     const { storage, orders } = createStorage()
     const provider = new StorageBackedSimulationProvider(storage)
-    await provider.placeSimulatedOrder(request(), bet())
+    await provider.placeSimulatedOrder(request(), bet(), marketDataSource)
 
     await expect(provider.placeSimulatedOrder(
       request({ selectionId: 'selection-away' }),
-      bet({ selectionId: 'selection-away' })
+      bet({ selectionId: 'selection-away' }), marketDataSource
     )).rejects.toThrow('different simulated order identity')
 
     expect(orders).toHaveLength(1)
@@ -130,13 +142,51 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     const { storage, orders } = createStorage()
     const provider = new StorageBackedSimulationProvider(storage)
 
-    await expect(provider.placeSimulatedOrder(request(), bet({ mode: 'REAL' })))
+    await expect(provider.placeSimulatedOrder(request(), bet({ mode: 'REAL' }), marketDataSource))
       .rejects.toThrow('stable client reference')
-    await expect(provider.placeSimulatedOrder(request(), bet({ clientReference: undefined })))
+    await expect(provider.placeSimulatedOrder(request(), bet({ clientReference: undefined }), marketDataSource))
       .rejects.toThrow('stable client reference')
-    await expect(provider.placeSimulatedOrder(request({ clientReference: 'different-ref' }), bet()))
+    await expect(provider.placeSimulatedOrder(request({ clientReference: 'different-ref' }), bet(), marketDataSource))
       .rejects.toThrow('stable client reference')
 
+    expect(orders).toHaveLength(0)
+  })
+
+
+  it('records a partial match and never calls provider write methods', async () => {
+    const { storage, orders } = createStorage()
+    const provider = new StorageBackedSimulationProvider(storage)
+    let readCalls = 0
+    let writeCalls = 0
+    const source = {
+      async getMarketData(marketId: string) {
+        readCalls++
+        return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
+          selections: [{ id: 'selection-home', name: 'Home', layOdds: 2, layAvailable: 2, backOdds: 1.99, backAvailable: 5 }] }
+      },
+      async placeBet() { writeCalls++; throw new Error('must never be called in SIM') }
+    } as unknown as Pick<BettingProvider, 'getMarketData'>
+
+    const result = await provider.placeSimulatedOrder(request({ stake: 5 }), bet({ stake: 5 }), source)
+    expect(result).toMatchObject({ success: true, status: 'UNMATCHED', matched: true, matchedStake: 2, matchedOdds: 2 })
+    expect(readCalls).toBe(1)
+    expect(writeCalls).toBe(0)
+    expect((orders[0] as unknown as { execution: { remainingStake: number } }).execution.remainingStake).toBe(3)
+  })
+
+  it('rejects missing or mismatched market snapshots without creating a paper order', async () => {
+    const { storage, orders } = createStorage()
+    const provider = new StorageBackedSimulationProvider(storage)
+    const missing = await provider.placeSimulatedOrder(request(), bet(), {
+      async getMarketData() { throw new Error('offline') }
+    })
+    expect(missing).toMatchObject({ success: false, status: 'REJECTED' })
+    const mismatch = await provider.placeSimulatedOrder(request({ clientReference: 'ref-2' }), bet({ clientReference: 'ref-2' }), {
+      async getMarketData(marketId: string) {
+        return { id: marketId, eventId: 'other-event', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN', selections: [] }
+      }
+    })
+    expect(mismatch).toMatchObject({ success: false, status: 'REJECTED' })
     expect(orders).toHaveLength(0)
   })
 
@@ -145,7 +195,7 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     const provider = new StorageBackedSimulationProvider(storage)
 
     expect(await provider.findOrdersByClientReference('not-present')).toBeNull()
-    await provider.placeSimulatedOrder(request(), bet())
+    await provider.placeSimulatedOrder(request(), bet(), marketDataSource)
     expect(await provider.findOrdersByClientReference('sim-reference-1')).toMatchObject([{
       clientReference: 'sim-reference-1',
       bookmaker: 'betfair',

@@ -8,6 +8,7 @@ export {
 } from './SettlementService'
 export {
   calculateSettledProfit,
+  calculateNetSettledProfit,
   resolveOverUnderOutcomeAtFullTime,
   resolveMatchOddsOutcome
 } from './betSettlementMath'
@@ -15,3 +16,5 @@ export {
 export * from './OrderReconciliationService'
 
 export { StorageBackedSimulationProvider, type SimulationExecutionAdapter } from './SimulationOrderAdapter'
+
+export { matchSimulationLimitOrder, type SimulationBookSnapshot, type SimulationLimitOrder, type SimulationMatchResult, type SimulationFill } from './SimulationMatchingEngine'

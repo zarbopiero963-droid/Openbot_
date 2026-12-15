@@ -10,6 +10,8 @@ export interface ProviderOrderMatch {
   marketId?: string
   selectionId?: string
   side?: BetRecord['side']
+  matchedStake?: number
+  matchedOdds?: number
 }
 
 /** Optional capability: read-only lookup using the exact client reference sent at placement. */
@@ -27,7 +29,9 @@ export interface ReconciliationStorage {
     betId: string,
     mode: OperationMode,
     status: ProviderOrderMatch['status'],
-    externalBetId: string
+    externalBetId: string,
+    matchedStake?: number,
+    matchedOdds?: number
   ): Promise<boolean>
 }
 
@@ -142,7 +146,9 @@ export class OrderReconciliationService {
           report.outcomes.push({ betId: bet.id, outcome: 'mismatch' })
           continue
         }
-        const applied = await storage.applyReconciliationResult(bet.id, 'SIMULATION', match.status, match.externalBetId)
+        const applied = await storage.applyReconciliationResult(
+          bet.id, 'SIMULATION', match.status, match.externalBetId, match.matchedStake, match.matchedOdds
+        )
         if (applied) {
           report.reconciled++
           report.outcomes.push({ betId: bet.id, outcome: 'reconciled' })

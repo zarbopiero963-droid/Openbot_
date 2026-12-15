@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  calculateNetSettledProfit,
   calculateSettledProfit,
   parseOverUnderLine,
   resolveMatchOddsOutcome,
@@ -139,5 +140,19 @@ describe('parse settlement from Betfair payloads', () => {
       '4395'
     )
     expect(parsed).toEqual({ settled: true, profit: -5, betId: '4395' })
+  })
+})
+
+
+describe('calculateNetSettledProfit', () => {
+  it('deducts commission only from positive gross winnings', () => {
+    expect(calculateNetSettledProfit('BACK', 2, 10, true, 0.05)).toEqual({ grossProfit: 10, commission: 0.5, netProfit: 9.5 })
+    expect(calculateNetSettledProfit('LAY', 2, 10, false, 0.05)).toEqual({ grossProfit: 10, commission: 0.5, netProfit: 9.5 })
+    expect(calculateNetSettledProfit('BACK', 2, 10, false, 0.05)).toEqual({ grossProfit: -10, commission: 0, netProfit: -10 })
+  })
+
+  it('requires an explicit valid commission rate', () => {
+    expect(() => calculateNetSettledProfit('BACK', 2, 10, true, -0.01)).toThrow('Commission rate')
+    expect(() => calculateNetSettledProfit('BACK', 2, 10, true, 1.01)).toThrow('Commission rate')
   })
 })

@@ -65,18 +65,92 @@ describe('StorageManager reconciliation persistence', () => {
     activeStorage = new StorageManager()
     activeStorage.setBookmaker('betfair')
     expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const { queryGet } = await import('../../src/storage/database')
+    expect(queryGet('SELECT id FROM migrations WHERE id = ?', ['019'])).toBeDefined()
 
     const order = {
       clientReference: 'sim-stable-ref', externalBetId: 'sim-order-first', bookmaker: 'betfair' as const,
       accountKey: 'simulation:betfair', status: 'ACCEPTED' as const, eventId: 'e1', marketId: 'm1',
       selectionId: 'home', side: 'BACK' as const
     }
-    const first = await activeStorage.saveSimulatedProviderOrder(order)
-    const retry = await activeStorage.saveSimulatedProviderOrder({ ...order, externalBetId: 'sim-order-duplicate' })
+    const execution = {
+      requestedStake: 8, limitOdds: 2.1,
+      bookSnapshot: { marketId: 'm1', eventId: 'e1', selectionId: 'home', status: 'OPEN',
+        capturedAt: '2026-12-15T20:00:00.000Z', layOffers: [{ odds: 2.04, available: 5 }], backOffers: [] },
+      matchedStake: 5, remainingStake: 3, averageMatchedOdds: 2.04,
+      snapshotAt: '2026-12-15T20:00:00.000Z',
+      fills: [{ odds: 2.04, stake: 5, capturedAt: '2026-12-15T20:00:00.000Z' }]
+    }
+    const first = await activeStorage.saveSimulatedProviderOrder({ ...order, execution })
+    const retry = await activeStorage.saveSimulatedProviderOrder({
+      ...order, externalBetId: 'sim-order-duplicate',
+      execution: { ...execution, matchedStake: 8, remainingStake: 0 }
+    })
     expect(retry).toEqual(first)
-    expect(await activeStorage.findSimulatedProviderOrdersByReference('sim-stable-ref')).toHaveLength(1)
+    const persisted = await activeStorage.findSimulatedProviderOrdersByReference('sim-stable-ref')
+    expect(persisted).toHaveLength(1)
+    expect(persisted[0].execution).toEqual(execution)
+    const { matchSimulationLimitOrder } = await import('../../src/execution/SimulationMatchingEngine')
+    const replay = matchSimulationLimitOrder({ side: 'BACK', limitOdds: persisted[0].execution!.limitOdds, stake: persisted[0].execution!.requestedStake }, persisted[0].execution!.bookSnapshot)
+    expect(replay).toMatchObject({ matchedStake: persisted[0].execution!.matchedStake, remainingStake: persisted[0].execution!.remainingStake, averageMatchedOdds: persisted[0].execution!.averageMatchedOdds })
     await expect(activeStorage.saveSimulatedProviderOrder({ ...order, eventId: 'different-event' }))
       .rejects.toThrow('already belongs to a different simulated order identity')
+  })
+
+
+  it('expires a partially matched SIM order and preserves only the matched exposure', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-sim-expiry-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const bet = record('partial-expiry', 'UNMATCHED')
+    bet.clientReference = 'sim-expiry-ref'
+    bet.stake = 8
+    await activeStorage.saveBet(bet, 'partial-expiry-key')
+    await activeStorage.saveSimulatedProviderOrder({
+      clientReference: 'sim-expiry-ref', externalBetId: 'sim-expiry-order', bookmaker: 'betfair',
+      accountKey: 'simulation:betfair', status: 'UNMATCHED', eventId: 'e1', marketId: 'm1',
+      selectionId: 'home', side: 'BACK',
+      execution: {
+        requestedStake: 8, limitOdds: 2.1,
+        bookSnapshot: { marketId: 'm1', eventId: 'e1', selectionId: 'home', status: 'OPEN',
+          capturedAt: '2026-12-15T20:00:00.000Z', layOffers: [{ odds: 2.1, available: 3 }], backOffers: [] },
+        matchedStake: 3, remainingStake: 5, averageMatchedOdds: 2.1,
+        snapshotAt: '2026-12-15T20:00:00.000Z', expiresAt: '2026-12-15T20:00:01.000Z',
+        fills: [{ odds: 2.1, stake: 3, capturedAt: '2026-12-15T20:00:00.000Z' }]
+      }
+    })
+    expect(await activeStorage.expireSimulatedOrders(new Date('2026-12-15T20:00:02.000Z'))).toBe(1)
+    const updated = (await activeStorage.getBets({ mode: 'SIMULATION' })).find((item) => item.id === 'partial-expiry')
+    expect(updated).toMatchObject({ status: 'ACCEPTED', stake: 3, odds: 2.1 })
+    expect(await activeStorage.expireSimulatedOrders(new Date('2026-12-15T20:00:03.000Z'))).toBe(0)
+    expect((await activeStorage.findSimulatedProviderOrdersByReference('sim-expiry-ref'))[0].status).toBe('ACCEPTED')
+  })
+
+  it('cancels a zero-fill SIM order without retaining fictitious exposure', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-sim-cancel-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const bet = record('zero-fill-cancel', 'UNMATCHED')
+    bet.clientReference = 'sim-cancel-ref'
+    await activeStorage.saveBet(bet, 'zero-fill-cancel-key')
+    await activeStorage.saveSimulatedProviderOrder({
+      clientReference: 'sim-cancel-ref', externalBetId: 'sim-cancel-order', bookmaker: 'betfair',
+      accountKey: 'simulation:betfair', status: 'UNMATCHED', eventId: 'e1', marketId: 'm1',
+      selectionId: 'home', side: 'BACK',
+      execution: {
+        requestedStake: 5, limitOdds: 2,
+        bookSnapshot: { marketId: 'm1', eventId: 'e1', selectionId: 'home', status: 'OPEN',
+          capturedAt: '2026-12-15T20:00:00.000Z', layOffers: [], backOffers: [] },
+        matchedStake: 0, remainingStake: 5, snapshotAt: '2026-12-15T20:00:00.000Z',
+        expiresAt: '2026-12-15T20:01:00.000Z', fills: []
+      }
+    })
+    expect(await activeStorage.cancelSimulatedProviderOrder('sim-cancel-order')).toBe(true)
+    const updated = (await activeStorage.getBets({ mode: 'SIMULATION' })).find((item) => item.id === 'zero-fill-cancel')
+    expect(updated).toMatchObject({ status: 'CANCELLED', result: 0 })
+    expect(await activeStorage.cancelSimulatedProviderOrder('sim-cancel-order')).toBe(false)
   })
 
   it('blocks legacy-key collisions and rows from old databases with no duplication key', async () => {

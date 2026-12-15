@@ -21,6 +21,27 @@ function roundMoney(value: number): number {
   return Math.round(value * 100) / 100
 }
 
+
+/**
+ * Calculates exchange commission only on positive gross winnings. The rate must
+ * come from an explicitly verified provider/account configuration; no default fee
+ * is assumed because exchange fee schedules differ.
+ */
+export function calculateNetSettledProfit(
+  side: BetSide,
+  odds: number,
+  stake: number,
+  won: boolean,
+  commissionRate: number
+): { grossProfit: number; commission: number; netProfit: number } {
+  if (!Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 1) {
+    throw new Error('Commission rate must be a finite value between 0 and 1')
+  }
+  const grossProfit = calculateSettledProfit(side, odds, stake, won)
+  const commission = grossProfit > 0 ? roundMoney(grossProfit * commissionRate) : 0
+  return { grossProfit, commission, netProfit: roundMoney(grossProfit - commission) }
+}
+
 export type SettlementOutcome = 'WON' | 'LOST' | 'PENDING'
 
 /** Extrai linha Over/Under de nomes como "Mais de 0,5 gols" / "Menos de 2.5". */
