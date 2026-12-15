@@ -166,8 +166,14 @@ describe('calculateNetProfitFromGross', () => {
     expect(calculateNetProfitFromGross(0, 0.05)).toBe(0)
   })
 
-  it('does not report gross profit as net when the rate is unknown', () => {
+  it('does not report positive gross profit as net when the rate is unknown', () => {
     expect(calculateNetProfitFromGross(10, undefined)).toBeNull()
+  })
+
+  it('settles losses and zero profit when the rate is unknown', () => {
+    expect(calculateNetProfitFromGross(-10, undefined)).toBe(-10)
+    expect(calculateNetProfitFromGross(0, undefined)).toBe(0)
+    expect(calculateNetProfitFromGross(-10.126, undefined)).toBe(-10.13)
   })
 
   it('rejects invalid commission rates', () => {
