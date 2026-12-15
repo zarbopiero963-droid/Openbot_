@@ -236,7 +236,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     expect(first.code, first.stderr || first.stdout).toBe(0)
     expect(second.code, second.stderr || second.stdout).toBe(0)
     const parseChildResult = (stdout: string) => {
-      const match = stdout.match(/CROSS_PROCESS_RESULT:(\\{.*\\})/)
+      const match = stdout.match(/CROSS_PROCESS_RESULT:(\{.*\})/)
       if (!match) throw new Error(`Child did not emit a result. Output: ${stdout}`)
       return JSON.parse(match[1]) as { result: { success: boolean; status: string } }
     }
