@@ -17,7 +17,7 @@ afterEach(async () => {
 })
 
 const record = (id: string, status: BetRecord['status'], mode: BetRecord['mode'] = 'SIMULATION'): BetRecord => ({
-  id, strategyId: 's1', strategyName: 'SIM', eventId: 'e1', eventName: 'Home v Away',
+  id, clientReference: `ref-${id}`, strategyId: 's1', strategyName: 'SIM', eventId: 'e1', eventName: 'Home v Away',
   marketId: 'm1', marketName: 'Match Odds', selectionId: 'home', selectionName: 'Home',
   side: 'BACK', odds: 2, stake: 5, status, mode, placedAt: '2026-12-15T10:00:00.000Z'
 })
@@ -40,9 +40,9 @@ describe('StorageManager reconciliation persistence', () => {
 
     const service = new OrderReconciliationService()
     const report = await service.reconcile(activeStorage, {
-      bookmaker: 'betfair', accountKey: 'sim-account-1',
-      findOrdersByClientReference: async (reference) => reference === 'pending-no-id' ? [{
-        externalBetId: 'provider-pending', bookmaker: 'betfair', accountKey: 'sim-account-1',
+      bookmaker: 'betfair', accountKey: 'sim-account-1', referenceLookupMode: 'SIMULATION',
+      findOrdersByClientReference: async (reference) => reference === 'ref-pending-no-id' ? [{
+        clientReference: reference, externalBetId: 'provider-pending', bookmaker: 'betfair', accountKey: 'sim-account-1',
         status: 'ACCEPTED', strategyId: 's1', eventId: 'e1', marketId: 'm1',
         selectionId: 'home', side: 'BACK'
       }] : null
@@ -57,6 +57,26 @@ describe('StorageManager reconciliation persistence', () => {
     const all = await activeStorage.getBets({ mode: 'SIMULATION' })
     expect(all.find((bet) => bet.id === 'pending-no-id')).toMatchObject({ status: 'ACCEPTED', externalBetId: 'provider-pending' })
     expect(all.find((bet) => bet.id === 'unknown-no-id')).toMatchObject({ status: 'UNMATCHED', externalBetId: 'provider-1' })
+  })
+
+
+  it('reuses the original simulated provider order for a repeated client reference', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-sim-idempotency-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+
+    const order = {
+      clientReference: 'sim-stable-ref', externalBetId: 'sim-order-first', bookmaker: 'betfair' as const,
+      accountKey: 'simulation:betfair', status: 'ACCEPTED' as const, eventId: 'e1', marketId: 'm1',
+      selectionId: 'home', side: 'BACK' as const
+    }
+    const first = await activeStorage.saveSimulatedProviderOrder(order)
+    const retry = await activeStorage.saveSimulatedProviderOrder({ ...order, externalBetId: 'sim-order-duplicate' })
+    expect(retry).toEqual(first)
+    expect(await activeStorage.findSimulatedProviderOrdersByReference('sim-stable-ref')).toHaveLength(1)
+    await expect(activeStorage.saveSimulatedProviderOrder({ ...order, eventId: 'different-event' }))
+      .rejects.toThrow('already belongs to a different simulated order identity')
   })
 
   it('blocks legacy-key collisions and rows from old databases with no duplication key', async () => {

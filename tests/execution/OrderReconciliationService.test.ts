@@ -8,7 +8,7 @@ import {
 } from '../../src/execution/OrderReconciliationService'
 
 const uncertainBet = (overrides: Partial<BetRecord> = {}): BetRecord => ({
-  id: 'local-ref-001', strategyId: 'strategy-1', strategyName: 'SIM strategy',
+  id: 'local-row-001', clientReference: 'stable-ref-001', strategyId: 'strategy-1', strategyName: 'SIM strategy',
   eventId: 'event-1', eventName: 'Home v Away', marketId: 'market-1', marketName: 'Match Odds',
   selectionId: 'selection-home', selectionName: 'Home', side: 'BACK', odds: 2.1, stake: 5,
   status: 'UNKNOWN', mode: 'SIMULATION', placedAt: '2026-12-15T10:00:00.000Z',
@@ -16,7 +16,7 @@ const uncertainBet = (overrides: Partial<BetRecord> = {}): BetRecord => ({
 })
 
 const matchingOrder = (overrides: Partial<ProviderOrderMatch> = {}): ProviderOrderMatch => ({
-  externalBetId: 'provider-order-99', bookmaker: 'betfair', accountKey: 'sim-account-1', status: 'UNMATCHED', strategyId: 'strategy-1',
+  clientReference: 'stable-ref-001', externalBetId: 'provider-order-99', bookmaker: 'betfair', accountKey: 'sim-account-1', status: 'UNMATCHED', strategyId: 'strategy-1',
   eventId: 'event-1', marketId: 'market-1', selectionId: 'selection-home', side: 'BACK',
   ...overrides
 })
@@ -46,14 +46,14 @@ class FakeStorage implements ReconciliationStorage {
 }
 
 const providerWith = (lookup: OrderReferenceLookup['findOrdersByClientReference'], overrides: Partial<OrderReferenceLookup> = {}): OrderReferenceLookup => ({
-  bookmaker: 'betfair', accountKey: 'sim-account-1', findOrdersByClientReference: lookup, ...overrides
+  bookmaker: 'betfair', accountKey: 'sim-account-1', referenceLookupMode: 'SIMULATION', findOrdersByClientReference: lookup, ...overrides
 })
 
 describe('OrderReconciliationService', () => {
   it('recovers PENDING/UNKNOWN rows without external ids by stable local reference', async () => {
     const storage = new FakeStorage([uncertainBet({ status: 'PENDING' })])
     const lookup = vi.fn(async (reference: string) => {
-      expect(reference).toBe('local-ref-001')
+      expect(reference).toBe('stable-ref-001')
       return [matchingOrder()]
     })
     const report = await new OrderReconciliationService().reconcile(storage, providerWith(lookup), 'SIMULATION', 'sim-account-1')
@@ -65,6 +65,7 @@ describe('OrderReconciliationService', () => {
   it('leaves not-found, unsupported, ambiguous and mismatched results uncertain', async () => {
     const cases: Array<{ provider: OrderReferenceLookup | null; outcome: string }> = [
       { provider: providerWith(async () => null), outcome: 'not-found' },
+      { provider: providerWith(async () => [matchingOrder()], { referenceLookupMode: 'REAL' }), outcome: 'unsupported' },
       { provider: null, outcome: 'unsupported' },
       { provider: providerWith(async () => [matchingOrder(), matchingOrder({ externalBetId: 'second' })]), outcome: 'ambiguous' },
       { provider: providerWith(async () => [matchingOrder({ selectionId: 'other' })]), outcome: 'mismatch' },

@@ -216,6 +216,16 @@ export class AppOrchestrator {
 
     this.settings = await storageManager.getSettings()
     executionEngine.setMode(this.settings.defaultMode)
+    if (this.settings.defaultMode === 'SIMULATION') {
+      try {
+        const report = await executionEngine.reconcileSimulationOrders(storageManager)
+        if (report.scanned > 0) {
+          logger.info(`Riconciliazione SIM all'avvio: ${report.reconciled}/${report.scanned} recuperati, ${report.unresolved} ancora incerti`, 'AppOrchestrator')
+        }
+      } catch (error) {
+        logger.warning(`Riconciliazione SIM all'avvio non completata: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator')
+      }
+    }
     logger.setMinLevel(this.settings.logLevel)
     strategyEngine.loadStrategies(await storageManager.getStrategies())
     tipsService.stop()

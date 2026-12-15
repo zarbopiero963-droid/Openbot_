@@ -44,6 +44,7 @@ import {
   type FourcastersOrderSnapshot
 } from './fourcastersOrderStatus'
 import { FOURCASTERS_CURRENCY, type FcGame, type FcSingleOrderbook } from './types'
+import type { OrderReferenceLookup, ProviderOrderMatch } from '../execution/OrderReconciliationService'
 
 const BOOK_CACHE_MS = 5000
 
@@ -68,12 +69,13 @@ function riskFor(side: BetSide, stake: number, legDecimal: number): number {
   return Math.floor(risk * 100) / 100
 }
 
-export class FourcastersProvider implements BettingProvider {
+export class FourcastersProvider implements BettingProvider, OrderReferenceLookup {
   readonly brand: FourcastersBrandId
   private readonly label: string
   private readonly api: FourcastersApi
   private readonly store: FourcastersCredentialStore
   private connected = false
+  private accountIdentity = ''
   private balance = 0
   private balanceFetchedAt = 0
   private readonly balanceCacheMs = 30000
@@ -88,6 +90,39 @@ export class FourcastersProvider implements BettingProvider {
     this.store = fourcastersCredentialStores[brand]
   }
 
+  readonly referenceLookupMode = 'REAL' as const
+
+  get bookmaker(): FourcastersBrandId {
+    return this.brand
+  }
+
+  get accountKey(): string {
+    return this.accountIdentity
+  }
+
+  createClientReference(request: PlaceBetRequest): string {
+    const order = parseFourcastersSelectionId(request.selectionId)
+    if (!order) throw new Error(`Não foi possível gerar reference 4casters: seleção inválida`)
+    return buildFourcastersBetId(order.gameID, randomUUID().replace(/-/g, ''))
+  }
+
+  async findOrdersByClientReference(reference: string): Promise<ProviderOrderMatch[] | null | undefined> {
+    const parsed = parseFourcastersBetId(reference)
+    if (!parsed || !this.accountKey) return undefined
+    const bets = await this.api.betsByReference(parsed.userReference, parsed.gameID)
+    if (bets === undefined) return undefined
+    const count = bets.unmatched.length + bets.matched.length + bets.graded.length
+    if (count === 0) return null
+    const status = bets.unmatched.length > 0 ? 'UNMATCHED' : 'ACCEPTED'
+    return [{
+      clientReference: reference,
+      externalBetId: buildFourcastersBetId(parsed.gameID, parsed.userReference),
+      bookmaker: this.bookmaker,
+      accountKey: this.accountKey,
+      status
+    }]
+  }
+
   isConnected(): boolean {
     return this.connected
   }
@@ -97,6 +132,7 @@ export class FourcastersProvider implements BettingProvider {
   }
 
   async connect(): Promise<void> {
+    this.accountIdentity = ''
     if (!this.store.hasStoredCredentials()) {
       this.connected = false
       throw new Error(`Informe o usuário e a senha da ${this.label} em Configurações.`)
@@ -111,6 +147,7 @@ export class FourcastersProvider implements BettingProvider {
       throw new Error(`Conta ${this.label} fechada ou bloqueada.`)
     }
     this.connected = true
+    this.accountIdentity = String(me.data.id ?? me.data.username ?? '')
     this.balance = availableBalance(me.data)
     this.balanceFetchedAt = Date.now()
     logger.info(
@@ -121,6 +158,7 @@ export class FourcastersProvider implements BettingProvider {
 
   async disconnect(): Promise<void> {
     this.connected = false
+    this.accountIdentity = ''
     this.bookCache.clear()
     for (const timer of this.expiryTimers.values()) clearTimeout(timer)
     this.expiryTimers.clear()
@@ -325,7 +363,11 @@ export class FourcastersProvider implements BettingProvider {
 
     const duration = clampOrderDurationSeconds(request.orderDurationSeconds)
     const send = (fillOnly: boolean) => {
-      const userReference = `ob-${randomUUID()}`
+      const suppliedReference = parseFourcastersBetId(request.clientReference)
+      if (request.clientReference && (!suppliedReference || suppliedReference.gameID !== order.gameID)) {
+        throw new Error('Client reference 4casters non coerente con il gameID')
+      }
+      const userReference = suppliedReference?.userReference ?? randomUUID().replace(/-/g, '')
       logger.info(
         `${this.label} ${fillOnly ? 'só tomar' : `tomar e deixar por ${duration}s`} — ${order.type} ${order.side}${
           order.number !== undefined ? ` ${order.number}` : ''

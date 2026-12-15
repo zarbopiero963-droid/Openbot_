@@ -351,6 +351,7 @@ export class BetfairApiExecutor {
   private buildPlaceOrdersPayload(request: PlaceBetRequest): Record<string, unknown> {
     return {
       marketId: request.marketId,
+      ...(request.clientReference ? { customerRef: request.clientReference } : {}),
       instructions: [
         {
           selectionId: Number.parseInt(request.selectionId, 10),
@@ -372,7 +373,7 @@ export class BetfairApiExecutor {
     return {
       marketId,
       instructions,
-      customerRef: `${Date.now()}-${request.marketId}`
+      customerRef: request.clientReference ?? `${Date.now()}-${request.marketId}`
     }
   }
 

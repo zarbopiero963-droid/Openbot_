@@ -392,7 +392,8 @@ export class StorageManager {
       mode: row.mode as OperationMode,
       placedAt: row.placed_at as string,
       settledAt: row.settled_at as string | undefined,
-      externalBetId: row.external_bet_id as string | undefined,
+      externalBetId: (row.external_bet_id as string | null) ?? undefined,
+      clientReference: (row.client_reference as string | null) ?? undefined,
       tipId: (row.tip_id as string | null) ?? undefined,
       statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
     }))
@@ -445,7 +446,8 @@ export class StorageManager {
       mode: row.mode as OperationMode,
       placedAt: row.placed_at as string,
       settledAt: row.settled_at as string | undefined,
-      externalBetId: row.external_bet_id as string | undefined,
+      externalBetId: (row.external_bet_id as string | null) ?? undefined,
+      clientReference: (row.client_reference as string | null) ?? undefined,
       tipId: (row.tip_id as string | null) ?? undefined,
       statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
     }
@@ -458,8 +460,8 @@ export class StorageManager {
       `INSERT OR REPLACE INTO bets
       (id, strategy_id, strategy_name, event_id, event_name, market_id, market_name,
        selection_id, selection_name, side, odds, stake, result, status, mode,
-       external_bet_id, duplication_key, placed_at, settled_at, tip_id, status_message, bookmaker)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       external_bet_id, duplication_key, placed_at, settled_at, tip_id, status_message, bookmaker, client_reference)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         bet.id,
         bet.strategyId,
@@ -482,7 +484,8 @@ export class StorageManager {
         bet.settledAt ?? null,
         bet.tipId ?? null,
         bet.statusMessage ?? null,
-        this.bookmaker
+        this.bookmaker,
+        bet.clientReference ?? null
       ]
     )
   }
@@ -529,6 +532,79 @@ export class StorageManager {
         this.bookmaker
       ]
     )
+  }
+
+  async saveSimulatedProviderOrder(order: {
+    clientReference: string
+    externalBetId: string
+    bookmaker: Bookmaker
+    accountKey: string
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED'
+    eventId: string
+    marketId: string
+    selectionId: string
+    side: BetSide
+  }): Promise<{ externalBetId: string; clientReference: string }> {
+    if (!this.initialized || !order.clientReference.trim() || !order.accountKey.trim()) {
+      throw new Error('Simulation provider order requires an initialized store and stable identity')
+    }
+    const existing = await this.findSimulatedProviderOrdersByReference(order.clientReference)
+    if (existing.length > 1) throw new Error('Ambiguous simulated provider reference; refusing duplicate placement')
+    if (existing.length === 1) {
+      const previous = existing[0]
+      if (previous.bookmaker !== order.bookmaker || previous.accountKey !== order.accountKey ||
+          previous.eventId !== order.eventId || previous.marketId !== order.marketId ||
+          previous.selectionId !== order.selectionId || previous.side !== order.side) {
+        throw new Error('Client reference already belongs to a different simulated order identity')
+      }
+      return { externalBetId: previous.externalBetId, clientReference: previous.clientReference }
+    }
+    runSql(
+      `INSERT OR IGNORE INTO simulated_provider_orders
+       (client_reference, external_bet_id, bookmaker, account_key, status, event_id, market_id, selection_id, side)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [order.clientReference, order.externalBetId, order.bookmaker, order.accountKey, order.status,
+        order.eventId, order.marketId, order.selectionId, order.side]
+    )
+    const saved = await this.findSimulatedProviderOrdersByReference(order.clientReference)
+    if (saved.length !== 1) throw new Error('Simulated provider ledger did not persist a unique reference')
+    const persisted = saved[0]
+    if (persisted.bookmaker !== order.bookmaker || persisted.accountKey !== order.accountKey ||
+        persisted.eventId !== order.eventId || persisted.marketId !== order.marketId ||
+        persisted.selectionId !== order.selectionId || persisted.side !== order.side) {
+      throw new Error('Concurrent simulated placement reused a reference for a different order identity')
+    }
+    return { externalBetId: persisted.externalBetId, clientReference: persisted.clientReference }
+  }
+
+  async findSimulatedProviderOrdersByReference(reference: string): Promise<Array<{
+    clientReference: string
+    externalBetId: string
+    bookmaker: Bookmaker
+    accountKey: string
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED'
+    eventId: string
+    marketId: string
+    selectionId: string
+    side: BetSide
+  }>> {
+    if (!this.initialized || !this.bookmaker || !reference.trim()) return []
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT * FROM simulated_provider_orders
+       WHERE bookmaker = ? AND client_reference = ?`,
+      [this.bookmaker, reference]
+    )
+    return rows.map((row) => ({
+      clientReference: row.client_reference as string,
+      externalBetId: row.external_bet_id as string,
+      bookmaker: row.bookmaker as Bookmaker,
+      accountKey: row.account_key as string,
+      status: row.status as 'ACCEPTED' | 'UNMATCHED' | 'REJECTED',
+      eventId: row.event_id as string,
+      marketId: row.market_id as string,
+      selectionId: row.selection_id as string,
+      side: row.side as BetSide
+    }))
   }
 
   /** Returns persisted uncertain orders, including rows without a provider bet id. */
@@ -665,7 +741,8 @@ export class StorageManager {
       mode: row.mode as OperationMode,
       placedAt: row.placed_at as string,
       settledAt: row.settled_at as string | undefined,
-      externalBetId: row.external_bet_id as string | undefined,
+      externalBetId: (row.external_bet_id as string | null) ?? undefined,
+      clientReference: (row.client_reference as string | null) ?? undefined,
       tipId: (row.tip_id as string | null) ?? undefined,
       statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
     }

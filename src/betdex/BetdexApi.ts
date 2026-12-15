@@ -231,16 +231,16 @@ export class BetdexApi {
     return { ok: true, data: toOrderDoc(result.data) }
   }
 
-  /** Ordem recente da carteira com este `reference`; null se não existe, undefined se a busca falhou. */
+  /** Busca por reference entre as últimas 1000 ordens da carteira; undefined também indica resultado potencialmente truncado. */
   async findOrderByReference(reference: string): Promise<BdxOrderDoc | null | undefined> {
     const result = await this.request<unknown>('GET', '/orders', {
-      query: { walletIds: [this.walletId], size: 50, sort: 'createdAt,desc' },
+      query: { walletIds: [this.walletId], size: 1000, sort: 'createdAt,desc' },
       retries: 2
     })
     if (!result.ok) return undefined
     const doc = toOrderDoc(result.data)
     const order = doc.orders.find((item) => item.reference === reference)
-    if (!order) return null
+    if (!order) return doc.orders.length >= 1000 ? undefined : null
     return { ...doc, orders: [order], trades: doc.trades.filter((trade) => trade.order?._ids?.includes(order.id)) }
   }
 

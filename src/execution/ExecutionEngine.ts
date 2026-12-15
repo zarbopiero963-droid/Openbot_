@@ -2,6 +2,7 @@ import type {
   BettingProvider,
   BetRecord,
   OperationMode,
+  PlaceBetRequest,
   PlaceBetResult,
   Signal
 } from '@bolt-types/index'
@@ -12,10 +13,28 @@ import type { StorageManager } from '@storage/index'
 import { getActiveBookmaker } from '@api/activeProvider'
 import { telegramNotifier } from '@telegram/index'
 import { buildLegacyOrderIdempotencyKey, buildOrderIdempotencyKey, persistedOrderStatus } from './orderLifecycle'
+import { StorageBackedSimulationProvider, type SimulationExecutionAdapter } from './SimulationOrderAdapter'
+import { OrderReconciliationService, type ReconciliationReport } from './OrderReconciliationService'
 
 export class ExecutionEngine {
   private mode: OperationMode = 'SIMULATION'
   private pendingKeys = new Set<string>()
+  private simulationAdapterFactory: (storage: StorageManager) => SimulationExecutionAdapter =
+    (storage) => new StorageBackedSimulationProvider(storage)
+
+  setSimulationAdapterFactory(factory: (storage: StorageManager) => SimulationExecutionAdapter): void {
+    this.simulationAdapterFactory = factory
+  }
+
+  async reconcileSimulationOrders(storage: StorageManager): Promise<ReconciliationReport> {
+    if (this.mode !== 'SIMULATION') {
+      throw new Error('Automatic order reconciliation is disabled outside SIMULATION mode')
+    }
+    const adapter = this.simulationAdapterFactory(storage)
+    return new OrderReconciliationService().reconcile(
+      storage, adapter, 'SIMULATION', adapter.accountKey
+    )
+  }
 
   private async notifyTelegram(bet: BetRecord, storage: StorageManager): Promise<void> {
     try {
@@ -95,6 +114,28 @@ export class ExecutionEngine {
         : describeDisadvantageOdds(signal.odds, signal.disadvantageTicks ?? 0, signal.side)
 
     try {
+        const requestWithoutReference: PlaceBetRequest = {
+          marketId: signal.marketId,
+          selectionId: signal.selectionId,
+          eventId: signal.eventId,
+          side: signal.side,
+          odds: orderOdds,
+          stake: signal.stake,
+          orderType: 'LIMIT',
+          strategyId: signal.strategyId,
+          persistenceType: signal.persistInPlay ? 'PERSIST' : 'LAPSE',
+          exchangeMode: signal.exchangeMode,
+          orderDurationSeconds: signal.orderDurationSeconds,
+          minOdds: signal.minOdds,
+          maxOdds: signal.maxOdds,
+          eventName,
+          selectionName: signal.selectionName,
+          currentScore: signal.currentScore
+        }
+        const clientReference = this.mode === 'SIMULATION'
+          ? `sim-${crypto.randomUUID()}`
+          : (provider.createClientReference?.(requestWithoutReference) ?? crypto.randomUUID().replace(/-/g, ''))
+        const placementRequest: PlaceBetRequest = { ...requestWithoutReference, clientReference }
       if (this.mode === 'SIMULATION') {
         logger.info(
           `[SIMULAÇÃO] ${eventName} — ${signal.strategyName} — ${signal.selectionName} @ ${placementLabel} stake ${signal.stake}`,
@@ -102,7 +143,7 @@ export class ExecutionEngine {
           { strategyId: signal.strategyId }
         )
 
-        const bet: BetRecord = {
+        const pendingBet: BetRecord = {
           id: betId,
           strategyId: signal.strategyId,
           strategyName: signal.strategyName,
@@ -115,16 +156,45 @@ export class ExecutionEngine {
           side: signal.side,
           odds: orderOdds,
           stake: signal.stake,
-          status: 'ACCEPTED',
+          status: 'PENDING',
           mode: 'SIMULATION',
           placedAt,
+          clientReference,
           tipId: signal.tipId
         }
+        await storage.saveBet(pendingBet, dupKey)
 
-        await storage.saveBet(bet, dupKey)
-        await this.notifyTelegram(bet, storage)
+        let result: PlaceBetResult
+        try {
+          const simulationAdapter = this.simulationAdapterFactory(storage)
+          result = await simulationAdapter.placeSimulatedOrder(placementRequest, pendingBet)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          await storage.updateBetStatus(betId, 'UNKNOWN', undefined, undefined, undefined, message)
+          logger.warning(`${eventName} — simulazione con esito incerto; reference ${clientReference} conservata per riconciliazione`, 'ExecutionEngine', { strategyId: signal.strategyId })
+          return { success: false, status: 'UNKNOWN', error: message }
+        }
 
-        return { success: true, status: 'ACCEPTED', betId, message: 'Aposta simulada registrada' }
+        const nextStatus = result.success ? persistedOrderStatus(result) : result.status
+        await storage.updateBetStatus(
+          betId,
+          nextStatus,
+          undefined,
+          result.betId,
+          result.matchedOdds,
+          result.message ?? result.error
+        )
+        const completedBet: BetRecord = {
+          ...pendingBet,
+          status: nextStatus,
+          externalBetId: result.betId,
+          statusMessage: result.message ?? result.error,
+          odds: result.matchedOdds ?? pendingBet.odds
+        }
+        if (nextStatus === 'ACCEPTED' || nextStatus === 'UNMATCHED') {
+          await this.notifyTelegram(completedBet, storage)
+        }
+        return result
       }
 
       logger.info(
@@ -153,29 +223,13 @@ export class ExecutionEngine {
         status: 'PENDING',
         mode: 'REAL',
         placedAt,
+        clientReference,
         tipId: signal.tipId
       }
 
       await storage.saveBet(pendingBet, dupKey)
 
-      const result = await provider.placeBet({
-        marketId: signal.marketId,
-        selectionId: signal.selectionId,
-        eventId: signal.eventId,
-        side: signal.side,
-        odds: orderOdds,
-        stake: signal.stake,
-        orderType: 'LIMIT',
-        strategyId: signal.strategyId,
-        persistenceType: signal.persistInPlay ? 'PERSIST' : 'LAPSE',
-        exchangeMode: signal.exchangeMode,
-        orderDurationSeconds: signal.orderDurationSeconds,
-        minOdds: signal.minOdds,
-        maxOdds: signal.maxOdds,
-        eventName,
-        selectionName: signal.selectionName,
-        currentScore: signal.currentScore
-      })
+      const result = await provider.placeBet(placementRequest)
 
       if (result.success) {
         const nextStatus = persistedOrderStatus(result)

@@ -1,22 +1,23 @@
 import type { BetRecord, Bookmaker, OperationMode } from '@bolt-types/index'
 
 export interface ProviderOrderMatch {
+  clientReference: string
   externalBetId: string
   bookmaker: Bookmaker
   accountKey: string
   status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED'
-  strategyId: string
-  eventId: string
-  marketId: string
-  selectionId: string
-  side: BetRecord['side']
+  eventId?: string
+  marketId?: string
+  selectionId?: string
+  side?: BetRecord['side']
 }
 
-/** Optional capability. It must perform a read-only lookup by a stable client reference. */
+/** Optional capability: read-only lookup using the exact client reference sent at placement. */
 export interface OrderReferenceLookup {
   readonly bookmaker: Bookmaker
   readonly accountKey: string
-  findOrdersByClientReference(reference: string): Promise<ProviderOrderMatch[] | null>
+  readonly referenceLookupMode: OperationMode
+  findOrdersByClientReference(reference: string): Promise<ProviderOrderMatch[] | null | undefined>
 }
 
 export interface ReconciliationStorage {
@@ -43,23 +44,24 @@ export interface ReconciliationReport {
 }
 
 function matchesExactly(bet: BetRecord, match: ProviderOrderMatch, provider: OrderReferenceLookup, storageBookmaker: Bookmaker | null): boolean {
-  return Boolean(match.externalBetId?.trim()) &&
+  return Boolean(bet.clientReference?.trim()) &&
+    match.clientReference === bet.clientReference &&
+    Boolean(match.externalBetId?.trim()) &&
     Boolean(provider.accountKey?.trim()) &&
     provider.bookmaker === storageBookmaker &&
     match.bookmaker === provider.bookmaker &&
     match.accountKey === provider.accountKey &&
-    match.strategyId === bet.strategyId &&
-    match.eventId === bet.eventId &&
-    match.marketId === bet.marketId &&
-    match.selectionId === bet.selectionId &&
-    match.side === bet.side
+    (!match.eventId || match.eventId === bet.eventId) &&
+    (!match.marketId || match.marketId === bet.marketId) &&
+    (!match.selectionId || match.selectionId === bet.selectionId) &&
+    (!match.side || match.side === bet.side)
 }
 
 async function lookupWithTimeout(
   provider: OrderReferenceLookup,
   reference: string,
   timeoutMs: number
-): Promise<ProviderOrderMatch[] | null | 'timeout'> {
+): Promise<ProviderOrderMatch[] | null | undefined | 'timeout'> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([
@@ -72,8 +74,8 @@ async function lookupWithTimeout(
 }
 
 /**
- * Reconciles only SIMULATION rows. A local persisted bet id is the stable client
- * reference; it is never assumed to be a provider bet id. Unsupported providers,
+ * Reconciles only SIMULATION rows. The client reference is persisted before placement
+ * and is never confused with the provider's external bet id. Unsupported providers,
  * missing results, ambiguous results and mismatches remain PENDING/UNKNOWN.
  * Re-running after a crash repeats only this read-only lookup, never placeBet.
  */
@@ -106,17 +108,22 @@ export class OrderReconciliationService {
         report.outcomes.push({ betId: bet.id, outcome: 'skipped' })
         continue
       }
-      if (!provider || typeof provider.findOrdersByClientReference !== 'function' || !provider.accountKey?.trim() || provider.accountKey !== expectedAccountKey || provider.bookmaker !== storage.getBookmaker()) {
+      if (!bet.clientReference?.trim() || !provider || typeof provider.findOrdersByClientReference !== 'function' || provider.referenceLookupMode !== 'SIMULATION' || !provider.accountKey?.trim() || provider.accountKey !== expectedAccountKey || provider.bookmaker !== storage.getBookmaker()) {
         report.unresolved++
         report.outcomes.push({ betId: bet.id, outcome: 'unsupported' })
         continue
       }
 
       try {
-        const result = await lookupWithTimeout(provider, bet.id, timeoutMs)
+        const result = await lookupWithTimeout(provider, bet.clientReference, timeoutMs)
         if (result === 'timeout') {
           report.unresolved++
           report.outcomes.push({ betId: bet.id, outcome: 'timeout' })
+          continue
+        }
+        if (result === undefined) {
+          report.unresolved++
+          report.outcomes.push({ betId: bet.id, outcome: 'error' })
           continue
         }
         if (result === null || result.length === 0) {

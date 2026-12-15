@@ -13,3 +13,5 @@ export {
 } from './betSettlementMath'
 
 export * from './OrderReconciliationService'
+
+export { StorageBackedSimulationProvider, type SimulationExecutionAdapter } from './SimulationOrderAdapter'
