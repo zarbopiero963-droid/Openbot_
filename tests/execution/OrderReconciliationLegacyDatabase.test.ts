@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import initSqlJs from 'sql.js'
-import { mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'fs'
+import { createHash } from 'crypto'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { StorageManager } from '@storage/index'
-import { queryGet } from '../../src/storage/database'
+import { queryGet, queryAll } from '../../src/storage/database'
 
 let activeStorage: StorageManager | undefined
 let activeDir: string | undefined
@@ -71,4 +72,47 @@ describe('legacy SQLite database upgrade to migration 018', () => {
     expect(reopened[0].id).toBe('legacy-pending-1')
     expect(queryGet('SELECT id FROM migrations WHERE id = ?', ['018'])).toBeDefined()
   })
+
+  it('rolls back every migration 018 schema change when a later DDL statement fails', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-legacy-rollback-'))
+    const SQL = await initSqlJs()
+    const legacyDb = new SQL.Database()
+    legacyDb.run("CREATE TABLE migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))")
+    for (let version = 1; version <= 17; version++) {
+      legacyDb.run('INSERT INTO migrations (id) VALUES (?)', [String(version).padStart(3, '0')])
+    }
+    legacyDb.run(`CREATE TABLE bets (
+      id TEXT PRIMARY KEY, strategy_id TEXT NOT NULL, strategy_name TEXT NOT NULL,
+      event_id TEXT NOT NULL, event_name TEXT NOT NULL, market_id TEXT NOT NULL,
+      market_name TEXT NOT NULL, selection_id TEXT NOT NULL, selection_name TEXT NOT NULL,
+      side TEXT NOT NULL, odds REAL NOT NULL, stake REAL NOT NULL, result REAL,
+      status TEXT NOT NULL, mode TEXT NOT NULL, external_bet_id TEXT,
+      duplication_key TEXT, placed_at TEXT NOT NULL, settled_at TEXT, tip_id TEXT,
+      status_message TEXT, bookmaker TEXT NOT NULL
+    )`)
+    // Deliberately conflicting legacy object: CREATE TABLE IF NOT EXISTS will keep
+    // this malformed table, causing the final index statement in migration 018 to fail.
+    legacyDb.run('CREATE TABLE simulated_provider_orders (legacy_placeholder TEXT)')
+    writeFileSync(join(activeDir, 'openbot.db'), Buffer.from(legacyDb.export()))
+    legacyDb.close()
+    const originalBytes = readFileSync(join(activeDir, 'openbot.db'))
+    const originalHash = createHash('sha256').update(originalBytes).digest('hex')
+
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    const result = await activeStorage.initialize(activeDir)
+    expect(result.initialized).toBe(false)
+    expect(result.error).toMatch(/client_reference/i)
+
+    expect(queryGet('SELECT id FROM migrations WHERE id = ?', ['018'])).toBeUndefined()
+    const betColumns = queryAll<{ name: string }>("PRAGMA table_info('bets')")
+    expect(betColumns.some((column) => column.name === 'client_reference')).toBe(false)
+    const betIndexes = queryAll<{ name: string }>("PRAGMA index_list('bets')")
+    expect(betIndexes.some((index) => index.name === 'idx_bets_client_reference')).toBe(false)
+    expect(queryGet("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'simulated_provider_orders'")).toBeDefined()
+
+    const afterHash = createHash('sha256').update(readFileSync(join(activeDir, 'openbot.db'))).digest('hex')
+    expect(afterHash).toBe(originalHash)
+  })
+
 })
