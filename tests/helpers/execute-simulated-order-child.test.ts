@@ -39,6 +39,16 @@ childTest('execute one shared SIM order under the database file lock', async () 
   const exchangeProvider = {
     placeBet: async () => { throw new Error('Exchange provider must never be called in SIM') }
   } as unknown as BettingProvider
+  if (process.env.OPENBOT_CROSS_PROCESS_TEST_ACTION === 'reconcile') {
+    const report = await engine.reconcileSimulationOrders(storage)
+    const bets = await storage.getBets({ mode: 'SIMULATION' })
+    console.log('CROSS_PROCESS_RECONCILE_RESULT:' + JSON.stringify({
+      report,
+      bets: bets.map((bet) => ({ id: bet.id, status: bet.status, clientReference: bet.clientReference, externalBetId: bet.externalBetId }))
+    }))
+    return
+  }
+
   const result = await engine.execute(signal, exchangeProvider, storage, 'Home v Away', 'Match Odds')
   const bets = await storage.getBets({ mode: 'SIMULATION' })
   console.log('CROSS_PROCESS_RESULT:' + JSON.stringify({
