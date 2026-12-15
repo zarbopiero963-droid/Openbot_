@@ -97,4 +97,46 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     expect(secondPass.reconciled).toBe(0)
     expect(simulatedProvider.placeCalls).toBe(1)
   })
+
+  it('serializes two concurrent execute calls for the same order identity before storage lookup', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-order-concurrency-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+
+    const originalLookup = activeStorage.getBetByDuplicationKey.bind(activeStorage)
+    let lookupCalls = 0
+    activeStorage.getBetByDuplicationKey = async (...args: Parameters<StorageManager['getBetByDuplicationKey']>) => {
+      lookupCalls++
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      return originalLookup(...args)
+    }
+
+    class CountingPaperProvider extends StorageBackedSimulationProvider {
+      placeCalls = 0
+      override async placeSimulatedOrder(...args: Parameters<StorageBackedSimulationProvider['placeSimulatedOrder']>) {
+        this.placeCalls++
+        return super.placeSimulatedOrder(...args)
+      }
+    }
+
+    const engine = new ExecutionEngine()
+    engine.setMode('SIMULATION')
+    const paper = new CountingPaperProvider(activeStorage)
+    engine.setSimulationAdapterFactory(() => paper)
+    const exchangeProvider = { placeBet: vi.fn() } as unknown as BettingProvider
+
+    const results = await Promise.all([
+      engine.execute(signal, exchangeProvider, activeStorage, 'Home v Away', 'Match Odds'),
+      engine.execute(signal, exchangeProvider, activeStorage, 'Home v Away', 'Match Odds')
+    ])
+
+    expect(results.filter((result) => result.success)).toHaveLength(1)
+    expect(results.filter((result) => result.status === 'REJECTED')).toHaveLength(1)
+    expect(lookupCalls).toBe(1)
+    expect(paper.placeCalls).toBe(1)
+    expect(exchangeProvider.placeBet).not.toHaveBeenCalled()
+    expect(await activeStorage.getBets({ mode: 'SIMULATION' })).toHaveLength(1)
+  })
+
 })
