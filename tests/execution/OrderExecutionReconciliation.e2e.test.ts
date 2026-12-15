@@ -219,11 +219,11 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     await activeStorage.close()
     activeStorage = undefined
 
-    const runChild = () => new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+    const runChild = (action: 'execute' | 'reconcile' = 'execute') => new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
       const child = spawn(process.execPath, [
         join(process.cwd(), 'node_modules/vitest/vitest.mjs'), 'run',
         join(process.cwd(), 'tests/helpers/execute-simulated-order-child.test.ts'), '--reporter=dot'
-      ], { cwd: process.cwd(), env: { ...process.env, OPENBOT_CROSS_PROCESS_TEST_DIR: activeDir! }, stdio: ['ignore', 'pipe', 'pipe'] })
+      ], { cwd: process.cwd(), env: { ...process.env, OPENBOT_CROSS_PROCESS_TEST_DIR: activeDir!, OPENBOT_CROSS_PROCESS_TEST_ACTION: action }, stdio: ['ignore', 'pipe', 'pipe'] })
       let stdout = ''
       let stderr = ''
       child.stdout.setEncoding('utf8').on('data', (chunk: string) => { stdout += chunk })
@@ -253,6 +253,53 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     expect(persisted[0]).toMatchObject({ status: 'ACCEPTED', mode: 'SIMULATION' })
     const paperOrders = await activeStorage.findSimulatedProviderOrdersByReference(persisted[0].clientReference!)
     expect(paperOrders).toHaveLength(1)
+  })
+
+
+  it('serializes SIM reconciliation across two independent Node processes sharing one database', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-cross-process-reconcile-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const pending = {
+      id: 'cross-process-pending', strategyId: 'cross-process-strategy', strategyName: 'Cross-process SIM',
+      eventId: 'cross-process-event', eventName: 'Home v Away', marketId: 'cross-process-market',
+      marketName: 'Match Odds', selectionId: 'home', selectionName: 'Home', side: 'BACK' as const,
+      odds: 2, stake: 5, status: 'PENDING' as const, mode: 'SIMULATION' as const,
+      placedAt: new Date().toISOString(), clientReference: 'sim-cross-process-reconcile'
+    }
+    await activeStorage.saveBet(pending, JSON.stringify([
+      pending.strategyId, pending.eventId, pending.marketId, pending.selectionId, pending.side
+    ]))
+    const paper = new StorageBackedSimulationProvider(activeStorage)
+    await paper.placeSimulatedOrder({
+      marketId: pending.marketId, selectionId: pending.selectionId, eventId: pending.eventId,
+      side: pending.side, odds: pending.odds, stake: pending.stake, orderType: 'LIMIT',
+      strategyId: pending.strategyId, clientReference: pending.clientReference
+    }, pending)
+    await activeStorage.close()
+    activeStorage = undefined
+
+    const [first, second] = await Promise.all([runChild('reconcile'), runChild('reconcile')])
+    expect(first.code, first.stderr || first.stdout).toBe(0)
+    expect(second.code, second.stderr || second.stdout).toBe(0)
+    const parseReport = (stdout: string) => {
+      const match = stdout.match(/CROSS_PROCESS_RECONCILE_RESULT:(\\{.*\\})/)
+      if (!match) throw new Error(`Child did not emit reconciliation result. Output: ${stdout}`)
+      return JSON.parse(match[1]) as { report: { scanned: number; reconciled: number; unresolved: number } }
+    }
+    const reports = [parseReport(first.stdout), parseReport(second.stdout)]
+    expect(reports.reduce((sum, item) => sum + item.report.reconciled, 0)).toBe(1)
+    expect(reports.reduce((sum, item) => sum + item.report.scanned, 0)).toBe(1)
+    expect(reports.every((item) => item.report.unresolved === 0)).toBe(true)
+
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const recovered = await activeStorage.getBets({ mode: 'SIMULATION' })
+    expect(recovered).toHaveLength(1)
+    expect(recovered[0]).toMatchObject({ id: 'cross-process-pending', status: 'ACCEPTED' })
+    expect(await activeStorage.findSimulatedProviderOrdersByReference('sim-cross-process-reconcile')).toHaveLength(1)
   })
 
 })
