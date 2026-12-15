@@ -36,9 +36,8 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
     }
 
     if (request.marketId !== bet.marketId || request.selectionId !== bet.selectionId ||
-        request.side !== bet.side || (request.eventId && request.eventId !== bet.eventId) ||
-        request.stake !== bet.stake || request.odds !== bet.odds) {
-      throw new Error('Simulation request does not match the persisted bet identity, stake, or limit odds')
+        request.side !== bet.side || (request.eventId && request.eventId !== bet.eventId)) {
+      throw new Error('Simulation request does not match the persisted bet identity')
     }
 
     const existing = await this.storage.findSimulatedProviderOrdersByReference(bet.clientReference)
@@ -62,6 +61,10 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
         matchedOdds: previous.execution?.averageMatchedOdds,
         message: 'Ordine paper già registrato; nessun nuovo matching eseguito'
       }
+    }
+
+    if (request.stake !== bet.stake || request.odds !== bet.odds) {
+      throw new Error('Simulation request stake or limit odds do not match the persisted bet')
     }
 
     let market
