@@ -14,7 +14,7 @@ import { StorageManager } from '@storage/index'
 import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
 
 const dataDirectory = process.env.OPENBOT_CROSS_PROCESS_TEST_DIR
-if (!dataDirectory) throw new Error('OPENBOT_CROSS_PROCESS_TEST_DIR is required')
+const childTest = test.skipIf(!dataDirectory)
 const storage = new StorageManager()
 let initialized = false
 
@@ -22,7 +22,7 @@ afterAll(async () => {
   if (initialized) await storage.close()
 })
 
-test('execute one shared SIM order under the database file lock', async () => {
+childTest('execute one shared SIM order under the database file lock', async () => {
   storage.setBookmaker('betfair')
   const status = await storage.initialize(dataDirectory!)
   if (!status.initialized) throw new Error(status.error ?? 'Storage initialization failed')
