@@ -47,6 +47,8 @@ export function calculateNetProfitFromGross(
   grossProfit: number,
   commissionRate: number | undefined
 ): number | null {
+  // Losses and zero-profit outcomes are determinable without an account fee.
+  if (grossProfit <= 0) return Math.round(grossProfit * 100) / 100
   if (commissionRate === undefined) return null
   if (!Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 1) {
     throw new Error('Commission rate must be a finite value between 0 and 1')
