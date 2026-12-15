@@ -81,30 +81,6 @@ export class ExecutionEngine {
       }
     }
 
-    const legacyDupKey = buildLegacyOrderIdempotencyKey({
-      strategyId: signal.strategyId,
-      eventId: signal.eventId,
-      marketId: signal.marketId
-    })
-    const existing = await storage.getBetByDuplicationKey(dupKey, legacyDupKey, {
-      strategyId: signal.strategyId, eventId: signal.eventId, marketId: signal.marketId
-    })
-    if (
-      existing &&
-      (['ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED'].includes(
-        existing.status
-      ) ||
-        (existing.status === 'REJECTED' && Boolean(existing.externalBetId)))
-    ) {
-      return {
-        success: false,
-        status: 'REJECTED',
-        error: 'Aposta já registrada para este evento/estratégia'
-      }
-    }
-
-    this.pendingKeys.add(dupKey)
-
     const betId = crypto.randomUUID()
     const placedAt = new Date().toISOString()
     const orderOdds = signal.orderOdds
@@ -112,6 +88,38 @@ export class ExecutionEngine {
       getActiveBookmaker() === 'betional'
         ? describeBetionalDisadvantageOdds(signal.odds, signal.disadvantageTicks ?? 0, signal.side)
         : describeDisadvantageOdds(signal.odds, signal.disadvantageTicks ?? 0, signal.side)
+
+    // Reserve the identity before the first asynchronous storage read. Otherwise two
+    // concurrent execute() calls can both observe no prior row and place twice.
+    this.pendingKeys.add(dupKey)
+    const legacyDupKey = buildLegacyOrderIdempotencyKey({
+      strategyId: signal.strategyId,
+      eventId: signal.eventId,
+      marketId: signal.marketId
+    })
+    let existing: BetRecord | null
+    try {
+      existing = await storage.getBetByDuplicationKey(dupKey, legacyDupKey, {
+        strategyId: signal.strategyId, eventId: signal.eventId, marketId: signal.marketId
+      })
+    } catch (error) {
+      this.pendingKeys.delete(dupKey)
+      throw error
+    }
+    if (
+      existing &&
+      (['ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED'].includes(
+        existing.status
+      ) ||
+        (existing.status === 'REJECTED' && Boolean(existing.externalBetId)))
+    ) {
+      this.pendingKeys.delete(dupKey)
+      return {
+        success: false,
+        status: 'REJECTED',
+        error: 'Aposta já registrada para este evento/estratégia'
+      }
+    }
 
     try {
         const requestWithoutReference: PlaceBetRequest = {
