@@ -21,7 +21,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Regenerate lockfile with CI Node/npm toolchain
-        run: npm install --package-lock-only --ignore-scripts --no-audit
+        run: npm audit fix --package-lock-only
       - name: Install exact locked dependency graph
         run: npm ci
       - name: Security audit
