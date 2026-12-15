@@ -383,10 +383,10 @@ export class Ex96Session {
 
       const userSelector =
         'input[type="text"], input[type="email"], input[name="login"], input[name="username"], input[autocomplete="username"]'
-      await page.click(userSelector, { clickCount: 3 })
+      await page.locator(userSelector).fill('')
       await page.keyboard.type(creds.username, { delay: 30 })
       await delay(300)
-      await page.click('input[type="password"]', { clickCount: 3 })
+      await page.locator('input[type="password"]').fill('')
       await page.keyboard.type(creds.password, { delay: 30 })
       await delay(300)
 
