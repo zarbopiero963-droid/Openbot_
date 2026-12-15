@@ -99,6 +99,17 @@ jobs:
           grep -Fq "OpenBot encerrado" /tmp/openbot-deb.log || { echo "Missing completed orchestrator shutdown marker"; exit 1; }
           ! grep -Fq "Shutdown fallito" /tmp/openbot-deb.log
           ! grep -Fq "FATAL:bus.cc" /tmp/openbot-deb.log
+      - name: Verify single-instance lock for installed .deb
+        run: |
+          set +e
+          timeout --kill-after=5s 45s xvfb-run -a bash -lc 'openbox >/tmp/openbox-single-instance.log 2>&1 & sleep 1; exec dbus-run-session -- node tests/helpers/single-instance-smoke.mjs /usr/bin/openbot --no-sandbox --disable-gpu' >/tmp/openbot-single-instance.log 2>&1
+          rc=$?
+          set -e
+          echo "Single-instance smoke exit code: $rc"
+          cat /tmp/openbot-single-instance.log || true
+          test "$rc" = "0" || { echo "Single-instance smoke failed"; exit 1; }
+          grep -Fq "SINGLE_INSTANCE_SMOKE_PASS" /tmp/openbot-single-instance.log
+          ! grep -Fq "Shutdown fallito" /tmp/openbot-single-instance.log
       - name: Launch AppImage and verify graceful shutdown
         run: |
           chmod +x /tmp/openbot-smoke/OpenBot-0.1.1.AppImage
