@@ -1136,3 +1136,30 @@ export class AppOrchestrator {
 
 function toDashboardGame(game: Game): Game {
   const magic = futoddsClient.getMagicLink(game.fixtureId)
+  const betdex = futoddsClient.getBetdexLink(game.fixtureId)
+  const fourcasters = futoddsClient.getFourcastersLink(game.fixtureId)
+  const betional = futoddsClient.getBetionalLink(game.fixtureId)
+  return {
+    id: String(game.id),
+    fixtureId: game.fixtureId,
+    magicEventId: magic?.eventId,
+    magicEventUrl: magic?.url,
+    betdexEventId: betdex?.eventId,
+    betdexEventUrl: betdex?.url,
+    fourcastersGameId: fourcasters?.eventId,
+    fourcastersGameUrl: fourcasters?.url,
+    betionalEventId: betional?.eventId,
+    betionalEventUrl: betional?.url,
+    homeTeam: game.homeTeam,
+    awayTeam: game.awayTeam,
+    competition: game.competition,
+    countryCode: game.countryCode,
+    kickoffAt: game.kickoffAt,
+    minute: game.minute,
+    homeScore: game.homeScore,
+    awayScore: game.awayScore,
+    status: game.status
+  }
+}
+
+export const appOrchestrator = new AppOrchestrator()
