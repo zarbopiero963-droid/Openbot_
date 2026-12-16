@@ -16,19 +16,19 @@ describe('BetDEX native client-reference lookup', () => {
   it('uses the exact persisted reference and validates the full wallet/market/outcome identity', async () => {
     const provider = new BetdexProvider()
     ;(provider as unknown as { connected: boolean }).connected = true
-    const request = { marketId: buildBetdexMarketId('event-1', 'market-1', 'outcome-1'), selectionId: 'outcome-1' } as any
+    const request = { eventId: 'local-event-1', marketId: buildBetdexMarketId('provider-event-1', 'market-1', 'outcome-1'), selectionId: 'outcome-1' } as any
     const reference = provider.createClientReference(request)
     mocks.findOrder.mockResolvedValue({
       orders: [{ id: 'bdx-order-1', walletId: 'wallet-test-1', reference, status: 'Unmatched', side: 'For', outcomeId: 'outcome-1', stake: 5, price: 2, market: { _ids: ['market-1'] } }],
-      trades: [], markets: []
+      trades: [], markets: [{ id: 'market-1', event: { _ids: ['provider-event-1'] } }]
     })
     expect(provider.referenceLookupMode).toBe('REAL')
     const result = await provider.findOrdersByClientReference(reference)
     expect(mocks.findOrder).toHaveBeenCalledWith(reference)
     expect(result).toEqual([{
       clientReference: reference, externalBetId: 'bdx-order-1', bookmaker: 'betdex',
-      accountKey: 'wallet-test-1', status: 'UNMATCHED', eventId: 'event-1',
-      marketId: 'betdex|event-1|market-1|outcome-1', selectionId: 'outcome-1', side: 'BACK',
+      accountKey: 'wallet-test-1', status: 'UNMATCHED', eventId: 'local-event-1',
+      marketId: 'betdex|provider-event-1|market-1|outcome-1', selectionId: 'outcome-1', side: 'BACK',
       requestedStake: 5, matchedStake: 0, matchedOdds: undefined
     }])
   })
@@ -36,10 +36,10 @@ describe('BetDEX native client-reference lookup', () => {
   it('fails closed when provider order identity is incomplete or differs from the reference', async () => {
     const provider = new BetdexProvider()
     ;(provider as unknown as { connected: boolean }).connected = true
-    const reference = provider.createClientReference({ marketId: buildBetdexMarketId('event-1', 'market-1', 'outcome-1'), selectionId: 'outcome-1' } as any)
+    const reference = provider.createClientReference({ eventId: 'local-event-1', marketId: buildBetdexMarketId('provider-event-1', 'market-1', 'outcome-1'), selectionId: 'outcome-1' } as any)
     mocks.findOrder.mockResolvedValue({
       orders: [{ id: 'bdx-order-1', walletId: 'wallet-test-1', reference, status: 'Unmatched', side: 'For', outcomeId: 'wrong-outcome', stake: 5, price: 2, market: { _ids: ['market-1'] } }],
-      trades: [], markets: []
+      trades: [], markets: [{ id: 'market-1', event: { _ids: ['wrong-provider-event'] } }]
     })
     expect(await provider.findOrdersByClientReference(reference)).toBeUndefined()
   })
@@ -50,11 +50,22 @@ describe('BetDEX native client-reference lookup', () => {
     expect(mocks.findOrder).not.toHaveBeenCalled()
   })
 
+  it('preserves multiple provider matches so reconciliation can reject ambiguity', async () => {
+    const provider = new BetdexProvider()
+    ;(provider as unknown as { connected: boolean }).connected = true
+    const reference = provider.createClientReference({ eventId: 'local-event-1', marketId: buildBetdexMarketId('provider-event-1', 'market-1', 'outcome-1'), selectionId: 'outcome-1' } as any)
+    const order = (id: string) => ({ id, walletId: 'wallet-test-1', reference, status: 'Unmatched', side: 'For', outcomeId: 'outcome-1', stake: 5, price: 2, market: { _ids: ['market-1'] } })
+    mocks.findOrder.mockResolvedValue({ orders: [order('first'), order('second')], trades: [], markets: [{ id: 'market-1', event: { _ids: ['provider-event-1'] } }] })
+    const result = await provider.findOrdersByClientReference(reference)
+    expect(result).toHaveLength(2)
+  })
+
   it('keeps API lookup failures unresolved rather than claiming not-found', async () => {
     mocks.findOrder.mockResolvedValue(undefined)
     const provider = new BetdexProvider()
     ;(provider as unknown as { connected: boolean }).connected = true
-    const result = await provider.findOrdersByClientReference('openbot-bdx-v1|event-1|market-1|outcome-1|nonce')
+    const reference = provider.createClientReference({ eventId: 'local-event-1', marketId: buildBetdexMarketId('provider-event-1', 'market-1', 'outcome-1'), selectionId: 'outcome-1' } as any)
+    const result = await provider.findOrdersByClientReference(reference)
     expect(result).toBeUndefined()
   })
 })

@@ -127,7 +127,7 @@ describe('OrderReconciliationService', () => {
 
   it('reconciles REAL PENDING/UNKNOWN only through an exact REAL read-only lookup', async () => {
     const storage = new FakeStorage([uncertainBet({ mode: 'REAL', status: 'PENDING', stake: 5, externalBetId: undefined, eventId: 'futodds-event-1', marketId: 'betdex|betdex-event-7|market-1|selection-home' })])
-    const lookup = vi.fn(async () => [matchingOrder({ accountKey: 'real-wallet-1', requestedStake: 5, eventId: 'betdex-event-7', marketId: 'betdex|betdex-event-7|market-1|selection-home' })])
+    const lookup = vi.fn(async () => [matchingOrder({ accountKey: 'real-wallet-1', requestedStake: 5, eventId: 'futodds-event-1', marketId: 'betdex|betdex-event-7|market-1|selection-home' })])
     const provider = providerWith(lookup, { accountKey: 'real-wallet-1', referenceLookupMode: 'REAL' })
     const report = await new OrderReconciliationService().reconcile(storage, provider, 'REAL', 'real-wallet-1')
     expect(report).toMatchObject({ scanned: 1, reconciled: 1, unresolved: 0 })
