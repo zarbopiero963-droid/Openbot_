@@ -62,6 +62,21 @@ describe('StorageManager reconciliation persistence', () => {
     ])
   })
 
+  it('calculates open LAY exposure from matched stake and weighted average odds only', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-lay-matched-exposure-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+
+    const layBet = { ...record('sim-lay-partial', 'PENDING'), side: 'LAY' as const, odds: 3, stake: 10 }
+    await activeStorage.saveBet(layBet, 'sim-lay-partial-key')
+    expect(await activeStorage.getOpenExposure()).toBe(20)
+
+    await activeStorage.updateSimulatedBetMatchedStake('sim-lay-partial', 4, 2.5)
+    expect(await activeStorage.applyReconciliationResult('sim-lay-partial', 'SIMULATION', 'ACCEPTED', 'sim-lay-order')).toBe(true)
+    expect(await activeStorage.getOpenExposure()).toBe(6)
+  })
+
   it('recovers PENDING and UNKNOWN without external ids through a simulated provider', async () => {
     activeDir = mkdtempSync(join(tmpdir(), 'openbot-reconcile-'))
     activeStorage = new StorageManager()

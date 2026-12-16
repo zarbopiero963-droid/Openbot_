@@ -78,7 +78,7 @@ export function matchSimulationLimitOrder(
   }
 
   const levels = (order.side === 'BACK' ? book.layOffers : book.backOffers).filter(validLevel).slice().sort((a, b) =>
-    order.side === 'BACK' ? a.odds - b.odds : b.odds - a.odds
+    order.side === 'BACK' ? b.odds - a.odds : a.odds - b.odds
   )
   let remaining = normalizeQuantity(order.stake)
   const fills: SimulationFill[] = []
