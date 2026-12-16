@@ -123,16 +123,36 @@ export function parseMarketsFromResponse(data: unknown, eventId: string): Market
 
     for (const runner of raw.runners ?? []) {
       const exchange = runner.ex ?? runner.exchange
-      const back = exchange?.availableToBack?.[0]
-      const lay = exchange?.availableToLay?.[0]
+      const backLevels = (exchange?.availableToBack ?? [])
+        .map((level) => ({ odds: coerceOddsPrice(level.price), available: coerceOddsPrice(level.size) }))
+        .filter((level) => level.odds !== undefined && level.odds > 1)
+        .sort((a, b) => b.odds! - a.odds!)
+      const layLevels = (exchange?.availableToLay ?? [])
+        .map((level) => ({ odds: coerceOddsPrice(level.price), available: coerceOddsPrice(level.size) }))
+        .filter((level) => level.odds !== undefined && level.odds > 1)
+        .sort((a, b) => a.odds! - b.odds!)
+      const backOffers = (exchange?.availableToBack ?? [])
+        .map((level) => ({ odds: coerceOddsPrice(level.price), available: coerceOddsPrice(level.size) }))
+        .filter((level): level is { odds: number; available: number } =>
+          level.odds !== undefined && level.odds > 1 && level.available !== undefined && level.available > 0
+        )
+        .sort((a, b) => b.odds - a.odds)
+      const layOffers = (exchange?.availableToLay ?? [])
+        .map((level) => ({ odds: coerceOddsPrice(level.price), available: coerceOddsPrice(level.size) }))
+        .filter((level): level is { odds: number; available: number } =>
+          level.odds !== undefined && level.odds > 1 && level.available !== undefined && level.available > 0
+        )
+        .sort((a, b) => a.odds - b.odds)
 
       selections.push({
         id: String(runner.selectionId ?? ''),
         name: runner.runnerName ?? 'Selection',
-        backOdds: coerceOddsPrice(back?.price),
-        layOdds: coerceOddsPrice(lay?.price),
-        backAvailable: coerceOddsPrice(back?.size),
-        layAvailable: coerceOddsPrice(lay?.size)
+        backOdds: backLevels[0]?.odds,
+        layOdds: layLevels[0]?.odds,
+        backAvailable: backLevels[0]?.available,
+        layAvailable: layLevels[0]?.available,
+        backOffers,
+        layOffers
       })
     }
 

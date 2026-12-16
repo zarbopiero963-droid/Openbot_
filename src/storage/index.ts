@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto'
 import { open, readFile, stat, unlink } from 'fs/promises'
 import { setTimeout as delay } from 'timers/promises'
 import type { SqlValue } from 'sql.js'
+import type { SimulationBookSnapshot } from '../execution/SimulationMatchingEngine'
 import type {
   AppSettings,
   BetRecord,
@@ -606,16 +607,33 @@ export class StorageManager {
     externalBetId: string
     bookmaker: Bookmaker
     accountKey: string
-    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED'
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED'
     eventId: string
     marketId: string
     selectionId: string
     side: BetSide
+    execution?: {
+      requestedStake: number
+      limitOdds: number
+      bookSnapshot: SimulationBookSnapshot
+      matchedStake: number
+      remainingStake: number
+      averageMatchedOdds?: number
+      snapshotAt: string
+      expiresAt?: string
+      fills: Array<{ odds: number; stake: number; capturedAt: string }>
+    }
   }): Promise<{ externalBetId: string; clientReference: string }> {
     if (!this.initialized || !order.clientReference.trim() || !order.accountKey.trim()) {
       throw new Error('Simulation provider order requires an initialized store and stable identity')
     }
+    if (this.bookmaker !== order.bookmaker) {
+      throw new Error('Simulation bookmaker scope changed before provider-order persistence')
+    }
     const existing = await this.findSimulatedProviderOrdersByReference(order.clientReference)
+    if (this.bookmaker !== order.bookmaker) {
+      throw new Error('Simulation bookmaker scope changed during provider-order lookup')
+    }
     if (existing.length > 1) throw new Error('Ambiguous simulated provider reference; refusing duplicate placement')
     if (existing.length === 1) {
       const previous = existing[0]
@@ -624,15 +642,40 @@ export class StorageManager {
           previous.selectionId !== order.selectionId || previous.side !== order.side) {
         throw new Error('Client reference already belongs to a different simulated order identity')
       }
+      if (order.execution && (previous.execution?.requestedStake !== order.execution.requestedStake ||
+          previous.execution?.limitOdds !== order.execution.limitOdds)) {
+        throw new Error('Client reference already belongs to a simulated order with different stake or limit odds')
+      }
       return { externalBetId: previous.externalBetId, clientReference: previous.clientReference }
     }
-    runSql(
-      `INSERT OR IGNORE INTO simulated_provider_orders
-       (client_reference, external_bet_id, bookmaker, account_key, status, event_id, market_id, selection_id, side)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [order.clientReference, order.externalBetId, order.bookmaker, order.accountKey, order.status,
-        order.eventId, order.marketId, order.selectionId, order.side]
-    )
+    runTransaction(() => {
+      runSql(
+        `INSERT OR IGNORE INTO simulated_provider_orders
+         (client_reference, external_bet_id, bookmaker, account_key, status, event_id, market_id, selection_id, side)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [order.clientReference, order.externalBetId, order.bookmaker, order.accountKey, order.status,
+          order.eventId, order.marketId, order.selectionId, order.side]
+      )
+      const inserted = queryGet<{ changes: number }>('SELECT changes() as changes')?.changes ?? 0
+      if (inserted > 0 && order.execution) {
+        runSql(
+          `INSERT INTO simulation_execution_details
+           (bookmaker, account_key, client_reference, requested_stake, limit_odds, book_snapshot_json,
+            matched_stake, remaining_stake, average_matched_odds, snapshot_at, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [order.bookmaker, order.accountKey, order.clientReference, order.execution.requestedStake,
+            order.execution.limitOdds, JSON.stringify(order.execution.bookSnapshot),
+            order.execution.matchedStake, order.execution.remainingStake,
+            order.execution.averageMatchedOdds ?? null, order.execution.snapshotAt, order.execution.expiresAt ?? null]
+        )
+        order.execution.fills.forEach((fill, index) => runSql(
+          `INSERT INTO simulation_order_fills
+           (bookmaker, account_key, client_reference, fill_index, odds, stake, captured_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [order.bookmaker, order.accountKey, order.clientReference, index, fill.odds, fill.stake, fill.capturedAt]
+        ))
+      }
+    })
     const saved = await this.findSimulatedProviderOrdersByReference(order.clientReference)
     if (saved.length !== 1) throw new Error('Simulated provider ledger did not persist a unique reference')
     const persisted = saved[0]
@@ -640,6 +683,10 @@ export class StorageManager {
         persisted.eventId !== order.eventId || persisted.marketId !== order.marketId ||
         persisted.selectionId !== order.selectionId || persisted.side !== order.side) {
       throw new Error('Concurrent simulated placement reused a reference for a different order identity')
+    }
+    if (order.execution && (persisted.execution?.requestedStake !== order.execution.requestedStake ||
+        persisted.execution?.limitOdds !== order.execution.limitOdds)) {
+      throw new Error('Concurrent simulated placement reused a reference with different stake or limit odds')
     }
     return { externalBetId: persisted.externalBetId, clientReference: persisted.clientReference }
   }
@@ -649,29 +696,143 @@ export class StorageManager {
     externalBetId: string
     bookmaker: Bookmaker
     accountKey: string
-    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED'
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'CANCELLED'
     eventId: string
     marketId: string
     selectionId: string
     side: BetSide
+    execution?: {
+      requestedStake: number
+      limitOdds: number
+      bookSnapshot: SimulationBookSnapshot
+      matchedStake: number
+      remainingStake: number
+      averageMatchedOdds?: number
+      snapshotAt: string
+      expiresAt?: string
+      fills: Array<{ odds: number; stake: number; capturedAt: string }>
+    }
   }>> {
     if (!this.initialized || !this.bookmaker || !reference.trim()) return []
     const rows = queryAll<Record<string, unknown>>(
-      `SELECT * FROM simulated_provider_orders
-       WHERE bookmaker = ? AND client_reference = ?`,
+      `SELECT * FROM simulated_provider_orders WHERE bookmaker = ? AND client_reference = ?`,
       [this.bookmaker, reference]
     )
-    return rows.map((row) => ({
-      clientReference: row.client_reference as string,
-      externalBetId: row.external_bet_id as string,
-      bookmaker: row.bookmaker as Bookmaker,
-      accountKey: row.account_key as string,
-      status: row.status as 'ACCEPTED' | 'UNMATCHED' | 'REJECTED',
-      eventId: row.event_id as string,
-      marketId: row.market_id as string,
-      selectionId: row.selection_id as string,
-      side: row.side as BetSide
-    }))
+    return rows.map((row) => {
+      const detail = queryGet<Record<string, unknown>>(
+        `SELECT * FROM simulation_execution_details
+         WHERE bookmaker = ? AND account_key = ? AND client_reference = ?`,
+        [row.bookmaker as string, row.account_key as string, row.client_reference as string]
+      )
+      const fills = detail ? queryAll<Record<string, unknown>>(
+        `SELECT odds, stake, captured_at FROM simulation_order_fills
+         WHERE bookmaker = ? AND account_key = ? AND client_reference = ? ORDER BY fill_index ASC`,
+        [row.bookmaker as string, row.account_key as string, row.client_reference as string]
+      ) : []
+      return {
+        clientReference: row.client_reference as string,
+        externalBetId: row.external_bet_id as string,
+        bookmaker: row.bookmaker as Bookmaker,
+        accountKey: row.account_key as string,
+        status: row.status as 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'CANCELLED',
+        eventId: row.event_id as string,
+        marketId: row.market_id as string,
+        selectionId: row.selection_id as string,
+        side: row.side as BetSide,
+        execution: detail ? {
+          requestedStake: Number(detail.requested_stake),
+          limitOdds: Number(detail.limit_odds),
+          bookSnapshot: JSON.parse(String(detail.book_snapshot_json)) as SimulationBookSnapshot,
+          matchedStake: Number(detail.matched_stake),
+          remainingStake: Number(detail.remaining_stake),
+          averageMatchedOdds: detail.average_matched_odds == null ? undefined : Number(detail.average_matched_odds),
+          snapshotAt: String(detail.snapshot_at),
+          expiresAt: typeof detail.expires_at === 'string' ? detail.expires_at : undefined,
+          fills: fills.map((fill) => ({ odds: Number(fill.odds), stake: Number(fill.stake), capturedAt: String(fill.captured_at) }))
+        } : undefined
+      }
+    })
+  }
+
+  /** Keep the local SIM bet equal to its executed exposure; the unmatched remainder lives in the fill ledger. */
+  async updateSimulatedBetMatchedStake(betId: string, matchedStake: number, averageMatchedOdds?: number): Promise<void> {
+    if (!this.initialized || !this.bookmaker || !Number.isFinite(matchedStake) || matchedStake < 0) return
+    runSql(
+      `UPDATE bets SET stake = ?, odds = COALESCE(?, odds),
+       status_message = 'SIM matched exposure updated from execution ledger'
+       WHERE id = ? AND bookmaker = ? AND mode = 'SIMULATION'`,
+      [matchedStake, averageMatchedOdds ?? null, betId, this.bookmaker]
+    )
+  }
+
+  /** Expires SIM unmatched orders without losing already matched exposure. */
+  async expireSimulatedOrders(now: Date = new Date()): Promise<number> {
+    if (!this.initialized || !this.bookmaker) return 0
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT o.external_bet_id, o.client_reference, d.matched_stake, d.average_matched_odds
+       FROM simulated_provider_orders o
+       JOIN simulation_execution_details d
+         ON d.bookmaker = o.bookmaker AND d.account_key = o.account_key AND d.client_reference = o.client_reference
+       WHERE o.bookmaker = ? AND o.status = 'UNMATCHED' AND d.expires_at IS NOT NULL AND d.expires_at <= ?`,
+      [this.bookmaker, now.toISOString()]
+    )
+    if (rows.length === 0) return 0
+    runTransaction(() => {
+      for (const row of rows) {
+        const matched = Number(row.matched_stake ?? 0)
+        const nextStatus = matched > 0 ? 'ACCEPTED' : 'LAPSED'
+        runSql(`UPDATE simulated_provider_orders SET status = ? WHERE bookmaker = ? AND external_bet_id = ? AND status = 'UNMATCHED'`,
+          [nextStatus, this.bookmaker, row.external_bet_id as string])
+        if (matched > 0) {
+          runSql(`UPDATE bets SET status = 'ACCEPTED', external_bet_id = ?, stake = ?, odds = COALESCE(?, odds),
+            status_message = 'SIM order expired after partial match; unmatched remainder lapsed'
+            WHERE bookmaker = ? AND mode = 'SIMULATION' AND client_reference = ? AND status IN ('PENDING','UNKNOWN','UNMATCHED')`,
+            [row.external_bet_id as string, matched, row.average_matched_odds == null ? null : Number(row.average_matched_odds), this.bookmaker, row.client_reference as string])
+        } else {
+          runSql(`UPDATE bets SET status = 'LAPSED', external_bet_id = ?, stake = 0, result = 0, settled_at = datetime('now'),
+            status_message = 'SIM order expired without a match'
+            WHERE bookmaker = ? AND mode = 'SIMULATION' AND client_reference = ? AND status IN ('PENDING','UNKNOWN','UNMATCHED')`,
+            [row.external_bet_id as string, this.bookmaker, row.client_reference as string])
+        }
+      }
+    })
+    return rows.length
+  }
+
+  /** Cancels only a still-unmatched SIM order; any matched portion remains settleable. */
+  async cancelSimulatedProviderOrder(externalBetId: string, now: Date = new Date()): Promise<boolean> {
+    if (!this.initialized || !this.bookmaker || !externalBetId.trim()) return false
+    const row = queryGet<Record<string, unknown>>(
+      `SELECT o.client_reference, d.matched_stake, d.average_matched_odds, d.expires_at
+       FROM simulated_provider_orders o
+       JOIN simulation_execution_details d
+         ON d.bookmaker = o.bookmaker AND d.account_key = o.account_key AND d.client_reference = o.client_reference
+       WHERE o.bookmaker = ? AND o.external_bet_id = ? AND o.status = 'UNMATCHED'`,
+      [this.bookmaker, externalBetId]
+    )
+    if (!row) return false
+    if (typeof row.expires_at === 'string' && row.expires_at <= now.toISOString()) {
+      await this.expireSimulatedOrders(now)
+      return false
+    }
+    const matched = Number(row.matched_stake ?? 0)
+    const nextStatus = matched > 0 ? 'ACCEPTED' : 'CANCELLED'
+    runTransaction(() => {
+      runSql(`UPDATE simulated_provider_orders SET status = ? WHERE bookmaker = ? AND external_bet_id = ? AND status = 'UNMATCHED'`,
+        [nextStatus, this.bookmaker, externalBetId])
+      if (matched > 0) {
+        runSql(`UPDATE bets SET status = 'ACCEPTED', external_bet_id = ?, stake = ?, odds = COALESCE(?, odds),
+          status_message = 'SIM order cancelled after partial match; matched portion retained'
+          WHERE bookmaker = ? AND mode = 'SIMULATION' AND client_reference = ? AND status IN ('PENDING','UNKNOWN','UNMATCHED')`,
+          [externalBetId, matched, row.average_matched_odds == null ? null : Number(row.average_matched_odds), this.bookmaker, row.client_reference as string])
+      } else {
+        runSql(`UPDATE bets SET status = 'CANCELLED', external_bet_id = ?, stake = 0, result = 0, settled_at = datetime('now'),
+          status_message = 'SIM order cancelled without a match'
+          WHERE bookmaker = ? AND mode = 'SIMULATION' AND client_reference = ? AND status IN ('PENDING','UNKNOWN','UNMATCHED')`,
+          [externalBetId, this.bookmaker, row.client_reference as string])
+      }
+    })
+    return true
   }
 
   /** Returns persisted uncertain orders, including rows without a provider bet id. */
@@ -691,8 +852,10 @@ export class StorageManager {
   async applyReconciliationResult(
     betId: string,
     mode: OperationMode,
-    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED',
-    externalBetId: string
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'CANCELLED',
+    externalBetId: string,
+    matchedStake?: number,
+    matchedOdds?: number
   ): Promise<boolean> {
     if (!this.initialized || !this.bookmaker || !externalBetId.trim()) return false
     const current = queryGet<{ status: string; external_bet_id: string | null }>(
@@ -702,11 +865,14 @@ export class StorageManager {
     if (!current || !['PENDING', 'UNKNOWN'].includes(current.status)) return false
     if (current.external_bet_id && current.external_bet_id !== externalBetId) return false
     runSql(
-      `UPDATE bets SET status = ?, external_bet_id = ?, status_message = 'Reconciled by stable client reference'
+      `UPDATE bets SET status = ?, external_bet_id = ?,
+       stake = CASE WHEN mode = 'SIMULATION' AND ? IS NOT NULL THEN ? ELSE stake END,
+       odds = CASE WHEN mode = 'SIMULATION' AND ? IS NOT NULL THEN ? ELSE odds END,
+       status_message = 'Reconciled by stable client reference'
        WHERE id = ? AND bookmaker = ? AND mode = ?
          AND status IN ('PENDING', 'UNKNOWN')
          AND (external_bet_id IS NULL OR TRIM(external_bet_id) = '' OR external_bet_id = ?)`,
-      [status, externalBetId, betId, this.bookmaker, mode, externalBetId]
+      [status, externalBetId, matchedStake ?? null, matchedStake ?? null, matchedOdds ?? null, matchedOdds ?? null, betId, this.bookmaker, mode, externalBetId]
     )
     const row = queryGet<{ status: string; external_bet_id: string }>(
       'SELECT status, external_bet_id FROM bets WHERE id = ? AND bookmaker = ? AND mode = ?',
@@ -723,7 +889,10 @@ export class StorageManager {
     const rows = queryAll<Record<string, unknown>>(
       `SELECT * FROM bets
        WHERE bookmaker = ?
-         AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN')
+         AND (
+           (mode = 'SIMULATION' AND status = 'ACCEPTED')
+           OR (mode = 'REAL' AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN'))
+         )
        ORDER BY placed_at ASC`,
       [this.bookmaker]
     )

@@ -255,6 +255,26 @@ describe('parseMarketsFromResponse', () => {
     expect(markets[0].selections.length).toBe(2)
   })
 
+  it('preserves all valid Betfair book levels in best-price order', () => {
+    const markets = parseMarketsFromResponse({ markets: [{
+      marketId: '1.999', eventId: 'event-1', marketName: 'Match Odds', marketType: 'MATCH_ODDS',
+      marketStatus: 'OPEN', runners: [{
+        selectionId: 10, runnerName: 'Home', ex: {
+          availableToBack: [{ price: 2.02, size: 4 }, { price: 2.1, size: 3 }, { price: 2.05, size: 2 }],
+          availableToLay: [{ price: 2.12, size: 1 }, { price: 2.08, size: 5 }, { price: 2.1, size: 2 }]
+        }
+      }]
+    }] }, 'event-1')
+    expect(markets[0].selections[0].backOffers).toEqual([
+      { odds: 2.1, available: 3 }, { odds: 2.05, available: 2 }, { odds: 2.02, available: 4 }
+    ])
+    expect(markets[0].selections[0].layOffers).toEqual([
+      { odds: 2.08, available: 5 }, { odds: 2.1, available: 2 }, { odds: 2.12, available: 1 }
+    ])
+    expect(markets[0].selections[0].backOdds).toBe(2.1)
+    expect(markets[0].selections[0].layOdds).toBe(2.08)
+  })
+
   it('extrai mercados de results quando attachments vazio', () => {
     const markets = parseMarketsFromResponse(
       {

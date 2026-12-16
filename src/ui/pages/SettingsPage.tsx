@@ -6,7 +6,7 @@ import { listBetdexMarketOptionsForUi } from '@betdex/betdexMarketCatalog'
 import { listFourcastersMarketOptionsForUi } from '@fourcasters/fourcastersMarketCatalog'
 import { FOURCASTERS_MIN_BOOK_COUNTERPART, FOURCASTERS_TAKER_COMMISSION } from '@fourcasters/fourcastersLimits'
 import { FOURCASTERS_BRANDS, type FourcastersBrandId } from '@fourcasters/brands'
-import { currencyLabel, isFourcastersFamily } from '@bolt-types/houses'
+import { bookmakerLabel, currencyLabel, isFourcastersFamily } from '@bolt-types/houses'
 import {
   DEFAULT_TELEGRAM_MESSAGE_TEMPLATE,
   TELEGRAM_TEMPLATE_PLACEHOLDERS
@@ -744,6 +744,87 @@ function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
   )
 }
 
+function CommissionRateSection({
+  bookmaker,
+  settings,
+  onSettingsChange
+}: {
+  bookmaker: Bookmaker
+  settings: AppSettings
+  onSettingsChange: (next: AppSettings) => void
+}) {
+  const savedRate = settings.commissionRatesByBookmaker?.[bookmaker]
+  const [percent, setPercent] = useState(savedRate === undefined ? '' : String(savedRate * 100))
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setPercent(savedRate === undefined ? '' : String(savedRate * 100))
+  }, [bookmaker, savedRate])
+
+  const handleSave = async () => {
+    setSaving(true)
+    setError(null)
+    setMessage(null)
+    try {
+      const nextRates = { ...(settings.commissionRatesByBookmaker ?? {}) }
+      const value = percent.trim()
+      if (!value) {
+        delete nextRates[bookmaker]
+      } else {
+        const parsed = Number(value)
+        if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+          throw new Error('La commissione deve essere compresa tra 0 e 100%.')
+        }
+        nextRates[bookmaker] = parsed / 100
+      }
+      const saved = await window.boltAPI.saveSettings({ commissionRatesByBookmaker: nextRates })
+      onSettingsChange(saved)
+      setMessage(value
+        ? `Commissione ${bookmakerLabel(bookmaker)} salvata: ${Number(value).toFixed(2)}%.`
+        : 'Commissione rimossa. I profitti SIM positivi resteranno in attesa finché non sarà configurata una percentuale verificata.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="bolt-settings__section">
+      <h3>Commissione per la simulazione</h3>
+      <p className="bolt-settings__note">
+        Inserisci la commissione effettiva del conto {bookmakerLabel(bookmaker)}, verificata sul sito o nella documentazione del provider.
+        Il valore non viene dedotto automaticamente e non si presume mai 0%: se resta vuoto, i profitti SIM positivi non vengono liquidati come netti.
+        Perdite e risultati pari a zero non richiedono una commissione.
+      </p>
+      <label className="bolt-settings__label" htmlFor="sim-commission-rate">
+        Commissione {bookmakerLabel(bookmaker)} (%)
+      </label>
+      <div className="bolt-settings__token">
+        <input
+          id="sim-commission-rate"
+          type="number"
+          min="0"
+          max="100"
+          step="0.01"
+          className="bolt-settings__token-input"
+          placeholder="Lascia vuoto se non verificata"
+          value={percent}
+          onChange={(event) => setPercent(event.target.value)}
+          disabled={saving}
+        />
+        <button type="button" className="bolt-settings__btn bolt-settings__btn--primary" onClick={() => void handleSave()} disabled={saving}>
+          {saving ? 'Salvando...' : 'Salva commissione'}
+        </button>
+      </div>
+      {error && <p className="bolt-settings__feedback bolt-settings__feedback--error">{error}</p>}
+      {message && <p className="bolt-settings__feedback">{message}</p>}
+    </section>
+  )
+}
+
 export function SettingsPage({ bookmaker }: { bookmaker: Bookmaker }) {
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [session, setSession] = useState<SessionInfo | null>(null)
@@ -1034,6 +1115,7 @@ export function SettingsPage({ bookmaker }: { bookmaker: Bookmaker }) {
       </section>
 
       <TelegramAlertsSection settings={settings} onSettingsChange={setSettings} />
+      <CommissionRateSection bookmaker={bookmaker} settings={settings} onSettingsChange={setSettings} />
 
       {bookmaker === 'magicmarkets' ? (
         <section className="bolt-settings__section">

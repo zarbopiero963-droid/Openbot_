@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  calculateNetProfitFromGross,
+  calculateNetSettledProfit,
   calculateSettledProfit,
   parseOverUnderLine,
   resolveMatchOddsOutcome,
@@ -139,5 +141,43 @@ describe('parse settlement from Betfair payloads', () => {
       '4395'
     )
     expect(parsed).toEqual({ settled: true, profit: -5, betId: '4395' })
+  })
+})
+
+
+describe('calculateNetSettledProfit', () => {
+  it('deducts commission only from positive gross winnings', () => {
+    expect(calculateNetSettledProfit('BACK', 2, 10, true, 0.05)).toEqual({ grossProfit: 10, commission: 0.5, netProfit: 9.5 })
+    expect(calculateNetSettledProfit('LAY', 2, 10, false, 0.05)).toEqual({ grossProfit: 10, commission: 0.5, netProfit: 9.5 })
+    expect(calculateNetSettledProfit('BACK', 2, 10, false, 0.05)).toEqual({ grossProfit: -10, commission: 0, netProfit: -10 })
+  })
+
+  it('requires an explicit valid commission rate', () => {
+    expect(() => calculateNetSettledProfit('BACK', 2, 10, true, -0.01)).toThrow('Commission rate')
+    expect(() => calculateNetSettledProfit('BACK', 2, 10, true, 1.01)).toThrow('Commission rate')
+  })
+})
+
+
+describe('calculateNetProfitFromGross', () => {
+  it('deducts commission only from positive gross profit', () => {
+    expect(calculateNetProfitFromGross(10, 0.05)).toBe(9.5)
+    expect(calculateNetProfitFromGross(-10, 0.05)).toBe(-10)
+    expect(calculateNetProfitFromGross(0, 0.05)).toBe(0)
+  })
+
+  it('does not report positive gross profit as net when the rate is unknown', () => {
+    expect(calculateNetProfitFromGross(10, undefined)).toBeNull()
+  })
+
+  it('settles losses and zero profit when the rate is unknown', () => {
+    expect(calculateNetProfitFromGross(-10, undefined)).toBe(-10)
+    expect(calculateNetProfitFromGross(0, undefined)).toBe(0)
+    expect(calculateNetProfitFromGross(-10.126, undefined)).toBe(-10.13)
+  })
+
+  it('rejects invalid commission rates', () => {
+    expect(() => calculateNetProfitFromGross(10, -0.01)).toThrow('Commission rate')
+    expect(() => calculateNetProfitFromGross(10, 1.01)).toThrow('Commission rate')
   })
 })

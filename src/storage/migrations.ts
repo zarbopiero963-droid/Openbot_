@@ -437,3 +437,35 @@ CREATE INDEX IF NOT EXISTS idx_simulated_provider_reference
 ON simulated_provider_orders(client_reference);
 
 `
+
+
+export const MIGRATION_019 = `
+CREATE TABLE IF NOT EXISTS simulation_execution_details (
+  bookmaker TEXT NOT NULL,
+  account_key TEXT NOT NULL,
+  client_reference TEXT NOT NULL,
+  requested_stake REAL NOT NULL,
+  limit_odds REAL NOT NULL,
+  book_snapshot_json TEXT NOT NULL,
+  matched_stake REAL NOT NULL,
+  remaining_stake REAL NOT NULL,
+  average_matched_odds REAL,
+  snapshot_at TEXT NOT NULL,
+  expires_at TEXT,
+  PRIMARY KEY (bookmaker, account_key, client_reference)
+);
+
+CREATE TABLE IF NOT EXISTS simulation_order_fills (
+  bookmaker TEXT NOT NULL,
+  account_key TEXT NOT NULL,
+  client_reference TEXT NOT NULL,
+  fill_index INTEGER NOT NULL,
+  odds REAL NOT NULL,
+  stake REAL NOT NULL,
+  captured_at TEXT NOT NULL,
+  PRIMARY KEY (bookmaker, account_key, client_reference, fill_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_simulation_fills_reference
+ON simulation_order_fills(bookmaker, account_key, client_reference);
+`

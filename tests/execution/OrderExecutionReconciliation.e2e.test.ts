@@ -23,6 +23,13 @@ afterEach(async () => {
   activeDir = undefined
 })
 
+const marketDataSource = {
+  async getMarketData(marketId: string) {
+    return { id: marketId, eventId: 'e2e-event', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
+      selections: [{ id: 'home', name: 'Home', layOdds: 2, layAvailable: 5, backOdds: 1.99, backAvailable: 5 }] }
+  }
+}
+
 const signal: Signal = {
   strategyId: 'e2e-strategy', strategyName: 'E2E SIM', gameId: 'e2e-event', eventId: 'e2e-event',
   marketId: 'e2e-market', marketName: 'Match Odds', selectionId: 'home', selectionName: 'Home',
@@ -32,9 +39,9 @@ const signal: Signal = {
 class TimeoutAfterPersistSimulationProvider extends StorageBackedSimulationProvider {
   placeCalls = 0
 
-  override async placeSimulatedOrder(request: Parameters<StorageBackedSimulationProvider['placeSimulatedOrder']>[0], bet: Parameters<StorageBackedSimulationProvider['placeSimulatedOrder']>[1]) {
+  override async placeSimulatedOrder(...args: Parameters<StorageBackedSimulationProvider['placeSimulatedOrder']>) {
     this.placeCalls++
-    const result = await super.placeSimulatedOrder(request, bet)
+    const result = await super.placeSimulatedOrder(...args)
     throw new Error(`simulated timeout after provider persisted ${result.betId}`)
   }
 }
@@ -51,7 +58,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     const simulatedProvider = new TimeoutAfterPersistSimulationProvider(activeStorage)
     engine.setSimulationAdapterFactory(() => simulatedProvider)
 
-    const exchangeProvider = { placeBet: vi.fn() } as unknown as BettingProvider
+    const exchangeProvider = { ...marketDataSource, placeBet: vi.fn() } as unknown as BettingProvider
     const result = await engine.execute(signal, exchangeProvider, activeStorage, 'Home v Away', 'Match Odds')
     expect(exchangeProvider.placeBet).not.toHaveBeenCalled()
     expect(result).toMatchObject({ success: false, status: 'UNKNOWN' })
@@ -98,6 +105,37 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     expect(simulatedProvider.placeCalls).toBe(1)
   })
 
+
+  it('stores only matched exposure for a partial SIM fill and cancels the unmatched remainder safely', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-partial-fill-e2e-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betfair')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+
+    const engine = new ExecutionEngine()
+    engine.setMode('SIMULATION')
+    const provider = {
+      async getMarketData(marketId: string) {
+        return { id: marketId, eventId: signal.eventId, name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
+          selections: [{ id: signal.selectionId, name: signal.selectionName, layOdds: 2, layAvailable: 2, backOdds: 1.99, backAvailable: 5 }] }
+      },
+      placeBet: vi.fn()
+    } as unknown as BettingProvider
+
+    const result = await engine.execute(signal, provider, activeStorage, 'Home v Away', 'Match Odds')
+    expect(result).toMatchObject({ success: true, status: 'UNMATCHED', matchedStake: 2, matchedOdds: 2 })
+    expect(provider.placeBet).not.toHaveBeenCalled()
+    const savedBet = (await activeStorage.getBets({ mode: 'SIMULATION' }))[0]
+    expect(savedBet).toMatchObject({ status: 'UNMATCHED', stake: 2, odds: 2 })
+    const ledger = await activeStorage.findSimulatedProviderOrdersByReference(savedBet.clientReference!)
+    expect(ledger[0].execution).toMatchObject({ requestedStake: 5, matchedStake: 2, remainingStake: 3 })
+
+    expect(await engine.cancelSimulationOrder(result.betId!, activeStorage)).toBe(true)
+    const afterCancel = (await activeStorage.getBets({ mode: 'SIMULATION' }))[0]
+    expect(afterCancel).toMatchObject({ status: 'ACCEPTED', stake: 2, odds: 2 })
+    expect((await activeStorage.findSimulatedProviderOrdersByReference(savedBet.clientReference!))[0].status).toBe('ACCEPTED')
+  })
+
   it('serializes two concurrent execute calls for the same order identity before storage lookup', async () => {
     activeDir = mkdtempSync(join(tmpdir(), 'openbot-order-concurrency-'))
     activeStorage = new StorageManager()
@@ -124,7 +162,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     engine.setMode('SIMULATION')
     const paper = new CountingPaperProvider(activeStorage)
     engine.setSimulationAdapterFactory(() => paper)
-    const exchangeProvider = { placeBet: vi.fn() } as unknown as BettingProvider
+    const exchangeProvider = { ...marketDataSource, placeBet: vi.fn() } as unknown as BettingProvider
 
     const results = await Promise.all([
       engine.execute(signal, exchangeProvider, activeStorage, 'Home v Away', 'Match Odds'),
@@ -203,7 +241,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     expect(report).toMatchObject({ scanned: 1, reconciled: 1, unresolved: 0 })
     const recovered = await activeStorage.getBets({ mode: 'SIMULATION' })
     expect(recovered).toHaveLength(1)
-    expect(recovered[0]).toMatchObject({ status: 'ACCEPTED', clientReference: 'sim-crash-after-provider' })
+    expect(recovered[0]).toMatchObject({ status: 'UNMATCHED', stake: 2, odds: 2, clientReference: 'sim-crash-after-provider' })
     expect(await activeStorage.findSimulatedProviderOrdersByReference('sim-crash-after-provider')).toHaveLength(1)
     const secondPass = await new OrderReconciliationService().reconcile(activeStorage, provider, 'SIMULATION', provider.accountKey)
     expect(secondPass.scanned).toBe(0)
@@ -276,7 +314,12 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
       marketId: pending.marketId, selectionId: pending.selectionId, eventId: pending.eventId,
       side: pending.side, odds: pending.odds, stake: pending.stake, orderType: 'LIMIT',
       strategyId: pending.strategyId, clientReference: pending.clientReference
-    }, pending)
+    }, pending, {
+      async getMarketData(marketId: string) {
+        return { id: marketId, eventId: pending.eventId, name: pending.marketName, type: 'MATCH_ODDS', status: 'OPEN',
+          selections: [{ id: pending.selectionId, name: pending.selectionName, layOdds: 2, layAvailable: 5, backOdds: 1.99, backAvailable: 5 }] }
+      }
+    })
     await activeStorage.close()
     activeStorage = undefined
 

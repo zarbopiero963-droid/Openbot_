@@ -2,7 +2,7 @@ import initSqlJs, { type Database as SqlJsDatabase, type SqlValue } from 'sql.js
 import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from 'fs'
 import { dirname, join } from 'path'
 import { createRequire } from 'module'
-import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_005, MIGRATION_006, MIGRATION_007, MIGRATION_008, MIGRATION_009, MIGRATION_010, MIGRATION_011, MIGRATION_012, MIGRATION_013, MIGRATION_014, MIGRATION_015, MIGRATION_016, MIGRATION_017, MIGRATION_018 } from './migrations'
+import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_005, MIGRATION_006, MIGRATION_007, MIGRATION_008, MIGRATION_009, MIGRATION_010, MIGRATION_011, MIGRATION_012, MIGRATION_013, MIGRATION_014, MIGRATION_015, MIGRATION_016, MIGRATION_017, MIGRATION_018, MIGRATION_019 } from './migrations'
 
 const require = createRequire(import.meta.url)
 
@@ -10,6 +10,7 @@ let db: SqlJsDatabase | null = null
 let dbPath: string | null = null
 let SQL: Awaited<ReturnType<typeof initSqlJs>> | null = null
 let inTransaction = false
+let dbNeedsInitializationRetry = false
 
 function persist(): void {
   if (!db || !dbPath || !SQL) return
@@ -29,7 +30,13 @@ function persist(): void {
 }
 
 export async function initDatabase(path: string): Promise<void> {
-  if (db) return
+  if (db && !dbNeedsInitializationRetry) return
+  if (db && dbNeedsInitializationRetry) {
+    try { db.close() } catch { /* failed migration handle may already be closed */ }
+    db = null
+    dbPath = null
+    dbNeedsInitializationRetry = false
+  }
 
   const sqlWasmJs = require.resolve('sql.js/dist/sql-wasm.js')
   const sqlDistDir = dirname(sqlWasmJs)
@@ -188,11 +195,31 @@ export async function initDatabase(path: string): Promise<void> {
       persist()
     } catch (error) {
       try { db.run('ROLLBACK') } catch { /* transaction may already have rolled back */ }
-      db.close()
+      try { db.close() } catch { /* the handle may already be closed */ }
       db = new SQL.Database(snapshot)
+      dbNeedsInitializationRetry = true
       throw error
     }
   }
+
+  const applied019 = queryGet('SELECT id FROM migrations WHERE id = ?', ['019'])
+  if (!applied019) {
+    const snapshot = db.export()
+    db.run('BEGIN TRANSACTION')
+    try {
+      db.exec(MIGRATION_019)
+      db.run('INSERT INTO migrations (id) VALUES (?)', ['019'])
+      db.run('COMMIT')
+      persist()
+    } catch (error) {
+      try { db.run('ROLLBACK') } catch { /* transaction may already have rolled back */ }
+      try { db.close() } catch { /* the handle may already be closed */ }
+      db = new SQL.Database(snapshot)
+      dbNeedsInitializationRetry = true
+      throw error
+    }
+  }
+
 }
 
 function migrateTipsToProviderIdentity(): void {
@@ -303,14 +330,24 @@ export function runSql(sql: string, params: SqlValue[] = []): void {
 
 export function runTransaction(fn: () => void): void {
   const database = getDatabase()
+  const snapshot = database.export()
   inTransaction = true
-  database.run('BEGIN TRANSACTION')
   try {
+    database.run('BEGIN TRANSACTION')
     fn()
     database.run('COMMIT')
     persist()
   } catch (err) {
-    database.run('ROLLBACK')
+    try { database.run('ROLLBACK') } catch { /* COMMIT may already have completed before persistence failed. */ }
+    // sql.js commits in memory before the exported file is atomically replaced.
+    // Restore the exact pre-call state on every failure and preserve the original error.
+    try {
+      database.close()
+      if (SQL) db = new SQL.Database(snapshot)
+      else db = null
+    } catch {
+      db = null
+    }
     throw err
   } finally {
     inTransaction = false
@@ -328,5 +365,6 @@ export function closeDatabase(persistBeforeClose = false): void {
     db.close()
     db = null
     dbPath = null
+    dbNeedsInitializationRetry = false
   }
 }

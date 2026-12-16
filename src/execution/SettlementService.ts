@@ -25,6 +25,7 @@ import {
 } from '@magicmarkets/magicSettlement'
 import {
   calculateSettledProfit,
+  calculateNetProfitFromGross,
   isGameFinishedStatus,
   resolveMatchOddsOutcome,
   resolveOverUnderOutcome,
@@ -224,6 +225,10 @@ export class SettlementService {
     const house = getActiveBookmaker() ?? storage.getBookmaker()
 
     for (const bet of openBets) {
+      if (bet.mode === 'SIMULATION' && bet.status !== 'ACCEPTED') {
+        logger.info(`Liquidação SIM ignorada sem fill confermato: ${bet.id} (${bet.status})`, 'SettlementService')
+        continue
+      }
       try {
         const game = gamesById.get(String(bet.eventId))
         const profit = await this.resolveProfit(bet, game, storage, house)
@@ -320,12 +325,19 @@ export class SettlementService {
             'SettlementService',
             { strategyId: bet.strategyId }
           )
-          return fromGrid
+          if (bet.mode !== 'SIMULATION') return fromGrid
+          const settings = await storage.getSettings()
+          const configuredRate = house ? settings.commissionRatesByBookmaker?.[house as keyof typeof settings.commissionRatesByBookmaker] : undefined
+          return calculateNetProfitFromGross(fromGrid, configuredRate)
         }
       }
     }
 
-    return this.resolveFromGameScore(bet, game)
+    const gross = this.resolveFromGameScore(bet, game)
+    if (gross === null || bet.mode !== 'SIMULATION') return gross
+    const settings = await storage.getSettings()
+    const configuredRate = house ? settings.commissionRatesByBookmaker?.[house as keyof typeof settings.commissionRatesByBookmaker] : undefined
+    return calculateNetProfitFromGross(gross, configuredRate)
   }
 
   private async resolveFromBetional(bet: BetRecord, storage: StorageManager): Promise<number | null> {

@@ -81,6 +81,11 @@ export interface SessionInfo {
   lastValidatedAt?: string
 }
 
+export interface MarketLiquidityLevel {
+  odds: number
+  available: number
+}
+
 export interface Selection {
   id: string
   name: string
@@ -88,6 +93,8 @@ export interface Selection {
   layOdds?: number
   backAvailable?: number
   layAvailable?: number
+  backOffers?: MarketLiquidityLevel[]
+  layOffers?: MarketLiquidityLevel[]
 }
 
 export interface Market {
@@ -355,6 +362,8 @@ export interface AppSettings {
   browserNetworkDebug: boolean
   /** Exchange usada no Chrome e nas APIs: betfair.bet.br ou betfair.com. */
   betfairSite: BetfairSite
+  /** Optional verified exchange commission rate by bookmaker/account (0..1). Missing means unknown, never zero by assumption. */
+  commissionRatesByBookmaker: Partial<Record<Bookmaker, number>>
   /**
    * Dicas CSV usam mercados Betfair. Na Magic, cada chave Betfair pode apontar
    * para a chave oficial do catálogo Magic Markets.

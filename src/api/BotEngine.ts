@@ -263,7 +263,9 @@ export class BotEngine {
         )
 
         if (result.success) {
-          openExposure += betLiability(signal.side, signal.stake, signal.orderOdds ?? signal.odds)
+          const exposureStake = executionEngine.getMode() === 'SIMULATION' && result.matchedStake !== undefined
+            ? result.matchedStake : signal.stake
+          openExposure += betLiability(signal.side, exposureStake, result.matchedOdds ?? signal.orderOdds ?? signal.odds)
           openBetsByStrategy.set(
             signal.strategyId,
             (openBetsByStrategy.get(signal.strategyId) ?? 0) + 1

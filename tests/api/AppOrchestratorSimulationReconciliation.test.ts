@@ -41,7 +41,7 @@ afterEach(() => {
 })
 
 describe('AppOrchestrator SIM reconciliation runtime integration', () => {
-  it('starts the immediate SIM lookup and stops future cycles on SIMULATION to REAL', async () => {
+  it('continues SIM order maintenance after switching new placements to REAL', async () => {
     vi.useFakeTimers()
     const orchestrator = new AppOrchestrator()
     ;(orchestrator as unknown as { bookmaker: string | null }).bookmaker = 'betfair'
@@ -55,8 +55,8 @@ describe('AppOrchestrator SIM reconciliation runtime integration', () => {
     orchestrator.setOperationMode('REAL')
     await vi.advanceTimersByTimeAsync(30000)
     expect(mocks.executionEngine.getMode()).toBe('REAL')
-    expect(mocks.executionEngine.reconcileSimulationOrders).toHaveBeenCalledTimes(1)
-    expect(vi.getTimerCount()).toBe(0)
+    expect(mocks.executionEngine.reconcileSimulationOrders).toHaveBeenCalledTimes(3)
+    expect(vi.getTimerCount()).toBe(1)
   })
 
   it('does not start a reconciliation cycle when no bookmaker is selected', async () => {
