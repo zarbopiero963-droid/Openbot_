@@ -14,7 +14,7 @@ import { getActiveBookmaker } from '@api/activeProvider'
 import { telegramNotifier } from '@telegram/index'
 import { buildLegacyOrderIdempotencyKey, buildOrderIdempotencyKey, persistedOrderStatus } from './orderLifecycle'
 import { StorageBackedSimulationProvider, type SimulationExecutionAdapter } from './SimulationOrderAdapter'
-import { OrderReconciliationService, type ReconciliationReport } from './OrderReconciliationService'
+import { OrderReconciliationService, type OrderReferenceLookup, type ReconciliationReport } from './OrderReconciliationService'
 
 export class ExecutionEngine {
   private mode: OperationMode = 'SIMULATION'
@@ -36,6 +36,18 @@ export class ExecutionEngine {
       )
       return { ...report, expired }
     })
+  }
+
+  /** Read-only recovery for REAL PENDING/UNKNOWN rows; never submits or cancels an order. */
+  async reconcileRealOrders(
+    storage: StorageManager,
+    provider: OrderReferenceLookup | null | undefined
+  ): Promise<ReconciliationReport> {
+    if (this.mode !== 'REAL') throw new Error('REAL order reconciliation requires explicit REAL mode')
+    if (!provider?.accountKey?.trim()) throw new Error('Connected provider account identity is required for REAL reconciliation')
+    return storage.withOrderExecutionLock(() =>
+      new OrderReconciliationService().reconcile(storage, provider, 'REAL', provider.accountKey)
+    )
   }
 
   async cancelSimulationOrder(externalBetId: string, storage: StorageManager): Promise<boolean> {

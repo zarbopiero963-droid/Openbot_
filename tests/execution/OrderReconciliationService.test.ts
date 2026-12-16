@@ -125,11 +125,42 @@ describe('OrderReconciliationService', () => {
     // The lookup capability has no order-placement method; restart cannot resend an order.
   })
 
-  it('rejects REAL mode before reading or contacting a provider', async () => {
-    const storage = new FakeStorage([uncertainBet({ mode: 'REAL' })])
-    const lookup = vi.fn(async () => [matchingOrder()])
-    await expect(new OrderReconciliationService().reconcile(storage, providerWith(lookup), 'REAL', 'sim-account-1'))
-      .rejects.toThrow('restricted to SIMULATION')
-    expect(lookup).not.toHaveBeenCalled()
+  it('reconciles REAL PENDING/UNKNOWN only through an exact REAL read-only lookup', async () => {
+    const storage = new FakeStorage([uncertainBet({ mode: 'REAL', status: 'PENDING', stake: 5, externalBetId: undefined, eventId: 'futodds-event-1', marketId: 'betdex|betdex-event-7|market-1|selection-home' })])
+    const lookup = vi.fn(async () => [matchingOrder({ accountKey: 'real-wallet-1', requestedStake: 5, eventId: 'betdex-event-7', marketId: 'betdex|betdex-event-7|market-1|selection-home' })])
+    const provider = providerWith(lookup, { accountKey: 'real-wallet-1', referenceLookupMode: 'REAL' })
+    const report = await new OrderReconciliationService().reconcile(storage, provider, 'REAL', 'real-wallet-1')
+    expect(report).toMatchObject({ scanned: 1, reconciled: 1, unresolved: 0 })
+    expect(storage.records[0]).toMatchObject({ mode: 'REAL', status: 'UNMATCHED', externalBetId: 'provider-order-99', stake: 5, odds: 2.1 })
+    expect(lookup).toHaveBeenCalledWith('stable-ref-001')
+    // The lookup contract has no placement or cancellation method.
+    expect('placeBet' in provider).toBe(false)
+  })
+
+  it('keeps REAL rows uncertain when the adapter mode, identity or requested stake is not exact', async () => {
+    const cases = [
+      { provider: providerWith(async () => [matchingOrder()], { referenceLookupMode: 'SIMULATION' }), account: 'sim-account-1', outcome: 'unsupported' },
+      { provider: providerWith(async () => [matchingOrder({ accountKey: 'other-wallet' })], { accountKey: 'real-wallet-1', referenceLookupMode: 'REAL' }), account: 'real-wallet-1', outcome: 'mismatch' },
+      { provider: providerWith(async () => [matchingOrder({ requestedStake: 7 })], { accountKey: 'real-wallet-1', referenceLookupMode: 'REAL' }), account: 'real-wallet-1', outcome: 'mismatch' },
+      { provider: providerWith(async () => [matchingOrder({ requestedStake: undefined })], { accountKey: 'real-wallet-1', referenceLookupMode: 'REAL' }), account: 'real-wallet-1', outcome: 'mismatch' },
+      { provider: providerWith(async () => [matchingOrder({ marketId: undefined, selectionId: undefined, side: undefined })], { accountKey: 'real-wallet-1', referenceLookupMode: 'REAL' }), account: 'real-wallet-1', outcome: 'mismatch' },
+      { provider: providerWith(async () => [matchingOrder({ marketId: 'other-market' })], { accountKey: 'real-wallet-1', referenceLookupMode: 'REAL' }), account: 'real-wallet-1', outcome: 'mismatch' }
+    ] as const
+    for (const testCase of cases) {
+      const storage = new FakeStorage([uncertainBet({ mode: 'REAL', status: 'UNKNOWN' })])
+      const report = await new OrderReconciliationService().reconcile(storage, testCase.provider, 'REAL', testCase.account)
+      expect(report.outcomes[0].outcome).toBe(testCase.outcome)
+      expect(storage.records[0].status).toBe('UNKNOWN')
+      expect(storage.applyCalls).toHaveLength(0)
+    }
+  })
+
+  it('does not reconcile REAL rows with an existing conflicting external id', async () => {
+    const storage = new FakeStorage([uncertainBet({ mode: 'REAL', externalBetId: 'known-different-id' })])
+    const provider = providerWith(async () => [matchingOrder({ accountKey: 'real-wallet-1' })], { accountKey: 'real-wallet-1', referenceLookupMode: 'REAL' })
+    const report = await new OrderReconciliationService().reconcile(storage, provider, 'REAL', 'real-wallet-1')
+    expect(report.outcomes[0].outcome).toBe('mismatch')
+    expect(storage.records[0].status).toBe('UNKNOWN')
+    expect(storage.applyCalls).toHaveLength(0)
   })
 })
