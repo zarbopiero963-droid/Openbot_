@@ -80,31 +80,32 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
 
   createClientReference(request: PlaceBetRequest): string {
     const identity = parseBetdexMarketId(request.marketId)
-    if (!identity || identity.outcomeId !== request.selectionId) {
-      throw new Error('BetDEX client reference requires a complete event/market/outcome identity')
+    if (!identity || identity.outcomeId !== request.selectionId || !request.eventId?.trim()) {
+      throw new Error('BetDEX client reference requires complete local and provider event/market/outcome identity')
     }
-    // Persist the provider-side identity inside the opaque reference so recovery does
-    // not depend on /orders embedding market/event documents in its response.
-    return ['openbot-bdx-v1', identity.eventId, identity.marketId, identity.outcomeId, randomUUID()]
+    // Persist both the local event identity and provider event/market/outcome identity.
+    return ['openbot-bdx-v1', request.eventId, identity.eventId, identity.marketId, identity.outcomeId, randomUUID()]
       .map((part, index) => index === 0 ? part : encodeURIComponent(part))
       .join('|')
   }
 
   async findOrdersByClientReference(reference: string): Promise<ProviderOrderMatch[] | null | undefined> {
     if (!this.connected || !reference.trim() || !this.accountKey) return undefined
-    const [prefix, rawEventId, rawMarketId, rawOutcomeId, nonce, extra] = reference.split('|')
-    if (prefix !== 'openbot-bdx-v1' || !rawEventId || !rawMarketId || !rawOutcomeId || !nonce || extra !== undefined) return undefined
-    let eventId: string
+    const [prefix, rawLocalEventId, rawProviderEventId, rawMarketId, rawOutcomeId, nonce, extra] = reference.split('|')
+    if (prefix !== 'openbot-bdx-v1' || !rawLocalEventId || !rawProviderEventId || !rawMarketId || !rawOutcomeId || !nonce || extra !== undefined) return undefined
+    let localEventId: string
+    let providerEventId: string
     let marketId: string
     let outcomeId: string
     try {
-      eventId = decodeURIComponent(rawEventId)
+      localEventId = decodeURIComponent(rawLocalEventId)
+      providerEventId = decodeURIComponent(rawProviderEventId)
       marketId = decodeURIComponent(rawMarketId)
       outcomeId = decodeURIComponent(rawOutcomeId)
     } catch {
       return undefined
     }
-    if (!eventId || !marketId || !outcomeId) return undefined
+    if (!localEventId || !providerEventId || !marketId || !outcomeId) return undefined
 
     const doc = await betdexApi.findOrderByReference(reference)
     if (doc === undefined) return undefined
@@ -112,9 +113,12 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
     const matches: ProviderOrderMatch[] = []
     for (const order of doc.orders) {
       // Validate every identity component against the persisted, opaque reference and
-      // the provider order itself. /orders may omit expanded event/market documents.
+      // the provider order and its expanded market-to-event relation.
       const providerMarketId = order.market?._ids?.length === 1 ? order.market._ids[0] : undefined
+      const market = providerMarketId ? doc.markets.find((item) => item.id === providerMarketId) : undefined
+      const expandedEventIds = market?.event?._ids ?? []
       if (!providerMarketId || providerMarketId !== marketId || order.outcomeId !== outcomeId ||
+          expandedEventIds.length !== 1 || expandedEventIds[0] !== providerEventId ||
           !order.walletId || !Number.isFinite(order.stake) || !Number.isFinite(order.price) ||
           !['For', 'Against'].includes(String(order.side))) return undefined
       if (order.reference !== reference || order.walletId !== this.accountKey) return undefined
@@ -134,8 +138,8 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
         bookmaker: this.bookmaker,
         accountKey: order.walletId,
         status,
-        eventId,
-        marketId: buildBetdexMarketId(eventId, marketId, outcomeId),
+        eventId: localEventId,
+        marketId: buildBetdexMarketId(providerEventId, marketId, outcomeId),
         selectionId: outcomeId,
         side: order.side === 'Against' ? 'LAY' : 'BACK',
         requestedStake: order.stake,
@@ -367,9 +371,15 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
       // Sem resposta a ordem pode ter entrado: procura pelo reference antes de concluir.
       await delay(2000)
       const found = await betdexApi.findOrderByReference(reference)
-      if (found) {
+      if (found && found.orders.length === 1) {
         logger.info(`BetDEX: ordem ${found.orders[0].id} encontrada pelo reference após falha de resposta`, 'BetdexProvider')
         created = { ok: true, data: found }
+      } else if (found && found.orders.length > 1) {
+        return {
+          success: false,
+          status: 'UNKNOWN',
+          error: 'A BetDEX retornou múltiplas ordens para a mesma referência; recuperação bloqueada para evitar associação incorreta.'
+        }
       } else if (found === undefined) {
         return {
           success: false,

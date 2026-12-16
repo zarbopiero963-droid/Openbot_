@@ -66,7 +66,7 @@ function matchesExactly(
     match.bookmaker === provider.bookmaker &&
     match.accountKey === provider.accountKey &&
     Boolean(match.eventId?.trim()) &&
-    (mode === 'REAL' || match.eventId === bet.eventId) &&
+    match.eventId === bet.eventId &&
     match.marketId === bet.marketId &&
     match.selectionId === bet.selectionId &&
     match.side === bet.side
