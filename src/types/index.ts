@@ -81,6 +81,11 @@ export interface SessionInfo {
   lastValidatedAt?: string
 }
 
+export interface MarketLiquidityLevel {
+  odds: number
+  available: number
+}
+
 export interface Selection {
   id: string
   name: string
@@ -88,6 +93,8 @@ export interface Selection {
   layOdds?: number
   backAvailable?: number
   layAvailable?: number
+  backOffers?: MarketLiquidityLevel[]
+  layOffers?: MarketLiquidityLevel[]
 }
 
 export interface Market {

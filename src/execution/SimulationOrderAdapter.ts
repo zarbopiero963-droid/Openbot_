@@ -100,10 +100,19 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
     }
     const selection = market.selections.find((item) => item.id === request.selectionId)
     if (!selection) return { success: false, status: 'REJECTED', error: 'SIM selection missing from market snapshot' }
-    const opposingOdds = request.side === 'BACK' ? selection.layOdds : selection.backOdds
-    const opposingAvailable = request.side === 'BACK' ? selection.layAvailable : selection.backAvailable
-    if (!Number.isFinite(opposingOdds) || (opposingOdds ?? 0) <= 1 ||
-        !Number.isFinite(opposingAvailable) || (opposingAvailable ?? 0) <= 0) {
+    const backOffers = selection.backOffers?.length
+      ? selection.backOffers
+      : selection.backOdds !== undefined && selection.backAvailable !== undefined
+        ? [{ odds: selection.backOdds, available: selection.backAvailable }]
+        : []
+    const layOffers = selection.layOffers?.length
+      ? selection.layOffers
+      : selection.layOdds !== undefined && selection.layAvailable !== undefined
+        ? [{ odds: selection.layOdds, available: selection.layAvailable }]
+        : []
+    const opposingOffers = request.side === 'BACK' ? layOffers : backOffers
+    if (!opposingOffers.some((level) => Number.isFinite(level.odds) && level.odds > 1 &&
+        Number.isFinite(level.available) && level.available > 0)) {
       return {
         success: false,
         status: 'REJECTED',
@@ -120,12 +129,8 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
       selectionId: selection.id,
       status: market.status,
       capturedAt: snapshotAt,
-      layOffers: selection.layOdds !== undefined && selection.layAvailable !== undefined
-        ? [{ odds: selection.layOdds, available: selection.layAvailable }]
-        : [],
-      backOffers: selection.backOdds !== undefined && selection.backAvailable !== undefined
-        ? [{ odds: selection.backOdds, available: selection.backAvailable }]
-        : []
+      layOffers,
+      backOffers
     }
     const match = matchSimulationLimitOrder({ side: request.side, limitOdds: request.odds, stake: request.stake }, bookSnapshot)
     if (match.status === 'REJECTED') {

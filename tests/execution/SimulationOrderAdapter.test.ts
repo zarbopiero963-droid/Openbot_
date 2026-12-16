@@ -179,6 +179,23 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     expect(orders).toHaveLength(0)
   })
 
+  it('uses the full multi-level provider book rather than collapsing it to top-of-book', async () => {
+    const { storage, orders } = createStorage()
+    const provider = new StorageBackedSimulationProvider(storage)
+    const depthSource = { async getMarketData(marketId: string) {
+      return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
+        selections: [{ id: 'selection-home', name: 'Home', layOffers: [
+          { odds: 2.1, available: 2 }, { odds: 2, available: 3 }
+        ], backOffers: [{ odds: 1.99, available: 5 }] }] }
+    } } as unknown as Pick<BettingProvider, 'getMarketData'>
+    const result = await provider.placeSimulatedOrder(request({ stake: 4 }), bet({ stake: 4 }), depthSource)
+    expect(result).toMatchObject({ success: true, status: 'ACCEPTED', matchedStake: 4, matchedOdds: 2.05 })
+    expect(orders[0].execution?.bookSnapshot.layOffers).toEqual([
+      { odds: 2.1, available: 2 }, { odds: 2, available: 3 }
+    ])
+    expect(orders[0].execution?.fills.map((fill) => fill.odds)).toEqual([2.1, 2])
+  })
+
   it('take_only closes unmatched remainder immediately while preserving matched exposure', async () => {
     const { storage, orders } = createStorage()
     const provider = new StorageBackedSimulationProvider(storage)
