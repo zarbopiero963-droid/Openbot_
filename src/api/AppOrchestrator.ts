@@ -854,4 +854,345 @@ export class AppOrchestrator {
     return tipsService.refreshEnabledSources()
   }
 
-  async getStrategies¢Îi∫€k∫wµÁ_∫Yh∫⁄n∂∆Øy€h˛iÌ˝¯•zœ‹¢jh≤*?¢Îi∫ﬂ€j»_j*Ïµ⁄.∂‹mFÈ‹jﬂÊûﬂﬂäW¨˝ &¶ã"£˙.∂õ≠˝∂¨Öˆ¢ÆÀ]¢Îm∆€hæ'∞∂ü∫Yh∫⁄n∂äÓ±Ë^iŸı”OÊûﬂﬂäW¨˝ &¶ã"£˙.∂õ≠˝∂¨Öˆ¢ÆÀ]¢Îm∆ﬂÌj)g◊M?ö{~)^≥˜(öö,äèË∫⁄n∑ˆ⁄≤⁄äª-vã≠∑m¢¯û¬ñ´∂ ä
+  async getStrategies(): Promise<Strategy[]> {
+    return storageManager.getStrategies()
+  }
+
+  async saveStrategy(strategy: Strategy): Promise<void> {
+    await storageManager.saveStrategy(strategy)
+    await botEngine.reloadStrategies()
+  }
+
+  async deleteStrategy(id: string): Promise<void> {
+    await storageManager.deleteStrategy(id)
+    await botEngine.reloadStrategies()
+  }
+
+  private historyReconcileInflight: Promise<void> | null = null
+
+  async getBets(filter?: {
+    strategyId?: string
+    eventId?: string
+    mode?: OperationMode
+    status?: string
+    fromDate?: string
+    toDate?: string
+  }): Promise<BetRecord[]> {
+    // Lista imediata do SQLite ‚Äî liquida√ß√£o/reconcile n√£o bloqueia a UI
+    const bets = await storageManager.getBets(filter)
+    void this.reconcileHistoryInBackground()
+    return bets
+  }
+
+  /** Futodds + status da casa em background; avisa a UI se algo mudar. */
+  private reconcileHistoryInBackground(): Promise<void> {
+    if (this.historyReconcileInflight) return this.historyReconcileInflight
+
+    this.historyReconcileInflight = (async () => {
+      const house = getActiveBookmaker() ?? this.bookmaker ?? storageManager.getBookmaker()
+      try {
+        const token = await authManager.getStoredToken()
+        if (token) {
+          await futoddsClient.fetchLiveGames(this.config.futoddsApiEndpoint, token)
+        }
+
+        let changed = 0
+        if (
+          isApiExchange(house) ||
+          house === 'betional' ||
+          house === 'ex96' ||
+          betfairBrowser.isConnected()
+        ) {
+          changed += await settlementService.refreshUnmatchedBets(storageManager)
+        }
+        changed += await settlementService.settleOpenBets(
+          storageManager,
+          futoddsClient.getKnownGames()
+        )
+        if (changed > 0) {
+          logger.info(`Hist√≥rico: ${changed} aposta(s) atualizada(s) em background`, 'History')
+          this.broadcastBetsUpdated()
+        }
+      } catch (err) {
+        logger.warning(
+          `Falha ao reconciliar hist√≥rico em background: ${err instanceof Error ? err.message : String(err)}`,
+          'History'
+        )
+      } finally {
+        this.historyReconcileInflight = null
+      }
+    })()
+
+    return this.historyReconcileInflight
+  }
+
+  async clearBets(ids: string[]): Promise<number> {
+    const count = await storageManager.deleteBets(ids)
+    strategyEngine.syncEntriesFromStats(await storageManager.getStrategyEntryStats())
+    logger.info(`Hist√≥rico vis√≠vel limpo: ${count} aposta(s)`, 'History')
+    return count
+  }
+
+  getNetworkLogs() {
+    return betfairBrowser.getNetworkMonitor().getEntries()
+  }
+
+  exportNetworkReport() {
+    return betfairBrowser.getNetworkMonitor().exportReport()
+  }
+
+  async startBetfairDiagnostic(label?: string) {
+    return betfairBrowser.startDiagnosticRecording(label)
+  }
+
+  async stopBetfairDiagnostic() {
+    return betfairBrowser.stopDiagnosticRecording()
+  }
+
+  getBetfairDiagnosticStatus() {
+    return betfairBrowser.getDiagnosticRecorderStatus()
+  }
+
+  getBetfairDiagnosticEntries() {
+    return betfairBrowser.getDiagnosticEntries()
+  }
+
+  addBetfairDiagnosticMarker(label: string) {
+    return betfairBrowser.addDiagnosticMarker(label)
+  }
+
+  clearBetfairDiagnostic() {
+    betfairBrowser.clearDiagnosticEntries()
+  }
+
+  exportBetfairDiagnosticReport() {
+    return betfairBrowser.exportDiagnosticReport()
+  }
+
+  exportBetfairDiagnosticToFile() {
+    return betfairBrowser.exportDiagnosticToFile()
+  }
+
+  generateDiagnosticReport(): DiagnosticReport {
+    const futoddsAuthorized = authManager.isAuthorized()
+    const browserStatus = betfairBrowser.getStatus()
+    const recentErrors = logger
+      .getHistory()
+      .filter((e) => e.level === 'ERROR')
+      .slice(-10)
+      .map((e) => e.message)
+
+    return {
+      appVersion: app.getVersion(),
+      os: `${process.platform} ${process.arch}`,
+      futoddsStatus: futoddsAuthorized ? 'connected' : 'disconnected',
+      betfairStatus: browserStatus.status === 'connected' ? 'connected' : 'disconnected',
+      lastFutoddsSync: futoddsClient.getLastPollAt(),
+      gamesCount: futoddsClient.getCachedGames().length,
+      strategiesCount: strategyEngine.getActiveStrategies().length,
+      recentErrors,
+      generatedAt: new Date().toISOString()
+    }
+  }
+
+  async shutdown(): Promise<void> {
+    this.stopSimulationReconciliation()
+    this.realOrderReconciliation.stop()
+    botEngine.stop()
+    tipsService.stop()
+    authManager.stopPeriodicRefresh()
+    futoddsClient.stopPolling()
+    futoddsClient.stopUpcomingPolling()
+    await betfairBrowser.shutdownBrowser()
+    await betionalSession.close()
+    await betionalProvider.disconnect()
+    await ex96Session.close()
+    await ex96Provider.disconnect()
+    await betfairProvider.disconnect()
+    await magicMarketsProvider.disconnect()
+    await betdexProvider.disconnect()
+    for (const brand of FOURCASTERS_BRAND_IDS) await fourcastersProviders[brand].disconnect()
+    await storageManager.close()
+    logger.info('OpenBot encerrado', 'AppOrchestrator')
+  }
+
+  getMagicApiStatus(): { stored: boolean; connected: boolean } {
+    return {
+      stored: magicApiKeyStore.hasStoredKey(),
+      connected: magicMarketsProvider.isConnected()
+    }
+  }
+
+  async storeMagicApiKey(apiKey: string): Promise<{ valid: boolean; error?: string }> {
+    const trimmed = apiKey.trim()
+    if (!trimmed) return { valid: false, error: 'Informe a chave da API Magic Markets.' }
+    magicApiKeyStore.store(trimmed)
+    try {
+      await magicMarketsProvider.connect()
+      return { valid: true }
+    } catch (err) {
+      magicApiKeyStore.clear()
+      await magicMarketsProvider.disconnect()
+      return { valid: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  async clearMagicApiKey(): Promise<void> {
+    magicApiKeyStore.clear()
+    await magicMarketsProvider.disconnect()
+  }
+
+  getBetdexApiStatus(): { stored: boolean; connected: boolean; walletId: string | null } {
+    return {
+      stored: betdexCredentialStore.hasStoredCredentials(),
+      connected: betdexProvider.isConnected(),
+      walletId: betdexCredentialStore.maskedWalletId()
+    }
+  }
+
+  async storeBetdexCredentials(
+    walletId: string,
+    apiKey: string
+  ): Promise<{ valid: boolean; error?: string }> {
+    const wallet = walletId.trim()
+    const key = apiKey.trim()
+    if (!wallet || !key) return { valid: false, error: 'Informe o Wallet ID e a API Key da BetDEX.' }
+    const walletError = validateBetdexWalletId(wallet)
+    if (walletError) return { valid: false, error: walletError }
+    if (key === wallet || key === betdexAppIdFromWalletId(wallet)) {
+      return {
+        valid: false,
+        error:
+          'O campo API Key est√° com o Wallet ID / App ID. Cole a API Key (a chave secreta mostrada ao clicar em Generate).'
+      }
+    }
+    betdexCredentialStore.store({ walletId: wallet, apiKey: key })
+    if (!betdexCredentialStore.hasStoredCredentials()) {
+      return { valid: false, error: 'Criptografia do sistema indispon√≠vel ‚Äî credenciais n√£o salvas.' }
+    }
+    try {
+      await betdexProvider.connect()
+      return { valid: true }
+    } catch (err) {
+      betdexCredentialStore.clear()
+      await betdexProvider.disconnect()
+      return { valid: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  async clearBetdexCredentials(): Promise<void> {
+    betdexCredentialStore.clear()
+    await betdexProvider.disconnect()
+  }
+
+  getFourcastersApiStatus(brand: FourcastersBrandId): { stored: boolean; connected: boolean; username: string | null } {
+    const store = fourcastersCredentialStores[brand]
+    return {
+      stored: store.hasStoredCredentials(),
+      connected: fourcastersProviders[brand].isConnected(),
+      username: store.username()
+    }
+  }
+
+  /** Testa o login antes de guardar: credencial errada nunca fica salva. */
+  async storeFourcastersCredentials(
+    brand: FourcastersBrandId,
+    username: string,
+    password: string
+  ): Promise<{ valid: boolean; error?: string }> {
+    const store = fourcastersCredentialStores[brand]
+    const api = fourcastersApis[brand]
+    const provider = fourcastersProviders[brand]
+    const user = username.trim()
+    if (!user || !password) {
+      return { valid: false, error: `Informe o usu√°rio e a senha da ${FOURCASTERS_BRANDS[brand].label}.` }
+    }
+    const previous = store.retrieve()
+    store.store({ username: user, password })
+    if (!store.hasStoredCredentials()) {
+      return { valid: false, error: 'Criptografia do sistema indispon√≠vel ‚Äî credenciais n√£o salvas.' }
+    }
+    api.resetSession()
+    const check = await api.checkLogin()
+    if (!check.ok) {
+      if (previous) store.store(previous)
+      else store.clear()
+      api.resetSession()
+      await provider.disconnect()
+      return { valid: false, error: check.error }
+    }
+    try {
+      await provider.connect()
+      return { valid: true }
+    } catch (err) {
+      return { valid: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  async clearFourcastersCredentials(brand: FourcastersBrandId): Promise<void> {
+    fourcastersCredentialStores[brand].clear()
+    fourcastersApis[brand].resetSession()
+    await fourcastersProviders[brand].disconnect()
+  }
+
+  getTelegramStatus(): { stored: boolean; enabled: boolean; chatIdConfigured: boolean } {
+    const settings = this.settings ?? getDefaultSettings()
+    return {
+      stored: telegramCredentialStore.hasStoredToken(),
+      enabled: Boolean(settings.telegramAlertsEnabled),
+      chatIdConfigured: Boolean(settings.telegramChatId?.trim())
+    }
+  }
+
+  storeTelegramBotToken(token: string): { valid: boolean; error?: string } {
+    const value = token.trim()
+    if (!value) return { valid: false, error: 'Informe o token do bot Telegram.' }
+    if (!telegramCredentialStore.isAvailable()) {
+      return { valid: false, error: 'Criptografia do sistema indispon√≠vel ‚Äî token n√£o salvo.' }
+    }
+    telegramCredentialStore.store(value)
+    if (!telegramCredentialStore.hasStoredToken()) {
+      return { valid: false, error: 'N√£o foi poss√≠vel gravar o token do Telegram.' }
+    }
+    return { valid: true }
+  }
+
+  clearTelegramBotToken(): void {
+    telegramCredentialStore.clear()
+  }
+
+  async sendTelegramTestMessage(): Promise<{ ok: boolean; error?: string }> {
+    const settings = await this.getSettings()
+    return telegramNotifier.sendTestMessage(settings)
+  }
+}
+
+function toDashboardGame(game: Game): Game {
+  const magic = futoddsClient.getMagicLink(game.fixtureId)
+  const betdex = futoddsClient.getBetdexLink(game.fixtureId)
+  const fourcasters = futoddsClient.getFourcastersLink(game.fixtureId)
+  const betional = futoddsClient.getBetionalLink(game.fixtureId)
+  return {
+    id: String(game.id),
+    fixtureId: game.fixtureId,
+    magicEventId: magic?.eventId,
+    magicEventUrl: magic?.url,
+    betdexEventId: betdex?.eventId,
+    betdexEventUrl: betdex?.url,
+    fourcastersGameId: fourcasters?.eventId,
+    fourcastersGameUrl: fourcasters?.url,
+    betionalEventId: betional?.eventId,
+    betionalEventUrl: betional?.url,
+    homeTeam: game.homeTeam,
+    awayTeam: game.awayTeam,
+    competition: game.competition,
+    countryCode: game.countryCode,
+    kickoffAt: game.kickoffAt,
+    minute: game.minute,
+    homeScore: game.homeScore,
+    awayScore: game.awayScore,
+    status: game.status
+  }
+}
+
+export const appOrchestrator = new AppOrchestrator()
