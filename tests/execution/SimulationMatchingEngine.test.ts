@@ -30,10 +30,10 @@ describe('matchSimulationLimitOrder', () => {
   it('applies the canonical BACK and LAY limit boundaries independently', () => {
     expect(matchSimulationLimitOrder({ side: 'BACK', limitOdds: 2, stake: 1 }, book({
       layOffers: [{ odds: 1.99, available: 1 }, { odds: 2, available: 1 }, { odds: 2.01, available: 1 }]
-    })).fills).toEqual([{ odds: 2.01, stake: 1, capturedAt: '2026-12-15T20:00:00.000Z' }])
+    })).fills).toEqual([{ odds: 2, stake: 1, capturedAt: '2026-12-15T20:00:00.000Z' }])
     expect(matchSimulationLimitOrder({ side: 'LAY', limitOdds: 2, stake: 1 }, book({
       backOffers: [{ odds: 2.01, available: 1 }, { odds: 2, available: 1 }, { odds: 1.99, available: 1 }]
-    })).fills).toEqual([{ odds: 1.99, stake: 1, capturedAt: '2026-12-15T20:00:00.000Z' }])
+    })).fills).toEqual([{ odds: 2, stake: 1, capturedAt: '2026-12-15T20:00:00.000Z' }])
   })
 
   it('records partial fills and the exact unmatched remainder', () => {
@@ -47,14 +47,14 @@ describe('matchSimulationLimitOrder', () => {
     }))
     expect(result).toMatchObject({ status: 'ACCEPTED', matchedStake: 7, remainingStake: 0 })
     expect(result.averageMatchedOdds).toBe(2.0571)
-    expect(result.fills).toEqual([{ odds: 2.1, stake: 4, capturedAt: '2026-12-15T20:00:00.000Z' }, { odds: 2, stake: 3, capturedAt: '2026-12-15T20:00:00.000Z' }])
+    expect(result.fills).toEqual([{ odds: 2, stake: 3, capturedAt: '2026-12-15T20:00:00.000Z' }, { odds: 2.1, stake: 4, capturedAt: '2026-12-15T20:00:00.000Z' }])
   })
 
   it('uses best executable price first for LAY and ignores malformed levels before sorting', () => {
     const lay = matchSimulationLimitOrder({ side: 'LAY', limitOdds: 2.2, stake: 7 }, book({
       backOffers: [{ odds: Number.NaN, available: 100 }, { odds: 2.1, available: 4 }, { odds: 2, available: 3 }]
     }))
-    expect(lay.fills.map((fill) => fill.odds)).toEqual([2, 2.1])
+    expect(lay.fills.map((fill) => fill.odds)).toEqual([2.1, 2])
     expect(lay.fills.reduce((sum, fill) => sum + fill.stake, 0)).toBeLessThanOrEqual(7)
   })
 

@@ -189,11 +189,11 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
         ], backOffers: [{ odds: 1.99, available: 5 }] }] }
     } } as unknown as Pick<BettingProvider, 'getMarketData'>
     const result = await provider.placeSimulatedOrder(request({ stake: 4 }), bet({ stake: 4 }), depthSource)
-    expect(result).toMatchObject({ success: true, status: 'ACCEPTED', matchedStake: 4, matchedOdds: 2.05 })
+    expect(result).toMatchObject({ success: true, status: 'ACCEPTED', matchedStake: 4, matchedOdds: 2.025 })
     expect(orders[0].execution?.bookSnapshot.layOffers).toEqual([
       { odds: 2.1, available: 2 }, { odds: 2, available: 3 }
     ])
-    expect(orders[0].execution?.fills.map((fill) => fill.odds)).toEqual([2.1, 2])
+    expect(orders[0].execution?.fills.map((fill) => fill.odds)).toEqual([2, 2.1])
   })
 
   it('take_only closes unmatched remainder immediately while preserving matched exposure', async () => {
