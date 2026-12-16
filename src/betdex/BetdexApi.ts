@@ -239,9 +239,16 @@ export class BetdexApi {
     })
     if (!result.ok) return undefined
     const doc = toOrderDoc(result.data)
-    const order = doc.orders.find((item) => item.reference === reference)
-    if (!order) return doc.orders.length >= 1000 ? undefined : null
-    return { ...doc, orders: [order], trades: doc.trades.filter((trade) => trade.order?._ids?.includes(order.id)) }
+    const orders = doc.orders.filter((item) => item.reference === reference)
+    if (orders.length === 0) return doc.orders.length >= 1000 ? undefined : null
+    if (orders.length === 1) {
+      const orderId = orders[0].id
+      return { ...doc, orders, trades: doc.trades.filter((trade) => trade.order?._ids?.includes(orderId)) }
+    }
+    // Preserve all matches: callers must treat duplicate references as ambiguous,
+    // never silently select the first provider order.
+    const orderIds = new Set(orders.map((order) => order.id))
+    return { ...doc, orders, trades: doc.trades.filter((trade) => trade.order?._ids?.some((id) => orderIds.has(id))) }
   }
 
   async getOrder(id: string): Promise<BdxOrderDoc | undefined> {

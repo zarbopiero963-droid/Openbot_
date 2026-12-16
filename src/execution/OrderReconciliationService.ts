@@ -12,6 +12,8 @@ export interface ProviderOrderMatch {
   side?: BetRecord['side']
   matchedStake?: number
   matchedOdds?: number
+  /** Original requested stake reported by the provider, used to validate REAL recovery identity. */
+  requestedStake?: number
 }
 
 /** Optional capability: read-only lookup using the exact client reference sent at placement. */
@@ -48,18 +50,34 @@ export interface ReconciliationReport {
   outcomes: Array<{ betId: string; outcome: 'reconciled' | 'not-found' | 'ambiguous' | 'mismatch' | 'unsupported' | 'timeout' | 'error' | 'skipped' }>
 }
 
-function matchesExactly(bet: BetRecord, match: ProviderOrderMatch, provider: OrderReferenceLookup, storageBookmaker: Bookmaker | null): boolean {
-  return Boolean(bet.clientReference?.trim()) &&
+function matchesExactly(
+  bet: BetRecord,
+  match: ProviderOrderMatch,
+  provider: OrderReferenceLookup,
+  storageBookmaker: Bookmaker | null,
+  mode: OperationMode
+): boolean {
+  const identityMatches = Boolean(bet.clientReference?.trim()) &&
     match.clientReference === bet.clientReference &&
     Boolean(match.externalBetId?.trim()) &&
+    (!bet.externalBetId || bet.externalBetId === match.externalBetId) &&
     Boolean(provider.accountKey?.trim()) &&
     provider.bookmaker === storageBookmaker &&
     match.bookmaker === provider.bookmaker &&
     match.accountKey === provider.accountKey &&
-    (!match.eventId || match.eventId === bet.eventId) &&
-    (!match.marketId || match.marketId === bet.marketId) &&
-    (!match.selectionId || match.selectionId === bet.selectionId) &&
-    (!match.side || match.side === bet.side)
+    Boolean(match.eventId?.trim()) &&
+    match.eventId === bet.eventId &&
+    match.marketId === bet.marketId &&
+    match.selectionId === bet.selectionId &&
+    match.side === bet.side
+
+  if (!identityMatches) return false
+  if (mode === 'REAL') {
+    // Real recovery must also confirm the original stake before changing local state.
+    return Number.isFinite(match.requestedStake) &&
+      Math.abs(Number(match.requestedStake) - bet.stake) <= 0.0100001
+  }
+  return true
 }
 
 async function lookupWithTimeout(
@@ -79,10 +97,12 @@ async function lookupWithTimeout(
 }
 
 /**
- * Reconciles only SIMULATION rows. The client reference is persisted before placement
- * and is never confused with the provider's external bet id. Unsupported providers,
- * missing results, ambiguous results and mismatches remain PENDING/UNKNOWN.
- * Re-running after a crash repeats only this read-only lookup, never placeBet.
+ * Reconciles persisted uncertain rows only through a mode-matched read-only lookup.
+ * SIM recovery remains local; REAL recovery is enabled only for adapters with a native
+ * client-reference lookup and exact account/order identity plus requested-stake validation.
+ * This service has no placement or cancellation capability. Unsupported providers, missing
+ * results, ambiguous results and mismatches remain PENDING/UNKNOWN. Re-running after a crash
+ * repeats only the read-only lookup, never placeBet.
  */
 export class OrderReconciliationService {
   async reconcile(
@@ -93,10 +113,10 @@ export class OrderReconciliationService {
     options: ReconciliationOptions = {}
   ): Promise<ReconciliationReport> {
     const report: ReconciliationReport = { scanned: 0, reconciled: 0, unresolved: 0, skipped: 0, outcomes: [] }
-    if (mode !== 'SIMULATION') throw new Error('Order reconciliation is restricted to SIMULATION mode')
+    if (mode !== 'SIMULATION' && mode !== 'REAL') throw new Error('Unsupported reconciliation mode')
     if (!expectedAccountKey.trim()) throw new Error('Expected provider account key is required')
 
-    const pending = await storage.getOrdersAwaitingReconciliation('SIMULATION')
+    const pending = await storage.getOrdersAwaitingReconciliation(mode)
     report.scanned = pending.length
     const timeoutMs = Math.max(1, options.timeoutMs ?? 3000)
     const seen = new Set<string>()
@@ -108,12 +128,12 @@ export class OrderReconciliationService {
         continue
       }
       seen.add(bet.id)
-      if (bet.mode !== 'SIMULATION' || !['PENDING', 'UNKNOWN'].includes(bet.status)) {
+      if (bet.mode !== mode || !['PENDING', 'UNKNOWN'].includes(bet.status)) {
         report.skipped++
         report.outcomes.push({ betId: bet.id, outcome: 'skipped' })
         continue
       }
-      if (!bet.clientReference?.trim() || !provider || typeof provider.findOrdersByClientReference !== 'function' || provider.referenceLookupMode !== 'SIMULATION' || !provider.accountKey?.trim() || provider.accountKey !== expectedAccountKey || provider.bookmaker !== storage.getBookmaker()) {
+      if (!bet.clientReference?.trim() || !provider || typeof provider.findOrdersByClientReference !== 'function' || provider.referenceLookupMode !== mode || !provider.accountKey?.trim() || provider.accountKey !== expectedAccountKey || provider.bookmaker !== storage.getBookmaker()) {
         report.unresolved++
         report.outcomes.push({ betId: bet.id, outcome: 'unsupported' })
         continue
@@ -142,13 +162,13 @@ export class OrderReconciliationService {
           continue
         }
         const match = result[0]
-        if (!matchesExactly(bet, match, provider, storage.getBookmaker())) {
+        if (!matchesExactly(bet, match, provider, storage.getBookmaker(), mode)) {
           report.unresolved++
           report.outcomes.push({ betId: bet.id, outcome: 'mismatch' })
           continue
         }
         const applied = await storage.applyReconciliationResult(
-          bet.id, 'SIMULATION', match.status, match.externalBetId, match.matchedStake, match.matchedOdds
+          bet.id, mode, match.status, match.externalBetId, match.matchedStake, match.matchedOdds
         )
         if (applied) {
           report.reconciled++
