@@ -92,11 +92,11 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
     if (this.storage.getBookmaker() !== this.bookmaker) {
       return { success: false, status: 'REJECTED', error: 'SIM bookmaker scope changed during market snapshot' }
     }
+    if (!/^(OPEN|ACTIVE|TRADING)$/i.test(market.status)) {
+      return { success: false, status: 'REJECTED', error: `SIM matching unsupported for ${this.bookmaker}: no certified tradable executable-size snapshot` }
+    }
     if (market.id !== request.marketId || (request.eventId && market.eventId !== request.eventId)) {
       return { success: false, status: 'REJECTED', error: 'SIM market snapshot identity mismatch' }
-    }
-    if (!/^(OPEN|ACTIVE|TRADING)$/i.test(market.status)) {
-      return { success: false, status: 'REJECTED', error: `SIM market snapshot unsupported or not tradable for ${this.bookmaker}` }
     }
     const selection = market.selections.find((item) => item.id === request.selectionId)
     if (!selection) return { success: false, status: 'REJECTED', error: 'SIM selection missing from market snapshot' }

@@ -127,6 +127,18 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     expect(orders).toHaveLength(1)
   })
 
+  it('reports SIM matching unsupported when a provider cannot supply a tradable executable-size snapshot', async () => {
+    const { storage, orders } = createStorage()
+    const provider = new StorageBackedSimulationProvider(storage)
+    const unsupported = { async getMarketData(marketId: string) {
+      return { id: marketId, eventId: '', name: 'Unsupported market', type: 'UNKNOWN', status: 'CLOSED', selections: [] }
+    } } as unknown as Pick<BettingProvider, 'getMarketData'>
+    const result = await provider.placeSimulatedOrder(request(), bet(), unsupported)
+    expect(result).toMatchObject({ success: false, status: 'REJECTED' })
+    expect(result.error).toContain('SIM matching unsupported for betfair')
+    expect(orders).toHaveLength(0)
+  })
+
   it('fails closed when the provider does not supply real executable size', async () => {
     const { storage, orders } = createStorage()
     const provider = new StorageBackedSimulationProvider(storage)
