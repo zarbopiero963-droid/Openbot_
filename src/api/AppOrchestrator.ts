@@ -229,21 +229,30 @@ export class AppOrchestrator {
     }
     if (botEngine.isRunning()) this.stopBot()
 
-    this.bookmaker = bookmaker
-    setActiveBookmaker(bookmaker)
-    storageManager.setBookmaker(bookmaker)
-    authManager.setBookmaker(bookmaker)
-    futoddsClient.stopPolling()
-    futoddsClient.stopUpcomingPolling()
-    futoddsClient.setCachedGames([])
-    futoddsClient.setCachedUpcomingGames([])
+    // Serialize provider-scope changes with placement, cancellation and reconciliation.
+    // A bookmaker switch must never occur between a SIM market read and its ledger/status writes.
+    const updateBookmakerScope = async () => {
+      this.bookmaker = bookmaker
+      setActiveBookmaker(bookmaker)
+      storageManager.setBookmaker(bookmaker)
+      authManager.setBookmaker(bookmaker)
+      futoddsClient.stopPolling()
+      futoddsClient.stopUpcomingPolling()
+      futoddsClient.setCachedGames([])
+      futoddsClient.setCachedUpcomingGames([])
 
-    this.settings = await storageManager.getSettings()
-    executionEngine.setMode(this.settings.defaultMode)
-    if (shouldRunSimulationReconciliation(this.bookmaker)) this.startSimulationReconciliation()
-    else this.stopSimulationReconciliation()
-    logger.setMinLevel(this.settings.logLevel)
-    strategyEngine.loadStrategies(await storageManager.getStrategies())
+      const settings = await storageManager.getSettings()
+      this.settings = settings
+      executionEngine.setMode(settings.defaultMode)
+      if (shouldRunSimulationReconciliation(this.bookmaker)) this.startSimulationReconciliation()
+      else this.stopSimulationReconciliation()
+      logger.setMinLevel(settings.logLevel)
+      strategyEngine.loadStrategies(await storageManager.getStrategies())
+      return settings
+    }
+    const selectedSettings = storageManager.isInitialized()
+      ? await storageManager.withOrderExecutionLock(updateBookmakerScope)
+      : await updateBookmakerScope()
     tipsService.stop()
     tipsService.start()
 
@@ -257,7 +266,7 @@ export class AppOrchestrator {
     }
     authManager.startPeriodicRefresh(
       this.config.futoddsApiEndpoint,
-      this.settings.authRefreshInterval
+      selectedSettings.authRefreshInterval
     )
 
     for (const other of BOOKMAKERS) {
@@ -270,7 +279,7 @@ export class AppOrchestrator {
         betionalProvider.invalidateBalanceCache()
       }
       await betionalProvider.connect()
-      if (this.settings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
+      if (selectedSettings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
         try {
           await this.startBot()
         } catch (err) {
@@ -284,7 +293,7 @@ export class AppOrchestrator {
         ex96Provider.invalidateBalanceCache()
       }
       await ex96Provider.connect()
-      if (this.settings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
+      if (selectedSettings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
         try {
           await this.startBot()
         } catch (err) {
@@ -293,14 +302,14 @@ export class AppOrchestrator {
         }
       }
     } else if (bookmaker === 'betfair') {
-      this.applyBetfairSite(this.settings.betfairSite)
-      betfairBrowser.enableNetworkDebug(this.settings.browserNetworkDebug)
+      this.applyBetfairSite(selectedSettings.betfairSite)
+      betfairBrowser.enableNetworkDebug(selectedSettings.browserNetworkDebug)
       await betfairBrowser.ensureSession()
       if (betfairBrowser.getStatus().status === 'connected') {
         betfairProvider.invalidateBalanceCache()
       }
       await betfairProvider.connect()
-      if (this.settings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
+      if (selectedSettings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
         try {
           await this.startBot()
         } catch (err) {
@@ -319,7 +328,7 @@ export class AppOrchestrator {
         }
       }
       if (
-        this.settings.autoStartBot &&
+        selectedSettings.autoStartBot &&
         authManager.isAuthorized() &&
         hasCredentials &&
         !botEngine.isRunning()
