@@ -9,10 +9,10 @@ Leia este arquivo antes de alterar o código. A arquitetura detalhada está em [
 O OpenBot é um aplicativo desktop (Electron + React + TypeScript) para futebol em casas isoladas: **Betfair Exchange**, **Magic Markets**, **BetDEX**, **4casters**, **Golazo** (white-label da 4casters) e **Betional**.
 
 1. Na abertura, o usuário escolhe a **casa** (Betfair, Magic, BetDEX, 4casters, Golazo ou Betional). Dados de estratégias, histórico e dicas não se misturam.
-2. Informa o **token Futodds** em Configurações (feed de jogos). Na Magic, também a **chave de API**; na BetDEX, **Wallet ID + API Key**; na 4casters e na Golazo, **usuário e senha**.
+2. Informa o **token Futodds** em Configurações (feed de jogos). Na Magic, também a **chave de API**; na BetDEX, **Wallet ID + API Key**; na 4casters e na Golazo, **API Key**.
 3. Define **estratégias** (mercado, seleção, BACK/LAY, stake, faixa de odd, filtros; na Magic, na BetDEX e na 4casters: modo de ordem e duração).
 4. Com o bot **iniciado**, a cada ciclo o app avalia as estratégias e, se passar no risco, registra uma aposta.
-5. Em **Simulação** a aposta fica só no banco local. Em **Real**: Betfair via Chrome, Magic via REST (`X-Api-Key`, stake em USDT), BetDEX via REST (sessão por Wallet ID + API Key, stake em USDC), 4casters via REST (login por usuário e senha, stake em USD), Betional via sessão do Chrome (stake em USD, mínimo US$ 1).
+5. Em **Simulação** a aposta fica só no banco local. Em **Real**: Betfair via Chrome, Magic via REST (`X-Api-Key`, stake em USDT), BetDEX via REST (sessão por Wallet ID + API Key, stake em USDC), 4casters via REST (API Key em `Authorization`, stake em USD), Betional via sessão do Chrome (stake em USD, mínimo US$ 1).
 
 Na Betfair e na Betional o OpenBot **não pede e não grava** a senha: usa o gerenciador de senhas do Chrome.
 
@@ -78,7 +78,7 @@ A interface fala com o processo principal só por `window.boltAPI` (`src/preload
 | Gerenciar Dicas | `src/ui/pages/TipsPage.tsx` | Fontes CSV |
 | Histórico | `src/ui/pages/HistoryPage.tsx` | Apostas |
 | Logs | `src/ui/pages/LogsPage.tsx` | Mensagens do app |
-| Configurações | `src/ui/pages/SettingsPage.tsx` | Token Futodds; alertas Telegram; Betfair (site, aprendizado), Magic (chave API + mapa de mercados) BetDEX (Wallet ID + API Key + mapa de mercados) ou 4casters/Golazo (usuário + senha + mapa de mercados) |
+| Configurações | `src/ui/pages/SettingsPage.tsx` | Token Futodds; alertas Telegram; Betfair (site, aprendizado), Magic (chave API + mapa de mercados) BetDEX (Wallet ID + API Key + mapa de mercados) ou 4casters/Golazo (API Key + mapa de mercados) |
 
 Escolha de casa: `src/ui/pages/HousePicker.tsx`. Login Betfair: painel na barra (`BetfairSessionPanel`). Login Betional: painel próprio na barra (`BetionalSessionPanel`), com perfil Chrome separado. Na Magic, na BetDEX, na 4casters e na Golazo não há Chrome.
 
@@ -198,7 +198,7 @@ REST em `https://prod.api.btdx.io`. O event id vem do link `links.betdex` da Fut
 
 ## 4casters
 
-Credenciais: o **usuário e a senha** da conta em [4casters.io](https://4casters.io) (não há chave de API), informados em **Configurações** no OpenBot. Ficam criptografados; o app faz login sozinho e renova o token. Detalhes: [FOURCASTERS-INTEGRATION.md](FOURCASTERS-INTEGRATION.md).
+Credenciais: a **API Key** da conta em [4casters.io](https://4casters.io) (Minha Conta → Segurança → API Keys), informada em **Configurações** no OpenBot. Fica criptografada; só o Key ID público aparece na tela. Credenciais antigas (usuário e senha) já gravadas continuam funcionando até serem trocadas pela chave. Detalhes: [FOURCASTERS-INTEGRATION.md](FOURCASTERS-INTEGRATION.md).
 
 REST em `https://api.4casters.io`. O jogo vem do link da 4casters no endpoint de links da Futodds. Odds americanas; "contra" vira a favor do lado oposto (ou `no` no 1x2). Aposta real liquida pelo `result` das linhas liquidadas, já com a comissão descontada.
 
@@ -211,7 +211,7 @@ Limites que o usuário precisa conhecer (detalhes e tabela em [FOURCASTERS-INTEG
 
 ## Golazo
 
-A [Golazo](https://golazo44.com) é a 4casters com outra marca: mesma API, mesmos jogos e as mesmas regras acima. No OpenBot é uma casa à parte, com estratégias, histórico, dicas e credenciais próprios (usuário e senha da Golazo). Só muda o link do jogo (`golazo44.com/exchange-single/<id>`). Marcas em `src/fourcasters/brands.ts`; detalhes em [FOURCASTERS-INTEGRATION.md](FOURCASTERS-INTEGRATION.md#golazo-white-label-da-4casters).
+A [Golazo](https://golazo44.com) é a 4casters com outra marca: mesma API, mesmos jogos e as mesmas regras acima. No OpenBot é uma casa à parte, com estratégias, histórico, dicas e credenciais próprios (API Key da Golazo). Só muda o link do jogo (`golazo44.com/exchange-single/<id>`). Marcas em `src/fourcasters/brands.ts`; detalhes em [FOURCASTERS-INTEGRATION.md](FOURCASTERS-INTEGRATION.md#golazo-white-label-da-4casters).
 
 ## Telegram
 
@@ -227,7 +227,7 @@ Tabelas principais: `strategies`, `strategy_conditions`, `events`, `bets`, `logs
 
 ## Regras que a personalização deve preservar
 
-- Não armazenar senha Betfair nem expor a chave Magic, a API Key BetDEX, a senha 4casters ou o token do bot Telegram em log.
+- Não armazenar senha Betfair nem expor a chave Magic, a API Key BetDEX, a API Key ou senha 4casters ou o token do bot Telegram em log.
 - Não contornar CAPTCHA, 2FA ou bloqueio da Betfair.
 - Não reenviar uma ordem real se a resposta anterior não chegou. A chave de duplicidade é `strategyId:eventId:marketId`.
 - Modo real pede confirmação na interface.

@@ -39,6 +39,24 @@ function apiError(json: unknown, status: number): string {
   return `HTTP ${status}`
 }
 
+/** Erros da API Key (docs.4casters.io/pages/rest/api-keys, tabela "Responses"). */
+function apiKeyErrorMessage(label: string, status: number, detail: string): string {
+  const code = detail.trim()
+  if (/ApiKeyExpired/i.test(code)) {
+    return `API Key da ${label} expirada. Gere uma nova chave em Minha Conta → Segurança → API Keys.`
+  }
+  if (/InvalidCredentials/i.test(code)) return `API Key da ${label} inválida, malformada ou revogada.`
+  if (/ApiKeyIpNotAllowed/i.test(code)) {
+    return `IP atual não autorizado pela API Key da ${label}. Ajuste os IPs permitidos na conta.`
+  }
+  if (/AccountFrozen/i.test(code)) return `Conta ${label} congelada. Fale com o suporte da ${label}.`
+  if (/LoginSessionRequired/i.test(code)) {
+    return `Esta operação na ${label} exige sessão do site e não pode ser feita com API Key.`
+  }
+  if (status === 401) return `API Key da ${label} recusada (${detail}).`
+  return `Acesso negado pela ${label} (${detail}).`
+}
+
 function loginErrorMessage(label: string, status: number, detail: string): string {
   switch (status) {
     case 400:
@@ -63,7 +81,9 @@ export interface FourcastersApiOptions {
 }
 
 /**
- * Cliente REST da 4casters (https://docs.4casters.io). Login com usuário e senha; token renovado sozinho.
+ * Cliente REST da 4casters (https://docs.4casters.io). Autentica com a API Key da conta, enviada crua em
+ * `Authorization` (sem login, sem token, sem novo login em 401). Credenciais legadas já gravadas
+ * (usuário e senha) continuam usando login + token Bearer como antes.
  * Marcas white-label (Golazo) usam a mesma API; muda só o nome nas mensagens e o cofre de credenciais.
  */
 export class FourcastersApi {
@@ -92,7 +112,9 @@ export class FourcastersApi {
     if (this.loginPromise) return this.loginPromise
     this.loginPromise = (async () => {
       const creds = this.credentials()
-      if (!creds) throw new Error(`Informe o usuário e a senha da ${this.label} em Configurações.`)
+      if (!creds?.username || !creds.password) {
+        throw new Error(`Informe a API Key da ${this.label} em Configurações.`)
+      }
       this.lastLoginAt = Date.now()
       const res = await fetch(`${this.baseUrl}/user/login`, {
         method: 'POST',
@@ -141,19 +163,20 @@ export class FourcastersApi {
 
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
-        const token = await this.ensureToken()
+        const apiKey = this.credentials()?.apiKey?.trim()
+        const token = apiKey ? undefined : await this.ensureToken()
         const res = await fetch(url, {
           method,
           headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
             'User-Agent': USER_AGENT,
-            Authorization: `Bearer ${token}`
+            Authorization: apiKey ?? `Bearer ${token}`
           },
           body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
         })
-        const rotated = res.headers.get('x-auth-token')
+        const rotated = apiKey ? null : res.headers.get('x-auth-token')
         if (rotated && rotated !== token) {
           this.token = rotated
           this.saveToken(rotated)
@@ -167,8 +190,13 @@ export class FourcastersApi {
         }
         if (res.ok) return { ok: true, data: json as T }
 
-        last = { ok: false, status: res.status, error: apiError(json, res.status) }
-        if (res.status === 401 && !relogged && Date.now() - this.lastLoginAt > RELOGIN_MIN_INTERVAL_MS) {
+        const detail = apiError(json, res.status)
+        if (apiKey && (res.status === 401 || res.status === 403)) {
+          // Chave recusada: não há login a refazer; repetir só gastaria limite.
+          return { ok: false, status: res.status, error: apiKeyErrorMessage(this.label, res.status, detail) }
+        }
+        last = { ok: false, status: res.status, error: detail }
+        if (!apiKey && res.status === 401 && !relogged && Date.now() - this.lastLoginAt > RELOGIN_MIN_INTERVAL_MS) {
           // Token vencido ou invalidado: um novo login e a mesma chamada de novo.
           relogged = true
           this.token = undefined
@@ -184,7 +212,7 @@ export class FourcastersApi {
         return last
       } catch (err) {
         last = { ok: false, status: 0, error: errorMessage(err) }
-        if (/usuário ou senha|bloqueada|verificação humana|tentativas de login|Informe o usuário/i.test(last.error)) {
+        if (/usuário ou senha|bloqueada|verificação humana|tentativas de login|Informe o usuário|Informe a API Key/i.test(last.error)) {
           return last
         }
         if (attempt < retries) await delay(1000 * 2 ** attempt)
@@ -193,13 +221,15 @@ export class FourcastersApi {
     return last
   }
 
-  /** Faz login com as credenciais atuais e lê a conta. */
+  /** Valida as credenciais atuais (API Key direta, ou login legado) lendo a conta. */
   async checkLogin(): Promise<FcResult<FcUser>> {
-    try {
-      this.token = undefined
-      await this.login()
-    } catch (err) {
-      return { ok: false, status: 0, error: errorMessage(err) }
+    this.token = undefined
+    if (!this.credentials()?.apiKey?.trim()) {
+      try {
+        await this.login()
+      } catch (err) {
+        return { ok: false, status: 0, error: errorMessage(err) }
+      }
     }
     return this.me()
   }

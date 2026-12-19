@@ -135,7 +135,7 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
     this.accountIdentity = ''
     if (!this.store.hasStoredCredentials()) {
       this.connected = false
-      throw new Error(`Informe o usuário e a senha da ${this.label} em Configurações.`)
+      throw new Error(`Informe a API Key da ${this.label} em Configurações.`)
     }
     const me = await this.api.me()
     if (!me.ok) {

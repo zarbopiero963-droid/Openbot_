@@ -65,11 +65,10 @@ export interface BoltAPI {
   clearBetdexCredentials: () => Promise<void>
   getFourcastersApiStatus: (
     brand: 'fourcasters' | 'golazo'
-  ) => Promise<{ stored: boolean; connected: boolean; username: string | null }>
+  ) => Promise<{ stored: boolean; connected: boolean; keyId: string | null; username: string | null }>
   storeFourcastersCredentials: (
     brand: 'fourcasters' | 'golazo',
-    username: string,
-    password: string
+    apiKey: string
   ) => Promise<{ valid: boolean; error?: string }>
   clearFourcastersCredentials: (brand: 'fourcasters' | 'golazo') => Promise<void>
   getTelegramStatus: () => Promise<{ stored: boolean; enabled: boolean; chatIdConfigured: boolean }>

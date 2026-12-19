@@ -38,8 +38,8 @@ const boltAPI = {
     ipcRenderer.invoke('betdex:store-credentials', walletId, apiKey),
   clearBetdexCredentials: () => ipcRenderer.invoke('betdex:clear-credentials'),
   getFourcastersApiStatus: (brand: 'fourcasters' | 'golazo') => ipcRenderer.invoke('fourcasters:status', brand),
-  storeFourcastersCredentials: (brand: 'fourcasters' | 'golazo', username: string, password: string) =>
-    ipcRenderer.invoke('fourcasters:store-credentials', brand, username, password),
+  storeFourcastersCredentials: (brand: 'fourcasters' | 'golazo', apiKey: string) =>
+    ipcRenderer.invoke('fourcasters:store-credentials', brand, apiKey),
   clearFourcastersCredentials: (brand: 'fourcasters' | 'golazo') =>
     ipcRenderer.invoke('fourcasters:clear-credentials', brand),
   getTelegramStatus: () => ipcRenderer.invoke('telegram:status'),
