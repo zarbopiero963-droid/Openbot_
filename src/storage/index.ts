@@ -872,7 +872,9 @@ export class StorageManager {
        -- (result 0, settled_at); SIM rows keep their existing semantics.
        result = CASE WHEN mode = 'REAL' AND ? IN ('LAPSED', 'CANCELLED', 'VOIDED') THEN 0 ELSE result END,
        settled_at = CASE WHEN mode = 'REAL' AND ? IN ('LAPSED', 'CANCELLED', 'VOIDED') THEN datetime('now') ELSE settled_at END,
-       status_message = 'Reconciled by stable client reference'
+       status_message = 'Reconciled by stable client reference',
+       -- Persistent marker: a recovered order is excluded from automatic mutative operations.
+       recovered_at = COALESCE(recovered_at, datetime('now'))
        WHERE id = ? AND bookmaker = ? AND mode = ?
          AND status IN ('PENDING', 'UNKNOWN')
          AND (external_bet_id IS NULL OR TRIM(external_bet_id) = '' OR external_bet_id = ?)`,
@@ -883,6 +885,42 @@ export class StorageManager {
       [betId, this.bookmaker, mode]
     )
     return Boolean(row && row.status === status && row.external_bet_id === externalBetId)
+  }
+
+  /**
+   * Marks a still-uncertain (PENDING/UNKNOWN) row as recovered before a read-only provider
+   * snapshot resolves it outside OrderReconciliationService (e.g. the settlement refresh of a
+   * PENDING row that already carries a provider id after a restart). The row then keeps the
+   * same read-only protection as a row resolved by the recovery itself. No-op otherwise.
+   */
+  markRecoveredIfUncertain(betId: string): boolean {
+    if (!this.initialized || !this.bookmaker) return false
+    runSql(
+      `UPDATE bets SET recovered_at = COALESCE(recovered_at, datetime('now'))
+       WHERE id = ? AND bookmaker = ? AND status IN ('PENDING', 'UNKNOWN')`,
+      [betId, this.bookmaker]
+    )
+    return this.getAutoMutationGuard(betId).recovered
+  }
+
+  /**
+   * Fresh read used right before any automatic mutative provider call (e.g. expiry
+   * cancellation). `recovered` is true when the row was restored by the read-only E03
+   * recovery; `uncertain` while the row is still PENDING/UNKNOWN (recovery's jurisdiction).
+   * A missing row reports `exists: false`; callers must then fail closed.
+   */
+  getAutoMutationGuard(betId: string): { exists: boolean; recovered: boolean; uncertain: boolean } {
+    if (!this.initialized || !this.bookmaker) return { exists: false, recovered: false, uncertain: false }
+    const row = queryGet<{ status: string; recovered_at: string | null }>(
+      'SELECT status, recovered_at FROM bets WHERE id = ? AND bookmaker = ?',
+      [betId, this.bookmaker]
+    )
+    if (!row) return { exists: false, recovered: false, uncertain: false }
+    return {
+      exists: true,
+      recovered: row.recovered_at !== null && row.recovered_at !== undefined && String(row.recovered_at).trim() !== '',
+      uncertain: row.status === 'PENDING' || row.status === 'UNKNOWN'
+    }
   }
 
   async getUnsettedBets(): Promise<BetRecord[]> {

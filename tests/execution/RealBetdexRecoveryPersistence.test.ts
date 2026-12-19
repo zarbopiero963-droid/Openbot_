@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 
-const mocks = vi.hoisted(() => ({ findOrder: vi.fn(), readOrder: vi.fn() }))
-vi.mock('../../src/betdex/BetdexApi', () => ({ betdexApi: { walletId: 'wallet-test-1', findOrderByReference: mocks.findOrder } }))
+const mocks = vi.hoisted(() => ({ findOrder: vi.fn(), readOrder: vi.fn(), createOrder: vi.fn(), cancelOrder: vi.fn() }))
+vi.mock('../../src/betdex/BetdexApi', () => ({ betdexApi: { walletId: 'wallet-test-1', findOrderByReference: mocks.findOrder, createOrder: mocks.createOrder, cancelOrder: mocks.cancelOrder } }))
 vi.mock('../../src/betdex/BetdexCredentialStore', () => ({ betdexCredentialStore: {} }))
 vi.mock('@auth/index', () => ({ authManager: {} }))
 vi.mock('@config/index', () => ({ deriveLinksEndpoint: vi.fn(), loadConfig: vi.fn() }))
@@ -35,6 +35,8 @@ let dir: string | undefined
 beforeEach(() => {
   mocks.findOrder.mockReset()
   mocks.readOrder.mockReset()
+  mocks.createOrder.mockReset()
+  mocks.cancelOrder.mockReset()
 })
 
 afterEach(async () => {
@@ -118,6 +120,9 @@ describe('E03 REAL BetDEX recovery of a partially matched, then cancelled order'
     expect(settled).toMatchObject({ status: 'SETTLED', result: 3.96, externalBetId: 'bdx-order-1' })
     expect(await storage.getOpenExposure()).toBe(0)
     expect(mocks.readOrder).toHaveBeenCalledTimes(1)
+    // Never re-placed or cancelled: no placement / cancellation was even attempted.
+    expect(mocks.createOrder).not.toHaveBeenCalled()
+    expect(mocks.cancelOrder).not.toHaveBeenCalled()
   })
 
   it('closes a cancelled order without fills with zero result and releases exposure', async () => {

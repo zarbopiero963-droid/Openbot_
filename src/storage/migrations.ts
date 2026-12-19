@@ -469,3 +469,18 @@ CREATE TABLE IF NOT EXISTS simulation_order_fills (
 CREATE INDEX IF NOT EXISTS idx_simulation_fills_reference
 ON simulation_order_fills(bookmaker, account_key, client_reference);
 `
+
+/**
+ * E03 (second independent review, R1): persistent, additive marker for orders restored by the
+ * read-only stable-client-reference recovery. A non-NULL value records when the recovery
+ * reconciled the row; automatic mutative provider operations (e.g. expiry cancellation by the
+ * settlement service) must skip such rows. The column is nullable, so older app versions keep
+ * reading and writing the table unchanged. Rows already reconciled by a pre-release E03 build
+ * are identified by their reconciliation message and marked too (conservative backfill).
+ */
+export const MIGRATION_020 = `
+ALTER TABLE bets ADD COLUMN recovered_at TEXT;
+
+UPDATE bets SET recovered_at = datetime('now')
+WHERE recovered_at IS NULL AND status_message = 'Reconciled by stable client reference';
+`

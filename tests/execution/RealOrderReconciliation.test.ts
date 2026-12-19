@@ -36,10 +36,14 @@ describe('ExecutionEngine REAL recovery entry point', () => {
       marketId: 'betdex|event-1|market-1|outcome-1', selectionId: 'outcome-1', side: 'BACK' as const,
       requestedStake: 5, matchedStake: 0
     }])
-    const provider: OrderReferenceLookup = {
+    // The lookup object also exposes the provider's mutative methods as spies, so the test
+    // proves the recovery never even attempts them (not merely that they are absent).
+    const mutative = { placeBet: vi.fn(), cancelBet: vi.fn(), cancelIfOpen: vi.fn() }
+    const provider = {
       bookmaker: 'betdex', accountKey: 'wallet-1', referenceLookupMode: 'REAL',
-      findOrdersByClientReference: lookup
-    }
+      findOrdersByClientReference: lookup,
+      ...mutative
+    } as OrderReferenceLookup & typeof mutative
     const calls: string[] = []
     const storage = {
       getBookmaker: () => 'betdex',
@@ -62,7 +66,8 @@ describe('ExecutionEngine REAL recovery entry point', () => {
     expect(report).toMatchObject({ scanned: 1, reconciled: 1, unresolved: 0 })
     expect(calls).toEqual(['lock', 'read:REAL', 'apply:REAL'])
     expect(lookup).toHaveBeenCalledWith('betdex-ref-1')
-    expect('placeBet' in provider).toBe(false)
-    expect('cancelBet' in provider).toBe(false)
+    expect(mutative.placeBet).not.toHaveBeenCalled()
+    expect(mutative.cancelBet).not.toHaveBeenCalled()
+    expect(mutative.cancelIfOpen).not.toHaveBeenCalled()
   })
 })
