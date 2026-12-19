@@ -5,7 +5,7 @@ export interface ProviderOrderMatch {
   externalBetId: string
   bookmaker: Bookmaker
   accountKey: string
-  status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'CANCELLED'
+  status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'CANCELLED' | 'VOIDED'
   eventId?: string
   marketId?: string
   selectionId?: string

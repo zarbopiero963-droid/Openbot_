@@ -65,6 +65,35 @@ export function classifyBetdexOrder(order: BdxOrder, trades: BdxTrade[]): BetSta
   }
 }
 
+/**
+ * Status reported to the E03 read-only recovery for a BetDEX order. It is derived from
+ * {@link classifyBetdexOrder} so recovery and settlement can never disagree: a Cancelled
+ * order that still carries matched stake is ACCEPTED (the matched exposure is kept open for
+ * settlement), never closed. SETTLED stays ACCEPTED so the settlement service books the
+ * result once; an unknown provider status returns undefined (fail closed).
+ */
+export function betdexRecoveryStatus(
+  order: BdxOrder,
+  trades: BdxTrade[]
+): 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'VOIDED' | undefined {
+  switch (classifyBetdexOrder(order, trades)) {
+    case 'ACCEPTED':
+    case 'SETTLED':
+      return 'ACCEPTED'
+    case 'PENDING':
+    case 'UNMATCHED':
+      return 'UNMATCHED'
+    case 'LAPSED':
+      return 'LAPSED'
+    case 'VOIDED':
+      return 'VOIDED'
+    case 'REJECTED':
+      return 'REJECTED'
+    default:
+      return undefined
+  }
+}
+
 /** Motivos oficiais de cancelamento (FAQ da API) em português. */
 export function describeBetdexCancellation(reason: string | null | undefined): string {
   const value = String(reason ?? '').trim()

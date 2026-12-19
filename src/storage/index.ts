@@ -852,7 +852,7 @@ export class StorageManager {
   async applyReconciliationResult(
     betId: string,
     mode: OperationMode,
-    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'CANCELLED',
+    status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'CANCELLED' | 'VOIDED',
     externalBetId: string,
     matchedStake?: number,
     matchedOdds?: number
@@ -868,11 +868,15 @@ export class StorageManager {
       `UPDATE bets SET status = ?, external_bet_id = ?,
        stake = CASE WHEN mode = 'SIMULATION' AND ? IS NOT NULL THEN ? ELSE stake END,
        odds = CASE WHEN mode = 'SIMULATION' AND ? IS NOT NULL THEN ? ELSE odds END,
+       -- REAL rows closed without a fill are booked like the settlement service does
+       -- (result 0, settled_at); SIM rows keep their existing semantics.
+       result = CASE WHEN mode = 'REAL' AND ? IN ('LAPSED', 'CANCELLED', 'VOIDED') THEN 0 ELSE result END,
+       settled_at = CASE WHEN mode = 'REAL' AND ? IN ('LAPSED', 'CANCELLED', 'VOIDED') THEN datetime('now') ELSE settled_at END,
        status_message = 'Reconciled by stable client reference'
        WHERE id = ? AND bookmaker = ? AND mode = ?
          AND status IN ('PENDING', 'UNKNOWN')
          AND (external_bet_id IS NULL OR TRIM(external_bet_id) = '' OR external_bet_id = ?)`,
-      [status, externalBetId, matchedStake ?? null, matchedStake ?? null, matchedOdds ?? null, matchedOdds ?? null, betId, this.bookmaker, mode, externalBetId]
+      [status, externalBetId, matchedStake ?? null, matchedStake ?? null, matchedOdds ?? null, matchedOdds ?? null, status, status, betId, this.bookmaker, mode, externalBetId]
     )
     const row = queryGet<{ status: string; external_bet_id: string }>(
       'SELECT status, external_bet_id FROM bets WHERE id = ? AND bookmaker = ? AND mode = ?',

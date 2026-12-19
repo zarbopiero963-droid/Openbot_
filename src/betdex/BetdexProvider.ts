@@ -28,6 +28,7 @@ import {
 } from './betdexMarkets'
 import {
   betdexAveragePrice,
+  betdexRecoveryStatus,
   betdexMatchedStake,
   betdexSettledProfit,
   classifyBetdexOrder,
@@ -123,14 +124,11 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
           !['For', 'Against'].includes(String(order.side))) return undefined
       if (order.reference !== reference || order.walletId !== this.accountKey) return undefined
 
-      let status: ProviderOrderMatch['status']
-      if (['Pending', 'Unmatched'].includes(order.status)) status = 'UNMATCHED'
-      else if (order.status === 'Cancelled') status = 'CANCELLED'
-      else if (['Failed', 'Voided'].includes(order.status)) status = 'REJECTED'
-      else if (['Matched', 'PartiallyMatched', 'Won', 'Lost', 'HalfWon', 'HalfLost', 'Push'].includes(order.status)) status = 'ACCEPTED'
-      else return undefined
-
+      // Single source of truth shared with settlement: a Cancelled order with matched
+      // stake must stay ACCEPTED so its real exposure is never dropped.
       const trades = tradesOfOrder(order.id, doc.trades)
+      const status: ProviderOrderMatch['status'] | undefined = betdexRecoveryStatus(order, trades)
+      if (!status) return undefined
       const matchedStake = betdexMatchedStake(order, trades)
       matches.push({
         clientReference: order.reference,
@@ -380,7 +378,10 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
           status: 'UNKNOWN',
           error: 'A BetDEX retornou múltiplas ordens para a mesma referência; recuperação bloqueada para evitar associação incorreta.'
         }
-      } else if (found === undefined) {
+      } else {
+        // An empty lookup right after a lost response is not proof that the order does not
+        // exist (it may not be visible yet or be outside the returned page): keep it UNKNOWN
+        // so the stable client reference is reconciled later and the entry is never repeated.
         return {
           success: false,
           status: 'UNKNOWN',
