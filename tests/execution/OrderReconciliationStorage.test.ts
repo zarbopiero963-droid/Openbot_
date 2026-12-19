@@ -77,6 +77,20 @@ describe('StorageManager reconciliation persistence', () => {
     expect(await activeStorage.getOpenExposure()).toBe(6)
   })
 
+  it('applies REAL read-only reconciliation without changing requested stake or odds', async () => {
+    activeDir = mkdtempSync(join(tmpdir(), 'openbot-real-reconcile-storage-'))
+    activeStorage = new StorageManager()
+    activeStorage.setBookmaker('betdex')
+    expect((await activeStorage.initialize(activeDir)).initialized).toBe(true)
+    const real = { ...record('real-pending', 'PENDING', 'REAL'), clientReference: 'betdex-real-ref', stake: 12.34, odds: 2.18 }
+    await activeStorage.saveBet(real, 'real-pending-key')
+
+    expect(await activeStorage.applyReconciliationResult('real-pending', 'REAL', 'UNMATCHED', 'betdex-order-77', 4, 2.2)).toBe(true)
+    const recovered = (await activeStorage.getBets({ mode: 'REAL' })).find((bet) => bet.id === 'real-pending')
+    expect(recovered).toMatchObject({ mode: 'REAL', status: 'UNMATCHED', externalBetId: 'betdex-order-77', stake: 12.34, odds: 2.18 })
+    expect(await activeStorage.applyReconciliationResult('real-pending', 'REAL', 'ACCEPTED', 'different-order-id')).toBe(false)
+  })
+
   it('recovers PENDING and UNKNOWN without external ids through a simulated provider', async () => {
     activeDir = mkdtempSync(join(tmpdir(), 'openbot-reconcile-'))
     activeStorage = new StorageManager()

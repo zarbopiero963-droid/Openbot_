@@ -345,9 +345,11 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
       return JSON.parse(match[1]) as { report: { scanned: number; reconciled: number; unresolved: number } }
     }
     const reports = [parseReport(first.stdout), parseReport(second.stdout)]
-    expect(reports.reduce((sum, item) => sum + item.report.reconciled, 0)).toBe(1)
-    expect(reports.reduce((sum, item) => sum + item.report.scanned, 0)).toBe(1)
-    expect(reports.every((item) => item.report.unresolved === 0)).toBe(true)
+    // Full child reports (both processes) in every message, so a CI failure is diagnosable.
+    const diagnostics = JSON.stringify(reports)
+    expect(reports.reduce((sum, item) => sum + item.report.reconciled, 0), diagnostics).toBe(1)
+    expect(reports.reduce((sum, item) => sum + item.report.scanned, 0), diagnostics).toBe(1)
+    expect(reports.every((item) => item.report.unresolved === 0), diagnostics).toBe(true)
 
     activeStorage = new StorageManager()
     activeStorage.setBookmaker('betfair')

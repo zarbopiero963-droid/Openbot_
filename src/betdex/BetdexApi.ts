@@ -29,6 +29,12 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+/**
+ * GET /orders page size limit documented by the official BetDEX OpenAPI (getOrders:
+ * "Page size limit 500"). A full page means the lookup may be truncated, never "not found".
+ */
+export const BETDEX_ORDERS_PAGE_LIMIT = 500
+
 function toOrderDoc(json: unknown): BdxOrderDoc {
   const j = (json ?? {}) as Partial<BdxOrderDoc>
   return { orders: j.orders ?? [], trades: j.trades ?? [], markets: j.markets ?? [] }
@@ -231,17 +237,24 @@ export class BetdexApi {
     return { ok: true, data: toOrderDoc(result.data) }
   }
 
-  /** Busca por reference entre as últimas 1000 ordens da carteira; undefined também indica resultado potencialmente truncado. */
+  /** Busca por reference entre as últimas BETDEX_ORDERS_PAGE_LIMIT ordens da carteira; undefined também indica resultado potencialmente truncado. */
   async findOrderByReference(reference: string): Promise<BdxOrderDoc | null | undefined> {
     const result = await this.request<unknown>('GET', '/orders', {
-      query: { walletIds: [this.walletId], size: 1000, sort: 'createdAt,desc' },
+      query: { walletIds: [this.walletId], size: BETDEX_ORDERS_PAGE_LIMIT, sort: 'createdAt,desc' },
       retries: 2
     })
     if (!result.ok) return undefined
     const doc = toOrderDoc(result.data)
-    const order = doc.orders.find((item) => item.reference === reference)
-    if (!order) return doc.orders.length >= 1000 ? undefined : null
-    return { ...doc, orders: [order], trades: doc.trades.filter((trade) => trade.order?._ids?.includes(order.id)) }
+    const orders = doc.orders.filter((item) => item.reference === reference)
+    if (orders.length === 0) return doc.orders.length >= BETDEX_ORDERS_PAGE_LIMIT ? undefined : null
+    if (orders.length === 1) {
+      const orderId = orders[0].id
+      return { ...doc, orders, trades: doc.trades.filter((trade) => trade.order?._ids?.includes(orderId)) }
+    }
+    // Preserve all matches: callers must treat duplicate references as ambiguous,
+    // never silently select the first provider order.
+    const orderIds = new Set(orders.map((order) => order.id))
+    return { ...doc, orders, trades: doc.trades.filter((trade) => trade.order?._ids?.some((id) => orderIds.has(id))) }
   }
 
   async getOrder(id: string): Promise<BdxOrderDoc | undefined> {

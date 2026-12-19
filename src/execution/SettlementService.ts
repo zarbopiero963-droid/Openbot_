@@ -613,6 +613,9 @@ export class SettlementService {
     }
 
     const next = snapshot.status
+    // E03 R1: resolving a PENDING/UNKNOWN row from a provider read is a recovery; keep the
+    // row read-only from now on (persisted before its status leaves the uncertain set).
+    if (next !== 'PENDING' && next !== 'UNKNOWN' && next !== bet.status) storage.markRecoveredIfUncertain(bet.id)
     if (next === 'SETTLED') {
       if (snapshot.profit === undefined) return false
       if (bet.status === 'SETTLED' && bet.result !== undefined) return false
@@ -654,11 +657,33 @@ export class SettlementService {
   /** Garante a duração da ordem mesmo se o app reiniciou e perdeu o timer do provider. */
   private async cancelExpiredBetdexOrder(bet: BetRecord, storage: StorageManager): Promise<void> {
     if (!bet.externalBetId) return
+    // E03 R1: an order restored by the read-only recovery, or still uncertain, is never
+    // cancelled automatically; only reads and accounting updates are allowed for it.
+    if (!this.mayAutoMutateOrder(bet, storage, true)) return
     const strategy = bet.strategyId ? await storage.getStrategy(bet.strategyId) : null
     const duration = clampOrderDurationSeconds(strategy?.orderDurationSeconds)
     const ageMs = Date.now() - new Date(bet.placedAt).getTime()
     if (!Number.isFinite(ageMs) || ageMs < (duration + 5) * 1000) return
     await betdexProvider.cancelIfOpen(bet.externalBetId, 'tempo da ordem esgotado')
+  }
+
+  /**
+   * Fresh, fail-closed check made immediately before an automatic mutative provider call.
+   * Recovered orders (persistent `recovered_at` marker) are always excluded; with
+   * `blockUncertain`, rows still PENDING/UNKNOWN are left to the read-only recovery too.
+   */
+  private mayAutoMutateOrder(bet: BetRecord, storage: StorageManager, blockUncertain: boolean): boolean {
+    const guard = storage.getAutoMutationGuard(bet.id)
+    const blocked = !guard.exists || guard.recovered || (blockUncertain && guard.uncertain)
+    if (blocked) {
+      logger.debug(
+        `Cancelamento automático não executado para a aposta ${bet.id}: ${
+          !guard.exists ? 'registro não encontrado' : guard.recovered ? 'ordem recuperada (somente leitura)' : 'estado incerto'
+        }`,
+        'SettlementService'
+      )
+    }
+    return !blocked
   }
 
   private async resolveFromBetdex(bet: BetRecord, storage: StorageManager): Promise<number | null> {
@@ -710,7 +735,7 @@ export class SettlementService {
       const strategy = bet.strategyId ? await storage.getStrategy(bet.strategyId) : null
       const duration = clampOrderDurationSeconds(strategy?.orderDurationSeconds)
       const ageMs = Date.now() - new Date(bet.placedAt).getTime()
-      if (Number.isFinite(ageMs) && ageMs >= (duration + 5) * 1000) {
+      if (Number.isFinite(ageMs) && ageMs >= (duration + 5) * 1000 && this.mayAutoMutateOrder(bet, storage, false)) {
         await provider.cancelIfOpen(bet.externalBetId, 'tempo da ordem esgotado')
       }
     }

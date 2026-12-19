@@ -47,9 +47,13 @@ describe('legacy SQLite database upgrade to migration 018', () => {
     writeFileSync(join(activeDir, 'openbot.db'), Buffer.from(legacyDb.export()))
     legacyDb.close()
 
+    const originalBytes = readFileSync(join(activeDir, 'openbot.db'))
     activeStorage = new StorageManager()
     activeStorage.setBookmaker('betfair')
     expect(await activeStorage.initialize(activeDir)).toMatchObject({ initialized: true })
+    // Migration 020 backup holds the untouched pre-upgrade file even though migrations
+    // 018-020 ran in the same start-up (regression: sql.js mutating the input buffer).
+    expect(readFileSync(join(activeDir, 'openbot.db.pre-020.bak')).equals(originalBytes)).toBe(true)
 
     expect(queryGet('SELECT id FROM migrations WHERE id = ?', ['018'])).toBeDefined()
     const preserved = await activeStorage.getBets({ mode: 'SIMULATION', status: 'PENDING' })
