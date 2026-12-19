@@ -65,7 +65,7 @@ export function HousePicker({ onSelect }: HousePickerProps) {
           >
             <strong>4casters</strong>
             <span>
-              Exchange por API, saldo em dólar. Informe o usuário e a senha em Configurações. Ordem no
+              Exchange por API, saldo em dólar. Informe a API Key da conta em Configurações. Ordem no
               livro exige US$ 10 do outro lado.
             </span>
           </button>
@@ -98,7 +98,7 @@ export function HousePicker({ onSelect }: HousePickerProps) {
           >
             <strong>Golazo</strong>
             <span>
-              Plataforma da 4casters com a marca Golazo, saldo em dólar. Informe o usuário e a senha da
+              Plataforma da 4casters com a marca Golazo, saldo em dólar. Informe a API Key da conta
               Golazo em Configurações. Ordem no livro exige US$ 10 do outro lado.
             </span>
           </button>

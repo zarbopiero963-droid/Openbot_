@@ -5,7 +5,18 @@ import { logger } from '@logging/index'
 import { FOURCASTERS_BRANDS, FOURCASTERS_BRAND_IDS, type FourcastersBrandId } from './brands'
 import type { FourcastersCredentials } from './types'
 
-/** Usuário, senha e o último token da marca, criptografados pelo sistema operacional. */
+/**
+ * Extrai só o Key ID público (`4ck_XXXXXXXX`, não secreto segundo docs.4casters.io/pages/rest/api-keys).
+ * Chave fora desse formato: devolve `****`, nunca um pedaço do segredo.
+ */
+export function extractFourcastersKeyId(apiKey: string): string | null {
+  const trimmed = apiKey.trim()
+  if (!trimmed) return null
+  const match = trimmed.match(/^(4ck_[A-Za-z0-9_-]{8})_/)
+  return match ? match[1] : '****'
+}
+
+/** API Key (ou o login legado já gravado) da marca, criptografados pelo sistema operacional. */
 export class FourcastersCredentialStore {
   private filePath: string | null = null
   private readonly label: string
@@ -27,11 +38,14 @@ export class FourcastersCredentialStore {
       )
       return
     }
-    const payload = JSON.stringify({
-      username: credentials.username.trim(),
-      password: credentials.password,
-      token: credentials.token
-    })
+    const apiKey = credentials.apiKey?.trim()
+    const payload = apiKey
+      ? JSON.stringify({ apiKey })
+      : JSON.stringify({
+          username: credentials.username?.trim() ?? '',
+          password: credentials.password ?? '',
+          token: credentials.token
+        })
     writeFileSync(this.filePath, safeStorage.encryptString(payload))
   }
 
@@ -42,6 +56,7 @@ export class FourcastersCredentialStore {
       const parsed = JSON.parse(
         safeStorage.decryptString(readFileSync(this.filePath))
       ) as Partial<FourcastersCredentials>
+      if (typeof parsed.apiKey === 'string' && parsed.apiKey.trim()) return { apiKey: parsed.apiKey.trim() }
       if (!parsed.username || !parsed.password) return null
       return { username: parsed.username, password: parsed.password, token: parsed.token || undefined }
     } catch {
@@ -50,10 +65,10 @@ export class FourcastersCredentialStore {
     }
   }
 
-  /** Guarda o token novo (login ou rotação via `X-Auth-Token`) sem mexer no usuário/senha. */
+  /** Guarda o token novo (login legado ou rotação via `X-Auth-Token`) sem mexer no usuário/senha. */
   saveToken(token: string | undefined): void {
     const current = this.retrieve()
-    if (!current || current.token === token) return
+    if (!current || current.apiKey || current.token === token) return
     this.store({ ...current, token })
   }
 
@@ -73,6 +88,12 @@ export class FourcastersCredentialStore {
 
   username(): string | null {
     return this.retrieve()?.username ?? null
+  }
+
+  /** Key ID público da chave gravada (nunca o segredo); null se não houver API Key. */
+  maskedKeyId(): string | null {
+    const apiKey = this.retrieve()?.apiKey
+    return apiKey ? extractFourcastersKeyId(apiKey) : null
   }
 }
 

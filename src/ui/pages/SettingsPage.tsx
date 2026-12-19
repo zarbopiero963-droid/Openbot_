@@ -621,11 +621,11 @@ function TelegramAlertsSection({
 
 function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
   const label = FOURCASTERS_BRANDS[brand].label
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+  const [apiKey, setApiKey] = useState('')
   const [status, setStatus] = useState<{
     stored: boolean
     connected: boolean
+    keyId: string | null
     username: string | null
   } | null>(null)
   const [saving, setSaving] = useState(false)
@@ -641,8 +641,9 @@ function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
   }, [brand])
 
   const handleSave = async () => {
-    if (!username.trim() || !password) {
-      setError(`Informe o usuário e a senha da ${label}.`)
+    const trimmed = apiKey.trim()
+    if (!trimmed) {
+      setError(`Informe a API Key da ${label}.`)
       setMessage(null)
       return
     }
@@ -650,15 +651,14 @@ function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
     setError(null)
     setMessage(null)
     try {
-      const result = await window.boltAPI.storeFourcastersCredentials(brand, username.trim(), password)
+      const result = await window.boltAPI.storeFourcastersCredentials(brand, trimmed)
       if (!result.valid) {
-        setError(result.error ?? 'Login recusado.')
+        setError(result.error ?? 'API Key recusada.')
         return
       }
-      setUsername('')
-      setPassword('')
+      setApiKey('')
       await loadStatus()
-      setMessage('Login verificado e salvo. O bot já pode operar nesta casa.')
+      setMessage('API Key verificada e salva. O bot já pode operar nesta casa.')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -681,52 +681,43 @@ function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
     }
   }
 
+  const storedDetail = status?.keyId
+    ? ` · ${status.keyId}`
+    : status?.username
+      ? ` · ${status.username} (login legado — cole uma API Key para substituir)`
+      : ''
+
   return (
     <>
-      <label className="bolt-settings__label" htmlFor="fourcasters-username">
-        Usuário ou e-mail
+      <label className="bolt-settings__label" htmlFor="fourcasters-apikey">
+        API Key ({label})
       </label>
       <div className="bolt-settings__token">
         <input
-          id="fourcasters-username"
-          type="text"
+          id="fourcasters-apikey"
+          type="password"
           autoComplete="off"
           spellCheck={false}
           className="bolt-settings__token-input"
-          placeholder={status?.stored ? 'Gravado — digite outro para substituir' : `Usuário da ${label}`}
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
-      </div>
-      <label className="bolt-settings__label" htmlFor="fourcasters-password">
-        Senha
-      </label>
-      <div className="bolt-settings__token">
-        <input
-          id="fourcasters-password"
-          type="password"
-          autoComplete="off"
-          className="bolt-settings__token-input"
-          placeholder={status?.stored ? 'Gravada — digite outra para substituir' : `Senha da ${label}`}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          placeholder={status?.stored ? 'Gravada — cole outra chave para substituir' : `4ck_... (API Key da ${label})`}
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
         />
         <button type="button" className="bolt-settings__btn" onClick={() => void handleSave()} disabled={saving}>
           {saving ? 'Verificando...' : 'Verificar e salvar'}
         </button>
       </div>
       <p className="bolt-settings__note">
-        Usuário e senha ficam criptografados neste computador. Para limitar o risco, use uma conta só
-        para o bot.
+        Gere a chave em Minha Conta → Segurança → API Keys no site da {label}. A chave fica criptografada
+        neste computador e pode ser revogada a qualquer momento pela conta. Só o Key ID público
+        (4ck_XXXXXXXX) é mostrado aqui.
       </p>
       {error && <p className="bolt-settings__feedback bolt-settings__feedback--error">{error}</p>}
       {message && <p className="bolt-settings__feedback">{message}</p>}
       <div className="bolt-settings__grid">
         <div className="bolt-settings__item">
           <span className="bolt-settings__label">Credenciais gravadas</span>
-          <span className="bolt-settings__value">
-            {status?.stored ? `Sim (criptografadas)${status.username ? ` · ${status.username}` : ''}` : 'Não'}
-          </span>
+          <span className="bolt-settings__value">{status?.stored ? `Sim (criptografadas)${storedDetail}` : 'Não'}</span>
         </div>
         <div className="bolt-settings__item">
           <span className="bolt-settings__label">API</span>
@@ -1157,8 +1148,8 @@ export function SettingsPage({ bookmaker }: { bookmaker: Bookmaker }) {
           <p className="bolt-settings__note">
             Estratégias, histórico, dicas e o token Futodds valem só para esta casa.
             {bookmaker === 'golazo'
-              ? ' A Golazo roda na plataforma da 4casters (mesma API e mesmos jogos), mas a conta é a da Golazo: use o usuário e a senha de golazo44.com.'
-              : ' A 4casters não tem chave de API: o bot entra com o mesmo usuário e senha do site.'}{' '}
+              ? ' A Golazo roda na plataforma da 4casters (mesma API e mesmos jogos), mas usa a API Key gerada na sua conta em golazo44.com.'
+              : ' O bot autentica com a API Key gerada em 4casters.io (Minha Conta → Segurança → API Keys), sem precisar da senha.'}{' '}
             Stake é em dólar (USD) e quem toma liquidez paga a comissão da conta.
           </p>
           <FourcastersCredentialFields brand={bookmaker} />

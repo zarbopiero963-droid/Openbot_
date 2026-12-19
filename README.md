@@ -22,8 +22,8 @@ desenvolvimento assistido por IA.
 - **Betfair:** Google Chrome instalado + conta Exchange  
 - **Magic Markets:** chave de API — em [magicmarkets.com](https://magicmarkets.com) → Settings → API → Add API Key (mostrada uma vez); cole em Configurações no OpenBot ([detalhes](docs/MAGIC-MARKETS-INTEGRATION.md#como-obter-a-chave-da-api))
 - **BetDEX:** Wallet ID + API Key — em [betdex.com](https://www.betdex.com) → saldo → API → Generate (exige verificação básica); cole em Configurações no OpenBot ([detalhes](docs/BETDEX-INTEGRATION.md#como-obter-o-wallet-id-e-a-api-key))
-- **4casters:** usuário e senha da conta em [4casters.io](https://4casters.io) (sem chave de API); informe em Configurações no OpenBot ([detalhes](docs/FOURCASTERS-INTEGRATION.md#como-configurar)). **Atenção à stake:** ordem que fica no livro exige que o outro lado arrisque pelo menos US$ 10 (a favor: stake × (odd − 1); contra: a stake); abaixo disso o bot só toma o que houver na hora. O saldo considerado é o livre, descontando apostas em aberto ([regras](docs/FOURCASTERS-INTEGRATION.md#saldo-mínimos-e-comissão-leia-antes-de-definir-a-stake))
-- **Golazo:** usuário e senha da conta em [golazo44.com](https://golazo44.com). É a plataforma da 4casters com outra marca: mesmas regras de stake e saldo, mas casa e credenciais separadas no OpenBot ([detalhes](docs/FOURCASTERS-INTEGRATION.md#golazo-white-label-da-4casters))
+- **4casters:** API Key da conta em [4casters.io](https://4casters.io) (Minha Conta → Segurança → API Keys); informe em Configurações no OpenBot ([detalhes](docs/FOURCASTERS-INTEGRATION.md#como-configurar)). **Atenção à stake:** ordem que fica no livro exige que o outro lado arrisque pelo menos US$ 10 (a favor: stake × (odd − 1); contra: a stake); abaixo disso o bot só toma o que houver na hora. O saldo considerado é o livre, descontando apostas em aberto ([regras](docs/FOURCASTERS-INTEGRATION.md#saldo-mínimos-e-comissão-leia-antes-de-definir-a-stake))
+- **Golazo:** API Key da conta em [golazo44.com](https://golazo44.com). É a plataforma da 4casters com outra marca: mesmas regras de stake e saldo, mas casa e credenciais separadas no OpenBot ([detalhes](docs/FOURCASTERS-INTEGRATION.md#golazo-white-label-da-4casters))
 - **Betional:** Google Chrome instalado + conta em [betional.com](https://betional.com). O login acontece na janela do Chrome, com saldo em dólar e stake mínima de US$ 1 ([detalhes](docs/BETIONAL-INTEGRATION.md))
 
 ## Instalação
@@ -60,7 +60,7 @@ O token Futodds **não** fica no `.env` — é informado em **Configurações** 
 ## Fluxo de uso
 
 1. Abrir o OpenBot → escolher a **casa** (Betfair, Magic Markets, BetDEX, 4casters ou Golazo)
-2. **Configurações** → token Futodds; na Magic, chave de API; na BetDEX, Wallet ID + API Key; na 4casters e na Golazo, usuário e senha; na Betfair, site e (opcional) modo aprendizado
+2. **Configurações** → token Futodds; na Magic, chave de API; na BetDEX, Wallet ID + API Key; na 4casters e na Golazo, API Key; na Betfair, site e (opcional) modo aprendizado
 3. Betfair: barra superior → **Fazer login** (Chrome + autofill). Magic, BetDEX, 4casters e Golazo: só as credenciais da API
 4. **Estratégias** → criar regras (na Magic, na BetDEX, na 4casters e na Golazo: modo de ordem e duração; dicas CSV exigem mapa Betfair→casa em Configurações)
 5. Opcional: **Gerenciar Dicas** → CSV (mercados no vocabulário Betfair)

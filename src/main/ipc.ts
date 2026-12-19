@@ -97,12 +97,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('fourcasters:status', (_e, brand: unknown) =>
     appOrchestrator.getFourcastersApiStatus(fourcastersBrandArg(brand))
   )
-  ipcMain.handle('fourcasters:store-credentials', (_e, brand: unknown, username: string, password: string) =>
-    appOrchestrator.storeFourcastersCredentials(
-      fourcastersBrandArg(brand),
-      String(username ?? ''),
-      String(password ?? '')
-    )
+  ipcMain.handle('fourcasters:store-credentials', (_e, brand: unknown, apiKey: string) =>
+    appOrchestrator.storeFourcastersCredentials(fourcastersBrandArg(brand), String(apiKey ?? ''))
   )
   ipcMain.handle('fourcasters:clear-credentials', (_e, brand: unknown) =>
     appOrchestrator.clearFourcastersCredentials(fourcastersBrandArg(brand))

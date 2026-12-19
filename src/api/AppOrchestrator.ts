@@ -390,7 +390,7 @@ export class AppOrchestrator {
         return 'Informe o Wallet ID e a API Key da BetDEX em Configurações.'
       case 'fourcasters':
       case 'golazo':
-        return `Informe o usuário e a senha da ${FOURCASTERS_BRANDS[bookmaker].label} em Configurações.`
+        return `Informe a API Key da ${FOURCASTERS_BRANDS[bookmaker].label} em Configurações.`
     }
   }
 
@@ -1085,32 +1085,37 @@ export class AppOrchestrator {
     await betdexProvider.disconnect()
   }
 
-  getFourcastersApiStatus(brand: FourcastersBrandId): { stored: boolean; connected: boolean; username: string | null } {
+  getFourcastersApiStatus(brand: FourcastersBrandId): {
+    stored: boolean
+    connected: boolean
+    keyId: string | null
+    username: string | null
+  } {
     const store = fourcastersCredentialStores[brand]
     return {
       stored: store.hasStoredCredentials(),
       connected: fourcastersProviders[brand].isConnected(),
+      keyId: store.maskedKeyId(),
       username: store.username()
     }
   }
 
-  /** Testa o login antes de guardar: credencial errada nunca fica salva. */
+  /** Testa a API Key (GET /user/getMe) antes de guardar: chave errada nunca fica salva. */
   async storeFourcastersCredentials(
     brand: FourcastersBrandId,
-    username: string,
-    password: string
+    apiKey: string
   ): Promise<{ valid: boolean; error?: string }> {
     const store = fourcastersCredentialStores[brand]
     const api = fourcastersApis[brand]
     const provider = fourcastersProviders[brand]
-    const user = username.trim()
-    if (!user || !password) {
-      return { valid: false, error: `Informe o usuário e a senha da ${FOURCASTERS_BRANDS[brand].label}.` }
+    const trimmed = apiKey.trim()
+    if (!trimmed) {
+      return { valid: false, error: `Informe a API Key da ${FOURCASTERS_BRANDS[brand].label}.` }
     }
     const previous = store.retrieve()
-    store.store({ username: user, password })
+    store.store({ apiKey: trimmed })
     if (!store.hasStoredCredentials()) {
-      return { valid: false, error: 'Criptografia do sistema indisponível — credenciais não salvas.' }
+      return { valid: false, error: 'Criptografia do sistema indisponível — chave não salva.' }
     }
     api.resetSession()
     const check = await api.checkLogin()

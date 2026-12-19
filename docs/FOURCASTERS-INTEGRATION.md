@@ -6,15 +6,19 @@ Como o OpenBot opera na 4casters. Visão geral do produto: [GUIA.md](GUIA.md). O
 
 A 4casters é uma **casa separada**, escolhida no `HousePicker` como as outras. Estratégias, histórico, dicas e settings ficam isolados por `bookmaker = 'fourcasters'` no SQLite. Só futebol, nos mercados principais.
 
-Autenticação: **usuário + senha** da conta (a 4casters não tem chave de API). `POST /user/login` devolve um token válido por 30 dias, enviado como `Authorization: Bearer`. Se a API mandar um token novo no cabeçalho `X-Auth-Token`, ele substitui o antigo. Num 401 o app faz login de novo sozinho (no máximo uma vez por minuto). Usuário, senha e token ficam criptografados com `safeStorage` em `fourcasters_credentials.enc` (`src/fourcasters/FourcastersCredentialStore.ts`), **não** no `.env`.
+Autenticação: **API Key** da conta ([docs.4casters.io/pages/rest/api-keys](https://docs.4casters.io/pages/rest/api-keys.md)). A chave (`4ck_<Key ID>_<segredo>`) é gerada no site em Minha Conta → Segurança → API Keys, aparece uma única vez e vai crua no cabeçalho `Authorization` de cada chamada (sem login, sem token, sem `X-Auth-Token`). A chave fica criptografada com `safeStorage` em `fourcasters_credentials.enc` (`src/fourcasters/FourcastersCredentialStore.ts`), **não** no `.env`; a tela mostra só o Key ID público (`4ck_XXXXXXXX`).
+
+Chave recusada (401/403) não é repetida nem gera login: o erro é traduzido — `InvalidCredentials` (inválida, malformada ou revogada), `ApiKeyExpired`, `ApiKeyIpNotAllowed`, `AccountFrozen`, `LoginSessionRequired`. A chave pode ter validade (nunca, 30, 90 ou 365 dias) e lista de IPs permitidos, definidas na conta.
+
+Legado: um arquivo de credenciais gravado por versões anteriores (usuário + senha + token) continua sendo lido e usado como antes (`POST /user/login`, `Authorization: Bearer`, rotação por `X-Auth-Token`, novo login em 401 no máximo uma vez por minuto) até ser substituído por uma API Key. A tela não aceita mais usuário e senha novos.
 
 REST base: `https://api.4casters.io` (`FOURCASTERS_API_BASE` em `src/fourcasters/types.ts`). Documentação oficial: [docs.4casters.io](https://docs.4casters.io/).
 
 ```
-Configurações → usuário + senha
+Configurações → API Key
         │
         ▼
-FourcastersApi (REST, token) ← FourcastersProvider (BettingProvider)
+FourcastersApi (REST, API Key) ← FourcastersProvider (BettingProvider)
         │
         ▼
 getSingleOrderbook → POST /session/v3/place → getBetByUserReference
@@ -24,14 +28,14 @@ Não usa Chrome. Stake e P/L são em **dólar (USD)**. O saldo é o saldo livre 
 
 ## Como configurar
 
-1. Casa **4casters** → **Configurações** → usuário (ou e-mail) e senha → **Verificar e salvar**. O app faz um login de teste e só grava se a 4casters aceitar; se falhar, mantém as credenciais anteriores.
+1. Casa **4casters** → **Configurações** → cole a API Key → **Verificar e salvar**. O app lê a conta (`GET /user/getMe`) com a chave e só grava se a 4casters aceitar; se falhar, mantém as credenciais anteriores.
 2. A própria 4casters recomenda uma conta só para o bot.
 
-Erros de login traduzidos: credenciais inválidas (400/401), conta bloqueada (403), desafio humano no site (428) e excesso de tentativas (429).
+Erros de login legado traduzidos: credenciais inválidas (400/401), conta bloqueada (403), desafio humano no site (428) e excesso de tentativas (429).
 
 ## Golazo (white-label da 4casters)
 
-A [Golazo](https://golazo44.com) é a mesma plataforma com outra marca. O site dela chama a mesma API (`https://api.4casters.io`), com o mesmo login, os mesmos jogos (mesmo id) e as mesmas regras de saldo, mínimo e comissão. Testado em 25/10/2026: a conta de teste entrou pela Golazo com login novo e mostrou o mesmo saldo e o mesmo livro.
+A [Golazo](https://golazo44.com) é a mesma plataforma com outra marca. O site dela chama a mesma API (`https://api.4casters.io`), com o mesmo login, os mesmos jogos (mesmo id) e as mesmas regras de saldo, mínimo e comissão. Testado em 25/10/2026: a conta de teste entrou pela Golazo com login novo e mostrou o mesmo saldo e o mesmo livro. Com API Key, a chave da Golazo é gerada na conta Golazo (golazo44.com) e enviada à mesma API; a autenticação por API Key na Golazo **não** foi verificada com conta real (só testes com mocks).
 
 No OpenBot a Golazo é uma **casa separada** (`bookmaker = 'golazo'`), escolhida no `HousePicker`. Ela tem estratégias, histórico, dicas, mapa Betfair → casa e credenciais próprios (`golazo_credentials.enc`). O código é o mesmo módulo `src/fourcasters`, parametrizado pela marca em `src/fourcasters/brands.ts`. O que muda é só o rótulo nas mensagens e o link do jogo (`https://golazo44.com/exchange-single/<id>`). Links da Futodds com domínio `golazo44.com` também são aceitos.
 
@@ -172,7 +176,7 @@ Arquivos: `src/tips/betfairFourcastersMarketMap.ts`, `src/tips/mapTipMarket.ts` 
 
 ## O que não fazer
 
-- Não gravar usuário/senha em arquivo do repositório nem em log.
+- Não gravar API Key, usuário/senha ou token em arquivo do repositório nem em log; mostrar só o Key ID público.
 - Não tratar `matched` como liquidado: só `graded` encerra a aposta.
 - Não liquidar aposta real da 4casters por placar local.
 - Não colocar o lado ou o jogo da ordem no `marketId` (quebra o controle de duplicadas entre pré-jogo e ao vivo).

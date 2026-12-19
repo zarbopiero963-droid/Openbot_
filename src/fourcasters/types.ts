@@ -133,8 +133,13 @@ export interface FcBetsByReference {
 
 export type FcResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string }
 
+/**
+ * Credenciais da marca. `apiKey` é o modo atual (chave gerada na conta, enviada crua em `Authorization`).
+ * `username`/`password`/`token` são o login legado, mantido só para ler arquivos já gravados.
+ */
 export interface FourcastersCredentials {
-  username: string
-  password: string
+  apiKey?: string
+  username?: string
+  password?: string
   token?: string
 }
