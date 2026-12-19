@@ -16,6 +16,7 @@ import { strategyEngine } from '@strategies/index'
 import { executionEngine, settlementService, MAGIC_UNMATCHED_REFRESH_MS } from '@execution/index'
 import { shouldRunSimulationReconciliation } from '../execution/simulationReconciliation'
 import { SimulationReconciliationScheduler } from '../execution/SimulationReconciliationScheduler'
+import type { OrderReferenceLookup } from '../execution/OrderReconciliationService'
 import { storageManager } from '@storage/index'
 import { logger } from '@logging/index'
 import { botEngine } from './BotEngine'
@@ -84,6 +85,21 @@ export class AppOrchestrator {
       }
     },
     (error) => logger.warning(`Riconciliazione SIM non completata: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator'),
+    15000
+  )
+  // REAL recovery is deliberately enabled only for BetDEX, whose native lookup
+  // validates wallet, provider market/outcome and the original requested stake.
+  // It runs GET-only and is kept separate from the SIM expiry/reconciliation loop.
+  private readonly realOrderReconciliation = new SimulationReconciliationScheduler(
+    () => this.bookmaker === 'betdex' && executionEngine.getMode() === 'REAL' && betdexProvider.isConnected(),
+    async () => {
+      const report = await executionEngine.reconcileRealOrders(storageManager, betdexProvider as unknown as OrderReferenceLookup)
+      if (report.scanned > 0) {
+        logger.info(`Riconciliazione REAL read-only BetDEX: ${report.reconciled}/${report.scanned} recuperati, ${report.unresolved} ancora incerti`, 'AppOrchestrator')
+        this.broadcastBetsUpdated()
+      }
+    },
+    (error) => logger.warning(`Riconciliazione REAL read-only non completata: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator'),
     15000
   )
 
@@ -211,6 +227,17 @@ export class AppOrchestrator {
     this.simulationReconciliation.stop()
   }
 
+  private refreshRealOrderReconciliation(): void {
+    if (this.bookmaker === 'betdex' && executionEngine.getMode() === 'REAL' && betdexProvider.isConnected()) {
+      if (!this.realOrderReconciliation.isRunning()) {
+        this.realOrderReconciliation.start()
+        logger.info('Riconciliazione REAL read-only BetDEX attiva (intervallo 15s)', 'AppOrchestrator')
+      }
+    } else {
+      this.realOrderReconciliation.stop()
+    }
+  }
+
   private broadcastAuthWarning(): void {
     for (const win of BrowserWindow.getAllWindows()) {
       if (!win.isDestroyed()) {
@@ -244,6 +271,7 @@ export class AppOrchestrator {
       const settings = await storageManager.getSettings()
       this.settings = settings
       executionEngine.setMode(settings.defaultMode)
+      this.realOrderReconciliation.stop()
       if (shouldRunSimulationReconciliation(this.bookmaker)) this.startSimulationReconciliation()
       else this.stopSimulationReconciliation()
       logger.setMinLevel(settings.logLevel)
@@ -342,6 +370,7 @@ export class AppOrchestrator {
       }
     }
 
+    this.refreshRealOrderReconciliation()
     logger.info(`Casa ativa: ${bookmakerLabel(bookmaker)}`, 'AppOrchestrator')
     return executionEngine.getMode()
   }
@@ -686,6 +715,7 @@ export class AppOrchestrator {
     executionEngine.setMode(mode)
     if (shouldRunSimulationReconciliation(this.bookmaker)) this.startSimulationReconciliation()
     else this.stopSimulationReconciliation()
+    this.refreshRealOrderReconciliation()
     logger.info(`Modo alterato per ${mode}`, 'AppOrchestrator')
   }
 
@@ -718,6 +748,7 @@ export class AppOrchestrator {
     } else {
       await this.ensureBetfairLoginForBot()
     }
+    this.refreshRealOrderReconciliation()
     const settings = await this.getSettings()
     await botEngine.start(this.config.futoddsApiEndpoint, settings)
   }
@@ -966,6 +997,7 @@ export class AppOrchestrator {
 
   async shutdown(): Promise<void> {
     this.stopSimulationReconciliation()
+    this.realOrderReconciliation.stop()
     botEngine.stop()
     tipsService.stop()
     authManager.stopPeriodicRefresh()

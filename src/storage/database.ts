@@ -2,7 +2,7 @@ import initSqlJs, { type Database as SqlJsDatabase, type SqlValue } from 'sql.js
 import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from 'fs'
 import { dirname, join } from 'path'
 import { createRequire } from 'module'
-import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_005, MIGRATION_006, MIGRATION_007, MIGRATION_008, MIGRATION_009, MIGRATION_010, MIGRATION_011, MIGRATION_012, MIGRATION_013, MIGRATION_014, MIGRATION_015, MIGRATION_016, MIGRATION_017, MIGRATION_018, MIGRATION_019 } from './migrations'
+import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_005, MIGRATION_006, MIGRATION_007, MIGRATION_008, MIGRATION_009, MIGRATION_010, MIGRATION_011, MIGRATION_012, MIGRATION_013, MIGRATION_014, MIGRATION_015, MIGRATION_016, MIGRATION_017, MIGRATION_018, MIGRATION_019, MIGRATION_020 } from './migrations'
 
 const require = createRequire(import.meta.url)
 
@@ -46,8 +46,12 @@ export async function initDatabase(path: string): Promise<void> {
   })
   dbPath = path
 
+  let originalBytes: Buffer | null = null
   if (existsSync(path)) {
     const buffer = readFileSync(path)
+    // Independent copy: sql.js may keep using (and mutating) the buffer it is given, so the
+    // pre-migration backup must never be taken from the same memory.
+    originalBytes = Buffer.from(buffer)
     db = new SQL.Database(buffer)
   } else {
     db = new SQL.Database()
@@ -220,6 +224,65 @@ export async function initDatabase(path: string): Promise<void> {
     }
   }
 
+  const applied020 = queryGet('SELECT id FROM migrations WHERE id = ?', ['020'])
+  if (!applied020) {
+    // Additive schema change on an existing user database: take a verified backup of the
+    // file as it was before this start-up first, and refuse to migrate if it cannot be made.
+    if (originalBytes && originalBytes.length > 0) {
+      try {
+        backupBeforeMigration(path, originalBytes, '020')
+      } catch (error) {
+        dbNeedsInitializationRetry = true
+        throw error
+      }
+    }
+    const snapshot = db.export()
+    db.run('BEGIN TRANSACTION')
+    try {
+      db.exec(MIGRATION_020)
+      db.run('INSERT INTO migrations (id) VALUES (?)', ['020'])
+      db.run('COMMIT')
+      persist()
+    } catch (error) {
+      try { db.run('ROLLBACK') } catch { /* transaction may already have rolled back */ }
+      try { db.close() } catch { /* the handle may already be closed */ }
+      db = new SQL.Database(snapshot)
+      dbNeedsInitializationRetry = true
+      throw error
+    }
+  }
+
+}
+
+/**
+ * Writes `<db>.pre-<id>.bak` with the exact bytes of the database file before migration `id`
+ * and verifies it can be restored: identical bytes, opens as SQLite and passes
+ * `PRAGMA integrity_check`. An existing backup with the same bytes is reused; a different one
+ * is never overwritten (a timestamped name is used instead). Throws, leaving the database
+ * untouched, if the backup cannot be written or verified.
+ */
+export function backupBeforeMigration(path: string, originalBytes: Buffer, id: string): string {
+  if (!SQL) throw new Error('SQLite engine not initialised')
+  let backupPath = `${path}.pre-${id}.bak`
+  if (existsSync(backupPath) && !readFileSync(backupPath).equals(originalBytes)) {
+    backupPath = `${path}.pre-${id}.${Date.now()}.bak`
+  }
+  if (!existsSync(backupPath)) {
+    const temporaryPath = `${backupPath}.${process.pid}.tmp`
+    writeFileSync(temporaryPath, originalBytes)
+    renameSync(temporaryPath, backupPath)
+  }
+  const written = readFileSync(backupPath)
+  if (!written.equals(originalBytes)) throw new Error(`Database backup before migration ${id} does not match the original file`)
+  const probe = new SQL.Database(written)
+  try {
+    const result = probe.exec('PRAGMA integrity_check')
+    const verdict = result[0]?.values[0]?.[0]
+    if (verdict !== 'ok') throw new Error(`Database backup before migration ${id} failed integrity_check: ${String(verdict)}`)
+  } finally {
+    probe.close()
+  }
+  return backupPath
 }
 
 function migrateTipsToProviderIdentity(): void {
