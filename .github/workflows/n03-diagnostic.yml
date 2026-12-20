@@ -23,7 +23,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Full-suite loop under CI load with the fix (T-N03-02, round 4: + S3)
+      - name: Full-suite loop under CI load with the fix (T-N03-02, round 4 with S3)
         env:
           N03_ITERATIONS: '50'
           N03_SHARD: ${{ matrix.shard }}
