@@ -13,6 +13,13 @@ import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
 import { OrderReconciliationService } from '../../src/execution/OrderReconciliationService'
 import { StorageBackedSimulationProvider } from '../../src/execution/SimulationOrderAdapter'
 
+// RC-N03 (Issue #16, signature S1): these tests start separate vitest processes (spawnSync children
+// have a 30 s timeout; spawn children are bounded by this test timeout). The default 5 s test timeout is shorter than the child timeout and was
+// exceeded on a loaded Windows runner (run 49818264509: 6876 ms, TestTimeoutError at :181 — the
+// test was stopped by the runner's timeout, not by an assertion). The test timeout must exceed the
+// child timeout; assertions are unchanged.
+const CHILD_PROCESS_TEST_TIMEOUT_MS = 60_000
+
 let activeStorage: StorageManager | undefined
 let activeDir: string | undefined
 
@@ -103,7 +110,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     expect(secondPass.scanned).toBe(0)
     expect(secondPass.reconciled).toBe(0)
     expect(simulatedProvider.placeCalls).toBe(1)
-  })
+  }, CHILD_PROCESS_TEST_TIMEOUT_MS)
 
 
   it('stores only matched exposure for a partial SIM fill and cancels the unmatched remainder safely', async () => {
@@ -209,7 +216,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     expect(report.outcomes[0].outcome).toBe('not-found')
     expect((await activeStorage.getBets({ mode: 'SIMULATION' }))[0].status).toBe('PENDING')
     expect(await activeStorage.findSimulatedProviderOrdersByReference('sim-crash-before-submit')).toHaveLength(0)
-  })
+  }, CHILD_PROCESS_TEST_TIMEOUT_MS)
 
   it('recovers after an abrupt process crash after provider persistence but before local status update', async () => {
     activeDir = mkdtempSync(join(tmpdir(), 'openbot-crash-after-provider-'))
@@ -246,7 +253,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     const secondPass = await new OrderReconciliationService().reconcile(activeStorage, provider, 'SIMULATION', provider.accountKey)
     expect(secondPass.scanned).toBe(0)
     expect(await activeStorage.findSimulatedProviderOrdersByReference('sim-crash-after-provider')).toHaveLength(1)
-  })
+  }, CHILD_PROCESS_TEST_TIMEOUT_MS)
 
 
   it('serializes the same SIM order across two independent Node processes sharing one database', async () => {
@@ -291,7 +298,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     expect(persisted[0]).toMatchObject({ status: 'ACCEPTED', mode: 'SIMULATION' })
     const paperOrders = await activeStorage.findSimulatedProviderOrdersByReference(persisted[0].clientReference!)
     expect(paperOrders).toHaveLength(1)
-  })
+  }, CHILD_PROCESS_TEST_TIMEOUT_MS)
 
 
   it('serializes SIM reconciliation across two independent Node processes sharing one database', async () => {
@@ -358,6 +365,6 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     expect(recovered).toHaveLength(1)
     expect(recovered[0]).toMatchObject({ id: 'cross-process-pending', status: 'ACCEPTED' })
     expect(await activeStorage.findSimulatedProviderOrdersByReference('sim-cross-process-reconcile')).toHaveLength(1)
-  })
+  }, CHILD_PROCESS_TEST_TIMEOUT_MS)
 
 })
