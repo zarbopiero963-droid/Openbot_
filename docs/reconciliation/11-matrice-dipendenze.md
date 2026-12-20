@@ -51,7 +51,7 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 | RC-M02 | RC-M01, RC-C04, RC-G05 | Decisione del proprietario del 20/12/2026 (disposizione finale): soglie approvate come criteri iniziali di collaudo. |
 | RC-O01 | RC-B04, RC-C03, RC-D05, RC-F01, RC-L01 | Nessuno. |
 | RC-Q01 | RC-O01 | Approvata dal proprietario il 20/12/2026 (#4 7886217962); ordine dopo RC-O01, prima di RC-E01. |
-| RC-Q02 | RC-O01 | Approvata dal proprietario il 20/12/2026 (#4 7886217962); ordine dopo RC-O01, prima di RC-E01. |
+| RC-Q02 | RC-O01 | Approvata dal proprietario il 20/12/2026 (#4 7886217962); ordine dopo RC-O01, prima di RC-E01. Cashout automatico: solo dati sintetici e SIM. |
 | RC-Q03 | RC-O01 | Approvata dal proprietario il 20/12/2026 (#4 7886217962); ordine dopo RC-O01, prima di RC-E01. Solo dati sintetici e SIM. |
 | RC-Q04 | RC-O01 | Approvata dal proprietario il 20/12/2026 (#4 7886217962); ordine dopo RC-O01, prima di RC-E01. |
 | RC-E01 | RC-O01 | Decisione del proprietario del 20/12/2026 (disposizione finale): piano API Free, budget zero, massimo 1 richiesta/s e 100/giorno, nessun abbonamento, nessuna esposizione di credenziali; resta a fine roadmap, da non anticipare. |

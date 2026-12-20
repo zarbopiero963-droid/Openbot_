@@ -2,7 +2,7 @@
 
 Sequenza tecnica approvata condizionatamente dal proprietario il 20/12/2026 (disposizione finale; merge della PR #75 subordinato alla terza revisione indipendente). Una sola PR di lavoro alla volta. Le fasi sono organizzative; l’ordine segue le dipendenze reali e le decisioni approvate (#13 Futodds a fine roadmap; P1/P2/P3 prima di qualsiasi LIVE; R1 opzione A).
 
-Decisione del proprietario del 20/12/2026 (Issue #4, commento 7886217962): RC-Q01…RC-Q04 (#71–#74) diventano OBBLIGATORIE e autorizzate; ordine RC-O01 → RC-Q01 → RC-Q02 → RC-Q03 → RC-Q04 → RC-E01 (Futodds resta l’ultima obbligatoria). RC-Q03: solo dati sintetici e SIM. Totale 62 = 51 obbligatorie + 11 condizionate + 0 opzionali.
+Decisione del proprietario del 20/12/2026 (Issue #4, commento 7886217962): RC-Q01…RC-Q04 (#71–#74) diventano OBBLIGATORIE e autorizzate; ordine RC-O01 → RC-Q01 → RC-Q02 → RC-Q03 → RC-Q04 → RC-E01 (Futodds resta l’ultima obbligatoria). Uscite automatiche (cashout automatico di RC-Q02 e regole di RC-Q03): sviluppo e prove solo con dati sintetici e SIM. Totale 62 = 51 obbligatorie + 11 condizionate + 0 opzionali.
 
 Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessun provider può essere dichiarato certificato LIVE senza la propria certificazione read-only precedente; RC-P10 dipende da RC-P01…RC-P08, inclusa RC-P02 (Betfair Italia, condizionata a RC-H14).
 
@@ -54,8 +54,8 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 | 44 | RC-N02 | N | P3 | OBBLIGATORIO | Autostart, aggiornamento senza perdita configurazioni, AppImage libfuse2 | RC-N01 | #57 |
 | 45 | RC-M02 | M | P2 | OBBLIGATORIO | Stabilità prolungata e risorse su Agent37 (CPU, RAM, disco, log) | RC-M01, RC-C04, RC-G05 | #58 |
 | 46 | RC-O01 | O | P1 | OBBLIGATORIO | E07 — End-to-end SIM completo Linux/Windows | RC-B04, RC-C03, RC-D05, RC-F01, RC-L01 | #59 |
-| 47 | RC-Q01 | Q | P3 | OBBLIGATORIO | Restyle UI dall’upstream (I-13) | RC-O01 | #71 |
-| 48 | RC-Q02 | Q | P3 | OBBLIGATORIO | Cashout e hedging dove supportati | RC-O01 | #72 |
+| 47 | RC-Q01 | Q | P3 | OBBLIGATORIO | Restyling selettivo dell’interfaccia originale, con conservazione di personalizzazioni, dati e flussi (I-13) | RC-O01 | #71 |
+| 48 | RC-Q02 | Q | P3 | OBBLIGATORIO | Cashout totale/parziale, manuale/automatico, e hedging dove supportati e consentiti (automatico: solo dati sintetici e SIM) | RC-O01 | #72 |
 | 49 | RC-Q03 | Q | P3 | OBBLIGATORIO | Stop loss, take profit e trailing (solo dati sintetici e SIM) | RC-O01 | #73 |
 | 50 | RC-Q04 | Q | P3 | OBBLIGATORIO | Lint (ESLint) in CI | RC-O01 | #74 |
 | 51 | RC-E01 | E | P3 | OBBLIGATORIO | Futodds: piano endpoint, cache/dedup/consumi/429 e indicatori (Issue #13, fine roadmap) | RC-O01 | #13 |

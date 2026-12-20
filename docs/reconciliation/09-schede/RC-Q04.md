@@ -1,6 +1,6 @@
 # RC-Q04 — Lint (ESLint) in CI
 
-Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15). LIVE OFF. Budget reale zero.
+Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15) — approvazione concessa il 20/12/2026 (Issue #4, commento 7886217962), esecuzione secondo l’ordine della roadmap. LIVE OFF. Budget reale zero.
 
 ### 1. Identificativo
 RC-Q04
@@ -15,10 +15,10 @@ Q — Funzionalità aggiuntive approvate
 P3 · Classe: OBBLIGATORIO (decisione del proprietario 20/12/2026, Issue #4 commento 7886217962)
 
 ### 5. Obiettivo
-Configurare lint (oggi non configurato).
+ESLint in CI, inclusa la dipendenza di sviluppo gratuita e la relativa configurazione.
 
 ### 6. Motivazione
-Registro E: lint NOT CONFIGURED; nuova devDependency gratuita da approvare.
+Registro E: lint NOT CONFIGURED; dipendenza di sviluppo ESLint gratuita approvata dal proprietario il 20/12/2026.
 
 ### 7. Requisiti di origine
 Requisito approvato dal proprietario il 20/12/2026 (Issue #4, commento 7886217962)
@@ -27,22 +27,23 @@ Requisito approvato dal proprietario il 20/12/2026 (Issue #4, commento 788621796
 Assente.
 
 ### 9. Problema da risolvere
-Funzione approvata come obbligatoria il 20/12/2026; perimetro da dettagliare nella PR dedicata senza ampliamenti.
+Funzione approvata come obbligatoria (Decisione del proprietario del 20/12/2026, Issue #4 commento 7886217962) con il perimetro di §5; nessun ampliamento oltre tale perimetro.
 
 ### 10. Risultato atteso
-Da definire su approvazione.
+ESLint configurato e eseguito in CI (Linux e Windows) con esito PASS sul codice esistente, senza indebolire altri gate; nessuna dipendenza a pagamento.
 
 ### 11. Provider interessati
 Vari
 
 ### 12. File e componenti
-Da definire
+Da individuare nella PR dedicata, prima dell’implementazione (fase di baseline).
 
 ### 13. Contratti da rispettare
 Nessun impatto su contratti ordini.
 
 ### 14. Attività
-- Definizione su approvazione
+- Prima dell’implementazione: completare criteri (§34) e test specifici (§21–25, T-Q04-xx) entro il perimetro di §5
+- Implementazione nel solo perimetro di §5
 
 ### 15. Attività escluse
 Tutto il resto.
@@ -51,7 +52,7 @@ Tutto il resto.
 RC-O01.
 
 ### 17. Prerequisiti
-Approvazione proprietario.
+Approvata (Decisione del proprietario del 20/12/2026, Issue #4 commento 7886217962); RC-O01 completata.
 
 ### 18. Rischi
 Scope creep.
@@ -102,13 +103,13 @@ install-smoke CI Linux/Windows sull’artefatto della PR.
 Suite crash-recovery E03 esistente invariata (regressione).
 
 ### 34. Criteri di accettazione misurabili
-- Definiti alla approvazione
+- Da completare prima dell’implementazione, come richiesto dalla decisione; devono coprire integralmente il perimetro di §5
 
 ### 35. Evidenze richieste
-Da definire. Report §10 AGENTS.md con livello di evidenza per capability.
+Da completare prima dell’implementazione. Report §10 AGENTS.md con livello di evidenza per capability.
 
 ### 36. Condizioni di blocco
-Mancata approvazione.
+Prerequisiti non soddisfatti, capability non supportata o non consentita dal provider (BLOCKED), o necessità di uscire dal perimetro di §5.
 
 ### 37. Procedura di rollback
 Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.
@@ -123,4 +124,4 @@ Tutti i gate PASS: typecheck, suite completa, build, npm audit, CI Linux e Windo
 Verifica del commit di merge su main, workflow push Linux/Windows completati PASS (inclusi eventuali attempt falliti da riportare), aggiornamento Issue #4 e della scheda con report §10 AGENTS.md.
 
 ### 41. Funzionalità sbloccate
-Funzione approvata come obbligatoria il 20/12/2026; perimetro da dettagliare nella PR dedicata senza ampliamenti.
+Funzionalità del perimetro di §5 (decisione del 20/12/2026).

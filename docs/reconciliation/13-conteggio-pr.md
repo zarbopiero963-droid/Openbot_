@@ -6,6 +6,8 @@
 
 ## PR residue per categoria (una PR può comparire in più categorie)
 
+Fotografia alla data della riconciliazione (prima di qualsiasi merge di roadmap): include quindi anche le schede poi completate. Lo stato aggiornato è nella sezione "Avanzamento della roadmap" più sotto.
+
 | Categoria | N. | Schede |
 |---|---|---|
 | correttive | 11 | RC-B01, RC-N03, RC-G01, RC-H01, RC-H02, RC-H03, RC-H04, RC-H05, RC-A01, RC-C02, RC-D01 |
