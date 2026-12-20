@@ -11,6 +11,11 @@ const geo = await import('../../src/browser/betfairGeolocation')
 
 const SRC = resolve(__dirname, '../../src')
 
+/** Legge un sorgente normalizzando CRLF (checkout Windows). */
+function readSource(path: string): string {
+  return readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
+}
+
 function sourceFiles(dir: string): string[] {
   const out: string[] = []
   for (const name of readdirSync(dir)) {
@@ -22,7 +27,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 function occurrences(pattern: RegExp): string[] {
-  return sourceFiles(SRC).filter((f) => pattern.test(readFileSync(f, 'utf8')))
+  return sourceFiles(SRC).filter((f) => pattern.test(readSource(f)))
 }
 
 type RequestHandler = (
@@ -93,7 +98,7 @@ describe('RC-B01 — nessuna geolocalizzazione artificiale (D-GEO-1)', () => {
   })
 
   it('T-B01-05: BrowserManager non usa debugger/Emulation né importa override', () => {
-    const bm = readFileSync(join(SRC, 'browser/BrowserManager.ts'), 'utf8')
+    const bm = readSource(join(SRC, 'browser/BrowserManager.ts'))
     expect(bm).not.toMatch(/debugger\.(attach|sendCommand)/)
     expect(bm).not.toMatch(/Emulation\./)
     expect(bm).not.toMatch(/applyGeolocationOverride|handleGeolocationRequiredPage/)
@@ -104,9 +109,11 @@ describe('RC-B01 — nessuna geolocalizzazione artificiale (D-GEO-1)', () => {
     expect(geo.checkGeolocationGate('https://www.betfair.bet.br/geolocation-required', 'test')).toBe(false)
     expect(warning).toHaveBeenCalledTimes(1)
     expect(geo.checkGeolocationGate('https://www.betfair.bet.br/exchange/plus/', 'test')).toBe(true)
-    const chrome = readFileSync(join(SRC, 'browser/externalChrome.ts'), 'utf8')
+    const chrome = readSource(join(SRC, 'browser/externalChrome.ts'))
     const gate = chrome.slice(chrome.indexOf('private async handleGeolocationGate('))
-    const body = gate.slice(0, gate.indexOf('\n  }\n'))
+    const end = gate.indexOf('\n  }\n')
+    expect(end).toBeGreaterThan(0)
+    const body = gate.slice(0, end)
     expect(body).not.toMatch(/goto|reload|loadURL|for \(|while \(/)
   })
 
