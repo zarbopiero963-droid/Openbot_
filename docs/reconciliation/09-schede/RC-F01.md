@@ -30,7 +30,7 @@ Vedi motivazione.
 Ordini su dati stantii o in conflitto.
 
 ### 10. Risultato atteso
-Soglia età configurabile; politica conflitti (blocco/priorità) decisa dal proprietario; cooldown in DB.
+Soglia di età configurabile; politica configurabile anti-duplicazione e conflitti approvata il 20/12/2026 (default: nessuna duplicazione involontaria; priorità, esclusività, cumulo autorizzato, hedging, cashout e operazioni opposte solo se configurati esplicitamente); protezione e cooldown persistenti in DB.
 
 ### 11. Provider interessati
 Tutti
@@ -124,7 +124,7 @@ install-smoke CI Linux/Windows sull’artefatto della PR.
 Test. Report §10 AGENTS.md con livello di evidenza per capability.
 
 ### 36. Condizioni di blocco
-Decisione mancante.
+Nessuna decisione mancante (politica approvata il 20/12/2026). Blocco solo se un requisito della politica entra in conflitto con il contratto comune: stop ed escalation al proprietario.
 
 ### 37. Procedura di rollback
 Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.

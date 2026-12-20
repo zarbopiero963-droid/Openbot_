@@ -59,7 +59,7 @@ Nessuna.
 Nessuno: la diagnosi parte dalle evidenze già disponibili (run 49818264509 attempt 1, 50543392983 attempt 1, 49678678874) e da una riproduzione attiva su un branch diagnostico non destinato al merge (come caabfa1 nella PR #12).
 
 ### 18. Rischi
-Non riproducibile: resta CONDIZIONATO.
+Fallimento non riprodotto dopo il loop diagnostico: rapporto con le evidenze al proprietario; la #16 resta aperta; nessuna riclassificazione della scheda (resta OBBLIGATORIA P0, decisione G-13). Rischio che una correzione mascheri il problema: vietati retry che nascondano fallimenti; qualsiasi retry di renameSync su EPERM/EBUSY è ammesso solo dopo la diagnosi e con test che rendano visibile l’esito.
 
 ### 19. Compatibilità retroattiva
 N/A.

@@ -137,4 +137,4 @@ Tutti i gate PASS: typecheck, suite completa, build, npm audit, CI Linux e Windo
 Verifica del commit di merge su main, workflow push Linux/Windows completati PASS (inclusi eventuali attempt falliti da riportare), aggiornamento Issue #4 e della scheda con report §10 AGENTS.md.
 
 ### 41. Funzionalità sbloccate
-Ripresa delle schede Betfair (RC-H01, RC-H02, RC-H03) in conformità.
+Ripresa delle schede Betfair (RC-H01, RC-H06, RC-H14; certificazioni RC-P01 e RC-P02) in conformità.

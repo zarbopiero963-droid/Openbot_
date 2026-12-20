@@ -54,7 +54,7 @@ Mutazioni reali; LIVE.
 RC-H10
 
 ### 17. Prerequisiti
-Decisione ToS 27.1.
+Decisione del proprietario del 20/12/2026: Magic Markets: funzionalità tecniche e SIM offline; nessuna automazione su account reali (ToS 27.1 e 5.7); verifica o autorizzazione ufficiale prima della certificazione REAL.
 
 ### 18. Rischi
 Endpoint interni non documentati possono cambiare (RC-G04 change detector).

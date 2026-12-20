@@ -54,7 +54,7 @@ Mutazioni reali; LIVE.
 RC-H06, RC-G06
 
 ### 17. Prerequisiti
-Decisione proprietario su T&C 7.3 per uso automatizzato.
+Decisione del proprietario del 20/12/2026: Betional mantenuta; sviluppo offline, mock, SIM e test locali autorizzati; uso automatizzato REAL BLOCKED fino all’autorizzazione dell’operatore (T&C 7.3).
 
 ### 18. Rischi
 Endpoint interni non documentati possono cambiare (RC-G04 change detector).

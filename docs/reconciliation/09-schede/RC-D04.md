@@ -111,7 +111,7 @@ Suite crash-recovery E03 esistente invariata (regressione).
 Test. Report §10 AGENTS.md con livello di evidenza per capability.
 
 ### 36. Condizioni di blocco
-Decisione del proprietario del 20/12/2026 (disposizione finale): 96EX: recuperare e verificare termini, documentazione e modalità consentite; operazioni REAL BLOCKED fino alla verifica.
+Payload di profondità multi-livello 96EX/Betional non disponibile: il SIM resta top-of-book e la capability è dichiarata BLOCKED. Decisione del proprietario del 20/12/2026: 96EX: termini e documentazione da verificare, REAL BLOCKED; Betional: REAL BLOCKED fino all’autorizzazione dell’operatore (T&C 7.3).
 
 ### 37. Procedura di rollback
 Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.

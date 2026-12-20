@@ -2,6 +2,8 @@
 
 Sequenza tecnica approvata condizionatamente dal proprietario il 20/12/2026 (disposizione finale; merge della PR #75 subordinato alla terza revisione indipendente). Una sola PR di lavoro alla volta. Le fasi sono organizzative; l’ordine segue le dipendenze reali e le decisioni approvate (#13 Futodds a fine roadmap; P1/P2/P3 prima di qualsiasi LIVE; R1 opzione A).
 
+Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessun provider può essere dichiarato certificato LIVE senza la propria certificazione read-only precedente; RC-P10 dipende da RC-P01…RC-P08, inclusa RC-P02 (Betfair Italia, condizionata a RC-H14).
+
 | # | ID | Fase | Priorità | Classe | Titolo | Dipende da | Issue |
 |---|---|---|---|---|---|---|---|
 | 1 | RC-B01 | B | P0 | OBBLIGATORIO | Rimozione della falsificazione di geolocalizzazione Betfair (D-GEO-1) | — | #18 |

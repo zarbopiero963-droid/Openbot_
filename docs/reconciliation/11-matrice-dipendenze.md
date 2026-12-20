@@ -1,5 +1,7 @@
 # 11 — Matrice delle dipendenze
 
+Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessun provider può essere dichiarato certificato LIVE senza la propria certificazione read-only precedente; RC-P10 dipende da RC-P01…RC-P08, inclusa RC-P02 (Betfair Italia, condizionata a RC-H14).
+
 | ID | Dipende da | Prerequisiti esterni / decisioni |
 |---|---|---|
 | RC-B01 | — | Decisione del proprietario del 20/12/2026 (disposizione finale): APPROVATA la rimozione completa della geolocalizzazione artificiale; nessun prerequisito residuo. RC-B01 è la prima PR di sviluppo. |
@@ -31,11 +33,11 @@
 | RC-G05 | RC-G04 | Accesso Agent37 (Composio) disponibile. |
 | RC-G06 | RC-G05 | Decisione del proprietario del 20/12/2026 (disposizione finale): operatore pilota = 96EX; prova iniziale offline con dati sintetici e fixture autorizzate; qualsiasi prova autenticata subordinata alla verifica dei termini e ad autorizzazione espressa. Se 96EX risulta definitivamente incompatibile: documentare il motivo e proporre Betional, senza aggirare restrizioni. |
 | RC-H06 | RC-G05 | RC-B01. Decisione del proprietario del 20/12/2026 (disposizione finale): recuperare la documentazione ufficiale Betfair mediante fonti autorizzate; se resta inaccessibile, i requisiti che ne dipendono restano BLOCKED (si procede solo con evidenza osservata autorizzata). |
-| RC-H07 | RC-H06, RC-G06 | Decisione proprietario su T&C 7.3 per uso automatizzato. |
+| RC-H07 | RC-H06, RC-G06 | Decisione del proprietario del 20/12/2026: Betional mantenuta; sviluppo offline, mock, SIM e test locali autorizzati; uso automatizzato REAL BLOCKED fino all’autorizzazione dell’operatore (T&C 7.3). |
 | RC-H08 | RC-H07, RC-G06 | Termini 96EX da leggere (BLOCKED). |
 | RC-H09 | RC-H08 | Conferma ufficiale BetDEX su reference (R3). |
 | RC-H10 | RC-H09 | Nessuno. |
-| RC-H11 | RC-H10 | Decisione ToS 27.1. |
+| RC-H11 | RC-H10 | Decisione del proprietario del 20/12/2026: Magic Markets: funzionalità tecniche e SIM offline; nessuna automazione su account reali (ToS 27.1 e 5.7); verifica o autorizzazione ufficiale prima della certificazione REAL. |
 | RC-H12 | RC-H11 | Decisione del proprietario del 20/12/2026 (disposizione finale): acquisire e verificare i termini ufficiali e le condizioni di utilizzo delle API 4casters; le funzionalità REAL restano subordinate alle autorizzazioni applicabili. |
 | RC-H13 | RC-H12 | Host API Golazo confermato. |
 | RC-F01 | RC-B04 | Decisione del proprietario del 20/12/2026 (disposizione finale): approvata la politica di protezione configurabile descritta nelle attività. |

@@ -30,7 +30,7 @@ Adapter Betional e 96EX scritti a mano; nessuna prova di integrazione tramite UN
 Generalità dell’architettura non dimostrata.
 
 ### 10. Risultato atteso
-Adapter pilota (operatore scelto dal proprietario tra Betional e 96EX) costruito con Builder/Registry/Runtime; diff del core = 0 righe; suite Betfair invariata.
+Adapter pilota 96EX (scelto dal proprietario il 20/12/2026) costruito offline con Builder/Registry/Runtime su fixture sintetiche o autorizzate; diff del core = 0 righe; suite Betfair invariata.
 
 ### 11. Provider interessati
 96EX (pilota scelto dal proprietario), Betfair (regressione); alternativa documentata: Betional

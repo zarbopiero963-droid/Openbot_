@@ -106,14 +106,15 @@ install-smoke CI Linux/Windows sull’artefatto della PR.
 Suite crash-recovery E03 esistente invariata (regressione).
 
 ### 34. Criteri di accettazione misurabili
-- Ripristino bit-identico
-- Disco log ≤ limite configurato
+- Rotazione: con 100 MB scritti al massimo 5 file, ≤ 10 MB ciascuno, totale ≤ 50 MB (soglia approvata il 20/12/2026; non PASS prima dell’esecuzione)
+- Ripristino bit-identico (integrity_check ok)
+- 0 segreti nei log su file
 
 ### 35. Evidenze richieste
 Test, Agent37. Report §10 AGENTS.md con livello di evidenza per capability.
 
 ### 36. Condizioni di blocco
-Nessuno.
+Agent37 non disponibile: i test su Agent37 risultano BLOCKED o NOT EXECUTED (G-11), mai PASS.
 
 ### 37. Procedura di rollback
 Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.

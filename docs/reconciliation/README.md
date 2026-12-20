@@ -137,6 +137,50 @@ Il completamento dell'audit **non** equivale al completamento del software.
 
 I 27 test aggiunti dopo la revisione 2 derivano dalla disposizione finale (RC-B01, RC-B05, RC-D05, RC-F01, RC-G06, RC-H01, RC-H13, RC-N03, RC-P10). Nessuna nuova PR è stata creata.
 
+## Correzioni dopo la revisione indipendente 3 (PR #75 commento 7885483261, CHANGES REQUESTED)
+
+| Rilievo | Correzione |
+|---|---|
+| M-1 | RC-N03 §18 riscritta: fallimento non riprodotto → rapporto al proprietario, #16 aperta, nessuna riclassificazione; retry di renameSync solo dopo diagnosi e con test che ne rendano visibile l’esito. Scheda ripubblicata sulla #16, con nota che dichiara superate le "Attività di chiusura" passive del body |
+| m-1 | RC-F01 §10/§36, RC-G06 §10, RC-H07 §17, RC-H11 §17 e `11` allineati alle decisioni (nessuna "decisione mancante") |
+| m-2 | Testo della regola n-1 aggiunto in testa a `08` e `11` |
+| m-3 | Tabella di corrispondenza degli ID di test qui sotto: gli ID dei test **non sono stabili tra versioni**; fa fede la versione del commit citato |
+| m-4 | RC-C04: criterio §34 con la soglia approvata; condizione di blocco "Agent37 non disponibile → BLOCKED/NOT EXECUTED" (riportata anche in T-C04-02) |
+| m-5 | RC-B01 §41: schede Betfair RC-H01, RC-H06, RC-H14 (RC-P01, RC-P02) |
+| m-6 | RC-D04 §36: ripristinato "payload di profondità non disponibile" accanto alle decisioni 96EX e Betional |
+| m-7 | Testo integrale della disposizione finale del proprietario pubblicato sulla #4 |
+| Osservazione D | Criterio del denominatore 28/28 esplicitato in `06` |
+
+### Corrispondenza degli ID di test (1cfc199 → versione attuale)
+
+Solo gli ID cambiati o riformulati; tutti gli altri sono invariati. Nessun contenuto di test è stato rimosso.
+
+| ID in 1cfc199 | Test | ID in versione attuale |
+|---|---|---|
+| T-B01-04 | BrowserManager.ensureView con webContents mock | T-B01-05 |
+| T-B01-05 | Pagina geolocation-required simulata | T-B01-06 |
+| T-B01-06 | Suite browser/betfair esistente | T-B01-07 |
+| T-B01-07 | Richiesta geolocation da iframe terzo | T-B01-08 |
+| T-B01-08 | Ricerca nel bundle buildato (out/) di "setGeolocationOverride" | T-B01-09 |
+| T-B05-03 | Build produzione: menu senza toggleDevTools | riformulato: vedi RC-B05 (T-B05-03 ora: Build di produzione: menu applicativo e scorciatoie) |
+| T-B05-04 | Suite browser | T-B05-07 |
+| T-D05-02 | Snapshot con età 6 s e soglia 5 s | riformulato: vedi RC-D05 (T-D05-02 ora: Snapshot operativo quote/liquidità con età 6 s (soglia 5 s)) |
+| T-D05-03 | Snapshot con età 4 s e soglia 5 s | riformulato: vedi RC-D05 (T-D05-03 ora: Snapshot operativo con età 4 s e requisiti soddisfatti) |
+| T-F01-01 | Dato vecchio | riformulato in T-F01-07 (dato operativo più vecchio della soglia) |
+| T-F01-02 | Due strategie lati opposti stessa selezione | riformulato in T-F01-01 (stessa chiave di conflitto, default) e T-F01-06 (operazione opposta intenzionale solo se autorizzata) |
+| T-F01-03 | Cooldown dopo riavvio | T-F01-08 (protezione e cooldown dopo crash e riavvio) |
+| T-H01-05 | Risposta persa dopo l’accettazione lato server (mock) su ciascuno dei 3 trasporti | T-H01-08 |
+| T-H01-06 | Lookup per customerRef non disponibile | T-H01-09 |
+| T-H01-07 | Letture tramite fetchWithSession (saldo, mercati) | T-H01-10 |
+| T-H13-03 | 401/403/sessione scaduta | T-H13-04 |
+| T-H13-04 | Suite provider | T-H13-05 |
+| T-M02-01 | Soak SIM di 24 ore con polling Futodds simulato e 1 ordine paper ogni 5 minuti | riformulato: vedi RC-M02 (T-M02-01 ora: Soak SIM di almeno 24 ore consecutive su Agent37 isolato, polling Futodds simulato, 1 ordine paper ogni 5 minuti) |
+| T-M02-02 | CPU media del processo principale durante il soak | riformulato: vedi RC-M02 (T-M02-02 ora: CPU media del processo principale durante il soak (riportare separatamente renderer, browser e processi collegati)) |
+| T-M02-03 | Disco occupato da log e DB dopo 24 ore | riformulato: vedi RC-M02 (T-M02-03 ora: Occupazione complessiva di database e log dopo 24 ore) |
+| T-N03-04 | Diff della correzione: test rimossi, skip aggiunti o timeout aumentati senza motivazione diagnostica | riformulato: vedi RC-N03 (T-N03-04 ora: Diff della correzione: test rimossi, skip aggiunti, asserzioni indebolite, timeout aumentati senza motivazione diagnostica o retry aggiunti ai test) |
+| T-P10-02 | Checklist LIVE: kill switch, limiti, L4 PASS, budget approvato | T-P10-03 |
+
+
 ## Metodo
 
 - Lettura integrale delle fonti GitHub (dump JSON tramite `gh api`).
