@@ -72,7 +72,7 @@ Livelli di evidenza (AGENTS.md §5): **L1** unit/mock · **L2** SIM · **L3** sa
 | C-BFIT | Betfair Italia non implementata | solo betfair.com e .bet.br | RC-H14 |
 | C-KS / C-LIVE | Kill switch e gate LIVE assenti | — | RC-B02, RC-B03 |
 | C-POS / C-ACC | Posizioni e contabilità riconciliate | — | RC-I02, RC-L01 |
-| C-OPT | Cashout, hedging, stop loss/take profit (proposte, non requisiti) | — | RC-Q02, RC-Q03 |
+| C-OPT | Cashout, hedging, stop loss/take profit (approvati come obbligatori il 20/12/2026) | — | RC-Q02, RC-Q03 |
 
 ## Registro D — Difetti, regressioni e rischi
 
@@ -189,7 +189,7 @@ Fonte upstream: ZIP forniti dal proprietario, conservati su Agent37 (dati non fi
 | I-10 | Bootstrap asincrono della casa con `bookmakerBootGeneration` (evita gare fra selezioni rapide) | `AppOrchestrator.ts` | ASSENTE | ADATTARE (attenzione) | Tocca le stesse aree di E03 (scheduler, recovery, autoStart, P3): va valutato con E06 |
 | I-11 | `chromeExecutable.ts`: ricerca di Chrome per SO + `CHROME_PATH` + `chromeMissingMessage` | nuovo + `externalChrome`, sessioni Betional/96EX | `main` ha già il proprio porting Linux (PR #1) | ADATTARE | Confrontare con `main` per evitare regressioni del porting; il test `chromeExecutable` differisce |
 | I-12 | Menu applicazione File/Edit/View/Window/Help, `titleBarOverlay`, AppMenuBar, IPC `app:popup-app-menu` | `window.ts`, `ipc`, `preload`, `App`, `Layout`, CSS | ASSENTE | DECISO (Decisione del proprietario del 20/12/2026): DevTools disabilitati per impostazione predefinita in produzione, disponibili in sviluppo e diagnostica autorizzati (RC-B05). Nota: main non definisce un menu (nessun Menu.setApplicationMenu in window.ts), quindi oggi vale il menu predefinito di Electron con Toggle Developer Tools | Il menu View include **`toggleDevTools`** e `reload` in produzione: richiede valutazione di sicurezza (fase B/N). Comportamento di `titleBarOverlay` su Linux da verificare |
-| I-13 | Restyling dell'interfaccia (13 file CSS/TSX, icona SVG, `buttons.css`) | `ui/*` | ASSENTE | OPZIONALE (fase Q) | Solo estetica |
+| I-13 | Restyling dell'interfaccia (13 file CSS/TSX, icona SVG, `buttons.css`) | `ui/*` | ASSENTE | ADATTARE (fase Q, obbligatoria dal 20/12/2026) | Solo estetica |
 | I-14 | `EX96_SIGNUP_URL` (link d'affiliazione `record.96.partners`) | `ex96Constants.ts` | ASSENTE | DECISO (Decisione del proprietario del 20/12/2026): NON importare; collegamenti ufficiali diretti; nessun nuovo codice affiliato; licenze e attribuzioni preservate (verifica in RC-B05) | Link commerciale, non funzionale |
 | I-15 | `package.json`: blocco `build` electron-builder (AppImage, deb, nsis) e `build:linux` | `package.json` | `main` ha già un packaging certificato e diverso (PR #2/#3/#5) | ESCLUSA | Sostituirebbe il packaging certificato (AGENTS.md §6/§7) |
 | I-16 | README/GUIA upstream | docs | Parzialmente allineati (PR #17) | ADATTARE | Solo le parti pertinenti |

@@ -1,48 +1,49 @@
-# RC-Q03 — Stop loss e take profit
+# RC-Q03 — Stop loss, take profit e trailing (solo dati sintetici e SIM)
 
-Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15). LIVE OFF. Budget reale zero.
+Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15) — approvazione concessa il 20/12/2026 (Issue #4, commento 7886217962), esecuzione secondo l’ordine della roadmap. Sviluppo e prove delle uscite automatiche solo con dati sintetici e SIM; nessun accesso a conti reali, nessuna operazione reale. LIVE OFF. Budget reale zero.
 
 ### 1. Identificativo
 RC-Q03
 
 ### 2. Titolo
-Stop loss e take profit
+Stop loss, take profit e trailing (solo dati sintetici e SIM)
 
 ### 3. Fase
-Q — Funzionalità opzionali
+Q — Funzionalità aggiuntive approvate
 
 ### 4. Priorità
-P3 · Classe: OPZIONALE
+P3 · Classe: OBBLIGATORIO (decisione del proprietario 20/12/2026, Issue #4 commento 7886217962)
 
 ### 5. Obiettivo
-Regole di uscita automatiche.
+Stop loss e take profit monetari e percentuali, trailing stop, uscita temporizzata, regole per posizione e per strategia, limiti giornalieri complessivi.
 
 ### 6. Motivazione
-Matrice §7; non tra i requisiti approvati.
+Matrice §7; approvata come obbligatoria il 20/12/2026. Vincolo: solo dati sintetici e SIM, nessuna uscita su provider reale.
 
 ### 7. Requisiti di origine
-Proposta (non requisito approvato)
+Requisito approvato dal proprietario il 20/12/2026 (Issue #4, commento 7886217962)
 
 ### 8. Stato attuale (main 4a9feba)
 Assente.
 
 ### 9. Problema da risolvere
-Funzione opzionale.
+Funzione approvata come obbligatoria (Decisione del proprietario del 20/12/2026, Issue #4 commento 7886217962) con il perimetro di §5; nessun ampliamento oltre tale perimetro.
 
 ### 10. Risultato atteso
-Da definire su approvazione.
+Regole di uscita (SL/TP monetari e percentuali, trailing stop, uscita temporizzata, per posizione e per strategia, limiti giornalieri complessivi) applicate nel livello di esecuzione e verificate solo con dati sintetici e SIM.
 
 ### 11. Provider interessati
 Vari
 
 ### 12. File e componenti
-Da definire
+Da individuare nella PR dedicata, prima dell’implementazione (fase di baseline).
 
 ### 13. Contratti da rispettare
-Nessun impatto su contratti ordini.
+Contratti ordini comuni (AGENTS.md §4): le uscite SL/TP, trailing e temporizzate sono invii di ordini e devono riusare i contratti approvati — stati PENDING/UNKNOWN, customerRef/riferimento client stabile e idempotenza, quantità parziali/abbinate, cancellazione, nessun retry cieco dopo timeout o risposta persa (lookup read-only e riconciliazione prima di qualsiasi nuovo invio), nessuna promozione ad ACCEPTED/REJECTED senza evidenza del provider, storico di audit. Semantiche specifiche del provider (precisione, tipi d’ordine, commissioni, regolamento) preservate. Limiti di stake/esposizione, kill-switch, isolamento account e separazione delle modalità applicati nel livello di esecuzione, non solo nell’interfaccia (AGENTS.md §5). Nessuna modifica dei contratti comuni oltre il perimetro approvato.
 
 ### 14. Attività
-- Definizione su approvazione
+- Prima dell’implementazione: completare criteri (§34) e test specifici (§21–25, T-Q03-xx) entro il perimetro di §5
+- Implementazione nel solo perimetro di §5
 
 ### 15. Attività escluse
 Tutto il resto.
@@ -51,16 +52,16 @@ Tutto il resto.
 RC-O01.
 
 ### 17. Prerequisiti
-Approvazione proprietario.
+Approvata (Decisione del proprietario del 20/12/2026, Issue #4 commento 7886217962); RC-O01 completata.
 
 ### 18. Rischi
-Scope creep.
+Scope creep; uscita duplicata per retry o risposta persa; trigger su prezzo obsoleto o mercato sospeso; trailing che insegue il prezzo oltre i limiti; uscita temporizzata durante un esito incerto (PENDING/UNKNOWN); limiti giornalieri non persistiti al riavvio; uscita automatica attivata fuori da SIM; conflitto tra regole per posizione e per strategia.
 
 ### 19. Compatibilità retroattiva
-Da valutare.
+Da completare prima dell’implementazione: nessuna regressione degli ordini e delle posizioni esistenti; funzionalità disattivata per impostazione predefinita.
 
 ### 20. Dati e configurazioni
-Da valutare.
+Da completare prima dell’implementazione: impostazioni (e, per RC-Q03, contatori dei limiti giornalieri) persistite con migrazioni solo additive; nessun dato utente alterato.
 
 ### 21. Test unitari
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
@@ -78,7 +79,7 @@ Nessun test di questa categoria per la scheda; i test della scheda sono elencati
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
-Da valutare.
+Obbligatori: tutte le uscite automatiche verificate solo con dati sintetici e SIM; scenari da completare prima dell’implementazione (incluse risposte perse, esiti PENDING/UNKNOWN, abbinamenti parziali, riavvio).
 
 ### 27. Sandbox
 N/A.
@@ -102,13 +103,13 @@ install-smoke CI Linux/Windows sull’artefatto della PR.
 Suite crash-recovery E03 esistente invariata (regressione).
 
 ### 34. Criteri di accettazione misurabili
-- Definiti alla approvazione
+- Da completare prima dell’implementazione, come richiesto dalla decisione; devono coprire integralmente il perimetro di §5
 
 ### 35. Evidenze richieste
-Da definire. Report §10 AGENTS.md con livello di evidenza per capability.
+Da completare prima dell’implementazione. Report §10 AGENTS.md con livello di evidenza per capability.
 
 ### 36. Condizioni di blocco
-Mancata approvazione.
+Prerequisiti non soddisfatti, capability non supportata o non consentita dal provider (BLOCKED), o necessità di uscire dal perimetro di §5. Qualsiasi prova di uscita automatica fuori da dati sintetici/SIM.
 
 ### 37. Procedura di rollback
 Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.
@@ -123,4 +124,4 @@ Tutti i gate PASS: typecheck, suite completa, build, npm audit, CI Linux e Windo
 Verifica del commit di merge su main, workflow push Linux/Windows completati PASS (inclusi eventuali attempt falliti da riportare), aggiornamento Issue #4 e della scheda con report §10 AGENTS.md.
 
 ### 41. Funzionalità sbloccate
-Funzione opzionale.
+Funzionalità del perimetro di §5 (decisione del 20/12/2026).

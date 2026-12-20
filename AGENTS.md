@@ -141,3 +141,47 @@ Stop the affected operation and report the evidence when:
 - The only apparent solution requires a paid service, a destructive data change, a security downgrade, or LIVE access.
 
 Do not conceal blockers, retry blindly, or claim success without evidence.
+
+## 12. Operational efficiency, context, and quota management
+
+These rules apply to every AI agent, model, automation, and contributor, independent of the model or tool used. They reduce token/quota consumption, redundant work, and waiting time. They never relax sections 1–11: quality, safety, test coverage, CI gates, and review independence are unchanged. Where a rule here appears to conflict with sections 1–11, sections 1–11 prevail.
+
+### 12.1 Context management and persistent checkpoints
+
+- Keep persistent checkpoints on GitHub: the PR (comments and description) and the master Issue #4. Each checkpoint records the current card, branch, head SHA, gate status, open findings, and the next step, so work can resume without reconstructing history.
+- On resuming, start from the latest checkpoint and the changes since it (commits, PR/issue activity, CI runs). Do not re-read the whole repository or repeat completed audits without a stated technical reason.
+- Read every file affected by the change and all relevant dependencies (callers, callees, shared contracts, tests). Efficiency never justifies skipping a dependency that the change can affect.
+
+### 12.2 Preventive verification before independent review
+
+Before requesting an independent review, the implementer must verify the whole PR scope and correct every issue found, covering as applicable: all acceptance criteria; positive and negative paths; concurrency and race conditions; asynchronous operations; state transitions; timeouts and retries; restart and recovery; persistence; Linux and Windows compatibility; regressions; security and LIVE protections; and relevant mutation or counter-proof tests (new tests must fail on the previous code). This is preparation, not self-certification.
+
+### 12.3 Independent reviews: complete first pass, targeted follow-ups
+
+- The first review of a PR is a complete review in an independent session. The reviewer must collect and report all findings in the same pass, not stop at the first problem.
+- Group corrections for all findings into one coherent change before requesting a new review.
+- Where the project rules allow, reuse the same independent session to verify corrections. Follow-up reviews focus on the diff since the previously reviewed commit, previous findings, potential regressions, affected dependencies, and the overall validity of the final commit.
+- A positive independent review on the exact final SHA remains mandatory. Any new commit after approval requires re-verification. No self-certification.
+
+### 12.4 Tests and CI efficiency
+
+- During development run targeted tests; before merge run every required suite and gate (section 9).
+- Reuse valid evidence produced on the same SHA; avoid identical re-runs that add no information. Evidence from a different SHA is never reused as proof for the final SHA.
+- Extract only the relevant information from logs while preserving the originals (run IDs, artifact digests, log hashes).
+- Never weaken, skip, or quarantine tests, CI jobs, or acceptance criteria to save time or quota.
+
+### 12.5 Usage limits and quota
+
+- Use less expensive models or tools for simple tasks when available and adequate; reserve the most capable ones for complex work and critical verification.
+- Avoid redundant parallel sessions and continuous polling; prefer notifications and scheduled checks.
+- Record a checkpoint before quota or usage limits are expected to be exhausted. When a limit is reached, record the checkpoint and resume automatically as soon as technically possible, using scheduled resumption where available, without requesting new authorizations for already-approved work.
+
+### 12.6 Concise communication
+
+Report to the owner only at significant milestones: PR opened, relevant problems or blockers, review outcomes, merge and post-merge CI, move to the next card, and decisions that genuinely require the owner. Do not narrate every operation. Required evidence (section 10) is still recorded in full in the PR and Issue #4.
+
+### 12.7 Autonomous operational continuity
+
+- Proceed autonomously, one work PR at a time, in the approved roadmap order, keeping all authorizations already granted. After a verified merge and green post-merge CI, move directly to the next card without waiting for a reply.
+- Do not expand PR scope; record follow-ups separately (Issue #4 or the relevant card).
+- Stop conditions (section 11), LIVE OFF, zero real budget, and all safety rules remain in force.
