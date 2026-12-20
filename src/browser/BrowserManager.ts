@@ -164,6 +164,33 @@ export class BrowserManager {
     return this.geolocationBlocked
   }
 
+  /**
+   * RC-B01: un login (manuale o automatico) fermato da "geolocation-required" rende
+   * la capability BLOCKED (nessun fallback wallet, nessun nuovo login automatico).
+   */
+  applyLoginResult(result: { success: boolean; error?: string; url?: string }): void {
+    if (!result.success && result.error === GEOLOCATION_BLOCKED_USER_ERROR) {
+      this.markGeolocationBlocked(result.url)
+    }
+  }
+
+  /**
+   * Verifica esplicita dell'utente ("Verificar"). Se BLOCKED rilegge in sola lettura
+   * l'URL della pagina Chrome (nessuna navigazione né ricarica): il blocco si toglie
+   * solo se la pagina non è più "geolocation-required"; altrimenti resta `error`.
+   */
+  async verifySessionByUser(): Promise<BrowserSessionStatus> {
+    if (this.geolocationBlocked) {
+      if (!externalChromeSession.hasOpenPage() || externalChromeSession.isShowingGeolocationRequired()) {
+        logger.info('Verificar: Betfair ainda exige localização — capability BLOCKED', 'BrowserManager')
+        return this.status.status
+      }
+      this.geolocationBlocked = false
+      logger.info('Verificar: página de localização não está mais aberta — nova verificação', 'BrowserManager')
+    }
+    return this.checkSession()
+  }
+
   /** Se o Chrome já estiver aberto, leva a Exchange para o site configurado. */
   async reopenExchangeIfVisible(): Promise<void> {
     if (!externalChromeSession.hasOpenPage()) return
@@ -402,7 +429,7 @@ export class BrowserManager {
       throw new Error('Google Chrome não encontrado')
     }
     await externalChromeSession.openUrl(url)
-    this.startSessionPolling()
+    if (!this.geolocationBlocked) this.startSessionPolling()
     return this.getStatus()
   }
 
@@ -528,7 +555,7 @@ export class BrowserManager {
   }
 
   private async updateSessionFromView(): Promise<void> {
-    if (!this.view) return
+    if (!this.view || this.geolocationBlocked) return
 
     const url = this.view.webContents.getURL()
     let detected = await this.resolveSessionState(url)
@@ -554,7 +581,7 @@ export class BrowserManager {
   }
 
   private async maybeAutoRelogin(status: BrowserSessionStatus): Promise<void> {
-    if (!this.autoReloginEnabled) return
+    if (!this.autoReloginEnabled || this.geolocationBlocked) return
     if (status === 'connected' || status === 'connecting') return
     if (status !== 'expired' && !this.sessionWasConnected) return
     if (!externalChromeSession.isAvailable()) return
@@ -576,6 +603,7 @@ export class BrowserManager {
       await externalChromeSession.dismissExpiredSessionDialog()
       const { betfairLoginService } = await import('./BetfairLoginService')
       const result = await betfairLoginService.loginWithBrowser(this.betfairUrl)
+      this.applyLoginResult(result)
       if (result.success) {
         logger.info('Login automático após sessão expirada concluído', 'BrowserManager')
       } else {

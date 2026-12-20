@@ -113,12 +113,23 @@ export class BetfairBrowser {
     return browserManager.checkSession()
   }
 
+  /** Verifica esplicita dell'utente (IPC `betfair:check-session`). */
+  async verifySessionByUser(): Promise<BrowserSessionStatus> {
+    return browserManager.verifySessionByUser()
+  }
+
+  isGeolocationBlocked(): boolean {
+    return browserManager.isGeolocationBlocked()
+  }
+
   async disconnectSession(): Promise<void> {
     await browserManager.disconnectSession()
   }
 
   async loginWithBrowser(): Promise<BetfairLoginResult> {
-    return betfairLoginService.loginWithBrowser(browserManager.getBetfairUrl())
+    const result = await betfairLoginService.loginWithBrowser(browserManager.getBetfairUrl())
+    browserManager.applyLoginResult(result)
+    return result
   }
 
   async ensureSession(): Promise<BetfairLoginResult> {

@@ -974,9 +974,11 @@ export function SettingsPage({ bookmaker }: { bookmaker: Bookmaker }) {
   const handleCheckBetfair = async () => {
     setRefreshing(true)
     try {
-      await window.boltAPI.checkBetfairSession()
+      const checked = await window.boltAPI.checkBetfairSession()
       await loadData()
-      setRefreshMessage('Sessão Betfair verificada.')
+      setRefreshMessage(
+        checked === 'error' ? 'Sessão Betfair não confirmada — veja a mensagem de status.' : 'Sessão Betfair verificada.'
+      )
     } finally {
       setRefreshing(false)
     }

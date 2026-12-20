@@ -15,7 +15,7 @@ import { isBetfairExchangeUrl } from './sessionDetection'
 import { BETFAIR_PARTITION } from './BrowserManager'
 import { ACCEPT_COOKIES_SCRIPT, READ_LOGIN_CREDS_SCRIPT, WAIT_SSO_LOGIN_FORM_SCRIPT } from './betfairDomAutomation'
 import { DISMISS_EXPIRED_SESSION_SCRIPT, PAGE_SESSION_CHECK_SCRIPT } from './pageSessionCheck'
-import { checkGeolocationGate } from './betfairGeolocation'
+import { checkGeolocationGate, isGeolocationRequiredUrl } from './betfairGeolocation'
 import { buildWalletServiceUrl } from '../betfair/betfairApiEndpoints'
 
 /** Messaggio all'utente (UI in portoghese come il resto del flusso Chrome). */
@@ -431,6 +431,12 @@ export class ExternalChromeSession {
 
   hasOpenPage(): boolean {
     return Boolean(this.page && !this.page.isClosed())
+  }
+
+  /** RC-B01: lettura (nessuna navigazione) — la pagina aperta è ancora "geolocation-required"? */
+  isShowingGeolocationRequired(): boolean {
+    if (!this.page || this.page.isClosed()) return false
+    return isGeolocationRequiredUrl(this.page.url())
   }
 
   async isConfirmedSession(): Promise<boolean> {

@@ -96,6 +96,18 @@ describe('RC-B01 — gate geolocation-required nei flussi Chrome esterno', () =>
     expect(wallet).not.toHaveBeenCalled()
   })
 
+  it('isShowingGeolocationRequired legge solo l\'URL, senza navigare né ricaricare', () => {
+    const page = mockPage(GEO_URL)
+    const chrome = sessionWith(page)
+    expect(chrome.isShowingGeolocationRequired()).toBe(false)
+    page.url.mockReturnValue(GEO_URL)
+    expect(chrome.isShowingGeolocationRequired()).toBe(true)
+    page.url.mockReturnValue(EXCHANGE_URL)
+    expect(chrome.isShowingGeolocationRequired()).toBe(false)
+    expect(page.goto).not.toHaveBeenCalled()
+    expect(page.reload).not.toHaveBeenCalled()
+  })
+
   it('completePostLogin si ferma con messaggio utente, senza goto dopo il gate', async () => {
     const page = mockPage(GEO_URL)
     page.url.mockReturnValue(GEO_URL)
