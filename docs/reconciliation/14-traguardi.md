@@ -15,7 +15,7 @@ Stati: Disponibile · Parzialmente disponibile · Implementato ma non certificat
 | Usare singolarmente ciascun exchange | In SIM: dopo la scheda H e la scheda D del provider. In REAL: bloccato da condizioni esterne | H/D del provider; RC-P* |
 | Recuperare ordini dopo un crash | Implementato ma non certificato (L1, BetDEX e 4casters) | RC-H01..H05 (tutti i provider), RC-C03 |
 | Gestire abbinamenti parziali | Implementato in SIM (L2); REAL R4 | RC-C02 |
-| Gestire il cashout dove supportato | Da implementare (opzionale) | RC-Q02 |
+| Gestire il cashout dove supportato | Da implementare (obbligatorio dal 20/12/2026) | RC-Q02 |
 | Gestire posizioni e responsabilità | Parzialmente disponibile (esposizione locale) | RC-I02 |
 | Verificare saldo e contabilità | Parzialmente disponibile | RC-L01 |
 | Eseguire automazioni H24 | Da implementare | RC-M01, RC-M02 |

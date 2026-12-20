@@ -59,12 +59,12 @@
 
 | Classe | PR |
 |---|---|
-| Obbligatorie | 47 |
-| Opzionali | 4 |
+| Obbligatorie | 51 |
+| Opzionali | 0 |
 | Condizionate | 11 |
 | **Totale complessivo** | **62** |
 
-Le PR già mergiate sono 12; le PR di lavoro aperte sono 0.
+Le PR già mergiate sono 12; le PR di lavoro aperte sono 0 (situazione alla data della riconciliazione). Avanzamento successivo della roadmap: `13-conteggio-pr.md`, sezione "Avanzamento" (RC-B01 completata con la PR #77; residue 61: 50 obbligatorie e 11 condizionate).
 
 ## Controllo di completezza (§17)
 
@@ -81,7 +81,7 @@ Le PR già mergiate sono 12; le PR di lavoro aperte sono 0.
 | Schede con test propri (sezioni 21–25) | 62/62 |
 | Test con criterio misurabile definitivo | 244/244 (7 con soglia approvata dal proprietario il 20/12/2026; nessuna soglia in attesa) |
 | Dipendenze circolari o fuori ordine | 0 (verifica automatica in `11`) |
-| Somme PR | 47 + 4 + 11 = 62 |
+| Somme PR | 51 + 0 + 11 = 62 (dal 20/12/2026; prima 47 + 4 + 11) |
 
 **Limiti dichiarati:**
 - le pagine ufficiali Betfair non sono accessibili;
@@ -127,13 +127,13 @@ Il completamento dell'audit **non** equivale al completamento del software.
 
 ### Storico dei conteggi
 
-| Dato | Prima versione (90cca37) | Dopo la revisione 1 (1cfc199) | Attuale (disposizione finale) |
-|---|---|---|---|
-| PR totali (obbligatorie / opzionali / condizionate) | 61 (45 / 4 / 12) | 62 (47 / 4 / 11) | 62 (47 / 4 / 11) |
-| Test pianificati | 181 | 217 (212 definitivi, 5 con soglia proposta) | 244 (tutti definitivi; 7 con soglia approvata) |
-| Schede / issue nuove / issue preesistenti aggiornate | 61 / 57 / 4 | 62 / 58 / 4 | 62 / 58 / 4 |
-| Requisiti con destinazione / difetti con PR | 25/25 / 24/24 | 26/26 / 28/28 | 26/26 / 28/28 |
-| Run CI falliti / rilievi CodeRabbit | 77 / 14 (13 corretti, 1 aperto: conteggio incompleto, rettificato da m-2) | 79 / 20 (18 corretti, 2 aperti) | 79 / 20 (18 corretti, 2 aperti) |
+| Dato | Prima versione (90cca37) | Dopo la revisione 1 (1cfc199) | Disposizione finale (PR #75) | Attuale (decisione 20/12, Q01..Q04 obbligatorie) |
+|---|---|---|---|---|
+| PR totali (obbligatorie / opzionali / condizionate) | 61 (45 / 4 / 12) | 62 (47 / 4 / 11) | 62 (47 / 4 / 11) | 62 (51 / 0 / 11) |
+| Test pianificati | 181 | 217 (212 definitivi, 5 con soglia proposta) | 244 (tutti definitivi; 7 con soglia approvata) | 244 (invariato) |
+| Schede / issue nuove / issue preesistenti aggiornate | 61 / 57 / 4 | 62 / 58 / 4 | 62 / 58 / 4 | 62 / 58 / 4 (invariato) |
+| Requisiti con destinazione / difetti con PR | 25/25 / 24/24 | 26/26 / 28/28 | 26/26 / 28/28 | invariato |
+| Run CI falliti / rilievi CodeRabbit | 77 / 14 (13 corretti, 1 aperto: conteggio incompleto, rettificato da m-2) | 79 / 20 (18 corretti, 2 aperti) | 79 / 20 (18 corretti, 2 aperti) | invariato |
 
 I 27 test aggiunti dopo la revisione 2 derivano dalla disposizione finale (RC-B01, RC-B05, RC-D05, RC-F01, RC-G06, RC-H01, RC-H13, RC-N03, RC-P10). Nessuna nuova PR è stata creata.
 
