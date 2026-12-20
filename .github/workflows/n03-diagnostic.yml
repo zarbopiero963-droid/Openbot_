@@ -23,15 +23,40 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Cross-process e2e loop (T-N03-01)
+      - name: Full-suite loop under CI load (T-N03-01, round 2)
         env:
           N03_ITERATIONS: '50'
           N03_SHARD: ${{ matrix.shard }}
+          N03_MODE: suite
         run: node scripts/n03/loop.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: n03-loop-shard-${{ matrix.shard }}
+          path: n03-out
+          retention-days: 14
+
+  inject:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cross-process reconcile with an unlocked read held in the child (T-N03-05)
+        env:
+          N03_ITERATIONS: '40'
+          N03_SHARD: inject
+          N03_FILTER: serializes SIM reconciliation
+          OPENBOT_N03_HOLD_READ_MS: '1500'
+        run: node scripts/n03/loop.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n03-inject
           path: n03-out
           retention-days: 14
 

@@ -204,6 +204,16 @@ export class StorageManager {
   async initialize(userDataPath: string): Promise<DatabaseStatus> {
     try {
       this.dbPath = `${userDataPath}/openbot.db`
+      // N03 DIAGNOSTIC BRANCH ONLY (never merged): emulate a slow, unlocked read of the DB file
+      // during start-up in the cross-process child (holds a read handle for N ms).
+      const holdMs = Number(process.env.OPENBOT_N03_HOLD_READ_MS ?? 0)
+      if (holdMs > 0 && process.env.OPENBOT_CROSS_PROCESS_TEST_DIR) {
+        const fsMod = await import('fs')
+        if (fsMod.existsSync(this.dbPath)) {
+          const fd = fsMod.openSync(this.dbPath, 'r')
+          setTimeout(() => { try { fsMod.closeSync(fd) } catch { /* ignore */ } }, holdMs)
+        }
+      }
       await initDatabase(this.dbPath)
       this.initialized = true
       return { initialized: true, path: this.dbPath }

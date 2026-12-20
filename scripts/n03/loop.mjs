@@ -14,8 +14,11 @@ const results = []
 for (let i = 1; i <= iterations; i++) {
   const json = join(out, `it-${i}.json`)
   const t0 = Date.now()
+  const mode = process.env.N03_MODE ?? 'file'
+  const target = mode === 'suite' ? [] : ['tests/execution/OrderExecutionReconciliation.e2e.test.ts']
+  const filter = process.env.N03_FILTER ? ['-t', process.env.N03_FILTER] : []
   const r = spawnSync(process.execPath, [
-    join('node_modules', 'vitest', 'vitest.mjs'), 'run', 'tests/execution/OrderExecutionReconciliation.e2e.test.ts',
+    join('node_modules', 'vitest', 'vitest.mjs'), 'run', ...target, ...filter,
     '--reporter=json', `--outputFile=${json}`
   ], { encoding: 'utf8', env: { ...process.env, OPENBOT_N03_DIAG_DIR: diagDir }, timeout: 300000 })
   const ms = Date.now() - t0
