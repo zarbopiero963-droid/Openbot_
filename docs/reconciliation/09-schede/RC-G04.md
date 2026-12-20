@@ -1,0 +1,128 @@
+# RC-G04 — API Discovery, Schema Registry e Change Detector (UNAE moduli 3–5, 8)
+
+Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15). LIVE OFF. Budget reale zero.
+
+### 1. Identificativo
+RC-G04
+
+### 2. Titolo
+API Discovery, Schema Registry e Change Detector (UNAE moduli 3–5, 8)
+
+### 3. Fase
+G — Contratti comuni exchange
+
+### 4. Priorità
+P2 · Classe: OBBLIGATORIO
+
+### 5. Obiettivo
+Catalogare gli endpoint interni osservati per provider con schema versionato e rilevare cambi di schema che devono disattivare in modo fail-closed le capability interessate.
+
+### 6. Motivazione
+Requisito UNAE (#4 c7744061730).
+
+### 7. Requisiti di origine
+A-UNAE-03, A-UNAE-04, A-UNAE-05, A-UNAE-08
+
+### 8. Stato attuale (main 4a9feba)
+Assente.
+
+### 9. Problema da risolvere
+Cambi silenziosi dei siti rompono gli adapter.
+
+### 10. Risultato atteso
+Registry versionato in repo; change detector che marca capability BLOCKED.
+
+### 11. Provider interessati
+Famiglia §3.2
+
+### 12. File e componenti
+src/browser/*, docs/providers/*
+
+### 13. Contratti da rispettare
+Nessun endpoint inventato.
+
+### 14. Attività
+- Schema registry
+- Validazione runtime
+- Disattivazione capability su drift
+
+### 15. Attività escluse
+Generazione automatica di adapter.
+
+### 16. Dipendenze
+RC-G03.
+
+### 17. Prerequisiti
+Nessuno.
+
+### 18. Rischi
+Falsi positivi: soglie.
+
+### 19. Compatibilità retroattiva
+Nessuna.
+
+### 20. Dati e configurazioni
+Nessuna.
+
+### 21. Test unitari
+- T-G04-01: Payload con campo mancante → atteso: capability BLOCKED, ordini fail-closed
+
+### 22. Test di integrazione
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 23. Test di regressione
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 24. Test negativi
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 25. Test di sicurezza
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 26. Test SIM
+N/A.
+
+### 27. Sandbox
+N/A.
+
+### 28. REAL read-only
+Validazione su sessione utente se autorizzata.
+
+### 29. Linux
+CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, install-smoke.
+
+### 30. Windows
+CI Windows: suite completa, build, NSIS/portable, install-smoke.
+
+### 31. Agent37
+Fixture.
+
+### 32. Installazione
+install-smoke CI Linux/Windows sull’artefatto della PR.
+
+### 33. Crash/restart
+Suite crash-recovery E03 esistente invariata (regressione).
+
+### 34. Criteri di accettazione misurabili
+- Drift rilevato in 100% fixture alterate
+
+### 35. Evidenze richieste
+Test. Report §10 AGENTS.md con livello di evidenza per capability.
+
+### 36. Condizioni di blocco
+Nessuno.
+
+### 37. Procedura di rollback
+Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.
+
+### 38. Revisione indipendente
+Obbligatoria in una NUOVA sessione separata dall’implementatore; verifica autonoma di codice, test, CI e evidenze; vietata l’autocertificazione.
+
+### 39. Condizioni di merge
+Tutti i gate PASS: typecheck, suite completa, build, npm audit, CI Linux e Windows, packaging, install-smoke, Agent37 dove indicato, revisione indipendente APPROVED, 0 thread aperti; una sola PR di lavoro alla volta; LIVE OFF.
+
+### 40. Verifiche post-merge
+Verifica del commit di merge su main, workflow push Linux/Windows completati PASS (inclusi eventuali attempt falliti da riportare), aggiornamento Issue #4 e della scheda con report §10 AGENTS.md.
+
+### 41. Funzionalità sbloccate
+RC-G05.

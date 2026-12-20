@@ -1,0 +1,24 @@
+# 14 — Traguardi operativi
+
+Stati: Disponibile · Parzialmente disponibile · Implementato ma non certificato · Da implementare · Bloccato da condizioni esterne.
+
+| Traguardo | Stato attuale | Dopo la PR |
+|---|---|---|
+| Installare OpenBot su Linux | Disponibile (deb/AppImage, CI install-smoke; GUI su desktop fisico non certificata) | RC-M02 per la stabilità prolungata |
+| Installare su Windows con doppio click | Disponibile (NSIS/portable, CI) | — |
+| Aggiornare senza perdere le configurazioni | Parzialmente disponibile (upgrade 0.1.0→0.1.1 testato) | RC-N02 |
+| Collegare Futodds | Disponibile (token cifrato) | RC-A01 (resilienza), RC-B06 (token in header) |
+| Ricevere dati affidabili in tempo reale | Parzialmente disponibile (polling, nessun controllo di età) | RC-F01 |
+| Creare e modificare strategie | Disponibile | — |
+| Simulare realisticamente gli ordini | Parziale: Betfair multi-livello; 96EX e Betional top-of-book; BetDEX, Magic, 4casters e Golazo non supportati | RC-D05 (tutti i provider con snapshot), poi RC-O01 |
+| Gestire strategie contemporanee | Parzialmente disponibile (nessuna politica sui conflitti) | RC-F01 |
+| Usare singolarmente ciascun exchange | In SIM: dopo la scheda H e la scheda D del provider. In REAL: bloccato da condizioni esterne | H/D del provider; RC-P* |
+| Recuperare ordini dopo un crash | Implementato ma non certificato (L1, BetDEX e 4casters) | RC-H01..H05 (tutti i provider), RC-C03 |
+| Gestire abbinamenti parziali | Implementato in SIM (L2); REAL R4 | RC-C02 |
+| Gestire il cashout dove supportato | Da implementare (opzionale) | RC-Q02 |
+| Gestire posizioni e responsabilità | Parzialmente disponibile (esposizione locale) | RC-I02 |
+| Verificare saldo e contabilità | Parzialmente disponibile | RC-L01 |
+| Eseguire automazioni H24 | Da implementare | RC-M01, RC-M02 |
+| Usare OpenBot stabilmente su Agent37 | Implementato ma non certificato | RC-M02 |
+| Completare la certificazione di ciascun provider | Bloccato da condizioni esterne (registro G) | RC-P01..P09 |
+| Condizioni tecniche per una futura operatività reale | Da implementare | Tutte le schede B, RC-O01, RC-N03, L4 dei provider, RC-P10, più l'approvazione del proprietario e un budget |

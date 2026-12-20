@@ -1,0 +1,129 @@
+# RC-C04 — Backup/ripristino operatore e log persistenti con rotazione (C-BKP-1, C-LOG-1)
+
+Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15). LIVE OFF. Budget reale zero.
+
+### 1. Identificativo
+RC-C04
+
+### 2. Titolo
+Backup/ripristino operatore e log persistenti con rotazione (C-BKP-1, C-LOG-1)
+
+### 3. Fase
+C — Database, persistenza e recovery
+
+### 4. Priorità
+P2 · Classe: OBBLIGATORIO
+
+### 5. Obiettivo
+Fornire backup e ripristino verificati del DB su richiesta e programmati, e log su file con rotazione e redazione per l’analisi H24.
+
+### 6. Motivazione
+Backup solo pre-migrazione (database.ts:229-262); log solo in memoria, 1000 voci (logging/index.ts:40-86).
+
+### 7. Requisiti di origine
+A-PLAT-BKP, A-PLAT-LOG, C-BKP-1, C-LOG-1
+
+### 8. Stato attuale (main 4a9feba)
+Vedi motivazione.
+
+### 9. Problema da risolvere
+Perdita di diagnostica dopo crash; nessun ripristino guidato.
+
+### 10. Risultato atteso
+Comando/IPC backup con integrity_check; ripristino solo con app ferma e conferma; log file ruotati per dimensione/numero, redatti.
+
+### 11. Provider interessati
+N/A
+
+### 12. File e componenti
+src/storage/database.ts, src/logging/index.ts, src/main/*, src/ui (impostazioni)
+
+### 13. Contratti da rispettare
+Nessuna modifica distruttiva ai dati utente (§6).
+
+### 14. Attività
+- Backup on-demand e pianificato
+- Ripristino con verifica
+- Logger su file con rotazione
+
+### 15. Attività escluse
+Migrazioni schema.
+
+### 16. Dipendenze
+RC-B06.
+
+### 17. Prerequisiti
+Nessuno.
+
+### 18. Rischi
+Ripristino accidentale: doppia conferma, backup del DB corrente prima del ripristino.
+
+### 19. Compatibilità retroattiva
+Percorsi XDG invariati.
+
+### 20. Dati e configurazioni
+Backup in sottocartella del profilo.
+
+### 21. Test unitari
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 22. Test di integrazione
+- T-C04-01: Backup→corruzione simulata→ripristino → atteso: DB identico, integrity_check ok
+
+### 23. Test di regressione
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 24. Test negativi
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 25. Test di sicurezza
+- T-C04-03: Segreti nei log su file → atteso: assenti
+
+### 26. Test SIM
+N/A.
+
+### 27. Sandbox
+N/A.
+
+### 28. REAL read-only
+N/A.
+
+### 29. Linux
+CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, install-smoke.
+
+### 30. Windows
+CI Windows: suite completa, build, NSIS/portable, install-smoke.
+
+### 31. Agent37
+Backup/ripristino su profilo XDG temporaneo dell’artefatto installato.
+
+### 32. Installazione
+install-smoke CI Linux/Windows sull’artefatto della PR.
+
+### 33. Crash/restart
+Suite crash-recovery E03 esistente invariata (regressione).
+
+### 34. Criteri di accettazione misurabili
+- Ripristino bit-identico
+- Disco log ≤ limite configurato
+
+### 35. Evidenze richieste
+Test, Agent37. Report §10 AGENTS.md con livello di evidenza per capability.
+
+### 36. Condizioni di blocco
+Nessuno.
+
+### 37. Procedura di rollback
+Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.
+
+### 38. Revisione indipendente
+Obbligatoria in una NUOVA sessione separata dall’implementatore; verifica autonoma di codice, test, CI e evidenze; vietata l’autocertificazione.
+
+### 39. Condizioni di merge
+Tutti i gate PASS: typecheck, suite completa, build, npm audit, CI Linux e Windows, packaging, install-smoke, Agent37 dove indicato, revisione indipendente APPROVED, 0 thread aperti; una sola PR di lavoro alla volta; LIVE OFF.
+
+### 40. Verifiche post-merge
+Verifica del commit di merge su main, workflow push Linux/Windows completati PASS (inclusi eventuali attempt falliti da riportare), aggiornamento Issue #4 e della scheda con report §10 AGENTS.md.
+
+### 41. Funzionalità sbloccate
+RC-M02.

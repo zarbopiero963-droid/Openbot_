@@ -1,0 +1,129 @@
+# RC-D02 — Snapshot SIM eseguibile BetDEX
+
+Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15). LIVE OFF. Budget reale zero.
+
+### 1. Identificativo
+RC-D02
+
+### 2. Titolo
+Snapshot SIM eseguibile BetDEX
+
+### 3. Fase
+D — Simulatore e realismo
+
+### 4. Priorità
+P2 · Classe: OBBLIGATORIO
+
+### 5. Obiettivo
+Implementare getMarketData BetDEX con prezzi e liquidità reali dalla Integration API (oggi placeholder CLOSED, BetdexProvider.ts:235).
+
+### 6. Motivazione
+C-SIMSNAP: BetDEX SIM non supportato (fail-closed).
+
+### 7. Requisiti di origine
+C-SIMSNAP, A-E02
+
+### 8. Stato attuale (main 4a9feba)
+Placeholder.
+
+### 9. Problema da risolvere
+SIM BetDEX impossibile.
+
+### 10. Risultato atteso
+Snapshot con livelli e size documentati nell’OpenAPI.
+
+### 11. Provider interessati
+BetDEX
+
+### 12. File e componenti
+src/betdex/BetdexProvider.ts, src/betdex/BetdexApi.ts
+
+### 13. Contratti da rispettare
+Rate limit 5000 req/min (developers.betdex.com).
+
+### 14. Attività
+- Endpoint prezzi da OpenAPI v0.1
+- Mapping market/outcome
+- Test fixture
+
+### 15. Attività escluse
+Ordini.
+
+### 16. Dipendenze
+RC-D01 (pattern).
+
+### 17. Prerequisiti
+Conferma endpoint prezzi nell’OpenAPI (lettura verbatim).
+
+### 18. Rischi
+Endpoint prezzi non documentato: BLOCKED.
+
+### 19. Compatibilità retroattiva
+Nessuna.
+
+### 20. Dati e configurazioni
+Nessuna.
+
+### 21. Test unitari
+- T-D02-01: Fixture prezzi BetDEX → atteso: livelli con size
+
+### 22. Test di integrazione
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 23. Test di regressione
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 24. Test negativi
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 25. Test di sicurezza
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 26. Test SIM
+Sì.
+- T-D02-02: Ordine paper parziale → atteso: fill corretti
+
+### 27. Sandbox
+sandbox.api.btdx.io esiste: uso CONDIZIONATO ad autorizzazione e credenziali sandbox.
+
+### 28. REAL read-only
+CONDIZIONATO (RC-P05).
+
+### 29. Linux
+CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, install-smoke.
+
+### 30. Windows
+CI Windows: suite completa, build, NSIS/portable, install-smoke.
+
+### 31. Agent37
+Fixture su artefatto.
+
+### 32. Installazione
+install-smoke CI Linux/Windows sull’artefatto della PR.
+
+### 33. Crash/restart
+Suite crash-recovery E03 esistente invariata (regressione).
+
+### 34. Criteri di accettazione misurabili
+- Fixture 100% PASS
+
+### 35. Evidenze richieste
+Test. Report §10 AGENTS.md con livello di evidenza per capability.
+
+### 36. Condizioni di blocco
+Endpoint prezzi non documentato.
+
+### 37. Procedura di rollback
+Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.
+
+### 38. Revisione indipendente
+Obbligatoria in una NUOVA sessione separata dall’implementatore; verifica autonoma di codice, test, CI e evidenze; vietata l’autocertificazione.
+
+### 39. Condizioni di merge
+Tutti i gate PASS: typecheck, suite completa, build, npm audit, CI Linux e Windows, packaging, install-smoke, Agent37 dove indicato, revisione indipendente APPROVED, 0 thread aperti; una sola PR di lavoro alla volta; LIVE OFF.
+
+### 40. Verifiche post-merge
+Verifica del commit di merge su main, workflow push Linux/Windows completati PASS (inclusi eventuali attempt falliti da riportare), aggiornamento Issue #4 e della scheda con report §10 AGENTS.md.
+
+### 41. Funzionalità sbloccate
+SIM BetDEX.

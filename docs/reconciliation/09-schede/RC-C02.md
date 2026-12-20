@@ -1,0 +1,128 @@
+# RC-C02 — R4 — Quantità abbinata nelle righe REAL (Issue #15)
+
+Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15). LIVE OFF. Budget reale zero.
+
+### 1. Identificativo
+RC-C02 (scheda esistente: Issue #15)
+
+### 2. Titolo
+R4 — Quantità abbinata nelle righe REAL (Issue #15)
+
+### 3. Fase
+C — Database, persistenza e recovery
+
+### 4. Priorità
+P1 · Classe: OBBLIGATORIO
+
+### 5. Obiettivo
+Persistire separatamente quantità richiesta, abbinata, cancellata e residua per gli ordini REAL e usarle in statistiche, ROI ed esposizione.
+
+### 6. Motivazione
+R4 MEDIUM: stake richiesto al posto della quantità abbinata (tabella R1–R8, #4 c7875450902).
+
+### 7. Requisiti di origine
+D-R4, #15
+
+### 8. Stato attuale (main 4a9feba)
+Come descritto in #15.
+
+### 9. Problema da risolvere
+Statistiche e ROI incoerenti.
+
+### 10. Risultato atteso
+Colonne additive e calcoli corretti; esposizione basata sulla quantità abbinata + residuo aperto.
+
+### 11. Provider interessati
+BetDEX, 4casters/Golazo (lookup esistenti), poi tutti
+
+### 12. File e componenti
+src/storage/migrations.ts, src/storage/index.ts, src/execution/SettlementService.ts, src/execution/betSettlementMath.ts, UI statistiche
+
+### 13. Contratti da rispettare
+Contratto quantità parziali E02/E03.
+
+### 14. Attività
+- Migrazione additiva con backup
+- Aggiornamento recovery/settlement
+- Statistiche
+
+### 15. Attività escluse
+Contabilità completa (RC-L01).
+
+### 16. Dipendenze
+RC-C01.
+
+### 17. Prerequisiti
+Nessuno.
+
+### 18. Rischi
+Righe storiche senza dati: marcate "quantità non nota".
+
+### 19. Compatibilità retroattiva
+Righe esistenti preservate.
+
+### 20. Dati e configurazioni
+Backup verificato.
+
+### 21. Test unitari
+- T-C02-01: Parziale 5/8 REAL → atteso: matched=5, residuo=3, ROI su 5
+
+### 22. Test di integrazione
+- T-C02-03: Migrazione DB legacy → atteso: dati preservati
+
+### 23. Test di regressione
+- T-C02-02: Settlement E03 → atteso: PASS
+
+### 24. Test negativi
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 25. Test di sicurezza
+Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+
+### 26. Test SIM
+SIM già separa le quantità (simulation_execution_details).
+
+### 27. Sandbox
+N/A.
+
+### 28. REAL read-only
+N/A.
+
+### 29. Linux
+CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, install-smoke.
+
+### 30. Windows
+CI Windows: suite completa, build, NSIS/portable, install-smoke.
+
+### 31. Agent37
+Upgrade DB di prova.
+
+### 32. Installazione
+install-smoke CI Linux/Windows sull’artefatto della PR.
+
+### 33. Crash/restart
+Suite crash-recovery E03 esistente invariata (regressione).
+
+### 34. Criteri di accettazione misurabili
+- Statistiche coerenti in 100% dei casi di test
+
+### 35. Evidenze richieste
+Test, CI. Report §10 AGENTS.md con livello di evidenza per capability.
+
+### 36. Condizioni di blocco
+Nessuno.
+
+### 37. Procedura di rollback
+Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.
+
+### 38. Revisione indipendente
+Obbligatoria in una NUOVA sessione separata dall’implementatore; verifica autonoma di codice, test, CI e evidenze; vietata l’autocertificazione.
+
+### 39. Condizioni di merge
+Tutti i gate PASS: typecheck, suite completa, build, npm audit, CI Linux e Windows, packaging, install-smoke, Agent37 dove indicato, revisione indipendente APPROVED, 0 thread aperti; una sola PR di lavoro alla volta; LIVE OFF.
+
+### 40. Verifiche post-merge
+Verifica del commit di merge su main, workflow push Linux/Windows completati PASS (inclusi eventuali attempt falliti da riportare), aggiornamento Issue #4 e della scheda con report §10 AGENTS.md.
+
+### 41. Funzionalità sbloccate
+RC-L01.
