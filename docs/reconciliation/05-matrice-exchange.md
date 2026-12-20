@@ -59,7 +59,7 @@ La tabella riporta lo stato di ogni capability del contratto rispetto alle 17 co
 | parziali / scadenza / timeout / incerto / recovery | parziale (E01/E03 comuni) | — | parziale | parziale (evaluate-timeout) | Impl recovery read-only (E03) | parziale | Impl recovery (E03) | come 4casters |
 | **POSIZIONI** — P&L, settlement | Impl SettlementService | — | readSettledProfit | readOfferState | readOrder | readOrderProfit | readOrder | come 4casters |
 | commissioni | manuale (SIM) | — | manuale | manuale | NV | Uff 0% (ToS 11.1) | NV | NV |
-| cashout / hedging / stop loss / take profit | non implementati: proposte opzionali (RC-Q02, RC-Q03) | | | | | Uff: cashout solo calcio | | |
+| cashout / hedging / stop loss / take profit | non implementati: obbligatori dal 20/12/2026 (RC-Q02, RC-Q03; RC-Q03 solo dati sintetici e SIM) | | | | | Uff: cashout solo calcio | | |
 | **Termini sull'automazione** | BLK | BLK | **VIETATO salvo pre-autorizzazione** | BLK | Requisiti di accesso API | **ToS 27.1 conflittuale** | NV | Clausola anti-frode generica |
 | **PR** | RC-B01, H01, H06, P01 | RC-H14, P02 | RC-H02, D04, G06 (pilota, se scelto), H07, P03 | RC-H05, D04, H08, P04 | RC-D02, H09, H10, P05, P09 | RC-H03, D01, H11, P06 | RC-H04, D03, H12, P07 | RC-D03, H13, P08 |
 

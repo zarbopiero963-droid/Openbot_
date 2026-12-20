@@ -50,6 +50,10 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 | RC-N02 | RC-N01 | Nessuno. |
 | RC-M02 | RC-M01, RC-C04, RC-G05 | Decisione del proprietario del 20/12/2026 (disposizione finale): soglie approvate come criteri iniziali di collaudo. |
 | RC-O01 | RC-B04, RC-C03, RC-D05, RC-F01, RC-L01 | Nessuno. |
+| RC-Q01 | RC-O01 | Approvata dal proprietario il 20/12/2026 (#4 7886217962); ordine dopo RC-O01, prima di RC-E01. |
+| RC-Q02 | RC-O01 | Approvata dal proprietario il 20/12/2026 (#4 7886217962); ordine dopo RC-O01, prima di RC-E01. |
+| RC-Q03 | RC-O01 | Approvata dal proprietario il 20/12/2026 (#4 7886217962); ordine dopo RC-O01, prima di RC-E01. Solo dati sintetici e SIM. |
+| RC-Q04 | RC-O01 | Approvata dal proprietario il 20/12/2026 (#4 7886217962); ordine dopo RC-O01, prima di RC-E01. |
 | RC-E01 | RC-O01 | Decisione del proprietario del 20/12/2026 (disposizione finale): piano API Free, budget zero, massimo 1 richiesta/s e 100/giorno, nessun abbonamento, nessuna esposizione di credenziali; resta a fine roadmap, da non anticipare. |
 | RC-H14 | RC-H06 | Decisione del proprietario del 20/12/2026 (disposizione finale): Betfair Italia configurazione distinta da Betfair internazionale; documentazione ufficiale da fonti autorizzate; account italiano dell’utente solo con autorizzazione espressa. |
 | RC-P01 | RC-B01, RC-H01, RC-H06, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | Nessuna richiesta di geolocalizzazione emulata (RC-B01); login manuale. |
@@ -62,10 +66,6 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 | RC-P08 | RC-H04, RC-D03, RC-H13, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | Host API Golazo confermato (RC-H13). |
 | RC-P09 | RC-H09, RC-H10, RC-G05, RC-N03 | Decisione del proprietario del 20/12/2026 (disposizione finale): solo sandbox ufficiale gratuita, ove disponibile e consentita, senza fondi reali; altrimenti NOT EXECUTED e si prosegue con mock e SIM. |
 | RC-P10 | RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 | Approvazione esplicita del proprietario e budget (oggi zero). |
-| RC-Q01 | RC-O01 | Approvazione proprietario. |
-| RC-Q02 | RC-O01 | Approvazione proprietario. |
-| RC-Q03 | RC-O01 | Approvazione proprietario. |
-| RC-Q04 | RC-O01 | Approvazione proprietario. |
 
 ## Controllo automatico
 - Schede: 62; archi di dipendenza: 134

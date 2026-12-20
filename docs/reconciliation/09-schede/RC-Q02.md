@@ -9,10 +9,10 @@ RC-Q02
 Cashout e hedging dove supportati
 
 ### 3. Fase
-Q — Funzionalità opzionali
+Q — Funzionalità aggiuntive approvate
 
 ### 4. Priorità
-P3 · Classe: OPZIONALE
+P3 · Classe: OBBLIGATORIO (decisione del proprietario 20/12/2026, Issue #4 commento 7886217962)
 
 ### 5. Obiettivo
 Cashout totale/parziale e hedging (Magic: cashout solo calcio da docs).
@@ -21,13 +21,13 @@ Cashout totale/parziale e hedging (Magic: cashout solo calcio da docs).
 Matrice §7; non tra i requisiti approvati.
 
 ### 7. Requisiti di origine
-Proposta (non requisito approvato)
+Requisito approvato dal proprietario il 20/12/2026 (Issue #4, commento 7886217962)
 
 ### 8. Stato attuale (main 4a9feba)
 Assente.
 
 ### 9. Problema da risolvere
-Funzione opzionale.
+Funzione approvata come obbligatoria il 20/12/2026; perimetro da dettagliare nella PR dedicata senza ampliamenti.
 
 ### 10. Risultato atteso
 Da definire su approvazione.
@@ -123,4 +123,4 @@ Tutti i gate PASS: typecheck, suite completa, build, npm audit, CI Linux e Windo
 Verifica del commit di merge su main, workflow push Linux/Windows completati PASS (inclusi eventuali attempt falliti da riportare), aggiornamento Issue #4 e della scheda con report §10 AGENTS.md.
 
 ### 41. Funzionalità sbloccate
-Funzione opzionale.
+Funzione approvata come obbligatoria il 20/12/2026; perimetro da dettagliare nella PR dedicata senza ampliamenti.

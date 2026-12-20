@@ -29,16 +29,28 @@
 | Windows | 3 | RC-N03, RC-N01, RC-N02 |
 | automazione H24 | 3 | RC-C04, RC-M01, RC-M02 |
 | certificazione | 13 | RC-G05, RC-M02, RC-O01, RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-P09, RC-P10 |
-| opzionali | 4 | RC-Q01, RC-Q02, RC-Q03, RC-Q04 |
+| funzionalità aggiuntive approvate (fase Q, obbligatorie dal 20/12/2026) | 4 | RC-Q01, RC-Q02, RC-Q03, RC-Q04 |
 | condizionate da fattori esterni | 11 | RC-H14, RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-P09, RC-P10 |
 
 ## Totali senza duplicazioni
 
-- **TOTALE OBBLIGATORIO: 47**
-- **TOTALE OPZIONALE: 4**
+- **TOTALE OBBLIGATORIO: 51**
+- **TOTALE OPZIONALE: 0**
 - **TOTALE CONDIZIONATO: 11**
 - **TOTALE COMPLESSIVO: 62**
-- Verifica: 47 + 4 + 11 = 62 (deve essere 62).
+- Verifica: 51 + 0 + 11 = 62 (deve essere 62).
+- Origine: decisione del proprietario del 20/12/2026 (Issue #4, commento 7886217962) — RC-Q01…RC-Q04 da OPZIONALE a OBBLIGATORIO. Valori precedenti (47 / 4 / 11) conservati nello storico del `README.md`.
+
+## Avanzamento della roadmap (aggiornato a ogni merge)
+
+| Scheda | PR | Merge su main | Stato |
+|---|---|---|---|
+| RC-B01 (#18) | #77 | `c236bc8` (20/12/2026) | COMPLETATA — revisione indipendente 7 APPROVED su `c5f230e`; CI PR 6/6 success; Agent37 31 PASS / 0 FAIL |
+
+- PR di roadmap completate: **1** (obbligatorie 1, condizionate 0).
+- **PR residue: 61** — obbligatorie **50**, condizionate **11**, opzionali **0**.
+- Prossima scheda: RC-N03 (#16).
+- Le PR documentali di governance (es. integrazione della sezione 12 di AGENTS.md) non sono schede di roadmap e sono escluse da questi conteggi.
 
 ## Limiti di determinabilità
 - I numeri sono vincolati alla granularità proposta. La suddivisione definitiva è soggetta alla revisione indipendente e all’approvazione del proprietario.

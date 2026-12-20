@@ -2,6 +2,8 @@
 
 Sequenza tecnica approvata condizionatamente dal proprietario il 20/12/2026 (disposizione finale; merge della PR #75 subordinato alla terza revisione indipendente). Una sola PR di lavoro alla volta. Le fasi sono organizzative; l’ordine segue le dipendenze reali e le decisioni approvate (#13 Futodds a fine roadmap; P1/P2/P3 prima di qualsiasi LIVE; R1 opzione A).
 
+Decisione del proprietario del 20/12/2026 (Issue #4, commento 7886217962): RC-Q01…RC-Q04 (#71–#74) diventano OBBLIGATORIE e autorizzate; ordine RC-O01 → RC-Q01 → RC-Q02 → RC-Q03 → RC-Q04 → RC-E01 (Futodds resta l’ultima obbligatoria). RC-Q03: solo dati sintetici e SIM. Totale 62 = 51 obbligatorie + 11 condizionate + 0 opzionali.
+
 Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessun provider può essere dichiarato certificato LIVE senza la propria certificazione read-only precedente; RC-P10 dipende da RC-P01…RC-P08, inclusa RC-P02 (Betfair Italia, condizionata a RC-H14).
 
 | # | ID | Fase | Priorità | Classe | Titolo | Dipende da | Issue |
@@ -52,22 +54,22 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 | 44 | RC-N02 | N | P3 | OBBLIGATORIO | Autostart, aggiornamento senza perdita configurazioni, AppImage libfuse2 | RC-N01 | #57 |
 | 45 | RC-M02 | M | P2 | OBBLIGATORIO | Stabilità prolungata e risorse su Agent37 (CPU, RAM, disco, log) | RC-M01, RC-C04, RC-G05 | #58 |
 | 46 | RC-O01 | O | P1 | OBBLIGATORIO | E07 — End-to-end SIM completo Linux/Windows | RC-B04, RC-C03, RC-D05, RC-F01, RC-L01 | #59 |
-| 47 | RC-E01 | E | P3 | OBBLIGATORIO | Futodds: piano endpoint, cache/dedup/consumi/429 e indicatori (Issue #13, fine roadmap) | RC-O01 | #13 |
-| 48 | RC-H14 | H | P2 | CONDIZIONATO | Betfair Italia: classificazione, accesso e adapter dedicato (oggi NON implementata) | RC-H06 | #60 |
-| 49 | RC-P01 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Betfair internazionale | RC-B01, RC-H01, RC-H06, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #61 |
-| 50 | RC-P02 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Betfair Italia | RC-B01, RC-H14, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #62 |
-| 51 | RC-P03 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Betional | RC-H02, RC-H07, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #63 |
-| 52 | RC-P04 | P | P3 | CONDIZIONATO | Certificazione REAL read-only 96EX | RC-H05, RC-H08, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #64 |
-| 53 | RC-P05 | P | P3 | CONDIZIONATO | Certificazione REAL read-only BetDEX | RC-H09, RC-H10, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #65 |
-| 54 | RC-P06 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Magic Markets | RC-H03, RC-D01, RC-H11, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #66 |
-| 55 | RC-P07 | P | P3 | CONDIZIONATO | Certificazione REAL read-only 4casters | RC-H04, RC-D03, RC-H12, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #67 |
-| 56 | RC-P08 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Golazo | RC-H04, RC-D03, RC-H13, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #68 |
-| 57 | RC-P09 | P | P3 | CONDIZIONATO | BetDEX sandbox: test mutativi su ambiente ufficiale | RC-H09, RC-H10, RC-G05, RC-N03 | #69 |
-| 58 | RC-P10 | P | P3 | CONDIZIONATO | Pianificazione certificazione LIVE futura (solo documento, nessuna esecuzione) | RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 | #70 |
-| 59 | RC-Q01 | Q | P3 | OPZIONALE | Restyle UI dall’upstream (I-13) | RC-O01 | #71 |
-| 60 | RC-Q02 | Q | P3 | OPZIONALE | Cashout e hedging dove supportati | RC-O01 | #72 |
-| 61 | RC-Q03 | Q | P3 | OPZIONALE | Stop loss e take profit | RC-O01 | #73 |
-| 62 | RC-Q04 | Q | P3 | OPZIONALE | Lint (ESLint) in CI | RC-O01 | #74 |
+| 47 | RC-Q01 | Q | P3 | OBBLIGATORIO | Restyle UI dall’upstream (I-13) | RC-O01 | #71 |
+| 48 | RC-Q02 | Q | P3 | OBBLIGATORIO | Cashout e hedging dove supportati | RC-O01 | #72 |
+| 49 | RC-Q03 | Q | P3 | OBBLIGATORIO | Stop loss, take profit e trailing (solo dati sintetici e SIM) | RC-O01 | #73 |
+| 50 | RC-Q04 | Q | P3 | OBBLIGATORIO | Lint (ESLint) in CI | RC-O01 | #74 |
+| 51 | RC-E01 | E | P3 | OBBLIGATORIO | Futodds: piano endpoint, cache/dedup/consumi/429 e indicatori (Issue #13, fine roadmap) | RC-O01 | #13 |
+| 52 | RC-H14 | H | P2 | CONDIZIONATO | Betfair Italia: classificazione, accesso e adapter dedicato (oggi NON implementata) | RC-H06 | #60 |
+| 53 | RC-P01 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Betfair internazionale | RC-B01, RC-H01, RC-H06, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #61 |
+| 54 | RC-P02 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Betfair Italia | RC-B01, RC-H14, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #62 |
+| 55 | RC-P03 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Betional | RC-H02, RC-H07, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #63 |
+| 56 | RC-P04 | P | P3 | CONDIZIONATO | Certificazione REAL read-only 96EX | RC-H05, RC-H08, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #64 |
+| 57 | RC-P05 | P | P3 | CONDIZIONATO | Certificazione REAL read-only BetDEX | RC-H09, RC-H10, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #65 |
+| 58 | RC-P06 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Magic Markets | RC-H03, RC-D01, RC-H11, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #66 |
+| 59 | RC-P07 | P | P3 | CONDIZIONATO | Certificazione REAL read-only 4casters | RC-H04, RC-D03, RC-H12, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #67 |
+| 60 | RC-P08 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Golazo | RC-H04, RC-D03, RC-H13, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #68 |
+| 61 | RC-P09 | P | P3 | CONDIZIONATO | BetDEX sandbox: test mutativi su ambiente ufficiale | RC-H09, RC-H10, RC-G05, RC-N03 | #69 |
+| 62 | RC-P10 | P | P3 | CONDIZIONATO | Pianificazione certificazione LIVE futura (solo documento, nessuna esecuzione) | RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 | #70 |
 
 ## Per fase
 
@@ -85,6 +87,6 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 - **N — Linux, Windows e packaging** (3): RC-N03, RC-N01, RC-N02
 - **O — Test end-to-end** (1): RC-O01
 - **P — Certificazione operativa** (10): RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-P09, RC-P10
-- **Q — Funzionalità opzionali** (4): RC-Q01, RC-Q02, RC-Q03, RC-Q04
+- **Q — Funzionalità aggiuntive approvate (obbligatorie dal 20/12/2026)** (4): RC-Q01, RC-Q02, RC-Q03, RC-Q04
 
 Nota fase A: le rettifiche documentali (D-DOC-1, omissione post-merge E02, discrepanze di conteggio) sono eseguite nella PR documentale di riconciliazione stessa, quindi senza scheda separata.
