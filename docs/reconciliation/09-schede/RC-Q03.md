@@ -1,6 +1,6 @@
 # RC-Q03 — Stop loss, take profit e trailing (solo dati sintetici e SIM)
 
-Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). Sviluppo e prove delle uscite automatiche solo con dati sintetici e SIM; nessun accesso a conti reali, nessuna operazione reale, LIVE OFF, budget zero. **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15) — approvazione concessa il 20/12/2026 (Issue #4, commento 7886217962), esecuzione secondo l’ordine della roadmap. LIVE OFF. Budget reale zero.
+Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15) — approvazione concessa il 20/12/2026 (Issue #4, commento 7886217962), esecuzione secondo l’ordine della roadmap. Sviluppo e prove delle uscite automatiche solo con dati sintetici e SIM; nessun accesso a conti reali, nessuna operazione reale. LIVE OFF. Budget reale zero.
 
 ### 1. Identificativo
 RC-Q03
@@ -39,7 +39,7 @@ Vari
 Da individuare nella PR dedicata, prima dell’implementazione (fase di baseline).
 
 ### 13. Contratti da rispettare
-Nessun impatto su contratti ordini.
+Contratti ordini comuni (AGENTS.md §4): le uscite SL/TP, trailing e temporizzate sono invii di ordini e devono riusare i contratti approvati — stati PENDING/UNKNOWN, customerRef/riferimento client stabile e idempotenza, quantità parziali/abbinate, cancellazione, nessun retry cieco dopo timeout o risposta persa (lookup read-only e riconciliazione prima di qualsiasi nuovo invio), nessuna promozione ad ACCEPTED/REJECTED senza evidenza del provider, storico di audit. Semantiche specifiche del provider (precisione, tipi d’ordine, commissioni, regolamento) preservate. Limiti di stake/esposizione, kill-switch, isolamento account e separazione delle modalità applicati nel livello di esecuzione, non solo nell’interfaccia (AGENTS.md §5). Nessuna modifica dei contratti comuni oltre il perimetro approvato.
 
 ### 14. Attività
 - Prima dell’implementazione: completare criteri (§34) e test specifici (§21–25, T-Q03-xx) entro il perimetro di §5
@@ -55,13 +55,13 @@ RC-O01.
 Approvata (Decisione del proprietario del 20/12/2026, Issue #4 commento 7886217962); RC-O01 completata.
 
 ### 18. Rischi
-Scope creep.
+Scope creep; uscita duplicata per retry o risposta persa; trigger su prezzo obsoleto o mercato sospeso; trailing che insegue il prezzo oltre i limiti; uscita temporizzata durante un esito incerto (PENDING/UNKNOWN); limiti giornalieri non persistiti al riavvio; uscita automatica attivata fuori da SIM; conflitto tra regole per posizione e per strategia.
 
 ### 19. Compatibilità retroattiva
-Da valutare.
+Da completare prima dell’implementazione: nessuna regressione degli ordini e delle posizioni esistenti; funzionalità disattivata per impostazione predefinita.
 
 ### 20. Dati e configurazioni
-Da valutare.
+Da completare prima dell’implementazione: impostazioni (e, per RC-Q03, contatori dei limiti giornalieri) persistite con migrazioni solo additive; nessun dato utente alterato.
 
 ### 21. Test unitari
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
@@ -79,7 +79,7 @@ Nessun test di questa categoria per la scheda; i test della scheda sono elencati
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
-Da valutare.
+Obbligatori: tutte le uscite automatiche verificate solo con dati sintetici e SIM; scenari da completare prima dell’implementazione (incluse risposte perse, esiti PENDING/UNKNOWN, abbinamenti parziali, riavvio).
 
 ### 27. Sandbox
 N/A.

@@ -1,4 +1,4 @@
-# RC-Q01 — Restyle UI dall’upstream (I-13)
+# RC-Q01 — Restyling selettivo dell’interfaccia originale, con conservazione di personalizzazioni, dati e flussi (I-13)
 
 Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15) — approvazione concessa il 20/12/2026 (Issue #4, commento 7886217962), esecuzione secondo l’ordine della roadmap. LIVE OFF. Budget reale zero.
 
@@ -6,7 +6,7 @@ Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punt
 RC-Q01
 
 ### 2. Titolo
-Restyle UI dall’upstream (I-13)
+Restyling selettivo dell’interfaccia originale, con conservazione di personalizzazioni, dati e flussi (I-13)
 
 ### 3. Fase
 Q — Funzionalità aggiuntive approvate
