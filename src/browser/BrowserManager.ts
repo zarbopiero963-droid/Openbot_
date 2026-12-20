@@ -323,6 +323,12 @@ export class BrowserManager {
     status: BrowserSessionStatus,
     extra?: Partial<BrowserStatus>
   ): void {
+    if (this.geolocationBlocked && (status === 'connected' || status === 'expired' || status === 'connecting')) {
+      // RC-B01: guardia centrale contro le race (es. un tick di polling già in volo che termina
+      // dopo il blocco). Mentre BLOCKED nessuna promozione: restano solo `error` o `disconnected`.
+      logger.debug(`Estado '${status}' ignorado: capability BLOCKED (geolocation-required)`, 'BrowserManager')
+      return
+    }
     if (status === 'connected') {
       this.sessionWasConnected = true
     }
@@ -434,8 +440,8 @@ export class BrowserManager {
   }
 
   async open(): Promise<BrowserStatus> {
-    this.setStatus('connecting')
     this.geolocationBlocked = false
+    this.setStatus('connecting')
     try {
       if (externalChromeSession.isAvailable()) {
         const opened = await externalChromeSession.openExchange(this.betfairUrl)
