@@ -102,7 +102,7 @@ n/a.
 n/a.
 
 ### 34. Criteri di accettazione misurabili
-Conteggi del confronto riproducibili (231 = 137 + 74 + 20); 32 operazioni OpenAPI censite; 12 test upstream contati; ogni difetto con evidenza e scheda assegnata; totali della roadmap coerenti.
+Conteggi del confronto riproducibili (231 = 137 + 74 + 20); 33 operazioni OpenAPI su 32 percorsi censite; 12 test upstream contati; ogni difetto con evidenza e scheda assegnata; totali della roadmap coerenti.
 
 ### 35. Evidenze richieste
 sha256 di ZIP e documenti; manifest; diff S3→S4 (+430/−7).

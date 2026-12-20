@@ -19,7 +19,7 @@ Questo documento registra **solo** audit e pianificazione. Nessun codice upstrea
 
 L'hash prova solo l'integrità della copia ricevuta, non autenticità né sicurezza del codice. Lo ZIP è stato trattato come dato non fidato: estratto in una directory isolata, confrontato, **mai eseguito** (nessun `npm`, `node` o test lanciato sul codice upstream).
 
-Limite di conservazione: S4 è conservato nella sessione di lavoro, effimera, e dal proprietario. Su Agent37 restano i manifest di S3 e la documentazione ufficiale (§4). L'hash sopra consente di riconoscere la copia in qualsiasi momento.
+Conservazione: S4 è copiato su Agent37 in `/home/node/upstream-audit/s4/` (sha256 riverificato dopo il trasferimento, 231 file), accanto a S3, per la revisione indipendente. È caricato tramite URL firmato a scadenza (5 minuti) e il ricevitore temporaneo è stato fermato. Lo ZIP non è pubblicato nel repository.
 
 ## 2. Metodo (registro I, procedura I-1)
 
@@ -127,6 +127,7 @@ Modifiche trasversali verificate (§3.1): registrazione della casa (`houses`, `a
 | NP-ORD-8 | BASSA | Ricevuta `pending` (conferma ritardata, `confirm_deadline_at`) trattata come PENDING generico | Schema | RC-NP03: PENDING fino a `matched` o `canceled` |
 | NP-ORD-9 | **ALTA (contratto)** | `cancelBet()` → `false` | Guida: "Não há operação de cancelamento pela chave" | **NOT_SUPPORTED_BY_PROVIDER**, dichiarato come capability (RC-G02) e mostrato nell'interfaccia; mai riportato come cancellazione riuscita |
 | NP-ACC-1 | MEDIA | `prefetchBets` limita a 6 pagine e non usa `server_time`/sovrapposizione; `profit_minor` null con `settlement_scope=position` → la scommessa resta aperta senza spiegazione | Guida, sincronizzazione | RC-NP04 |
+| NP-ACC-5 | MEDIA | Le **correzioni successive al settlement** (`corrected_at`, `correction`, `settlement_generation` crescente) non vengono applicate. `applyNextPlaySnapshot` esce se la riga è già SETTLED con un risultato, e la sincronizzazione rilegge solo le righe aperte (`getOpenRealBets`) | Guida, sincronizzazione; schema `BetReceipt` | RC-NP04: rilettura versionata per `settlement_generation`, con transizioni conformi al contratto di `main` e storico conservato (RC-C01) |
 | NP-ACC-2 | BASSA | P&L e saldo arrotondati ai centesimi | `nextplayUnits` | RC-NP04: conservare i minor interi |
 | NP-ACC-3 | MEDIA | `getBalance()` restituisce l'ultimo saldo in cache se la lettura fallisce | Provider | RC-NP01: saldo sconosciuto → fail-closed nei controlli di rischio |
 | NP-ACC-4 | BASSA | `exposure_minor` ignorata | Schema `Balance` | RC-NP04 (verso RC-I02/RC-L01) |
@@ -227,8 +228,55 @@ Funzioni ufficiali **escluse dal perimetro** (registrate, nessuna scheda): Combo
 - Lo ZIP integrale non viene pubblicato. Si importano solo modifiche selezionate, nelle PR delle schede NP, conservando l'avviso MIT.
 - **Documentazione ufficiale Next Play:** i termini d'uso del sito non sono stati letti, quindi non è dimostrato il diritto di ripubblicarla. Nel repository si conservano solo URL, hash, date e brevi citazioni; le copie integrali stanno su Agent37. Non è richiesta una decisione al proprietario finché non serve pubblicarle.
 
+## 11-bis. Precisazione del proprietario del 20/12/2026: verifica punto per punto
+
+Gli allegati `betting-api.txt` e `betting-api.openapi.json` inviati dal proprietario sono **byte per byte identici** alle copie ufficiali scaricate (sha256 `8df04272…368c` e `7cc0c2ff…7f1c`). Sono le fonti primarie di questo audit.
+
+**Conteggi verificati in modo indipendente:**
+- API v2.1.0: **32 percorsi**, **33 operazioni HTTP** (22 GET, 11 POST), **47 schemi**.
+- Client upstream: **9 operazioni** (`getMatch` è definita ma mai chiamata).
+- File S4 che citano Next Play: 33.
+
+| # | Punto | Esito dell'audit | Riferimento |
+|---|---|---|---|
+| 1 | Idempotency-Key persistita prima dell'invio e recupero dopo crash | Non conforme upstream: chiave casuale generata subito prima del POST, mai persistita, nuova a ogni ritentativo | NP-ORD-1, NP-ORD-2 → RC-NP03 (test di crash fra persistenza e POST, e fra POST e risposta) |
+| 2 | `getOpenBets`/`getBetHistory` vuoti | Lacuna upstream, non limite del provider: `GET /exchange/bets?status=open|settled` esiste e l'upstream lo usa già in `prefetchBets` | NP-ORD-5, §8 → RC-NP03, RC-NP04 |
+| 3 | `settlement_scope=position` con `profit_minor` nullo | Upstream: la riga resta aperta per sempre e in silenzio. Serve uno stato esplicito, senza P&L inventato | NP-ACC-1 → RC-NP04 |
+| 4 | Milionesimi di USDT e millesimi di quota | Conversioni upstream corrette per l'invio. P&L e saldo arrotondati ai centesimi, con perdita di precisione. In `main` stake e quote sono numeri decimali: va conservato il valore minor intero e convertito con `Math.round` in un solo punto | NP-ACC-2 → RC-NP01 (unità), RC-NP04 (contabilità) |
+| 5 | Correzioni dopo il settlement | Non gestite upstream | **NP-ACC-5** (nuovo) → RC-NP04 |
+| 6 | Combo, cavalli, levrieri, pre-partita multisport | Supportati dal provider (11 operazioni), assenti nell'upstream e in OpenBot | Fuori perimetro per impostazione predefinita (§10); includerli richiede una decisione del proprietario (§12, punto 2) |
+| 7 | Funzionalità assenti nell'upstream o non supportate dal provider | **Non supportate dal provider:** cancellazione, abbinamento parziale, cashout per la chiave, WebSocket/streaming/webhook, sandbox. **Supportate ma assenti upstream:** ordini aperti, storico completo, esposizione, catalogo, storico quote, Combo, corse, multisport, refresh-quote | Matrice §7 (colonna Up e classificazione) |
+| 8 | Credenziali su Linux headless | Electron `safeStorage` senza portachiavi (VPS) usa il backend `basic_text`, che offusca con una password fissa: cifratura solo nominale. L'upstream non lo rileva | NP-SEC-2 → RC-NP01: per impostazione predefinita rifiuto fail-closed, `getSelectedStorageBackend()`; decisione del proprietario (§12, punto 3) |
+| 9 | Compatibilità con le 62 schede | Vedi la tabella seguente | — |
+
+"Riferimenti a commissioni di cashout" (`position_cashout_fee_*`, `position_cashout_supported`) **non** dimostrano un endpoint di cashout: per la chiave non ne esiste nessuno (NP-F18).
+
+FAQ della pagina "API per le scommesse" (testo fornito dal proprietario): l'anteprima ("test senza scommettere") non è mutativa, ma usa la chiave e il conto reali. Resta quindi una lettura autentica, BLOCKED con i vincoli attuali e confinata a RC-NP05. La raccomandazione di impostare limiti per scommessa e per giorno coincide con RC-B04, che NP03 rispetta.
+
+### Compatibilità con le schede esistenti
+
+| Scheda | Impatto Next Play |
+|---|---|
+| RC-G01 | Fornisce `uncertainOrderReconcile`, usato da NP03 |
+| RC-G02 | Le capability di NP01 e NP03 (cancel, partialFill, cashout = NOT_SUPPORTED_BY_PROVIDER) usano questo contratto |
+| RC-B02, B03, B04 | Kill switch, gate SIM/REAL e limiti per ordine e per giorno valgono anche per Next Play (NP03) |
+| RC-B05, B06 | Nessun link referral (I-18); redazione della chiave e dei messaggi (NP01) |
+| RC-C01, C02, C03, L01, I02 | Audit trail, quantità abbinata, serializzazione del settlement, contabilità ed esposizione (NP03, NP04) |
+| RC-D01…D05 | Modello dello snapshot SIM (NP02); commissioni per provider: `commission_bps` di Next Play (NP04) |
+| RC-F01 | Protezione dai duplicati fra strategie: le intenzioni distinte restano consentite, ognuna con la propria chiave (NP03) |
+| RC-E01 | Piano endpoint Futodds: il link Next Play si aggiunge ai link casa (NP02), senza nuovi consumi né acquisti |
+| RC-O01 | E2E SIM: Next Play è coperto se NP04 è mergiata prima (lo è, per ordine) |
+| **RC-Q01** | Restyling: include le pagine toccate da Next Play e I-17 |
+| **RC-Q02** | Cashout e hedging: per Next Play **non disponibili**. Nessun endpoint di cashout. La copertura con una scommessa sul lato opposto può essere rifiutata (`opposite_side_blocked`, condizioni non documentate) e va verificata in RC-Q02, solo con SIM e dati sintetici. Il cashout va mostrato come non disponibile |
+| **RC-Q03** | Stop loss, take profit, trailing: su Next Play non sono eseguibili senza cancellazione o cashout. Solo segnalazione, nessuna uscita automatica |
+| **RC-Q04** | Lint in CI: si applica anche ai file Next Play |
+| RC-P10 | Regola n-1: Next Play non può essere LIVE senza RC-NP05 |
+
+Nessuna scheda esistente cambia perimetro. Le note sopra indicano come le schede già approvate trattano Next Play.
+
 ## 12. Decisioni residue per il proprietario
 
 Nessuna decisione blocca le schede NP00–NP04. Restano da decidere, quando arriverà RC-NP05:
 1. Se e come autorizzare un accesso REAL in **sola lettura** con una chiave Next Play personale. Oggi è vietato dai vincoli permanenti, quindi BLOCKED.
 2. Se includere Combo, corse o altri sport. Sono esclusi per impostazione predefinita, nessuna azione richiesta.
+3. Al momento di RC-NP01: se su Linux senza portachiavi (backend `basic_text`, tipico delle VPS) la chiave Next Play vada rifiutata (impostazione predefinita proposta, fail-closed) oppure accettata con un avviso esplicito. La stessa scelta vale per gli store già presenti in `main` (RC-B06).

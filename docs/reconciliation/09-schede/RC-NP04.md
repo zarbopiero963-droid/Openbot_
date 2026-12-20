@@ -15,7 +15,7 @@ L — Contabilità e riconciliazione
 P2 · Classe: OBBLIGATORIO
 
 ### 5. Obiettivo
-Sincronizzazione completa e versionata delle scommesse e contabilità precisa, correggendo NP-ACC-1…4.
+Sincronizzazione completa e versionata delle scommesse e contabilità precisa, correggendo NP-ACC-1…5 (incluse le correzioni dopo il settlement).
 
 ### 6. Motivazione
 Prefetch limitato a 6 pagine; profit null con settlement_scope=position; arrotondamento ai centesimi; esposizione ignorata.
