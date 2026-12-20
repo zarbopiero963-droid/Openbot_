@@ -18,7 +18,11 @@ import {
   isBetfairMobileLoginUrl,
   BETFAIR_MOBILE_USER_AGENT
 } from '../betfair/betfairSite'
-import { externalChromeSession, isBetfairLoginErrorUrl } from './externalChrome'
+import {
+  externalChromeSession,
+  GEOLOCATION_BLOCKED_USER_ERROR,
+  isBetfairLoginErrorUrl
+} from './externalChrome'
 import {
   checkPageSessionState,
   hasBetfairSessionCookies,
@@ -74,6 +78,8 @@ export class BrowserManager {
   private autoReloginEnabled = false
   private autoReloginInFlight = false
   private lastAutoReloginAt = 0
+  /** RC-B01: Betfair ha mostrato "geolocation-required" — capability BLOCKED fino a nuova azione utente. */
+  private geolocationBlocked = false
   private static readonly SESSION_POLL_MS = 20_000
   private static readonly AUTO_RELOGIN_COOLDOWN_MS = 2 * 60_000
   private listeners: Array<(status: BrowserStatus) => void> = []
@@ -143,10 +149,30 @@ export class BrowserManager {
     return this.betfairUrl
   }
 
+  /**
+   * RC-B01: la pagina "geolocation-required" blocca la capability. Stato `error` con
+   * messaggio all'utente; nessun fallback wallet, nessun polling, nessun nuovo tentativo.
+   */
+  private markGeolocationBlocked(url?: string): void {
+    this.geolocationBlocked = true
+    this.stopSessionPolling()
+    this.setStatus('error', { error: GEOLOCATION_BLOCKED_USER_ERROR, ...(url ? { url } : {}) })
+    logger.warning('Betfair: capability BLOCKED (geolocation-required) — aguardando ação do usuário', 'BrowserManager')
+  }
+
+  isGeolocationBlocked(): boolean {
+    return this.geolocationBlocked
+  }
+
   /** Se o Chrome já estiver aberto, leva a Exchange para o site configurado. */
   async reopenExchangeIfVisible(): Promise<void> {
     if (!externalChromeSession.hasOpenPage()) return
-    await externalChromeSession.openExchange(this.betfairUrl)
+    this.geolocationBlocked = false
+    const opened = await externalChromeSession.openExchange(this.betfairUrl)
+    if (opened.geolocationBlocked) {
+      this.markGeolocationBlocked(opened.url)
+      return
+    }
     await externalChromeSession.syncCookiesToElectronPartition()
     await this.persistSessionData()
     await this.checkSession()
@@ -164,9 +190,15 @@ export class BrowserManager {
       'BrowserManager'
     )
 
+    this.geolocationBlocked = false
     try {
       if (externalChromeSession.isAvailable()) {
         const restored = await externalChromeSession.restorePersistedSession(this.betfairUrl)
+        if (restored.geolocationBlocked) {
+          // Nessun fallback wallet: la capability resta BLOCKED.
+          this.markGeolocationBlocked(restored.url)
+          return
+        }
         if (restored.ok) {
           this.setStatus('connected', { url: restored.url })
           this.startSessionPolling()
@@ -376,9 +408,14 @@ export class BrowserManager {
 
   async open(): Promise<BrowserStatus> {
     this.setStatus('connecting')
+    this.geolocationBlocked = false
     try {
       if (externalChromeSession.isAvailable()) {
-        await externalChromeSession.openExchange(this.betfairUrl)
+        const opened = await externalChromeSession.openExchange(this.betfairUrl)
+        if (opened.geolocationBlocked) {
+          this.markGeolocationBlocked(opened.url)
+          return this.getStatus()
+        }
         await externalChromeSession.syncCookiesToElectronPartition()
         await this.persistSessionData()
       }
@@ -446,6 +483,7 @@ export class BrowserManager {
   }
 
   async updateSessionAfterLogin(): Promise<void> {
+    this.geolocationBlocked = false
     this.setStatus('connected', { url: this.betfairUrl })
     this.startSessionPolling()
     const detected = await this.resolveSessionState()
@@ -465,6 +503,10 @@ export class BrowserManager {
   }
 
   async checkSession(): Promise<BrowserSessionStatus> {
+    if (this.geolocationBlocked) {
+      // BLOCKED: nessuna promozione a `connected` né login automatico.
+      return this.status.status
+    }
     const detected = await this.resolveSessionState()
     const mapped = this.mapDetectedState(detected)
     this.setStatus(mapped, { url: this.betfairUrl })
@@ -569,6 +611,7 @@ export class BrowserManager {
 
   async disconnectSession(): Promise<void> {
     this.sessionWasConnected = false
+    this.geolocationBlocked = false
     this.autoReloginEnabled = false
     this.autoReloginInFlight = false
     await externalChromeSession.close()
@@ -625,7 +668,11 @@ export class BrowserManager {
       throw new Error('Google Chrome não encontrado — o modo aprendizado grava a rede do Chrome')
     }
     if (!externalChromeSession.hasOpenPage()) {
-      await externalChromeSession.openExchange(this.betfairUrl)
+      const opened = await externalChromeSession.openExchange(this.betfairUrl)
+      if (opened.geolocationBlocked) {
+        this.markGeolocationBlocked(opened.url)
+        throw new Error(GEOLOCATION_BLOCKED_USER_ERROR)
+      }
       await externalChromeSession.syncCookiesToElectronPartition()
       await this.persistSessionData()
       this.startSessionPolling()

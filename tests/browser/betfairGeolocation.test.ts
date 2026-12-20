@@ -88,6 +88,15 @@ describe('RC-B01 — nessuna geolocalizzazione artificiale (D-GEO-1)', () => {
     expect(warning).toHaveBeenCalled()
   })
 
+  it('T-B01-03c: il check handler nega senza registrare (nessun log ripetitivo), il request handler registra', () => {
+    const { request, check } = mockSession()
+    warning.mockClear()
+    for (let i = 0; i < 5; i++) expect(check('geolocation', 'https://www.betfair.bet.br')).toBe(false)
+    expect(warning).not.toHaveBeenCalled()
+    expect(request('geolocation', 'https://www.betfair.bet.br/exchange/plus/')).toBe(false)
+    expect(warning).toHaveBeenCalledTimes(1)
+  })
+
   it('T-B01-04: Betfair internazionale e Betfair Italia sono configurazioni distinte', () => {
     const intl = new Set(geo.BETFAIR_INTERNATIONAL_HOSTS)
     const br = new Set(geo.BETFAIR_BRAZIL_HOSTS)

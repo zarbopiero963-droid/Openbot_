@@ -16,11 +16,17 @@ import { BETFAIR_PARTITION } from './BrowserManager'
 import { ACCEPT_COOKIES_SCRIPT, READ_LOGIN_CREDS_SCRIPT, WAIT_SSO_LOGIN_FORM_SCRIPT } from './betfairDomAutomation'
 import { DISMISS_EXPIRED_SESSION_SCRIPT, PAGE_SESSION_CHECK_SCRIPT } from './pageSessionCheck'
 import { checkGeolocationGate } from './betfairGeolocation'
+import { buildWalletServiceUrl } from '../betfair/betfairApiEndpoints'
 
 /** Messaggio all'utente (UI in portoghese come il resto del flusso Chrome). */
-const GEOLOCATION_BLOCKED_USER_ERROR =
+export const GEOLOCATION_BLOCKED_USER_ERROR =
   'Betfair pediu localização no Chrome — o OpenBot não simula nem concede a localização automaticamente. Permita manualmente no Chrome, se aplicável, e clique em Verificar'
-import { buildWalletServiceUrl } from '../betfair/betfairApiEndpoints'
+
+/** Esito di apertura/ripristino Exchange: `geolocationBlocked` = capability BLOCKED (RC-B01). */
+export interface ExchangeOpenResult {
+  url: string
+  geolocationBlocked: boolean
+}
 
 export function isBetfairLoginErrorUrl(url: string): string | null {
   const lower = url.toLowerCase()
@@ -338,15 +344,15 @@ export class ExternalChromeSession {
     return page.url()
   }
 
-  async openExchange(siteUrl?: string): Promise<string> {
+  async openExchange(siteUrl?: string): Promise<ExchangeOpenResult> {
     const page = await this.ensurePage()
     const exchangeUrl = resolveBetfairExchangeUrl(siteUrl) || BETFAIR_BR_EXCHANGE_URL
     logger.info(`Chrome: abrindo Exchange ${exchangeUrl}`, 'ExternalChrome')
     await page.goto(exchangeUrl, { waitUntil: 'domcontentloaded', timeout: 60000 })
     await delay(2000)
     await this.acceptCookies(page)
-    await this.handleGeolocationGate()
-    return page.url()
+    const geolocationBlocked = !(await this.handleGeolocationGate())
+    return { url: page.url(), geolocationBlocked }
   }
 
   /**
@@ -405,7 +411,6 @@ export class ExternalChromeSession {
     const page = await this.ensurePage()
     return checkGeolocationGate(page.url(), 'ExternalChrome')
   }
-
 
   private async readPageSessionState(): Promise<string> {
     const page = await this.ensurePage()
@@ -507,7 +512,9 @@ export class ExternalChromeSession {
     return isBetfairLoginErrorUrl(this.page.url())
   }
 
-  async restorePersistedSession(siteUrl?: string): Promise<{ ok: boolean; url: string }> {
+  async restorePersistedSession(
+    siteUrl?: string
+  ): Promise<{ ok: boolean; url: string; geolocationBlocked?: boolean }> {
     const exchangeUrl = resolveBetfairExchangeUrl(siteUrl) || BETFAIR_BR_EXCHANGE_URL
     const page = await this.ensurePage()
     await this.injectCookiesFromElectron()
@@ -517,7 +524,7 @@ export class ExternalChromeSession {
     await delay(2500)
     await this.acceptCookies(page)
     if (!(await this.handleGeolocationGate())) {
-      return { ok: false, url: page.url() }
+      return { ok: false, url: page.url(), geolocationBlocked: true }
     }
 
     const confirmed = await this.isConfirmedSession()

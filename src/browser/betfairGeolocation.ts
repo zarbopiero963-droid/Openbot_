@@ -53,8 +53,12 @@ export function isAllowlistedBetfairOrigin(url: string | undefined | null): bool
  * Nessun permesso viene concesso automaticamente, `geolocation` compresa,
  * qualunque sia l'origin (anche quelle in allowlist).
  */
-export function decideBetfairPermission(permission: string, requestingUrl: string | undefined | null): boolean {
-  if (permission === 'geolocation' && isAllowlistedBetfairOrigin(requestingUrl)) {
+export function decideBetfairPermission(
+  permission: string,
+  requestingUrl: string | undefined | null,
+  logRequest = true
+): boolean {
+  if (logRequest && permission === 'geolocation' && isAllowlistedBetfairOrigin(requestingUrl)) {
     logger.warning(
       'Betfair ha richiesto la geolocalizzazione: permesso non concesso automaticamente (solo localizzazione autentica; capability BLOCKED)',
       'BetfairGeolocation'
@@ -70,7 +74,9 @@ export function setupBetfairSessionPermissions(session: Session): void {
   })
 
   session.setPermissionCheckHandler((_webContents, permission, requestingOrigin) => {
-    return decideBetfairPermission(permission, requestingOrigin)
+    // Il check handler può essere invocato spesso (es. navigator.permissions.query):
+    // stessa decisione fail-closed, ma si registra solo dal request handler.
+    return decideBetfairPermission(permission, requestingOrigin, false)
   })
 }
 
