@@ -335,4 +335,43 @@ describe('RC-B01 — sesta revisione (M-1): blocco durante gli await del login a
     expect(internals(bm).sessionCheckTimer).toBeDefined()
     stop()
   })
+
+  it('login dell\'utente avviato PRIMA del blocco → al termine il blocco resta', async () => {
+    chrome.hasOpenPage.mockReturnValue(false)
+    const { bm, statuses } = manager()
+    bm.beginUserLogin()
+    await bm.open()
+    expect(bm.isGeolocationBlocked()).toBe(true)
+    await bm.updateSessionAfterLogin()
+    expect(bm.isGeolocationBlocked()).toBe(true)
+    expect(bm.getStatus()).toMatchObject({ status: 'error', error: BLOCKED_ERROR })
+    expect(statuses).not.toContain('connected')
+    expect(internals(bm).sessionCheckTimer).toBeUndefined()
+  })
+
+  it('controprova: login dell\'utente avviato DOPO il blocco, pagina normale → blocco tolto', async () => {
+    chrome.hasOpenPage.mockReturnValue(false)
+    const { bm, stop } = manager()
+    await bm.open()
+    bm.beginUserLogin()
+    const done = bm.updateSessionAfterLogin()
+    await untilPending()
+    release(true)
+    await done
+    expect(bm.isGeolocationBlocked()).toBe(false)
+    expect(bm.getStatus().status).toBe('connected')
+    stop()
+  })
+
+  it('Verificar con disconnessione durante la verifica → il polling non riparte', async () => {
+    const { bm } = manager()
+    await bm.open()
+    const verify = bm.verifySessionByUser()
+    await untilPending()
+    const disc = bm.disconnectSession().catch(() => undefined)
+    release(true)
+    await verify
+    await disc
+    expect(internals(bm).sessionCheckTimer).toBeUndefined()
+  })
 })

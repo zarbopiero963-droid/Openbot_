@@ -128,6 +128,8 @@ export class BetfairBrowser {
   }
 
   async loginWithBrowser(): Promise<BetfairLoginResult> {
+    // RC-B01: login esplicito dell'utente — un blocco già presente può essere tolto da questo login.
+    browserManager.beginUserLogin()
     const result = await betfairLoginService.loginWithBrowser(browserManager.getBetfairUrl())
     browserManager.applyLoginResult(result)
     if (result.success && browserManager.isGeolocationBlocked()) {

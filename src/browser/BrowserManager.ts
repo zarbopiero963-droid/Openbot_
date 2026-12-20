@@ -86,6 +86,10 @@ export class BrowserManager {
    * più lo stato (nessuna race con polling, ripristino, login o BrowserView).
    */
   private statusEpoch = 0
+  /** RC-B01: epoca in cui è stato registrato l'ultimo blocco. */
+  private geolocationBlockedAtEpoch = 0
+  /** RC-B01: epoca dell'ultimo login avviato esplicitamente dall'utente (beginUserLogin). */
+  private userLoginStartedAtEpoch = -1
   private static readonly SESSION_POLL_MS = 20_000
   private static readonly AUTO_RELOGIN_COOLDOWN_MS = 2 * 60_000
   private listeners: Array<(status: BrowserStatus) => void> = []
@@ -160,7 +164,7 @@ export class BrowserManager {
    * messaggio all'utente; nessun fallback wallet, nessun polling, nessun nuovo tentativo.
    */
   private markGeolocationBlocked(url?: string): void {
-    this.statusEpoch++
+    this.geolocationBlockedAtEpoch = ++this.statusEpoch
     this.geolocationBlocked = true
     this.stopSessionPolling()
     this.setStatus('error', { error: GEOLOCATION_BLOCKED_USER_ERROR, ...(url ? { url } : {}) })
@@ -169,6 +173,15 @@ export class BrowserManager {
 
   isGeolocationBlocked(): boolean {
     return this.geolocationBlocked
+  }
+
+  /**
+   * RC-B01: registra l'avvio di un login esplicito dell'utente. Al termine del login il blocco
+   * si toglie solo se era già presente quando l'utente ha avviato il login (azione successiva
+   * al blocco); un blocco arrivato durante il login resta attivo.
+   */
+  beginUserLogin(): void {
+    this.userLoginStartedAtEpoch = this.statusEpoch
   }
 
   /**
@@ -192,12 +205,13 @@ export class BrowserManager {
         logger.info('Verificar: Betfair ainda exige localização — capability BLOCKED', 'BrowserManager')
         return this.status.status
       }
-      this.statusEpoch++
+      const epoch = ++this.statusEpoch
       this.geolocationBlocked = false
       logger.info('Verificar: página de localização não está mais aberta — nova verificação', 'BrowserManager')
       const status = await this.checkSession()
-      // m-1: dopo lo sblocco esplicito il polling riprende come dopo un open() riuscito.
-      if (!this.geolocationBlocked && status === 'connected') this.startSessionPolling()
+      // m-1: dopo lo sblocco esplicito il polling riprende come dopo un open() riuscito,
+      // salvo che nel frattempo un'altra azione (blocco, disconnessione, login) abbia preso il controllo.
+      if (!this.geolocationBlocked && epoch === this.statusEpoch) this.startSessionPolling()
       return status
     }
     return this.checkSession()
@@ -483,7 +497,7 @@ export class BrowserManager {
         this.geolocationBlocked = false
       }
       await this.checkSession()
-      if (this.geolocationBlocked) return this.getStatus()
+      if (this.geolocationBlocked || epoch !== this.statusEpoch) return this.getStatus()
       this.startSessionPolling()
       logger.info('Sessão Betfair verificada via Chrome', 'BrowserManager')
     } catch (err) {
@@ -552,10 +566,14 @@ export class BrowserManager {
       this.markGeolocationBlocked()
       return
     }
-    // RC-B01 (sesta revisione, M-1): un login automatico non toglie mai un blocco sopraggiunto;
-    // solo un'azione esplicita (open, Verificar, ripristino con gate superato) lo fa.
-    if (this.geolocationBlocked && this.autoReloginInFlight) {
-      logger.warning('Login automático concluído com capability BLOCKED — bloqueio mantido', 'BrowserManager')
+    // RC-B01 (sesta revisione, M-1): un login automatico, o un login dell'utente avviato prima
+    // del blocco, non toglie mai un blocco sopraggiunto. Solo un'azione dell'utente successiva
+    // al blocco (login esplicito, open, Verificar, ripristino con gate superato) lo fa.
+    if (
+      this.geolocationBlocked &&
+      (this.autoReloginInFlight || this.geolocationBlockedAtEpoch > this.userLoginStartedAtEpoch)
+    ) {
+      logger.warning('Login concluído com capability BLOCKED (bloqueio posterior ao início do login) — bloqueio mantido', 'BrowserManager')
       return
     }
     const epoch = ++this.statusEpoch
@@ -778,7 +796,7 @@ export class BrowserManager {
       }
       await externalChromeSession.syncCookiesToElectronPartition()
       await this.persistSessionData()
-      this.startSessionPolling()
+      if (!this.geolocationBlocked) this.startSessionPolling()
     }
     await betfairNetworkRecorder.startRecording(label)
     return betfairNetworkRecorder.getStatus()
