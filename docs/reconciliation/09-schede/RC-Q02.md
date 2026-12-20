@@ -61,7 +61,7 @@ Scope creep; doppio cashout/hedge per retry o risposta persa; cashout parziale s
 Da completare prima dell’implementazione: nessuna regressione degli ordini e delle posizioni esistenti; funzionalità disattivata per impostazione predefinita.
 
 ### 20. Dati e configurazioni
-Da completare prima dell’implementazione: impostazioni (e, per RC-Q03, contatori dei limiti giornalieri) persistite con migrazioni solo additive; nessun dato utente alterato.
+Da completare prima dell’implementazione: impostazioni persistite con migrazioni solo additive; nessun dato utente alterato.
 
 ### 21. Test unitari
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.

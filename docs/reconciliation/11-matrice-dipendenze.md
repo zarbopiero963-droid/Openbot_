@@ -66,8 +66,20 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 | RC-P08 | RC-H04, RC-D03, RC-H13, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | Host API Golazo confermato (RC-H13). |
 | RC-P09 | RC-H09, RC-H10, RC-G05, RC-N03 | Decisione del proprietario del 20/12/2026 (disposizione finale): solo sandbox ufficiale gratuita, ove disponibile e consentita, senza fondi reali; altrimenti NOT EXECUTED e si prosegue con mock e SIM. |
 | RC-P10 | RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 | Approvazione esplicita del proprietario e budget (oggi zero). |
+| RC-NP00 | — | Nessuno: solo documentazione. |
+| RC-NP01 | RC-G02, RC-B03, RC-B05, RC-B06 | Nessuno (backend basic_text: decisione presa il 20/12/2026, opzione A, rifiuto; archivio di RC-B06). |
+| RC-NP02 | RC-NP01, RC-D03 | Nessuno. |
+| RC-NP03 | RC-NP02, RC-G01, RC-B02, RC-B04, RC-C01 | Nessuno. |
+| RC-NP04 | RC-NP03, RC-C02, RC-L01 | Nessuno. |
+| RC-NP05 | RC-NP04, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | Autorizzazione del proprietario all'accesso REAL in sola lettura con la chiave personale; nessuna sandbox ufficiale (mutativo escluso). |
+| RC-NP06 | RC-NP04, RC-NP03 | Nessuno. |
+| RC-NP07 | RC-NP06, RC-NP03 | Nessuno. |
+| RC-NP08 | RC-NP07, RC-D05 | Nessuno. |
+| RC-NP09 | RC-NP08 | Predisposizione: nessuno. Uso con dati autentici: autorizzazione separata del proprietario alle letture autenticate (tutte le operazioni richiedono la chiave personale). |
+| RC-NP10 | RC-NP09, RC-F01, RC-F02 | Nessuno. |
+| RC-NP11 | RC-NP10 | Disponibilità di una sandbox, demo o conto virtuale ufficiale gratuito (oggi assente). |
 
 ## Controllo automatico
-- Schede: 62; archi di dipendenza: 134
-- Violazioni di ordine o cicli: 0
+- Schede: 74 (62 originarie + 12 RC-NP); archi di dipendenza: 165
+- Violazioni di ordine o cicli: 0 (ordine verificato con le schede RC-NP inserite nei punti di 08-roadmap.md)
 

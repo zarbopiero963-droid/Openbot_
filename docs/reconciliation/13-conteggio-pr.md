@@ -48,10 +48,17 @@ Fotografia alla data della riconciliazione (prima di qualsiasi merge di roadmap)
 | Scheda | PR | Merge su main | Stato |
 |---|---|---|---|
 | RC-B01 (#18) | #77 | `c236bc8` (20/12/2026) | COMPLETATA — revisione indipendente 7 APPROVED su `c5f230e`; CI PR 6/6 success; Agent37 31 PASS / 0 FAIL |
+| RC-N03 (#16) | #80 | `221d3d3` (20/12/2026) | COMPLETATA — revisione indipendente APPROVED su `a7979ec`; T-N03-02 0/500; T-N03-03 3/3 run Linux e Windows al primo tentativo |
 
-- PR di roadmap completate: **1** (obbligatorie 1, condizionate 0).
-- **PR residue: 61** — obbligatorie **50**, condizionate **11**, opzionali **0**.
-- Prossima scheda: RC-N03 (#16).
+- PR di roadmap completate: **2** (obbligatorie 2, condizionate 0).
+- **Schede originarie residue: 60** — obbligatorie **49**, condizionate **11**, opzionali **0**.
+- **Schede Next Play** (mandato e disposizione aggiuntiva del 20/12/2026; `16-nextplay.md` §10 e §13): **12**, di cui obbligatorie **10** (RC-NP00…NP04, RC-NP06…NP10) e condizionate **2** (RC-NP05, RC-NP11). Completate: 0, finché la PR documentale RC-NP00 non è mergiata. Il limite di 68 non è più applicabile (disposizione §11).
+- **Totale complessivo aggiornato: 74** = 62 originarie + 12 Next Play; obbligatorie **61** (51 + 10), condizionate **13** (11 + 2), opzionali 0. Verifica: 61 + 0 + 13 = 74.
+- **PR completate: 2** (RC-B01, RC-N03). **PR residue complessive: 72** — obbligatorie **59**, condizionate **13**.
+- Storico: 68 (56 / 0 / 12) prima della disposizione aggiuntiva; 62 prima del mandato Next Play.
+- Follow-up registrati (non schede): o-1…o-3 della #77; o-2…o-5 della #80 (lock lasciato da un crash con PID riassegnato, EPERM permanente su Windows, commento e2e, test fresh-install); I-17 (in RC-Q01).
+- Aggiornamenti upstream futuri: si ripete la procedura I-1 del registro I, con S4 come nuova base.
+- Prossima scheda: RC-NP00 (PR documentale), poi RC-G01 (#19).
 - Le PR documentali di governance (es. integrazione della sezione 12 di AGENTS.md) non sono schede di roadmap e sono escluse da questi conteggi.
 
 ## Limiti di determinabilità
