@@ -23,7 +23,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Full-suite loop under CI load (T-N03-01, round 2)
+      - name: Full-suite loop under CI load with the fix (T-N03-02, round 3)
         env:
           N03_ITERATIONS: '50'
           N03_SHARD: ${{ matrix.shard }}
@@ -46,7 +46,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Cross-process reconcile with an unlocked read held in the child (T-N03-05)
+      - name: Cross-process reconcile, read held at the (now locked) read site, with the fix (T-N03-05)
         env:
           N03_ITERATIONS: '40'
           N03_SHARD: inject
