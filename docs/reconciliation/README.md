@@ -18,7 +18,7 @@
 | 6 | Matrice requisiti/codice/test | `06-matrice-requisiti-codice-test.md` |
 | 7 | Difetti e regressioni | `07-difetti-regressioni.md` |
 | 8 | Roadmap definitiva (proposta) | `08-roadmap.md` |
-| 9 | Schede PR (41 campi) | `09-schede/RC-*.md`, pubblicate anche come issue collegate alla #4 |
+| 9 | Schede PR (41 campi) | `09-schede/RC-*.md`; issue #18–#74 (57 nuove) e #13, #14, #15, #16 (esistenti, aggiornate con commento) collegate alla #4; mappatura in `08-roadmap.md` |
 | 10 | Test Master Plan | `10-test-master-plan.md` |
 | 11 | Matrice dipendenze | `11-matrice-dipendenze.md` |
 | 12 | Piano certificazione | `12-piano-certificazione.md` |
