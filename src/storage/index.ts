@@ -155,11 +155,23 @@ async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promis
   const token = randomUUID()
   const deadline = Date.now() + 120000
   let lastTransientCode: string | undefined
+  // N03 DIAGNOSTIC BRANCH ONLY (never merged): record lock waits longer than 500 ms.
+  const diagStart = Date.now()
+  const diagLoops: Record<string, number> = {}
+  const diagRecord = async (outcome: string) => {
+    const ms = Date.now() - diagStart
+    if (!process.env.OPENBOT_N03_DIAG_DIR || ms < 500) return
+    const { appendFileSync } = await import('fs')
+    try {
+      appendFileSync(`${process.env.OPENBOT_N03_DIAG_DIR}/lock-waits.jsonl`, JSON.stringify({ at: Date.now(), pid: process.pid, ms, outcome, loops: diagLoops, lockPath }) + '\n')
+    } catch { /* diagnostics must not change behaviour */ }
+  }
   while (Date.now() < deadline) {
     try {
       const handle = await open(lockPath, 'wx', 0o600)
       await handle.writeFile(JSON.stringify({ pid: process.pid, token, createdAt: Date.now() }))
       await handle.close()
+      await diagRecord('acquired')
       return async () => {
         try {
           const owner = JSON.parse(await readFile(lockPath, 'utf8')) as { token?: string }
@@ -169,6 +181,7 @@ async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promis
         }
       }
     } catch (error) {
+      diagLoops[String((error as NodeJS.ErrnoException).code)] = (diagLoops[String((error as NodeJS.ErrnoException).code)] ?? 0) + 1
       if (isTransientWindowsLockError(error)) {
         lastTransientCode = (error as NodeJS.ErrnoException).code
         await delay(25)
