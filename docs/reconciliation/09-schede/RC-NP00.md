@@ -30,7 +30,7 @@ Nessun riferimento a Next Play in main.
 Integrare un nuovo provider senza perdere le correzioni del fork e senza ereditare difetti upstream.
 
 ### 10. Risultato atteso
-docs/reconciliation/16-nextplay.md; registro I aggiornato (S4, I-17, I-18); schede RC-NP00…NP05; roadmap e conteggi aggiornati.
+docs/reconciliation/16-nextplay.md; registro I aggiornato (S4, I-17, I-18); schede RC-NP00…NP05; roadmap e conteggi aggiornati. Integrazione della disposizione aggiuntiva (§13): schede RC-NP06…NP11, requisiti delle credenziali in RC-B06 e RC-NP01, matrice per operazione estesa ai 12 attributi richiesti.
 
 ### 11. Provider interessati
 Next Play Exchange (famiglia: API REST ufficiale con chiave personale, AGENTS.md §3.1). Nessun altro provider viene modificato; regressione su tutti gli esistenti.
@@ -123,5 +123,5 @@ Criteri di accettazione PASS; nessun blocker; revisione APPROVED sullo SHA final
 CI su main del merge commit verde; matrice di copertura e conteggi aggiornati; rapporto §10 nella PR, nella #4 e nella #81.
 
 ### 41. Funzionalità sbloccate
-RC-NP01.
+RC-NP01 e, tramite le dipendenze, RC-NP02…NP11.
 

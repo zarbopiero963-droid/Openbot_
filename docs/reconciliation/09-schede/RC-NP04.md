@@ -42,7 +42,7 @@ NextPlayProvider (listBets, getBetHistory); SettlementService; contabilità (RC-
 RC-C02 (quantità abbinata), RC-L01, RC-C03 (serializzazione settlement e recovery).
 
 ### 14. Attività
-Paginazione completa con cursore; checkpoint server_time salvato solo a lettura completata; sovrapposizione; aggiornamento per updated_at e settlement_generation; ricalcolo dopo correzioni; saldo ed esposizione.
+Paginazione completa con cursore; checkpoint server_time salvato solo a lettura completata; sovrapposizione; aggiornamento per updated_at e settlement_generation; ricalcolo dopo correzioni; saldo ed esposizione. Filtro product (all, single, combo, racing) della cronologia come infrastruttura comune di sincronizzazione; la contabilità specifica di Combo e corse è in RC-NP06 e RC-NP07.
 
 ### 15. Attività escluse
 Combo e corse; cashout.
@@ -123,5 +123,5 @@ Criteri di accettazione PASS; nessun blocker; revisione APPROVED sullo SHA final
 CI su main del merge commit verde; matrice di copertura e conteggi aggiornati; rapporto §10 nella PR, nella #4 e nella #81.
 
 ### 41. Funzionalità sbloccate
-RC-NP05 (condizionata).
+RC-NP06, RC-NP07, RC-NP08 e RC-NP05 (condizionata).
 

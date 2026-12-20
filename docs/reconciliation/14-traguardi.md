@@ -22,3 +22,18 @@ Stati: Disponibile · Parzialmente disponibile · Implementato ma non certificat
 | Usare OpenBot stabilmente su Agent37 | Implementato ma non certificato | RC-M02 |
 | Completare la certificazione di ciascun provider | Bloccato da condizioni esterne (registro G) | RC-P01..P09 |
 | Condizioni tecniche per una futura operatività reale | Da implementare | Tutte le schede B, RC-O01, RC-N03, L4 dei provider, RC-P10, più l'approvazione del proprietario e un budget |
+
+## Traguardi Next Play (mandato e disposizione aggiuntiva del 20/12/2026; `16-nextplay.md` §13)
+
+| Traguardo | Stato attuale | Dopo la PR |
+|---|---|---|
+| Configurare la chiave Next Play in modo sicuro (anche su VPS headless) | Da implementare | RC-B06 (archivio universale, nessun fallback `basic_text`), RC-NP01 |
+| Consultare catalogo, eventi, mercati, quote, live e storico quote | Da implementare | RC-NP02 |
+| Simulare scommesse singole BACK/LAY con ciclo ordini sicuro | Da implementare | RC-NP02 (snapshot), RC-NP03 |
+| Simulare Combo e corse di cavalli e levrieri | Da implementare | RC-NP06, RC-NP07 |
+| Simulatore ad alta fedeltà con portafoglio virtuale ed etichette di fedeltà | Da implementare | RC-NP08 (livello 1) |
+| Usare partite e quote autentiche con portafoglio virtuale | Bloccato da condizioni esterne (autorizzazione separata alle letture autenticate; tutte le operazioni richiedono la chiave) | RC-NP09 (predisposizione), poi autorizzazione del proprietario |
+| Strategie, hedging, stop loss e take profit Next Play in SIM | Da implementare | RC-NP10 |
+| Cashout nativo Next Play | Bloccato: nessun endpoint documentato | — |
+| Sandbox ufficiale Next Play | Bloccato: non documentata | RC-NP11 (verifica periodica) |
+| Certificazione REAL read-only Next Play | Bloccato da condizioni esterne | RC-NP05 |

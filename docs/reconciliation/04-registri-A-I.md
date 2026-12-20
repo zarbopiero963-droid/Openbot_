@@ -38,6 +38,10 @@ Livelli di evidenza (AGENTS.md §5): **L1** unit/mock · **L2** SIM · **L3** sa
 | A-H24-01/02 | Automazione e stabilità H24 | mandato §10/§16 | — | — | — | — | MANCANTE | RC-A01, RC-M01, RC-M02 |
 | A-ACC-01 / A-POS-01 | Contabilità, posizioni | mandato §7 | SettlementService.ts | Storico | parziali | R4 | PARZIALE | RC-L01, RC-I02, RC-C02 |
 | A-CERT | Certificazione per livello e per provider | AGENTS.md §5/§10 | — | — | — | nessun L3, L4 o L5 | NON ESEGUITA | RC-P01..P10 |
+| A-SEC-CRED | Archivio credenziali sicuro universale: nessun fallback `basic_text`, iniezione a runtime su VPS headless, inventario senza lettura dei valori | disposizione del proprietario del 20/12/2026 (16-nextplay.md §13) §1 | — | Impostazioni | — | NP-SEC-2 | MANCANTE | RC-B06, RC-NP01 |
+| A-NP-FUNC | Tutte le 33 operazioni Next Play documentate (singole, Combo, corse, catalogo, storico, settlement, correzioni) | disposizione del proprietario del 20/12/2026 (16-nextplay.md §13) §2–§4 | — | — | — | §13.3 | MANCANTE | RC-NP01…NP04, RC-NP06, RC-NP07 |
+| A-NP-SIM | Simulatore Next Play a tre livelli, ledger virtuale, etichette di fedeltà, isolamento SIM/REAL nel trasporto | disposizione del proprietario del 20/12/2026 (16-nextplay.md §13) §5–§7 | — | — | — | — | MANCANTE | RC-NP08, RC-NP09, RC-NP11 |
+| A-NP-STRAT | Strategie, hedging, SL/TP Next Play in SIM; cashout BLOCKED; Futodds non obbligatorio per sport non coperti | disposizione del proprietario del 20/12/2026 (16-nextplay.md §13) §8–§10 | — | — | — | — | MANCANTE | RC-NP10, RC-NP02 |
 
 ## Registro B — Implementazioni presenti (verificate nel codice)
 
@@ -196,7 +200,7 @@ Fonte upstream: ZIP forniti dal proprietario, conservati su Agent37 (dati non fi
 | I-16 | README/GUIA upstream | docs | Parzialmente allineati (PR #17) | ADATTARE | Solo le parti pertinenti |
 | I-17 | (S3→S4) Testo della scheda Golazo in HousePicker: "Usuário e senha" → "API Key" | `HousePicker.tsx` | ASSENTE | ADATTARE (follow-up in RC-Q01) | Cosmetica, coerente con I-01 |
 | I-18 | (S3→S4) Link di registrazione Next Play con referral `/r/7447-vnit` | `HousePicker.tsx` | ASSENTE | ESCLUSA | Decisione I-14: nessun link di affiliazione |
-| I-19 | (S3→S4) Integrazione Next Play Exchange: 11 file nuovi + 22 modifiche trasversali | `src/nextplay/*` e altri | ASSENTE | DA IMPORTARE (adattato) con le schede RC-NP01…NP04 | Audit, difetti NP-* e matrice in `16-nextplay.md` |
+| I-19 | (S3→S4) Integrazione Next Play Exchange: 11 file nuovi + 22 modifiche trasversali | `src/nextplay/*` e altri | ASSENTE | DA IMPORTARE (adattato) con le schede RC-NP01…NP04 (le funzioni ufficiali assenti upstream: RC-NP02, NP03, NP06, NP07) | Audit, difetti NP-* e matrice in `16-nextplay.md` |
 
 **Già importati o equivalenti:** I-01 (PR #17); la parte "UNKNOWN blocca il reinvio" di I-07 (PR #6).
 

@@ -26,7 +26,7 @@
 | 14 | Traguardi operativi | `14-traguardi.md` |
 | 15 | Revisione indipendente | `15-revisione-indipendente.md` (da compilare a cura del revisore) |
 | 16 | Aggiornamento Issue #4 | commento di riepilogo sulla #4 e checkpoint 1–3 |
-| 17 | Next Play Exchange: upstream S4, audit, matrice di copertura, schede RC-NP00…NP05 (mandato del 20/12/2026) | `16-nextplay.md`; `09-schede/RC-NP0*.md`; issue #81 |
+| 17 | Next Play Exchange: upstream S4, audit, matrice di copertura, schede RC-NP00…NP11 (mandato e disposizione aggiuntiva del 20/12/2026), archivio credenziali in RC-B06 | `16-nextplay.md`; `09-schede/RC-NP0*.md`; issue #81 |
 
 ## Risultati principali
 
@@ -65,7 +65,7 @@
 | Condizionate | 11 |
 | **Totale complessivo** | **62** |
 
-Le PR già mergiate sono 12; le PR di lavoro aperte sono 0 (situazione alla data della riconciliazione). Avanzamento successivo della roadmap: `13-conteggio-pr.md`, sezione "Avanzamento" (RC-B01 completata con la PR #77, RC-N03 con la PR #80). Con le 6 schede Next Play il totale sale a 68 (56 obbligatorie, 12 condizionate); residue 66.
+Le PR già mergiate sono 12; le PR di lavoro aperte sono 0 (situazione alla data della riconciliazione). Avanzamento successivo della roadmap: `13-conteggio-pr.md`, sezione "Avanzamento" (RC-B01 completata con la PR #77, RC-N03 con la PR #80). Con le 12 schede Next Play (mandato e disposizione aggiuntiva del 20/12/2026) il totale sale a 74 (61 obbligatorie, 13 condizionate); residue 72.
 
 ## Controllo di completezza (§17)
 
@@ -77,12 +77,12 @@ Le PR già mergiate sono 12; le PR di lavoro aperte sono 0 (situazione alla data
 | Requisiti del Registro A con stato | 30/30 |
 | Requisiti non completi con destinazione | 26/26 |
 | Lacune C con PR | 15/15 |
-| Difetti D aperti con PR | 28/28 |
-| Schede con 41 campi | 62/62 (verifica automatica nel generatore) |
-| Schede con test propri (sezioni 21–25) | 62/62 |
-| Test con criterio misurabile definitivo | 244/244 (7 con soglia approvata dal proprietario il 20/12/2026; nessuna soglia in attesa) |
-| Dipendenze circolari o fuori ordine | 0 (verifica automatica in `11`) |
-| Somme PR | 51 + 0 + 11 = 62 (dal 20/12/2026; prima 47 + 4 + 11) |
+| Difetti D aperti con PR | 28/28; difetti Next Play NP-* con scheda: 21/21 (`16-nextplay.md` §6) |
+| Schede con 41 campi | 74/74: 62 originarie (verifica automatica nel generatore) + 12 RC-NP (generatore dedicato) |
+| Schede con test propri (sezioni 21–25) | 74/74 |
+| Test con criterio misurabile definitivo | 315/315: 244 originari + 6 RC-B06 (archivio credenziali) + 65 T-NP (7 con soglia approvata dal proprietario il 20/12/2026; nessuna soglia in attesa) |
+| Dipendenze circolari o fuori ordine | 0 su 74 schede e 165 archi (verifica automatica in `11`) |
+| Somme PR | 61 + 0 + 13 = 74 (62 originarie: 51 + 0 + 11; più 12 RC-NP: 10 + 0 + 2; dal 20/12/2026, prima 56 + 0 + 12 e 47 + 4 + 11) |
 
 **Limiti dichiarati:**
 - le pagine ufficiali Betfair non sono accessibili;
@@ -130,10 +130,10 @@ Il completamento dell'audit **non** equivale al completamento del software.
 
 | Dato | Prima versione (90cca37) | Dopo la revisione 1 (1cfc199) | Disposizione finale (PR #75) | Decisione 20/12, Q01..Q04 obbligatorie | Attuale (mandato Next Play, 20/12) |
 |---|---|---|---|---|---|
-| PR totali (obbligatorie / opzionali / condizionate) | 61 (45 / 4 / 12) | 62 (47 / 4 / 11) | 62 (47 / 4 / 11) | 62 (51 / 0 / 11) | 68 (56 / 0 / 12): 62 originarie + 6 RC-NP |
-| Test pianificati | 181 | 217 (212 definitivi, 5 con soglia proposta) | 244 (tutti definitivi; 7 con soglia approvata) | 244 (invariato) | invariato (i test NP sono definiti nelle schede RC-NP) |
-| Schede / issue nuove / issue preesistenti aggiornate | 61 / 57 / 4 | 62 / 58 / 4 | 62 / 58 / 4 | 62 / 58 / 4 (invariato) | 68 / 59 (+#81, unica issue per le 6 schede RC-NP) / 4 |
-| Requisiti con destinazione / difetti con PR | 25/25 / 24/24 | 26/26 / 28/28 | 26/26 / 28/28 | invariato | invariato |
+| PR totali (obbligatorie / opzionali / condizionate) | 61 (45 / 4 / 12) | 62 (47 / 4 / 11) | 62 (47 / 4 / 11) | 62 (51 / 0 / 11) | 74 (61 / 0 / 13): 62 originarie + 12 RC-NP |
+| Test pianificati | 181 | 217 (212 definitivi, 5 con soglia proposta) | 244 (tutti definitivi; 7 con soglia approvata) | 244 (invariato) | 315 (244 + 6 RC-B06 + 65 T-NP) |
+| Schede / issue nuove / issue preesistenti aggiornate | 61 / 57 / 4 | 62 / 58 / 4 | 62 / 58 / 4 | 62 / 58 / 4 (invariato) | 74 / 59 (+#81, unica issue per le 12 schede RC-NP) / 4 |
+| Requisiti con destinazione / difetti con PR | 25/25 / 24/24 | 26/26 / 28/28 | 26/26 / 28/28 | invariato | 26/26 / 28/28 + 21/21 NP-* |
 | Run CI falliti / rilievi CodeRabbit | 77 / 14 (13 corretti, 1 aperto: conteggio incompleto, rettificato da m-2) | 79 / 20 (18 corretti, 2 aperti) | 79 / 20 (18 corretti, 2 aperti) | invariato | invariato |
 
 I 27 test aggiunti dopo la revisione 2 derivano dalla disposizione finale (RC-B01, RC-B05, RC-D05, RC-F01, RC-G06, RC-H01, RC-H13, RC-N03, RC-P10). Nessuna nuova PR è stata creata.

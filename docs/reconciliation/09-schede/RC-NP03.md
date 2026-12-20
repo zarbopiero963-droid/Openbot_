@@ -15,7 +15,7 @@ H — Integrazione specifica provider
 P1 · Classe: OBBLIGATORIO
 
 ### 5. Obiettivo
-Integrare anteprima, invio e riconciliazione nel ciclo ordini di main, correggendo NP-ORD-1…9 e NP-F14.
+Integrare anteprima, aggiornamento quote, invio e riconciliazione delle scommesse singole BACK e LAY (calcio e vincente pre-match multisport) nel ciclo ordini di main, correggendo NP-ORD-1…8 e NP-F14; NP-ORD-9 resta un limite ufficiale dichiarato.
 
 ### 6. Motivazione
 La chiave di idempotenza non viene persistita prima dell'invio; reinvio con una chiave nuova; ACCEPTED senza ricevuta; getOpenBets stub; 422 sconosciuti e 401/403 non fermano l'operazione.
@@ -42,10 +42,10 @@ NextPlayProvider (placeBet, reconcile, readBet, getOpenBets); integrazione con E
 AGENTS.md §4; RC-G01 (contratto dell'esito incerto, pollReconcileLookup); RC-G02 (capability: cancel, partialFill = NOT_SUPPORTED_BY_PROVIDER); kill switch RC-B02; limiti RC-B04; audit trail RC-C01; LIVE OFF.
 
 ### 14. Attività
-Chiave persistita; anteprima entro scadenza, prezzo e termini; invio solo in modalità consentita (test con mock); UNKNOWN su timeout, rete o 5xx; reconcile con la chiave originale; codici 422 per gruppo, con quelli sconosciuti → stop; 429 → attesa; ordini aperti con paginazione completa; recovery al riavvio; cancellazione non disponibile, dichiarata.
+Chiave persistita; anteprima entro scadenza (quote_expires_at), prezzo e termini; quote scadute → nuova anteprima o refresh-quote, fresh_quote confrontata con i limiti autorizzati; invio solo in modalità consentita (test con mock); UNKNOWN su timeout, rete o 5xx; reconcile con la chiave originale; codici 422 per gruppo, con quelli sconosciuti → stop; opposite_side_blocked, stake_out_of_range e insufficient_balance → stop dell'intenzione senza dividere né cambiare lato; 429 → attesa; ordini aperti con paginazione completa; recovery al riavvio; cancellazione non disponibile, dichiarata.
 
 ### 15. Attività escluse
-Ordini reali; Combo; corse; cashout; settlement (RC-NP04).
+Ordini reali; Combo (RC-NP06); corse (RC-NP07); cashout (BLOCKED: nessun endpoint documentato); settlement (RC-NP04).
 
 ### 16. Dipendenze
 RC-NP02, RC-G01, RC-B02, RC-B04, RC-C01.

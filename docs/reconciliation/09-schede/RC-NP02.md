@@ -1,4 +1,4 @@
-# RC-NP02 — Next Play: catalogo mercati, mapping Futodds non ambiguo, interfaccia strategie e snapshot SIM eseguibile
+# RC-NP02 — Next Play: catalogo integrale (sport, competizioni, eventi, ricerca, popolari, in evidenza, live, storico quote, multisport), mapping Futodds non ambiguo e snapshot SIM
 
 Scheda Next Play (16-nextplay.md §10), collegata alla Issue #4 e all'issue #81. LIVE OFF. REAL OFF. Budget reale 0 €. Nessuna chiave reale usata nei test.
 
@@ -6,7 +6,7 @@ Scheda Next Play (16-nextplay.md §10), collegata alla Issue #4 e all'issue #81.
 RC-NP02
 
 ### 2. Titolo
-Next Play: catalogo mercati, mapping Futodds non ambiguo, interfaccia strategie e snapshot SIM eseguibile
+Next Play: catalogo integrale (sport, competizioni, eventi, ricerca, popolari, in evidenza, live, storico quote, multisport), mapping Futodds non ambiguo e snapshot SIM
 
 ### 3. Fase
 H — Integrazione specifica provider
@@ -15,13 +15,13 @@ H — Integrazione specifica provider
 P1 · Classe: OBBLIGATORIO
 
 ### 5. Obiettivo
-Importare catalogo, mappa tip, link Futodds e risoluzione delle selezioni, correggendo NP-MAP-1…3 e NP-SIM-1.
+Implementare tutte le operazioni di lettura documentate (sports, competitions, menu-competitions, catalog/matches e scheda, facets, popular, featured, live-scores, matches upcoming/live, by-ref, by-external, mercato, refresh-quote in sola lettura di prezzo, odds-history, prematch/{sport}/matches) con disponibilità in client, adapter, interfaccia e strategie; correggere NP-MAP-1…3 e NP-SIM-1.
 
 ### 6. Motivazione
 Riconoscimento delle squadre per sottostringa; fallback per posizione; sorgente betsapi fissata nel codice; getMarketData sempre CLOSED.
 
 ### 7. Requisiti di origine
-Mandato §12; guida ufficiale (external_ids, 404 su riferimento ritirato, mercato sospeso = non scommettere).
+Mandato §12; Disposizione aggiuntiva del proprietario del 20/12/2026 (16-nextplay.md §13) §2 e §10; guida ufficiale (external_ids, 404 su riferimento ritirato, mercato sospeso = non scommettere; facets entro 48 ore; per_page massimo 50/100).
 
 ### 8. Stato attuale (main 221d3d3)
 Assente.
@@ -30,7 +30,7 @@ Assente.
 Una corrispondenza incerta non deve mai autorizzare un ordine.
 
 ### 10. Risultato atteso
-Strategie e tip Next Play in SIM con snapshot reale del mercato (prezzi back/lay e quantità disponibili); ambiguità → nessun ordine, con motivo nel log.
+Ogni operazione di lettura classificata nella matrice §7 con i 12 attributi; strategie e tip Next Play in SIM con snapshot reale del mercato (migliore back/lay e quantità al primo livello); ambiguità → nessun ordine, con motivo nel log. Futodds usato solo per gli sport che copre.
 
 ### 11. Provider interessati
 Next Play Exchange (famiglia: API REST ufficiale con chiave personale, AGENTS.md §3.1). Nessun altro provider viene modificato; regressione su tutti gli esistenti.
@@ -42,10 +42,10 @@ src/nextplay/{nextplayMarketCatalog,nextplayMarkets}.ts; NextPlayProvider (solo 
 Modello snapshot SIM di RC-D01…D03; contratto delle capability; decisioni Futodds (RC-E01 resta ultima, nessun acquisto).
 
 ### 14. Attività
-Corrispondenza esatta e normalizzata tramite role; vietato il fallback per posizione; sorgente dal link; gestione di 404, mercato sospeso o chiuso, eventi duplicati e cambio di ID; snapshot SIM con size e quote reali.
+Corrispondenza esatta e normalizzata tramite role; vietato il fallback per posizione; sorgente dal link; gestione di 404, mercato sospeso o chiuso, eventi duplicati, eventi conclusi e cambio di ID; paginazione con cursore; filtri e classificazioni; snapshot SIM con size e quote reali; nessuna profondità oltre il primo livello inventata.
 
 ### 15. Attività escluse
-Invio reale; Combo; altri sport.
+Invio reale; Combo (RC-NP06); corse (RC-NP07).
 
 ### 16. Dipendenze
 RC-NP01, RC-D03.
@@ -63,7 +63,7 @@ Prefisso np: per gli id dei tip, additivo.
 Mappa betfairToNextplayMarketMap additiva.
 
 ### 21. Test unitari
-Mapping di tutte le famiglie di mercato; parseNextPlayLink (host, percorsi, input malformati).
+Mapping di tutte le famiglie di mercato; parseNextPlayLink (host, percorsi, input malformati); parser di ognuna delle operazioni di lettura su fixture conformi all'OpenAPI.
 
 ### 22. Test di integrazione
 Flusso Futodds → partita → mercato → selezione con fixture conformi all'OpenAPI.
@@ -102,7 +102,7 @@ Smoke test esistenti.
 Nessuno stato nuovo persistente oltre a impostazioni e tip.
 
 ### 34. Criteri di accettazione misurabili
-0 ordini (SIM inclusi) su corrispondenze ambigue nei test; controprove fallite sul codice upstream per NP-MAP-1 e NP-MAP-2.
+Tutte le operazioni GET di catalogo e mercato (18 incluse refresh-quote e prematch) con test positivo e negativo; 0 ordini (SIM inclusi) su corrispondenze ambigue; controprove fallite sul codice upstream per NP-MAP-1 e NP-MAP-2.
 
 ### 35. Evidenze richieste
 Output dei test e controprove.

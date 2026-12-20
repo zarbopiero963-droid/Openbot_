@@ -24,7 +24,7 @@ Conservazione: S4 è copiato su Agent37 in `/home/node/upstream-audit/s4/` (sha2
 ## 2. Metodo (registro I, procedura I-1)
 
 - **Base A = S3** (`openbot_betfair-main (3).zip`, sha256 `e5ac27e1…ef261`, commit `0037117`, su Agent37). È l'ultimo snapshot upstream già censito. Manifest generato su Agent37; i 12 file S3 divergenti da `main` sono stati trasferiti via URL firmato a scadenza (5 minuti) e verificati: sha256 dell'archivio identico e 22/22 file coincidenti con il manifest S3.
-- **B = S4** (questo ZIP). **C = `main` `2e384fd`** (equivalente a `221d3d3` per i file confrontati: RC-N03 tocca solo `src/storage/index.ts` e alcuni test, vedi §3.3).
+- **B = S4** (questo ZIP). **C = `main` `221d3d3`**: 335 file, albero `7d2e7dd6…` identico alla head `a7979ec` della PR #80 da cui è stato generato il manifest. Il `main` precedente, `2e384fd`, ha 333 file: RC-N03 aggiunge 2 test e modifica `src/storage/index.ts`.
 - Confronto a 3 vie per file, con prefisso sha256 a 16 caratteri. Diff S3→S4 calcolato sui file completi.
 - È un confronto fra snapshot, non un diff di commit Git (AGENTS.md §7.3).
 
@@ -125,7 +125,7 @@ Modifiche trasversali verificate (§3.1): registrazione della casa (`houses`, `a
 | NP-ORD-6 | MEDIA | 401/403 restituiscono errore ma il bot continua | Guida: "interrompa a automação" | RC-NP01/NP03: stop fail-closed del provider e notifica |
 | NP-ORD-7 | MEDIA | Codici 422 sconosciuti → REJECTED senza arresto | Guida: codice sconosciuto → fermarsi | RC-NP03: arresto dell'intenzione e segnalazione; nessuna decisione sul testo tradotto |
 | NP-ORD-8 | BASSA | Ricevuta `pending` (conferma ritardata, `confirm_deadline_at`) trattata come PENDING generico | Schema | RC-NP03: PENDING fino a `matched` o `canceled` |
-| NP-ORD-9 | **ALTA (contratto)** | `cancelBet()` → `false` | Guida: "Não há operação de cancelamento pela chave" | **NOT_SUPPORTED_BY_PROVIDER**, dichiarato come capability (RC-G02) e mostrato nell'interfaccia; mai riportato come cancellazione riuscita |
+| NP-ORD-9 | — (limite ufficiale del provider, **non** difetto upstream: escluso dal conteggio dei difetti) | `cancelBet()` → `false` | Guida: "Não há operação de cancelamento pela chave" | **NOT_SUPPORTED_BY_PROVIDER**, dichiarato come capability (RC-G02) e mostrato nell'interfaccia; mai riportato come cancellazione riuscita |
 | NP-ACC-1 | MEDIA | `prefetchBets` limita a 6 pagine e non usa `server_time`/sovrapposizione; `profit_minor` null con `settlement_scope=position` → la scommessa resta aperta senza spiegazione | Guida, sincronizzazione | RC-NP04 |
 | NP-ACC-5 | MEDIA | Le **correzioni successive al settlement** (`corrected_at`, `correction`, `settlement_generation` crescente) non vengono applicate. `applyNextPlaySnapshot` esce se la riga è già SETTLED con un risultato, e la sincronizzazione rilegge solo le righe aperte (`getOpenRealBets`) | Guida, sincronizzazione; schema `BetReceipt` | RC-NP04: rilettura versionata per `settlement_generation`, con transizioni conformi al contratto di `main` e storico conservato (RC-C01) |
 | NP-ACC-2 | BASSA | P&L e saldo arrotondati ai centesimi | `nextplayUnits` | RC-NP04: conservare i minor interi |
@@ -139,6 +139,8 @@ Modifiche trasversali verificate (§3.1): registrazione della casa (`houses`, `a
 | NP-SEC-2 | MEDIA | `safeStorage` su Linux senza portachiavi (backend `basic_text`) dà una cifratura solo nominale | Electron | RC-NP01: rifiuto o avviso esplicito con backend debole, in coordinamento con RC-B06 |
 | NP-SEC-3 | BASSA | File della chiave scritto con permessi predefiniti | KeyStore | RC-NP01: `0o600` e scrittura atomica |
 | NP-SEC-4 | BASSA | Il messaggio d'errore del server viene propagato ai log e all'interfaccia | API | RC-NP01: redazione (RC-B06) |
+
+**Conteggio:** 21 difetti upstream (NP-ORD-1…8, NP-ACC-1…5, NP-MAP-1…3, NP-SIM-1, NP-SEC-1…4) più 1 limite ufficiale del provider (NP-ORD-9), riportato in tabella per tracciabilità. Ogni difetto ha una scheda di destinazione.
 
 Nessun segreto, chiave o credenziale è presente nello ZIP (ricerca di pattern `Bearer`, `api_key=`, `sk_`, token lunghi: nessun valore reale, solo nomi di campo).
 
@@ -162,13 +164,14 @@ In `main` nessuna funzionalità Next Play è implementata. In tutte le righe la 
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | NP-F01 | Autenticazione chiave | Header Bearer, tutti | — | Bearer | — | IMPLEMENTED | Settings | — | IPC | n/a | PARTIAL (SEC-1/2) | 0 | NOT_VERIFIABLE | NP01 |
 | NP-F02 | Saldo ed esposizione | GET `/user/me/balance` | — | `available_minor` | uso di `exposure_minor` | PARTIAL | Dashboard | rischio | sì | n/a | PARTIAL (ACC-3) | 0 | NOT_VERIFIABLE | NP01, NP04 |
-| NP-F03 | Sport e competizioni | GET `/exchange/sports`, `/exchange/competitions`, `menu-competitions` | cursor, per_page ≤ 50 | — | tutti | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | fuori perimetro (Futodds è la fonte eventi) |
-| NP-F04 | Catalogo e liste partite | GET `/exchange/catalog/matches[/{uuid}]`, `/exchange/matches`, `popular`, `featured`, `facets`, `live-scores` | status, sport, cursor, per_page ≤ 100, finestra 48 h | — | tutti | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | fuori perimetro |
+| NP-F03 | Sport e competizioni | GET `/exchange/sports`, `/exchange/competitions`, `menu-competitions` | cursor, per_page ≤ 50 | — | tutti | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | NP02 (§13) |
+| NP-F04 | Catalogo e liste partite | GET `/exchange/catalog/matches[/{uuid}]`, `/exchange/matches`, `popular`, `featured`, `facets`, `live-scores` | status, sport, cursor, per_page ≤ 100, finestra 48 h | — | tutti | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | NP02 (§13) |
+| NP-F28 | Risoluzione di un riferimento di punteggio | GET `/exchange/matches/by-ref/{ref}` | ref | — | tutto | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | NP02 (§13) |
 | NP-F05 | Partita per riferimento esterno | GET `/exchange/matches/by-external/{source}/{id}` | source = chiave di `external_ids` | `betsapi` fisso | sorgente dinamica | PARTIAL | — | sì | — | sì (lettura) | sì | 0 | NOT_VERIFIABLE | NP02 |
 | NP-F06 | Partita e mercati | GET `/exchange/matches/{uuid}` | — | — | — | CONTRACT_ONLY (metodo presente, non usato) | — | — | — | — | — | 0 | DOCUMENTED_ONLY | NP02 |
 | NP-F07 | Mercato e selezioni, quote back/lay, quote_token | GET `/exchange/matches/{uuid}/markets/{type}` | — | tutti | `best_*_size_minor`, `max_stake_*`, `quote_expires_at` | PARTIAL | Strategie | sì | — | NOT_IMPLEMENTED (SIM-1) | sì | 1 | NOT_VERIFIABLE | NP02 |
-| NP-F08 | Aggiornamento quote | POST `…/refresh-quote` | — | — | tutto | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | NP03 (valutare) |
-| NP-F09 | Storico quote | GET `…/odds-history` | selection | — | tutto | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | fuori perimetro |
+| NP-F08 | Aggiornamento quote | POST `…/refresh-quote` | — | — | tutto | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | NP03 |
+| NP-F09 | Storico quote | GET `…/odds-history` | selection | — | tutto | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | NP02 (§13) |
 | NP-F10 | Anteprima singola | POST `/exchange/bets/preview` | quote_token, side, stake_minor | tutti | controllo di `quote_expires_at` e debito | IMPLEMENTED | — | sì | — | n/a | sì | 2 | NOT_VERIFIABLE | NP03 |
 | NP-F11 | Invio singola BACK/LAY | POST `/exchange/bets` + Idempotency-Key | 10 campi obbligatori | tutti | chiave persistita (ORD-1) | PARTIAL | — | sì | — | n/a in SIM | **LIVE OFF** | 3 | BLOCKED (nessuna sandbox) | NP03 |
 | NP-F12 | Riconciliazione per chiave | POST `/exchange/bets/reconcile` | idempotency_key | sì | — | PARTIAL (ORD-3) | — | — | — | — | sì | 1 | BLOCKED | NP03 |
@@ -177,18 +180,18 @@ In `main` nessuna funzionalità Next Play è implementata. In tutte le righe la 
 | NP-F15 | Storico e settlement | GET `/exchange/bets?status=settled&since` | since, cursor, product | parziale | `server_time`, sovrapposizione, `settlement_generation` | PARTIAL | Storico | — | — | — | — | 0 | NOT_VERIFIABLE | NP04 |
 | NP-F16 | Cancellazione | — | **inesistente** | `false` | — | NOT_SUPPORTED_BY_PROVIDER | da mostrare come non disponibile | — | capability | — | — | — | NOT_SUPPORTED_BY_PROVIDER | NP03 (capability) |
 | NP-F17 | Abbinamento parziale | — | non esposto | — | — | NOT_SUPPORTED_BY_PROVIDER | — | — | — | — | — | — | NOT_SUPPORTED_BY_PROVIDER | NP03 |
-| NP-F18 | Cashout di posizione | — | nessun endpoint per la chiave | — | — | NOT_SUPPORTED_BY_PROVIDER | — | — | — | — | — | — | NOT_SUPPORTED_BY_PROVIDER | (RC-Q02: non disponibile per Next Play) |
+| NP-F18 | Cashout di posizione | — | nessun endpoint per la chiave | — | — | NOT_SUPPORTED_BY_PROVIDER | — | — | — | — | — | — | NOT_SUPPORTED_BY_PROVIDER | BLOCKED finché non documentato (RC-Q02, RC-NP10) |
 | NP-F19 | Profitti e perdite, commissioni | ricevuta: `profit_minor`, `commission_*` | — | `profit_minor` | commissioni, `settlement_scope`, `correction` | PARTIAL | Storico | — | — | — | — | 1 | NOT_VERIFIABLE | NP04 |
-| NP-F20 | Pre-partita multisport (basket, tennis, volley) | GET `/exchange/prematch/{sport}/matches`, POST `…/quotes` | — | — | tutto | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | fuori perimetro (OpenBot: calcio) |
-| NP-F21 | Combo | POST `/user/me/bet-multiples[/preview, /reconcile]`, GET | — | — | tutto | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | fuori perimetro |
-| NP-F22 | Corse (cani, cavalli) | `/exchange/racing/{sport}…` | — | — | tutto | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | fuori perimetro |
+| NP-F20 | Pre-partita multisport (basket, tennis, volley) | GET `/exchange/prematch/{sport}/matches`, POST `…/quotes` | — | — | tutto | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | NP02 (catalogo), NP03 (quotazione e invio) |
+| NP-F21 | Combo | POST `/user/me/bet-multiples[/preview, /reconcile]`, GET | — | — | tutto | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | NP06 |
+| NP-F22 | Corse (cani, cavalli) | `/exchange/racing/{sport}…` | — | — | tutto | NOT_IMPLEMENTED | — | — | — | — | — | — | DOCUMENTED_ONLY | NP07 |
 | NP-F23 | Rate limit e Retry-After | 429, `retry_after_seconds` | 90/20/40/20/20 al minuto | 80/34/18 | gruppi elenchi e Combo (non usati) | IMPLEMENTED | — | — | — | — | — | 2 | OFFLINE_ONLY | NP01 |
 | NP-F24 | Codici di errore 422 | `code`, `errors` | gruppi documentati | solo i codici di quota | arresto sui codici sconosciuti (ORD-7) | PARTIAL | — | — | — | — | — | 1 | OFFLINE_ONLY | NP03 |
 | NP-F25 | Link Futodds → evento | `/sports/event/{id}` | — | sì | — | IMPLEMENTED | Dashboard | sì | — | sì | — | 1 | OFFLINE_ONLY | NP02 |
 | NP-F26 | Mapping mercati e selezioni | — | `market_type`, `role` | 6 famiglie | ambiguità (MAP-1/2) | PARTIAL | Strategie | sì | — | sì | — | 2 | OFFLINE_ONLY | NP02 |
-| NP-F27 | Ambiente demo/sandbox | — | **non documentato** | — | — | NOT_SUPPORTED_BY_PROVIDER (a oggi) | — | — | — | — | — | — | BLOCKED | NP05 |
+| NP-F27 | Ambiente demo/sandbox | — | **non documentato** | — | — | NOT_SUPPORTED_BY_PROVIDER (a oggi) | — | — | — | — | — | — | BLOCKED | NP11 (verifica periodica), NP05 |
 
-I livelli di certificazione si riferiscono a `main`. Dopo ogni scheda NP la matrice va aggiornata in questo file e nell'issue #81.
+La matrice copre tutte le 33 operazioni OpenAPI (NP-F01…F28; alcune righe ne raggruppano più d'una). Il dettaglio per singola operazione, con gli attributi richiesti dalla disposizione aggiuntiva, è in §13.3. I livelli di certificazione si riferiscono a `main`. Dopo ogni scheda NP la matrice va aggiornata in questo file e nell'issue #81.
 
 ## 8. Limitazioni indicate dal proprietario (§9 del mandato)
 
@@ -199,9 +202,10 @@ I livelli di certificazione si riferiscono a `main`. Dopo ogni scheda NP la matr
 
 | Livello | Next Play |
 |---|---|
-| Fixture, mock, test offline | Possibile: schede NP01–NP04 |
-| Simulazione locale (SIM) | Possibile dopo NP02 (snapshot eseguibile) |
-| Sandbox ufficiale | **Non esiste nella documentazione** → mutativo BLOCKED |
+| Fixture, mock, test offline | Possibile: schede NP01–NP04, NP06–NP10 |
+| Simulazione locale (SIM) | Snapshot eseguibile dopo NP02; simulatore ad alta fedeltà livello 1 in NP08 |
+| SIM con dati autentici (livello 2) | Predisposizione in NP09; uso con dati autentici BLOCKED fino ad autorizzazione separata (tutte le operazioni richiedono la chiave personale) |
+| Sandbox ufficiale (livello 3) | **Non esiste nella documentazione** → mutativo BLOCKED; verifica periodica in NP11 |
 | Lettura autentica (REAL read-only) | Richiede una chiave reale del proprietario. Con i vincoli attuali ("nessun accesso a conti reali neppure in lettura") è BLOCKED: scheda condizionata RC-NP05 |
 | Scrittura autentica / certificazione finanziaria | Esclusa (LIVE OFF, budget 0) |
 
@@ -215,12 +219,18 @@ I livelli di certificazione si riferiscono a `main`. Dopo ogni scheda NP la matr
 | RC-NP03 | Next Play: ciclo ordini, cioè chiave di idempotenza persistita, anteprima, invio (solo SIM/mock), esiti incerti → UNKNOWN, reconcile, recovery dopo crash, ordini aperti, capability di cancellazione NOT_SUPPORTED, gestione 422/429 | OBBLIGATORIO | P1 | Dopo RC-NP02 | RC-NP02, RC-G01, RC-B02, RC-B04, RC-C01 |
 | RC-NP04 | Next Play: settlement e contabilità, cioè sincronizzazione con cursore e sovrapposizione, `settlement_scope`/correzioni, P&L in minor, saldo ed esposizione | OBBLIGATORIO | P2 | Dopo RC-L01 | RC-NP03, RC-C02, RC-L01 |
 | RC-NP05 | Certificazione REAL read-only Next Play (nessuna sandbox ufficiale; mutativo escluso) | CONDIZIONATO | P3 | Fra le schede P, dopo RC-P09 | RC-NP04, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03, e una decisione del proprietario sull'accesso |
+| RC-NP06 | Combo (multiple): anteprima, invio, consultazione, riconciliazione, liquidazione e contabilità | OBBLIGATORIO | P1 | Dopo RC-NP04 | RC-NP04, RC-NP03 |
+| RC-NP07 | Corse di cavalli e levrieri: catalogo, anteprima, invio, ricevuta per `request_id`, riconciliazione e contabilità | OBBLIGATORIO | P1 | Dopo RC-NP06 | RC-NP06, RC-NP03 |
+| RC-NP08 | Simulatore ad alta fedeltà livello 1, ledger virtuale, isolamento SIM/REAL ed etichette di fedeltà | OBBLIGATORIO | P1 | Dopo RC-NP07 | RC-NP07, RC-D05 |
+| RC-NP09 | Simulatore livello 2: dati autentici in sola lettura con portafoglio virtuale (predisposizione; uso reale condizionato) | OBBLIGATORIO | P2 | Dopo RC-NP08 | RC-NP08 |
+| RC-NP10 | Integrazione strategie (singole e Combo), hedging, stop loss e take profit in SIM | OBBLIGATORIO | P2 | Dopo RC-NP09, prima di RC-M01 | RC-NP09, RC-F01, RC-F02 |
+| RC-NP11 | Simulatore livello 3: sandbox, demo o conto virtuale ufficiale, se disponibile | CONDIZIONATO | P3 | Dopo RC-NP05, prima di RC-P10 | RC-NP10 |
 
 Dipendenza tecnica: `NextPlayProvider` importa `pollReconcileLookup` da `@execution/uncertainOrderReconcile` (I-02), che non è in `main` e verrà introdotto da RC-G01. Per questo RC-NP03 dipende da RC-G01 anche a livello di codice. `@auth`, `@futodds` e `@strategies/conditionEvaluator` esistono già in `main`.
 
 Ambiti valutati e raggruppati: contratti e tipi, client API, autenticazione e credenziali (NP01); catalogo e mapping Futodds (NP02); ciclo ordini e riconciliazione (NP03); settlement e contabilità (NP04); integrazione strategie e interfaccia (distribuite fra NP01–NP03 secondo il modello degli altri provider); packaging (nessuna modifica necessaria: niente dipendenze nuove; build Linux e Windows in ogni PR); certificazione (NP05).
 
-Funzioni ufficiali **escluse dal perimetro** (registrate, nessuna scheda): Combo, corse, pre-partita multisport, catalogo e facets, storico quote. OpenBot opera sul calcio con eventi forniti da Futodds. Includerle richiede una decisione del proprietario.
+Con la disposizione aggiuntiva del 20/12/2026 (§13) **nessuna funzione ufficiale è esclusa dal perimetro**: catalogo, facets, storico quote e multisport passano a NP02/NP03, Combo a NP06, corse a NP07. Le schede NP01–NP05 sono state rivalutate e ampliate; gli identificativi restano invariati.
 
 ## 11. Licenza e distribuzione
 
@@ -244,9 +254,9 @@ Gli allegati `betting-api.txt` e `betting-api.openapi.json` inviati dal propriet
 | 3 | `settlement_scope=position` con `profit_minor` nullo | Upstream: la riga resta aperta per sempre e in silenzio. Serve uno stato esplicito, senza P&L inventato | NP-ACC-1 → RC-NP04 |
 | 4 | Milionesimi di USDT e millesimi di quota | Conversioni upstream corrette per l'invio. P&L e saldo arrotondati ai centesimi, con perdita di precisione. In `main` stake e quote sono numeri decimali: va conservato il valore minor intero e convertito con `Math.round` in un solo punto | NP-ACC-2 → RC-NP01 (unità), RC-NP04 (contabilità) |
 | 5 | Correzioni dopo il settlement | Non gestite upstream | **NP-ACC-5** (nuovo) → RC-NP04 |
-| 6 | Combo, cavalli, levrieri, pre-partita multisport | Supportati dal provider (11 operazioni), assenti nell'upstream e in OpenBot | Fuori perimetro per impostazione predefinita (§10); includerli richiede una decisione del proprietario (§12, punto 2) |
+| 6 | Combo, cavalli, levrieri, pre-partita multisport | Supportati dal provider (11 operazioni), assenti nell'upstream e in OpenBot | Inclusi per decisione del proprietario (§13): RC-NP06 (Combo), RC-NP07 (corse), RC-NP02/NP03 (multisport) |
 | 7 | Funzionalità assenti nell'upstream o non supportate dal provider | **Non supportate dal provider:** cancellazione, abbinamento parziale, cashout per la chiave, WebSocket/streaming/webhook, sandbox. **Supportate ma assenti upstream:** ordini aperti, storico completo, esposizione, catalogo, storico quote, Combo, corse, multisport, refresh-quote | Matrice §7 (colonna Up e classificazione) |
-| 8 | Credenziali su Linux headless | Electron `safeStorage` senza portachiavi (VPS) usa il backend `basic_text`, che offusca con una password fissa: cifratura solo nominale. L'upstream non lo rileva | NP-SEC-2 → RC-NP01: per impostazione predefinita rifiuto fail-closed, `getSelectedStorageBackend()`; decisione del proprietario (§12, punto 3) |
+| 8 | Credenziali su Linux headless | Electron `safeStorage` senza portachiavi (VPS) usa il backend `basic_text`, che offusca con una password fissa: cifratura solo nominale. L'upstream non lo rileva | NP-SEC-2 → RC-B06 (archivio universale) e RC-NP01: rifiuto fail-closed deciso dal proprietario (opzione A, §13.1) |
 | 9 | Compatibilità con le 62 schede | Vedi la tabella seguente | — |
 
 "Riferimenti a commissioni di cashout" (`position_cashout_fee_*`, `position_cashout_supported`) **non** dimostrano un endpoint di cashout: per la chiave non ne esiste nessuno (NP-F18).
@@ -260,23 +270,114 @@ FAQ della pagina "API per le scommesse" (testo fornito dal proprietario): l'ante
 | RC-G01 | Fornisce `uncertainOrderReconcile`, usato da NP03 |
 | RC-G02 | Le capability di NP01 e NP03 (cancel, partialFill, cashout = NOT_SUPPORTED_BY_PROVIDER) usano questo contratto |
 | RC-B02, B03, B04 | Kill switch, gate SIM/REAL e limiti per ordine e per giorno valgono anche per Next Play (NP03) |
-| RC-B05, B06 | Nessun link referral (I-18); redazione della chiave e dei messaggi (NP01) |
+| RC-B05, B06 | Nessun link referral (I-18); redazione della chiave e dei messaggi; **RC-B06 ampliata** con l'archivio sicuro universale delle credenziali (§13.1), usato da NP01 |
 | RC-C01, C02, C03, L01, I02 | Audit trail, quantità abbinata, serializzazione del settlement, contabilità ed esposizione (NP03, NP04) |
 | RC-D01…D05 | Modello dello snapshot SIM (NP02); commissioni per provider: `commission_bps` di Next Play (NP04) |
-| RC-F01 | Protezione dai duplicati fra strategie: le intenzioni distinte restano consentite, ognuna con la propria chiave (NP03) |
+| RC-F01, F02 | Protezione dai duplicati fra strategie: le intenzioni distinte restano consentite, ognuna con la propria chiave (NP03); requisiti preservati in NP10 |
 | RC-E01 | Piano endpoint Futodds: il link Next Play si aggiunge ai link casa (NP02), senza nuovi consumi né acquisti |
 | RC-O01 | E2E SIM: Next Play è coperto se NP04 è mergiata prima (lo è, per ordine) |
 | **RC-Q01** | Restyling: include le pagine toccate da Next Play e I-17 |
-| **RC-Q02** | Cashout e hedging: per Next Play **non disponibili**. Nessun endpoint di cashout. La copertura con una scommessa sul lato opposto può essere rifiutata (`opposite_side_blocked`, condizioni non documentate) e va verificata in RC-Q02, solo con SIM e dati sintetici. Il cashout va mostrato come non disponibile |
-| **RC-Q03** | Stop loss, take profit, trailing: su Next Play non sono eseguibili senza cancellazione o cashout. Solo segnalazione, nessuna uscita automatica |
+| **RC-Q02** | Cashout e hedging: per Next Play **non disponibili**. Nessun endpoint di cashout. La copertura con una scommessa sul lato opposto può essere rifiutata (`opposite_side_blocked`, condizioni non documentate) e va verificata in RC-Q02, solo con SIM e dati sintetici. Su `opposite_side_blocked` la copertura deve fermarsi **senza ritentare** (la guida vieta di cambiare lato per aggirare un limite). Il cashout va mostrato come non disponibile |
+| **RC-Q03** | Stop loss, take profit, trailing: su Next Play non sono eseguibili senza cancellazione o cashout. Solo segnalazione, nessuna uscita automatica in REAL; simulazione delle condizioni di uscita in RC-NP10, con la limitazione dichiarata |
 | **RC-Q04** | Lint in CI: si applica anche ai file Next Play |
 | RC-P10 | Regola n-1: Next Play non può essere LIVE senza RC-NP05 |
 
-Nessuna scheda esistente cambia perimetro. Le note sopra indicano come le schede già approvate trattano Next Play.
+L'unica scheda esistente che cambia perimetro è RC-B06 (archivio delle credenziali, per disposizione del proprietario). Le altre note indicano come le schede già approvate trattano Next Play.
 
 ## 12. Decisioni residue per il proprietario
 
-Nessuna decisione blocca le schede NP00–NP04. Restano da decidere, quando arriverà RC-NP05:
-1. Se e come autorizzare un accesso REAL in **sola lettura** con una chiave Next Play personale. Oggi è vietato dai vincoli permanenti, quindi BLOCKED.
-2. Se includere Combo, corse o altri sport. Sono esclusi per impostazione predefinita, nessuna azione richiesta.
-3. Al momento di RC-NP01: se su Linux senza portachiavi (backend `basic_text`, tipico delle VPS) la chiave Next Play vada rifiutata (impostazione predefinita proposta, fail-closed) oppure accettata con un avviso esplicito. La stessa scelta vale per gli store già presenti in `main` (RC-B06).
+1. Accesso autenticato reale (anche in sola lettura, anche per i soli dati di mercato del livello 2 del simulatore): richiede un'autorizzazione separata e specifica. Oggi BLOCKED.
+2. ~~Combo, corse, altri sport~~: **decisa** il 20/12/2026, inclusi (§13.2).
+3. ~~Backend `basic_text`~~: **decisa** il 20/12/2026, opzione A: rifiuto per tutti i provider (§13.1).
+
+Nessuna decisione blocca le schede NP00–NP04 e NP06–NP10.
+
+## 13. Disposizione aggiuntiva del proprietario del 20/12/2026: estensione integrale, sicurezza e simulazione avanzata
+
+La disposizione integra il mandato Next Play e conferma tutti i vincoli: LIVE OFF, REAL OFF, budget 0 €, nessuna scommessa o operazione finanziaria, nessun accesso autenticato reale, nessuna modifica di AGENTS.md o di SIMMER-MASTER, una PR di lavoro alla volta.
+
+### 13.1 Credenziali (opzione A, universale)
+
+- Rifiuto della memorizzazione con `safeStorage` su `basic_text` o su backend privi di protezione adeguata, per **tutti** i provider, senza ripiego su un avviso.
+- Soluzione per piattaforma: portachiavi del sistema (Windows DPAPI; Secret Service/libsecret o KWallet su Linux desktop); su VPS headless e Agent37 iniezione a runtime (variabile d'ambiente o file di segreti 0600 fornito dall'operatore) oppure credenziale solo in memoria. Nessun servizio a pagamento.
+- Inventario delle credenziali esistenti senza leggerne i valori; quelle su backend non affidabile vengono bloccate con la procedura sicura, mai eliminate o migrate in modo distruttivo.
+- Collocazione senza duplicazioni: politica e archivio in **RC-B06** (titolo e perimetro ampliati, ID invariato, test T-B06-05…10); RC-NP01 li usa per la chiave Next Play.
+
+### 13.2 Perimetro funzionale
+
+Tutte le funzionalità documentate sono requisiti di sviluppo. Fatti rilevanti dalla documentazione 2.1.0 (ricontrollata: `Last-Modified` invariato al 20/12/2026):
+- **Combo**: solo selezioni A favore su partite diverse; gambe e stake minimi e massimi in `Problem`; ricotazione con `fresh_preview`; `multiple_selection_unavailable`.
+- **Corse** (`horses`, `greyhounds`): lo schema espone solo il lato Contra (`Runner.lay_milli`, `lay_capacity`, `lay_quote`; `RacePreview.side`); `request_id` coincide con la chiave di idempotenza. Ritiri e sospensioni **non** sono presenti nello schema: NON DOCUMENTATI, nessun comportamento inventato.
+- **Liquidità**: solo migliore back/lay e quantità al primo livello (`best_*_size_minor`), più `total_matched_minor`. Nessuna profondità ulteriore: il simulatore non la inventa.
+- **Abbinamento parziale e cancellazione**: non documentati → NOT_SUPPORTED_BY_PROVIDER; nel simulatore NON SIMULABILE.
+- **Cashout**: BLOCKED. I campi `position_cashout_fee_*` non dimostrano un endpoint.
+- **Autenticazione**: la sicurezza globale `BettingKey` vale per **tutte** le 33 operazioni. Non esistono dati pubblici: anche il livello 2 del simulatore richiede la chiave personale, quindi un'autorizzazione separata.
+
+### 13.3 Matrice per operazione (33 operazioni, 32 percorsi)
+
+Colonne Client e Adapter: in `main` assenti, pianificati nella scheda indicata. Test: per ogni operazione almeno un test positivo e uno negativo nella scheda (T-NP in `10-test-master-plan.md`). Limiti: rate limit ufficiali per gruppo (90/20/40/20/20 al minuto) e Retry-After. Certificazione massima oggi raggiungibile: mock/SIM; REAL read-only solo con RC-NP05; mutativo solo con sandbox (RC-NP11). La colonna "Effetto reale" alimenta il classificatore di RC-NP08: in SIMULATION ogni operazione **mutativa finanziaria** è bloccata prima del trasporto; anteprime e reconcile autentici restano disattivati finché non autorizzati.
+
+| # | Operazione | Effetto reale | Parametri (query/path/corpo) | Risposta (`data`) | Errori documentati | Client | Adapter | UI | Strategie | Scheda | Cert. `main` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | GET `/user/me/balance` | lettura del conto | — | Balance | 422, 429, default | pianificato | pianificato | sì | — | NP01, NP04 | NOT_IMPLEMENTED |
+| 2 | GET `/exchange/sports` | lettura di mercato | — | Sport | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 3 | GET `/exchange/competitions` | lettura di mercato | per_page, cursor, matchSport, country, exclude_country, status, non_empty | Competition | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 4 | GET `/exchange/menu-competitions` | lettura di mercato | matchSport | Competition | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 5 | GET `/exchange/catalog/matches` | lettura di mercato | per_page, cursor, status, competition | CatalogMatch | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 6 | GET `/exchange/catalog/matches/{uuid}` | lettura di mercato | uuid | CatalogMatch | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 7 | GET `/exchange/matches/facets` | lettura di mercato | kickoff_from, kickoff_to, matchSport, country, exclude_country, today, status | Facets | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 8 | GET `/exchange/matches/popular` | lettura di mercato | — | Match | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 9 | GET `/exchange/matches/featured` | lettura di mercato | — | Match | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 10 | GET `/exchange/matches/live-scores` | lettura di mercato | ids[] | LiveScore | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 11 | GET `/exchange/matches` | lettura di mercato | status, matchSport, cursor, per_page, country, exclude_country, kickoff_from, kickoff_to, sort, competition | Match | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 12 | GET `/exchange/matches/{uuid}` | lettura di mercato | uuid | Match | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 13 | GET `/exchange/matches/by-ref/{ref}` | lettura di mercato | ref | Reference | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 14 | GET `/exchange/matches/by-external/{source}/{id}` | lettura di mercato | source, id | Match | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 15 | GET `/exchange/matches/{uuid}/markets/{type}` | lettura di mercato | uuid, type | Market | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 16 | POST `/exchange/matches/{uuid}/markets/{type}/refresh-quote` | anteprima/quotazione, non finanziaria secondo la guida | uuid, type | Market | 422, 429, default | pianificato | pianificato | — | — | NP03 | NOT_IMPLEMENTED |
+| 17 | GET `/exchange/matches/{uuid}/odds-history` | lettura di mercato | uuid, selection, window | OddsPoint | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 18 | GET `/exchange/prematch/{sport}/matches` | lettura di mercato | sport, cursor | PrematchMatch | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 19 | POST `/exchange/prematch/{sport}/quotes` | anteprima/quotazione, non finanziaria secondo la guida | sport, corpo Quote | PrematchPrice | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP03 | NOT_IMPLEMENTED |
+| 20 | GET `/exchange/bets` | lettura del conto | betStatus, since, cursor, per_page, product | Bet | 422, 429, default | pianificato | pianificato | sì | — | NP04 | NOT_IMPLEMENTED |
+| 21 | POST `/exchange/bets` | **mutativa finanziaria** | Idempotency-Key (header), corpo Place | BetReceipt | 422, 429, default | pianificato | pianificato | sì | sì (SIM; REAL OFF) | NP03 | NOT_IMPLEMENTED |
+| 22 | POST `/exchange/bets/preview` | anteprima/quotazione, non finanziaria secondo la guida | corpo Preview | Price | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP03 | NOT_IMPLEMENTED |
+| 23 | GET `/exchange/bets/{uuid}` | lettura del conto | uuid | BetReceipt | 422, 429, default | pianificato | pianificato | sì | — | NP03 | NOT_IMPLEMENTED |
+| 24 | POST `/exchange/bets/reconcile` | lettura di stato via POST, non finanziaria | Idempotency-Key (header), corpo Reconcile | Reconciled | 422, 429, default | pianificato | pianificato | — | — | NP03 | NOT_IMPLEMENTED |
+| 25 | POST `/user/me/bet-multiples/preview` | anteprima/quotazione, non finanziaria secondo la guida | corpo ComboPreview | ComboPrice | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP06 | NOT_IMPLEMENTED |
+| 26 | POST `/user/me/bet-multiples` | **mutativa finanziaria** | Idempotency-Key (header), corpo ComboBet | Combo | 422, 429, default | pianificato | pianificato | sì | sì (SIM; REAL OFF) | NP06 | NOT_IMPLEMENTED |
+| 27 | GET `/user/me/bet-multiples/{uuid}` | lettura del conto | uuid | Combo | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP06 | NOT_IMPLEMENTED |
+| 28 | POST `/user/me/bet-multiples/reconcile` | lettura di stato via POST, non finanziaria | Idempotency-Key (header), corpo Reconcile | ComboReconciled | 422, 429, default | pianificato | pianificato | — | — | NP06 | NOT_IMPLEMENTED |
+| 29 | POST `/exchange/racing/{sport}/bets/preview` | anteprima/quotazione, non finanziaria secondo la guida | raceSport, corpo RacePreview | RacePrice | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP07 | NOT_IMPLEMENTED |
+| 30 | POST `/exchange/racing/{sport}/bets` | **mutativa finanziaria** | raceSport, Idempotency-Key (header), corpo RaceBet | RacePlaced | 422, 429, default | pianificato | pianificato | sì | sì (SIM; REAL OFF) | NP07 | NOT_IMPLEMENTED |
+| 31 | GET `/exchange/racing/{sport}/bets/{uuid}` | lettura del conto | raceSport, uuid | RaceReceipt | 422, 429, default | pianificato | pianificato | sì | — | NP07 | NOT_IMPLEMENTED |
+| 32 | POST `/exchange/racing/{sport}/bets/reconcile` | lettura di stato via POST, non finanziaria | raceSport, Idempotency-Key (header), corpo RaceReconcile | RaceReconciled | 422, 429, default | pianificato | pianificato | — | — | NP07 | NOT_IMPLEMENTED |
+| 33 | GET `/exchange/racing/{sport}` | lettura di mercato | raceSport | Racing | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP07 | NOT_IMPLEMENTED |
+
+### 13.4 Simulatore a tre livelli
+
+| Livello | Scheda | Dati | Virtuale | Stato |
+|---|---|---|---|---|
+| 1 — locale | RC-NP08 | sintetici, fixture, replay | saldo, stake, responsabilità, ordini, posizioni, commissioni, movimenti, P&L | obbligatorio |
+| 2 — dati autentici | RC-NP09 | eventi, mercati, quote, risultati autentici in sola lettura | come livello 1 | predisposizione obbligatoria; uso reale BLOCKED fino ad autorizzazione |
+| 3 — sandbox ufficiale | RC-NP11 | ambiente del provider | conto di prova del provider | condizionato: oggi nessuna sandbox |
+
+Ogni esito simulato porta un'etichetta: **VERIFICABILE** (riprodotto dai dati documentati), **STIMATA** (ipotesi dichiarata, es. latenza), **SINTETICA** (dati generati) o **NON SIMULABILE** (es. abbinamento parziale, profondità oltre il primo livello). Le etichette compaiono nell'interfaccia e nei report.
+
+### 13.5 Isolamento SIM/REAL, strategie e Futodds
+
+- Separazione di client di lettura, motore di simulazione, ledger virtuale, adapter REAL, credenziali, ambito dati, identificatori e registri (RC-NP08, RC-NP09). Blocco nel livello di trasporto, verificato con test negativi.
+- Strategie (RC-NP10): manuali e automatiche in SIM, contemporanee, per sport, competizione e mercato, singole e Combo; hedging solo in SIM, con stop su `opposite_side_blocked`; stop loss e take profit simulati dove riproducibili, con la limitazione dichiarata in REAL; requisiti RC-F01 e RC-F02 preservati.
+- Futodds (RC-NP02): mapping per gli eventi coperti; non obbligatorio per gli sport non coperti (corse e multisport usano il catalogo Next Play). RC-E01 (Issue #13) resta in fondo alla sequenza obbligatoria.
+
+### 13.6 Totali aggiornati
+
+| Voce | Valore |
+|---|---|
+| Schede originarie | 62 (51 obbligatorie + 11 condizionate) |
+| Schede Next Play | 12 (10 obbligatorie: NP00–NP04, NP06–NP10; 2 condizionate: NP05, NP11) |
+| Totale | **74** (61 obbligatorie + 13 condizionate + 0 opzionali) |
+| Completate | 2 (RC-B01, RC-N03) |
+| Residue | 72 (59 obbligatorie + 13 condizionate), inclusa RC-NP00 fino al merge della PR #82 |
+| Test pianificati | 315 (244 originari + 6 RC-B06 + 65 T-NP) |
+| Archi di dipendenza | 165, 0 violazioni |
+| Follow-up (non schede) | o-1…o-3 della #77; o-2…o-5 della #80; I-17 |

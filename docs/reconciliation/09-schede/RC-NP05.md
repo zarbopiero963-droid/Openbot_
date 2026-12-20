@@ -45,13 +45,13 @@ LIVE OFF; la chiave inserita dal titolare direttamente nell'applicazione, mai in
 Checklist di lettura; confronto con i fixture; registrazione redatta.
 
 ### 15. Attività escluse
-Qualsiasi invio, Combo, corse e prelievi (non consentiti dalla chiave).
+Qualsiasi invio (singole, Combo, corse) e prelievi; attivazione REAL. Le letture comprendono le ricevute di Combo e corse.
 
 ### 16. Dipendenze
 RC-NP04, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03.
 
 ### 17. Prerequisiti
-Decisione esplicita del proprietario sull'accesso in lettura.
+Autorizzazione separata e specifica del proprietario per ogni lettura autenticata (16-nextplay.md §13.5).
 
 ### 18. Rischi
 Esposizione della chiave: rischio mitigato da RC-NP01 e RC-B06.

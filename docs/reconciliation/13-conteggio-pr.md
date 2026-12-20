@@ -52,9 +52,10 @@ Fotografia alla data della riconciliazione (prima di qualsiasi merge di roadmap)
 
 - PR di roadmap completate: **2** (obbligatorie 2, condizionate 0).
 - **Schede originarie residue: 60** — obbligatorie **49**, condizionate **11**, opzionali **0**.
-- **Schede Next Play** (mandato del 20/12/2026; `16-nextplay.md`): **6**, di cui obbligatorie **5** (RC-NP00…NP04) e condizionata **1** (RC-NP05). Completate: 0, finché la PR documentale RC-NP00 non è mergiata.
-- **Totale complessivo aggiornato: 68** = 62 originarie + 6 Next Play; obbligatorie **56** (51 + 5), condizionate **12** (11 + 1), opzionali 0.
-- **PR residue complessive: 66** — obbligatorie **54**, condizionate **12**.
+- **Schede Next Play** (mandato e disposizione aggiuntiva del 20/12/2026; `16-nextplay.md` §10 e §13): **12**, di cui obbligatorie **10** (RC-NP00…NP04, RC-NP06…NP10) e condizionate **2** (RC-NP05, RC-NP11). Completate: 0, finché la PR documentale RC-NP00 non è mergiata. Il limite di 68 non è più applicabile (disposizione §11).
+- **Totale complessivo aggiornato: 74** = 62 originarie + 12 Next Play; obbligatorie **61** (51 + 10), condizionate **13** (11 + 2), opzionali 0. Verifica: 61 + 0 + 13 = 74.
+- **PR completate: 2** (RC-B01, RC-N03). **PR residue complessive: 72** — obbligatorie **59**, condizionate **13**.
+- Storico: 68 (56 / 0 / 12) prima della disposizione aggiuntiva; 62 prima del mandato Next Play.
 - Follow-up registrati (non schede): o-1…o-3 della #77; o-2…o-5 della #80 (lock lasciato da un crash con PID riassegnato, EPERM permanente su Windows, commento e2e, test fresh-install); I-17 (in RC-Q01).
 - Aggiornamenti upstream futuri: si ripete la procedura I-1 del registro I, con S4 come nuova base.
 - Prossima scheda: RC-NP00 (PR documentale), poi RC-G01 (#19).
