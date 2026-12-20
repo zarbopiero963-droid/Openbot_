@@ -502,7 +502,7 @@ export class AppOrchestrator {
   }
 
   async checkBetfairSession() {
-    return betfairBrowser.checkSession()
+    return betfairBrowser.verifySessionByUser()
   }
 
   async disconnectBetfair() {
@@ -803,6 +803,10 @@ export class AppOrchestrator {
   }
 
   private async ensureBetfairLoginForBot(): Promise<void> {
+    if (betfairBrowser.isGeolocationBlocked()) {
+      // RC-B01: capability BLOCKED — nessun login automatico verso la pagina di localizzazione.
+      throw new Error(betfairBrowser.getStatus().error ?? 'Betfair exige localização — capability bloqueada')
+    }
     betfairBrowser.setAutoReloginEnabled(true)
     if (betfairBrowser.getStatus().status !== 'connected') {
       await betfairBrowser.checkSession()

@@ -2,6 +2,7 @@ import type { BrowserWindow } from 'electron'
 import { logger } from '@logging/index'
 import type { BetfairLoginResult } from '@bolt-types/index'
 import { betfairLoginService } from './BetfairLoginService'
+import { GEOLOCATION_BLOCKED_USER_ERROR } from './externalChrome'
 import {
   browserManager,
   type BrowserBounds,
@@ -113,12 +114,29 @@ export class BetfairBrowser {
     return browserManager.checkSession()
   }
 
+  /** Verifica esplicita dell'utente (IPC `betfair:check-session`). */
+  async verifySessionByUser(): Promise<BrowserSessionStatus> {
+    return browserManager.verifySessionByUser()
+  }
+
+  isGeolocationBlocked(): boolean {
+    return browserManager.isGeolocationBlocked()
+  }
+
   async disconnectSession(): Promise<void> {
     await browserManager.disconnectSession()
   }
 
   async loginWithBrowser(): Promise<BetfairLoginResult> {
-    return betfairLoginService.loginWithBrowser(browserManager.getBetfairUrl())
+    // RC-B01: login esplicito dell'utente — un blocco già presente può essere tolto da questo login.
+    browserManager.beginUserLogin()
+    const result = await betfairLoginService.loginWithBrowser(browserManager.getBetfairUrl())
+    browserManager.applyLoginResult(result)
+    if (result.success && browserManager.isGeolocationBlocked()) {
+      // RC-B01: sessione autenticata ma pagina "geolocation-required": capability BLOCKED.
+      return { success: false, error: GEOLOCATION_BLOCKED_USER_ERROR, url: result.url }
+    }
+    return result
   }
 
   async ensureSession(): Promise<BetfairLoginResult> {

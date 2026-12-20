@@ -36,6 +36,12 @@ jobs:
       - run: npm ci
       - name: Build Windows installer and portable executable
         run: npm run package:windows
+      - name: RC-B01 bundle without artificial geolocation (T-B01-09)
+        shell: bash
+        run: |
+          if grep -rIlE "setGeolocationOverride|overridePermissions|Emulation\.setGeolocation" out/; then
+            echo "Artificial geolocation found in the built bundle"; exit 1
+          fi
       - name: Verify Windows artifacts
         shell: pwsh
         run: |
