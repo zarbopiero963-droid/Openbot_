@@ -306,8 +306,8 @@ La disposizione integra il mandato Next Play e conferma tutti i vincoli: LIVE OF
 ### 13.2 Perimetro funzionale
 
 Tutte le funzionalità documentate sono requisiti di sviluppo. Fatti rilevanti dalla documentazione 2.1.0 (ricontrollata: `Last-Modified` invariato al 20/12/2026):
-- **Combo**: solo selezioni A favore su partite diverse; gambe e stake minimi e massimi in `Problem`; ricotazione con `fresh_preview`; `multiple_selection_unavailable`.
-- **Corse** (`horses`, `greyhounds`): lo schema espone solo il lato Contra (`Runner.lay_milli`, `lay_capacity`, `lay_quote`; `RacePreview.side`); `request_id` coincide con la chiave di idempotenza. Ritiri e sospensioni **non** sono presenti nello schema: NON DOCUMENTATI, nessun comportamento inventato.
+- **Combo**: la guida descrive selezioni A favore su partite diverse; lo schema (`ComboPreview`, `ComboBet`) ammette anche gambe corsa (`race_id`, `number`, `quote`) e `Racing.combo_internal` esiste senza semantica documentata. Le Combo con gambe corsa sono nel perimetro di RC-NP06 con regole di compatibilità NON VERIFICATE. Gambe e stake minimi e massimi in `Problem`; ricotazione con `fresh_preview`; `multiple_selection_unavailable`.
+- **Corse** (`horses`, `greyhounds`): l'anteprima documentata è solo per il Contra (`RacePreview.side` = `lay`; guida: «`POST /bets/preview` calcula o Contra»), ma `RaceBet.side` ammette `back` e `lay` e `Runner`/`Race` espongono anche `odds_milli`, `quote` ed `expires_at`. Il lato BACK è quindi un'**ambiguità del provider** (NON VERIFICATO), non un NOT_SUPPORTED_BY_PROVIDER. `request_id` coincide con la chiave di idempotenza. `Runner.out` e `Race.status` esistono, ma la loro semantica (ritiri, sospensioni) non è documentata: NON VERIFICATA, nessun ordine in caso di dubbio. La guida dice sia che la cronologia accetta `product=racing` sia che «a chave não dá acesso ao histórico de corridas»: contraddizione registrata, la riconciliazione usa le ricevute per `request_id`.
 - **Liquidità**: solo migliore back/lay e quantità al primo livello (`best_*_size_minor`), più `total_matched_minor`. Nessuna profondità ulteriore: il simulatore non la inventa.
 - **Abbinamento parziale e cancellazione**: non documentati → NOT_SUPPORTED_BY_PROVIDER; nel simulatore NON SIMULABILE.
 - **Cashout**: BLOCKED. I campi `position_cashout_fee_*` non dimostrano un endpoint.
@@ -321,15 +321,15 @@ Colonne Client e Adapter: in `main` assenti, pianificati nella scheda indicata. 
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | GET `/user/me/balance` | lettura del conto | — | Balance | 422, 429, default | pianificato | pianificato | sì | — | NP01, NP04 | NOT_IMPLEMENTED |
 | 2 | GET `/exchange/sports` | lettura di mercato | — | Sport | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
-| 3 | GET `/exchange/competitions` | lettura di mercato | per_page, cursor, matchSport, country, exclude_country, status, non_empty | Competition | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
-| 4 | GET `/exchange/menu-competitions` | lettura di mercato | matchSport | Competition | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 3 | GET `/exchange/competitions` | lettura di mercato | per_page, cursor, sport, country, exclude_country, status, non_empty | Competition | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 4 | GET `/exchange/menu-competitions` | lettura di mercato | sport | Competition | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
 | 5 | GET `/exchange/catalog/matches` | lettura di mercato | per_page, cursor, status, competition | CatalogMatch | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
 | 6 | GET `/exchange/catalog/matches/{uuid}` | lettura di mercato | uuid | CatalogMatch | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
-| 7 | GET `/exchange/matches/facets` | lettura di mercato | kickoff_from, kickoff_to, matchSport, country, exclude_country, today, status | Facets | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 7 | GET `/exchange/matches/facets` | lettura di mercato | kickoff_from, kickoff_to, sport, country, exclude_country, today, status | Facets | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
 | 8 | GET `/exchange/matches/popular` | lettura di mercato | — | Match | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
 | 9 | GET `/exchange/matches/featured` | lettura di mercato | — | Match | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
 | 10 | GET `/exchange/matches/live-scores` | lettura di mercato | ids[] | LiveScore | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
-| 11 | GET `/exchange/matches` | lettura di mercato | status, matchSport, cursor, per_page, country, exclude_country, kickoff_from, kickoff_to, sort, competition | Match | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
+| 11 | GET `/exchange/matches` | lettura di mercato | status, sport, cursor, per_page, country, exclude_country, kickoff_from, kickoff_to, sort, competition | Match | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
 | 12 | GET `/exchange/matches/{uuid}` | lettura di mercato | uuid | Match | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
 | 13 | GET `/exchange/matches/by-ref/{ref}` | lettura di mercato | ref | Reference | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
 | 14 | GET `/exchange/matches/by-external/{source}/{id}` | lettura di mercato | source, id | Match | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
@@ -338,7 +338,7 @@ Colonne Client e Adapter: in `main` assenti, pianificati nella scheda indicata. 
 | 17 | GET `/exchange/matches/{uuid}/odds-history` | lettura di mercato | uuid, selection, window | OddsPoint | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
 | 18 | GET `/exchange/prematch/{sport}/matches` | lettura di mercato | sport, cursor | PrematchMatch | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP02 | NOT_IMPLEMENTED |
 | 19 | POST `/exchange/prematch/{sport}/quotes` | anteprima/quotazione, non finanziaria secondo la guida | sport, corpo Quote | PrematchPrice | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP03 | NOT_IMPLEMENTED |
-| 20 | GET `/exchange/bets` | lettura del conto | betStatus, since, cursor, per_page, product | Bet | 422, 429, default | pianificato | pianificato | sì | — | NP04 | NOT_IMPLEMENTED |
+| 20 | GET `/exchange/bets` | lettura del conto | status, since, cursor, per_page, product | Bet | 422, 429, default | pianificato | pianificato | sì | — | NP04 | NOT_IMPLEMENTED |
 | 21 | POST `/exchange/bets` | **mutativa finanziaria** | Idempotency-Key (header), corpo Place | BetReceipt | 422, 429, default | pianificato | pianificato | sì | sì (SIM; REAL OFF) | NP03 | NOT_IMPLEMENTED |
 | 22 | POST `/exchange/bets/preview` | anteprima/quotazione, non finanziaria secondo la guida | corpo Preview | Price | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP03 | NOT_IMPLEMENTED |
 | 23 | GET `/exchange/bets/{uuid}` | lettura del conto | uuid | BetReceipt | 422, 429, default | pianificato | pianificato | sì | — | NP03 | NOT_IMPLEMENTED |
@@ -347,11 +347,11 @@ Colonne Client e Adapter: in `main` assenti, pianificati nella scheda indicata. 
 | 26 | POST `/user/me/bet-multiples` | **mutativa finanziaria** | Idempotency-Key (header), corpo ComboBet | Combo | 422, 429, default | pianificato | pianificato | sì | sì (SIM; REAL OFF) | NP06 | NOT_IMPLEMENTED |
 | 27 | GET `/user/me/bet-multiples/{uuid}` | lettura del conto | uuid | Combo | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP06 | NOT_IMPLEMENTED |
 | 28 | POST `/user/me/bet-multiples/reconcile` | lettura di stato via POST, non finanziaria | Idempotency-Key (header), corpo Reconcile | ComboReconciled | 422, 429, default | pianificato | pianificato | — | — | NP06 | NOT_IMPLEMENTED |
-| 29 | POST `/exchange/racing/{sport}/bets/preview` | anteprima/quotazione, non finanziaria secondo la guida | raceSport, corpo RacePreview | RacePrice | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP07 | NOT_IMPLEMENTED |
-| 30 | POST `/exchange/racing/{sport}/bets` | **mutativa finanziaria** | raceSport, Idempotency-Key (header), corpo RaceBet | RacePlaced | 422, 429, default | pianificato | pianificato | sì | sì (SIM; REAL OFF) | NP07 | NOT_IMPLEMENTED |
-| 31 | GET `/exchange/racing/{sport}/bets/{uuid}` | lettura del conto | raceSport, uuid | RaceReceipt | 422, 429, default | pianificato | pianificato | sì | — | NP07 | NOT_IMPLEMENTED |
-| 32 | POST `/exchange/racing/{sport}/bets/reconcile` | lettura di stato via POST, non finanziaria | raceSport, Idempotency-Key (header), corpo RaceReconcile | RaceReconciled | 422, 429, default | pianificato | pianificato | — | — | NP07 | NOT_IMPLEMENTED |
-| 33 | GET `/exchange/racing/{sport}` | lettura di mercato | raceSport | Racing | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP07 | NOT_IMPLEMENTED |
+| 29 | POST `/exchange/racing/{sport}/bets/preview` | anteprima/quotazione, non finanziaria secondo la guida | sport, corpo RacePreview | RacePrice | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP07 | NOT_IMPLEMENTED |
+| 30 | POST `/exchange/racing/{sport}/bets` | **mutativa finanziaria** | sport, Idempotency-Key (header), corpo RaceBet | RacePlaced | 422, 429, default | pianificato | pianificato | sì | sì (SIM; REAL OFF) | NP07 | NOT_IMPLEMENTED |
+| 31 | GET `/exchange/racing/{sport}/bets/{uuid}` | lettura del conto | sport, uuid | RaceReceipt | 422, 429, default | pianificato | pianificato | sì | — | NP07 | NOT_IMPLEMENTED |
+| 32 | POST `/exchange/racing/{sport}/bets/reconcile` | lettura di stato via POST, non finanziaria | sport, Idempotency-Key (header), corpo RaceReconcile | RaceReconciled | 422, 429, default | pianificato | pianificato | — | — | NP07 | NOT_IMPLEMENTED |
+| 33 | GET `/exchange/racing/{sport}` | lettura di mercato | sport | Racing | 422, 429, default | pianificato | pianificato | sì | sì (SIM) | NP07 | NOT_IMPLEMENTED |
 
 ### 13.4 Simulatore a tre livelli
 

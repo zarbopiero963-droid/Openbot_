@@ -74,7 +74,7 @@ Provider con dati sufficienti per una SIM attendibile (§9):
 
 Matrice dedicata, con le 33 operazioni ufficiali una per una: `16-nextplay.md` §7 e §13.3. Sintesi (fonte UFF: OpenAPI 2.1.0 e guida, sha256 `7cc0c2ff…7f1c` e `8df04272…368c`):
 - Famiglia: API REST ufficiale con chiave personale (AGENTS.md §3.1); nessuna operazione senza chiave.
-- Prodotti: singole BACK/LAY (calcio e vincente pre-match multisport), Combo solo A favore, corse di cavalli e levrieri solo Contra.
+- Prodotti: singole BACK/LAY (calcio e vincente pre-match multisport); Combo (selezioni A favore secondo la guida; lo schema ammette anche gambe corsa); corse di cavalli e levrieri con anteprima documentata solo per il Contra, lato BACK ammesso dallo schema di invio ma NON VERIFICATO.
 - Non supportati dal provider: cancellazione, abbinamento parziale, cashout per la chiave, streaming, sandbox.
 - SIM: solo top-of-book (`best_*_size_minor`), quindi approssimazione dichiarata con etichette di fedeltà (RC-NP08). Nessuna profondità inventata.
 - Stato in `main`: NOT_IMPLEMENTED. Certificazione: nessuna. REAL read-only: BLOCKED (RC-NP05). Sandbox: assente (RC-NP11).

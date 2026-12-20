@@ -21,16 +21,16 @@ Implementare le 5 operazioni documentate delle corse (GET /exchange/racing/{spor
 Disposizione aggiuntiva del proprietario del 20/12/2026 (16-nextplay.md §13) §4.
 
 ### 7. Requisiti di origine
-Disposizione aggiuntiva del proprietario del 20/12/2026 (16-nextplay.md §13) §2 e §4; guida e OpenAPI (Race, Runner con lay_milli, lay_capacity e lay_quote; RacePreview con lato Contra; number come testo; 404 sul request_id sconosciuto).
+Disposizione aggiuntiva del proprietario del 20/12/2026 (16-nextplay.md §13) §2 e §4; guida e OpenAPI (Race con status, expires_at, lay_expires_at, quote e lay_quote; Runner con out, odds_milli, quote, lay_milli, lay_quote, lay_capacity; RaceBet.side enum [back, lay] ma RacePreview.side solo [lay] e guida che parla di anteprima del Contra; number come testo; 404 sul request_id sconosciuto).
 
 ### 8. Stato attuale (main 221d3d3)
 Assente.
 
 ### 9. Problema da risolvere
-Le corse hanno identificatori, lato (solo Contra nella documentazione), capacità e scadenze proprie: applicare le regole del calcio o di Betfair sarebbe errato.
+Le corse hanno identificatori, lati, capacità e scadenze proprie: applicare le regole del calcio o di Betfair sarebbe errato. Il lato BACK è un'ambiguità del provider: ammesso da RaceBet e suggerito da Runner.odds_milli/quote e Race.expires_at, ma senza anteprima documentata (RacePreview solo lay).
 
 ### 10. Risultato atteso
-Catalogo corse con orario di partenza, partecipanti, quota e capacità; anteprima e invio Contra; ricevuta per request_id; reconcile; liquidazione e contabilità dalla ricevuta. Ritiri e sospensioni: gestiti solo se presenti nei dati documentati, altrimenti NON DOCUMENTATO e nessun ordine.
+Catalogo corse con orario di partenza, partecipanti, quota e capacità; anteprima e invio Contra; BACK NON VERIFICATO (nessun invio, neppure in SIM come verificabile, finché il provider non ne documenta anteprima e semantica); ricevuta per request_id; reconcile; liquidazione e contabilità dalla ricevuta. Runner.out e Race.status sono presenti ma con semantica non documentata: out = true o status diverso dai valori osservati → nessun ordine, comportamento NON VERIFICATO.
 
 ### 11. Provider interessati
 Next Play Exchange (famiglia: API REST ufficiale con chiave personale, AGENTS.md §3.1). Nessun altro provider viene modificato; regressione su tutti gli esistenti.
@@ -42,10 +42,10 @@ src/nextplay/racing/* (tipi, servizio, mapping); NextPlayProvider; UI corse; con
 AGENTS.md §4; RC-G01, RC-G02, RC-B02…B04, RC-C01; contratto corse distinto (nessuna riutilizzazione implicita di regole calcio o Betfair).
 
 ### 14. Attività
-Catalogo; selezione per race_id e number; anteprima entro lay_expires_at; invio con idempotenza persistita; consultazione per request_id; reconcile; storico con product=racing; capability (BACK non documentato → NOT_SUPPORTED_BY_PROVIDER).
+Catalogo; selezione per race_id e number; anteprima entro lay_expires_at; invio con idempotenza persistita; consultazione per request_id; reconcile; storico con product=racing marcato NON VERIFICATO (la guida dice anche che la chiave non dà accesso allo storico corse): la riconciliazione si basa sulle ricevute per request_id; capability BACK = NON VERIFICATO (ambiguità del provider), non NOT_SUPPORTED_BY_PROVIDER.
 
 ### 15. Attività escluse
-Invio reale; ritiri e regole di liquidazione non documentate; sorgenti dati non autorizzate.
+Invio reale; semantica inventata di ritiri (out), stati di corsa o liquidazione; sorgenti dati non autorizzate.
 
 ### 16. Dipendenze
 RC-NP06, RC-NP03.
@@ -54,7 +54,7 @@ RC-NP06, RC-NP03.
 RC-NP06 mergiata.
 
 ### 18. Rischi
-Campi di ritiro e sospensione non presenti nello schema 2.1.0: qualsiasi comportamento resta NON VERIFICATO.
+Runner.out e Race.status presenti nello schema 2.1.0 senza semantica documentata; storico corse contraddittorio nella guida: qualsiasi comportamento resta NON VERIFICATO.
 
 ### 19. Compatibilità retroattiva
 Additiva: nessuna modifica di stati, transizioni o schemi esistenti oltre colonne o tabelle nuove.
@@ -63,7 +63,7 @@ Additiva: nessuna modifica di stati, transizioni o schemi esistenti oltre colonn
 Strutture additive per corse e partecipanti.
 
 ### 21. Test unitari
-Parser Race e Runner; number come testo; lay_capacity e limiti Racing (min/max minor); lato BACK rifiutato.
+Parser Race e Runner (inclusi out, status, odds_milli, quote); number come testo; lay_capacity e limiti Racing (min/max minor); lato BACK trattato come NON VERIFICATO (bloccato, motivo esplicito).
 
 ### 22. Test di integrazione
 Ciclo completo horses e greyhounds con mock; 404 sul request_id; crash e recovery con reconcile.

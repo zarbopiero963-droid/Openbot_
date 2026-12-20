@@ -45,7 +45,7 @@ AGENTS.md §4; RC-G01, RC-G02 (cancellazione e parziale non supportati), RC-B02,
 Costruttore e validatore; anteprima; ricotazione con conferma dei nuovi valori entro i limiti autorizzati; invio; consultazione; reconcile; selezione indisponibile → nuova anteprima; storico tramite filtro product=combo; contabilità; capability dichiarate.
 
 ### 15. Attività escluse
-Invio reale; regole di liquidazione non documentate; Combo con corse (non documentate).
+Invio reale; regole di liquidazione non documentate. Le gambe corsa ({race_id, number, quote}) ammesse dallo schema ComboPreview/ComboBet sono nel perimetro, con regole di compatibilità NON VERIFICATE finché non documentate (anche il significato di Racing.combo_internal).
 
 ### 16. Dipendenze
 RC-NP04, RC-NP03.
