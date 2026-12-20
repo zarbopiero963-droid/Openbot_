@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import { open, readFile, stat, unlink } from 'fs/promises'
+import { mkdir, open, readFile, stat, unlink } from 'fs/promises'
 import { setTimeout as delay } from 'timers/promises'
 import type { SqlValue } from 'sql.js'
 import type { SimulationBookSnapshot } from '../execution/SimulationMatchingEngine'
@@ -139,9 +139,22 @@ export interface DatabaseStatus {
   error?: string
 }
 
+/**
+ * RC-N03 (S3): on Windows, while the previous owner's lock file is being deleted ("delete
+ * pending"), opening or reading it fails with EPERM/EACCES/EBUSY instead of EEXIST/ENOENT
+ * (evidence: Issue #16, diagnostic round 3). That state is transient: keep waiting for the lock
+ * within the same deadline. Elsewhere these codes are real errors and are still thrown.
+ */
+function isTransientWindowsLockError(error: unknown): boolean {
+  if (process.platform !== 'win32') return false
+  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  return code === 'EPERM' || code === 'EACCES' || code === 'EBUSY'
+}
+
 async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promise<void>> {
   const token = randomUUID()
   const deadline = Date.now() + 120000
+  let lastTransientCode: string | undefined
   while (Date.now() < deadline) {
     try {
       const handle = await open(lockPath, 'wx', 0o600)
@@ -156,6 +169,11 @@ async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promis
         }
       }
     } catch (error) {
+      if (isTransientWindowsLockError(error)) {
+        lastTransientCode = (error as NodeJS.ErrnoException).code
+        await delay(25)
+        continue
+      }
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
       try {
         const owner = JSON.parse(await readFile(lockPath, 'utf8')) as { pid?: number; createdAt?: number }
@@ -175,7 +193,9 @@ async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promis
         }
       } catch (readError) {
         if ((readError as NodeJS.ErrnoException).code === 'ENOENT') continue
-        if (readError instanceof SyntaxError) {
+        if (isTransientWindowsLockError(readError)) {
+          lastTransientCode = (readError as NodeJS.ErrnoException).code
+        } else if (readError instanceof SyntaxError) {
           const info = await stat(lockPath).catch(() => undefined)
           if (info && Date.now() - info.mtimeMs > 30000) await unlink(lockPath).catch(() => undefined)
         } else {
@@ -185,7 +205,9 @@ async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promis
       await delay(25)
     }
   }
-  throw new Error('Timed out waiting for cross-process order execution lock')
+  throw new Error(
+    `Timed out waiting for cross-process order execution lock${lastTransientCode ? ` (last transient error: ${lastTransientCode})` : ''}`
+  )
 }
 
 export class StorageManager {
@@ -204,7 +226,16 @@ export class StorageManager {
   async initialize(userDataPath: string): Promise<DatabaseStatus> {
     try {
       this.dbPath = `${userDataPath}/openbot.db`
-      await initDatabase(this.dbPath)
+      // RC-N03: read (and migrate) the database file only while owning the cross-process
+      // order lock. On Windows an unlocked read in a second process makes the owner's
+      // atomic rename in persist() fail with EPERM (evidence: Issue #16, T-N03-05).
+      await mkdir(userDataPath, { recursive: true })
+      const release = await acquireOrderExecutionLock(`${this.dbPath}.order.lock`)
+      try {
+        await initDatabase(this.dbPath)
+      } finally {
+        await release()
+      }
       this.initialized = true
       return { initialized: true, path: this.dbPath }
     } catch (err) {
