@@ -71,6 +71,23 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 | 61 | RC-P09 | P | P3 | CONDIZIONATO | BetDEX sandbox: test mutativi su ambiente ufficiale | RC-H09, RC-H10, RC-G05, RC-N03 | #69 |
 | 62 | RC-P10 | P | P3 | CONDIZIONATO | Pianificazione certificazione LIVE futura (solo documento, nessuna esecuzione) | RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 | #70 |
 
+## Schede Next Play (mandato del proprietario del 20/12/2026)
+
+La numerazione 1–62 resta invariata. Le schede Next Play hanno identificativi dedicati e si inseriscono nell'ordine nei punti indicati. Dettagli: `16-nextplay.md`.
+
+| ID | Fase | Priorità | Classe | Titolo | Inserimento nell'ordine | Dipende da | Issue |
+|---|---|---|---|---|---|---|---|
+| RC-NP00 | G | P1 | OBBLIGATORIO | Next Play: acquisizione upstream S4, audit, documentazione ufficiale e matrice di copertura | dopo RC-N03 (2), prima di RC-G01 (3) | — | #81 |
+| RC-NP01 | H | P1 | OBBLIGATORIO | Next Play: fondazioni sicure senza ordini | dopo RC-H13 (36) | RC-G02, RC-B03, RC-B05, RC-B06 | #81 |
+| RC-NP02 | H | P1 | OBBLIGATORIO | Next Play: catalogo, mapping Futodds non ambiguo, snapshot SIM | dopo RC-NP01 | RC-NP01, RC-D03 | #81 |
+| RC-NP03 | H | P1 | OBBLIGATORIO | Next Play: ciclo ordini sicuro e capability | dopo RC-NP02, prima di RC-F01 (37) | RC-NP02, RC-G01, RC-B02, RC-B04, RC-C01 | #81 |
+| RC-NP04 | L | P2 | OBBLIGATORIO | Next Play: settlement, saldo, esposizione e P&L | dopo RC-L01 (41), prima di RC-M01 (42) | RC-NP03, RC-C02, RC-L01 | #81 |
+| RC-NP05 | P | P3 | CONDIZIONATO | Next Play: certificazione REAL read-only | dopo RC-P09 (61), prima di RC-P10 (62) | RC-NP04, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #81 |
+
+Ordine cronologico aggiornato delle prossime PR: RC-NP00 → RC-G01 → RC-H01 … RC-H13 → RC-NP01 → RC-NP02 → RC-NP03 → RC-F01 … RC-L01 → RC-NP04 → RC-M01 … RC-P09 → RC-NP05 → RC-P10.
+
+RC-P10 (piano LIVE, solo documento) non dipende da RC-NP05: la regola n-1 resta valida, quindi nessun provider è dichiarabile LIVE senza la propria certificazione read-only, Next Play compresa.
+
 ## Per fase
 
 - **A — Fondamenta e correzioni residue** (1): RC-A01
@@ -79,14 +96,14 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 - **D — Simulatore e realismo** (5): RC-D01, RC-D02, RC-D03, RC-D04, RC-D05
 - **E — Futodds e mapping** (1): RC-E01
 - **F — Motore strategie** (2): RC-F01, RC-F02
-- **G — Contratti comuni exchange** (6): RC-G01, RC-G02, RC-G03, RC-G04, RC-G05, RC-G06
-- **H — Integrazione specifica provider** (14): RC-H01, RC-H02, RC-H03, RC-H04, RC-H05, RC-H06, RC-H07, RC-H08, RC-H09, RC-H10, RC-H11, RC-H12, RC-H13, RC-H14
+- **G — Contratti comuni exchange** (6 + 1 NP): RC-G01, RC-G02, RC-G03, RC-G04, RC-G05, RC-G06, RC-NP00
+- **H — Integrazione specifica provider** (14): RC-H01, RC-H02, RC-H03, RC-H04, RC-H05, RC-H06, RC-H07, RC-H08, RC-H09, RC-H10, RC-H11, RC-H12, RC-H13, RC-H14; Next Play (3): RC-NP01, RC-NP02, RC-NP03
 - **I — Gestione ordini e posizioni** (2): RC-I01, RC-I02
-- **L — Contabilità e riconciliazione** (1): RC-L01
+- **L — Contabilità e riconciliazione** (1 + 1 NP): RC-L01, RC-NP04
 - **M — Automazione H24** (2): RC-M01, RC-M02
 - **N — Linux, Windows e packaging** (3): RC-N03, RC-N01, RC-N02
 - **O — Test end-to-end** (1): RC-O01
-- **P — Certificazione operativa** (10): RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-P09, RC-P10
+- **P — Certificazione operativa** (10): RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-P09, RC-P10; Next Play (1): RC-NP05
 - **Q — Funzionalità aggiuntive approvate (obbligatorie dal 20/12/2026)** (4): RC-Q01, RC-Q02, RC-Q03, RC-Q04
 
 Nota fase A: le rettifiche documentali (D-DOC-1, omissione post-merge E02, discrepanze di conteggio) sono eseguite nella PR documentale di riconciliazione stessa, quindi senza scheda separata.

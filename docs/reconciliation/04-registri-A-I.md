@@ -138,6 +138,7 @@ Fonte upstream: ZIP forniti dal proprietario, conservati su Agent37 (dati non fi
 | S1 | `/home/node/Node/openbot_betfair-main (1).zip` | `c2f947fec46599c3` | 6abc255 (da registro storico) | Base dell'import della PR #1 (`28cacd9`, più il porting Linux) |
 | S2 | `/home/node/Node/openbot_betfair-main (2).zip` | `c4fdabac72b5d6f5` | af9c298 | Mai importato |
 | S3 | `/home/node/openbot-e02-artifact/openbot_betfair-main (3).zip` | `e5ac27e16d068b73` | 0037117 | Importato SOLO per l'autenticazione API Key 4casters/Golazo (PR #17) |
+| S4 | `openbot_betfair-main (4).zip` (fornito dal proprietario il 20/12/2026; copia della sessione, effimera) | `9773b2c5bf38d3f9` | 15c4394 | Censito il 20/12/2026 (Next Play): nessun import. Audit e piano in `16-nextplay.md` |
 
 - Il repository upstream `cidmarcos-openbot/openbot_betfair` **non è accessibile**: commit e storia sono **BLOCKED**.
 - I confronti S1→S2→S3 sono **confronti fra snapshot**, non diff di commit Git (AGENTS.md §7.3).
@@ -193,6 +194,9 @@ Fonte upstream: ZIP forniti dal proprietario, conservati su Agent37 (dati non fi
 | I-14 | `EX96_SIGNUP_URL` (link d'affiliazione `record.96.partners`) | `ex96Constants.ts` | ASSENTE | DECISO (Decisione del proprietario del 20/12/2026): NON importare; collegamenti ufficiali diretti; nessun nuovo codice affiliato; licenze e attribuzioni preservate (verifica in RC-B05) | Link commerciale, non funzionale |
 | I-15 | `package.json`: blocco `build` electron-builder (AppImage, deb, nsis) e `build:linux` | `package.json` | `main` ha già un packaging certificato e diverso (PR #2/#3/#5) | ESCLUSA | Sostituirebbe il packaging certificato (AGENTS.md §6/§7) |
 | I-16 | README/GUIA upstream | docs | Parzialmente allineati (PR #17) | ADATTARE | Solo le parti pertinenti |
+| I-17 | (S3→S4) Testo della scheda Golazo in HousePicker: "Usuário e senha" → "API Key" | `HousePicker.tsx` | ASSENTE | ADATTARE (follow-up in RC-Q01) | Cosmetica, coerente con I-01 |
+| I-18 | (S3→S4) Link di registrazione Next Play con referral `/r/7447-vnit` | `HousePicker.tsx` | ASSENTE | ESCLUSA | Decisione I-14: nessun link di affiliazione |
+| I-19 | (S3→S4) Integrazione Next Play Exchange: 11 file nuovi + 22 modifiche trasversali | `src/nextplay/*` e altri | ASSENTE | DA IMPORTARE (adattato) con le schede RC-NP01…NP04 | Audit, difetti NP-* e matrice in `16-nextplay.md` |
 
 **Già importati o equivalenti:** I-01 (PR #17); la parte "UNKNOWN blocca il reinvio" di I-07 (PR #6).
 

@@ -26,6 +26,7 @@
 | 14 | Traguardi operativi | `14-traguardi.md` |
 | 15 | Revisione indipendente | `15-revisione-indipendente.md` (da compilare a cura del revisore) |
 | 16 | Aggiornamento Issue #4 | commento di riepilogo sulla #4 e checkpoint 1–3 |
+| 17 | Next Play Exchange: upstream S4, audit, matrice di copertura, schede RC-NP00…NP05 (mandato del 20/12/2026) | `16-nextplay.md`; `09-schede/RC-NP0*.md`; issue #81 |
 
 ## Risultati principali
 
@@ -64,7 +65,7 @@
 | Condizionate | 11 |
 | **Totale complessivo** | **62** |
 
-Le PR già mergiate sono 12; le PR di lavoro aperte sono 0 (situazione alla data della riconciliazione). Avanzamento successivo della roadmap: `13-conteggio-pr.md`, sezione "Avanzamento" (RC-B01 completata con la PR #77; residue 61: 50 obbligatorie e 11 condizionate).
+Le PR già mergiate sono 12; le PR di lavoro aperte sono 0 (situazione alla data della riconciliazione). Avanzamento successivo della roadmap: `13-conteggio-pr.md`, sezione "Avanzamento" (RC-B01 completata con la PR #77, RC-N03 con la PR #80). Con le 6 schede Next Play il totale sale a 68 (56 obbligatorie, 12 condizionate); residue 66.
 
 ## Controllo di completezza (§17)
 
@@ -127,13 +128,13 @@ Il completamento dell'audit **non** equivale al completamento del software.
 
 ### Storico dei conteggi
 
-| Dato | Prima versione (90cca37) | Dopo la revisione 1 (1cfc199) | Disposizione finale (PR #75) | Attuale (decisione 20/12, Q01..Q04 obbligatorie) |
-|---|---|---|---|---|
-| PR totali (obbligatorie / opzionali / condizionate) | 61 (45 / 4 / 12) | 62 (47 / 4 / 11) | 62 (47 / 4 / 11) | 62 (51 / 0 / 11) |
-| Test pianificati | 181 | 217 (212 definitivi, 5 con soglia proposta) | 244 (tutti definitivi; 7 con soglia approvata) | 244 (invariato) |
-| Schede / issue nuove / issue preesistenti aggiornate | 61 / 57 / 4 | 62 / 58 / 4 | 62 / 58 / 4 | 62 / 58 / 4 (invariato) |
-| Requisiti con destinazione / difetti con PR | 25/25 / 24/24 | 26/26 / 28/28 | 26/26 / 28/28 | invariato |
-| Run CI falliti / rilievi CodeRabbit | 77 / 14 (13 corretti, 1 aperto: conteggio incompleto, rettificato da m-2) | 79 / 20 (18 corretti, 2 aperti) | 79 / 20 (18 corretti, 2 aperti) | invariato |
+| Dato | Prima versione (90cca37) | Dopo la revisione 1 (1cfc199) | Disposizione finale (PR #75) | Decisione 20/12, Q01..Q04 obbligatorie | Attuale (mandato Next Play, 20/12) |
+|---|---|---|---|---|---|
+| PR totali (obbligatorie / opzionali / condizionate) | 61 (45 / 4 / 12) | 62 (47 / 4 / 11) | 62 (47 / 4 / 11) | 62 (51 / 0 / 11) | 68 (56 / 0 / 12): 62 originarie + 6 RC-NP |
+| Test pianificati | 181 | 217 (212 definitivi, 5 con soglia proposta) | 244 (tutti definitivi; 7 con soglia approvata) | 244 (invariato) | invariato (i test NP sono definiti nelle schede RC-NP) |
+| Schede / issue nuove / issue preesistenti aggiornate | 61 / 57 / 4 | 62 / 58 / 4 | 62 / 58 / 4 | 62 / 58 / 4 (invariato) | 68 / 59 (+#81, unica issue per le 6 schede RC-NP) / 4 |
+| Requisiti con destinazione / difetti con PR | 25/25 / 24/24 | 26/26 / 28/28 | 26/26 / 28/28 | invariato | invariato |
+| Run CI falliti / rilievi CodeRabbit | 77 / 14 (13 corretti, 1 aperto: conteggio incompleto, rettificato da m-2) | 79 / 20 (18 corretti, 2 aperti) | 79 / 20 (18 corretti, 2 aperti) | invariato | invariato |
 
 I 27 test aggiunti dopo la revisione 2 derivano dalla disposizione finale (RC-B01, RC-B05, RC-D05, RC-F01, RC-G06, RC-H01, RC-H13, RC-N03, RC-P10). Nessuna nuova PR è stata creata.
 
