@@ -13,6 +13,7 @@ import type { StorageManager } from '@storage/index'
 import { getActiveBookmaker } from '@api/activeProvider'
 import { telegramNotifier } from '@telegram/index'
 import { buildLegacyOrderIdempotencyKey, buildOrderIdempotencyKey, persistedOrderStatus } from './orderLifecycle'
+import { blocksDuplicateResend, resolvePlacementStatus } from './placeResultStatus'
 import { StorageBackedSimulationProvider, type SimulationExecutionAdapter } from './SimulationOrderAdapter'
 import { OrderReconciliationService, type OrderReferenceLookup, type ReconciliationReport } from './OrderReconciliationService'
 
@@ -138,13 +139,7 @@ export class ExecutionEngine {
       this.pendingKeys.delete(dupKey)
       throw error
     }
-    if (
-      existing &&
-      (['ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED'].includes(
-        existing.status
-      ) ||
-        (existing.status === 'REJECTED' && Boolean(existing.externalBetId)))
-    ) {
+    if (existing && blocksDuplicateResend(existing.status, Boolean(existing.externalBetId))) {
       this.pendingKeys.delete(dupKey)
       return {
         success: false,
@@ -273,10 +268,23 @@ export class ExecutionEngine {
 
       await storage.saveBet(pendingBet, dupKey)
 
-      const result = await provider.placeBet(placementRequest)
+      let result: PlaceBetResult
+      try {
+        result = await provider.placeBet(placementRequest)
+      } catch (error) {
+        // A thrown placement (transport, timeout, crash in the adapter) is uncertain: the
+        // provider may have accepted the order. Keep the reference for read-only reconciliation.
+        const message = error instanceof Error ? error.message : String(error)
+        await storage.updateBetStatus(betId, 'UNKNOWN', undefined, undefined, undefined, message)
+        logger.warning(`${eventName} — resultado incerto (exceção no envio); reinvio bloqueado até reconciliação`, 'ExecutionEngine', { strategyId: signal.strategyId })
+        return { success: false, status: 'UNKNOWN', error: message }
+      }
 
-      if (result.success) {
-        const nextStatus = persistedOrderStatus(result)
+      const storedStatus = resolvePlacementStatus(result, getActiveBookmaker())
+      // success + REJECTED/SETTLED is contradictory: persisted as UNKNOWN, never as accepted.
+      const contradictorySuccess = result.success && storedStatus === 'UNKNOWN' && result.status !== 'UNKNOWN'
+      if (result.success && !contradictorySuccess) {
+        const nextStatus = storedStatus
         const recordedOdds = result.matchedOdds ?? orderOdds
         const closedWithoutFill = nextStatus === 'LAPSED' || nextStatus === 'CANCELLED' || nextStatus === 'VOIDED'
         await storage.updateBetStatus(
@@ -313,12 +321,16 @@ export class ExecutionEngine {
           )
         }
       } else {
-        const uncertain = result.status === 'PENDING' || result.status === 'UNKNOWN'
-        await storage.updateBetStatus(betId, uncertain ? result.status : 'REJECTED', undefined,
-          uncertain ? result.betId : undefined, undefined, result.error)
+        const uncertain = storedStatus === 'PENDING' || storedStatus === 'UNKNOWN'
+        await storage.updateBetStatus(betId, storedStatus, undefined,
+          uncertain ? result.betId : undefined, undefined, result.error ?? result.message)
         logger.warning(uncertain
-          ? `${eventName} — resultado incerto (${result.status}); reinvio bloqueado até reconciliação`
+          ? `${eventName} — resultado incerto (${storedStatus}); reinvio bloqueado até reconciliação`
           : `${eventName} — ordem rejeitada — ${result.error}`, 'ExecutionEngine', { strategyId: signal.strategyId })
+        if (storedStatus !== result.status) {
+          // The caller sees the persisted status: an unproven rejection is reported as UNKNOWN.
+          return { ...result, status: storedStatus }
+        }
       }
 
       return result

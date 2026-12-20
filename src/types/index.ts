@@ -219,6 +219,17 @@ export interface PlaceBetRequest {
   clientReference?: string
 }
 
+/**
+ * Evidence that a failed placement was certainly not accepted (RC-G01).
+ * - NOT_SENT: the request was refused locally and never transmitted to the provider.
+ * - PROVIDER_REJECTED: the provider answered with a rejection code that its documentation
+ *   (or authorised evidence) defines as "order not placed"; see CERTAIN_REJECTION_CODES.
+ * Without this evidence an unsuccessful placement is persisted as UNKNOWN, never REJECTED.
+ */
+export type PlacementRejectionEvidence =
+  | { kind: 'NOT_SENT'; reason: string }
+  | { kind: 'PROVIDER_REJECTED'; code: string; httpStatus?: number }
+
 export interface PlaceBetResult {
   success: boolean
   betId?: string
@@ -228,6 +239,8 @@ export interface PlaceBetResult {
   matchedOdds?: number
   matchedStake?: number
   matched?: boolean
+  /** Required for a REAL placement to be stored as REJECTED (RC-G01). */
+  rejectionEvidence?: PlacementRejectionEvidence
 }
 
 export interface Signal {
