@@ -72,15 +72,19 @@ Nessuna.
 - T-H01-02: Primo endpoint con esito non ok post-invio (sito BR) → atteso: UNKNOWN; 0 POST sugli altri 4 endpoint
 - T-H01-03: Risposta ok senza betId → atteso: PENDING/UNKNOWN, mai ACCEPTED/UNMATCHED
 - T-H01-04: Errore pre-invio provato (sessione assente) → atteso: fallback consentito e registrato
+- T-H01-05: Matrice 5 endpoint × 3 trasporti (15 combinazioni) con esito incerto sul primo invio → atteso: esattamente 1 trasmissione per ordine in ognuna delle 15 combinazioni
+- T-H01-06: Errore HTTP 5xx dopo l’invio → atteso: UNKNOWN, nessun nuovo invio automatico
+- T-H01-07: Mancanza di conferma (risposta vuota o non interpretabile) → atteso: UNKNOWN, mai ACCEPTED
 
 ### 22. Test di integrazione
-- T-H01-05: Risposta persa dopo l’accettazione lato server (mock) su ciascuno dei 3 trasporti → atteso: esattamente 1 POST totale per ordine; stato UNKNOWN
+- T-H01-08: Risposta persa dopo l’accettazione lato server (mock) su ciascuno dei 3 trasporti → atteso: esattamente 1 POST totale per ordine; stato UNKNOWN
+- T-H01-11: Crash del processo durante l’invio, poi riavvio → atteso: ordine UNKNOWN/PENDING riconciliato read-only; 0 reinvii; 0 ordini duplicati
 
 ### 23. Test di regressione
-- T-H01-07: Letture tramite fetchWithSession (saldo, mercati) → atteso: fallback di trasporto invariato e PASS
+- T-H01-10: Letture tramite fetchWithSession (saldo, mercati) → atteso: fallback di trasporto invariato e PASS
 
 ### 24. Test negativi
-- T-H01-06: Lookup per customerRef non disponibile → atteso: UNKNOWN (fail-closed), nessun reinvio
+- T-H01-09: Lookup per customerRef non disponibile → atteso: UNKNOWN (fail-closed), nessun reinvio
 
 ### 25. Test di sicurezza
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
@@ -101,13 +105,13 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Artefatto isolato con mock di rete in-process; nessun accesso a Betfair reale.
+Artefatto isolato con mock di rete in-process; nessun accesso a Betfair reale. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.
 
 ### 33. Crash/restart
-Suite crash-recovery E03 esistente invariata (regressione).
+- T-H01-11: Crash del processo durante l’invio, poi riavvio → atteso: ordine UNKNOWN/PENDING riconciliato read-only; 0 reinvii; 0 ordini duplicati
 
 ### 34. Criteri di accettazione misurabili
 - Numero di POST di placement per ordine = 1 in 100% degli scenari di fault injection (prima: fino a 15)

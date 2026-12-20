@@ -18,7 +18,7 @@
 | contabilità | 5 | RC-C01, RC-C02, RC-D05, RC-I02, RC-L01 |
 | Betfair internazionale | 4 | RC-B01, RC-H01, RC-H06, RC-P01 |
 | Betfair Italia | 2 | RC-H14, RC-P02 |
-| Betional | 5 | RC-H02, RC-D04, RC-G06, RC-H07, RC-P03 |
+| Betional | 4 | RC-H02, RC-D04, RC-H07, RC-P03 |
 | 96EX | 5 | RC-H05, RC-D04, RC-G06, RC-H08, RC-P04 |
 | BetDEX | 5 | RC-D02, RC-H09, RC-H10, RC-P05, RC-P09 |
 | Magic Markets | 4 | RC-H03, RC-D01, RC-H11, RC-P06 |

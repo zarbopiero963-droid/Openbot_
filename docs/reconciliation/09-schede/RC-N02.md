@@ -99,7 +99,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Upgrade isolato su Agent37.
+Upgrade isolato su Agent37. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 - T-N02-01: Upgrade deb/NSIS con DB di prova → atteso: DB/config preservati, integrity_check ok

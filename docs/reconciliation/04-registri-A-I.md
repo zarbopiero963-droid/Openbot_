@@ -32,7 +32,7 @@ Livelli di evidenza (AGENTS.md §5): **L1** unit/mock · **L2** SIM · **L3** sa
 | A-DIST-W | Windows NSIS/portable, install/upgrade/uninstall | PR #5 | — | — | install-smoke Windows | CI | IMPLEMENTATO | RC-N02 |
 | A-SEC-DEP | Audit delle dipendenze permanente | PR #7 | CI npm audit | — | — | 0 vulnerabilità al merge #7 | IMPLEMENTATO | — |
 | A-CHR-01 | Stabilità Chrome/Chromium L/W (#20 storica) | #4 body | externalChrome.ts | — | — | — | PARZIALE | RC-N01 |
-| A-AGENT37 | Agent37 obbligatorio per ogni scheda pertinente | #4 body (gate) | — | — | harness fuori repo | PR #17 NOT EXECUTED | DEVIAZIONE da decidere | RC-G05 |
+| A-AGENT37 | Agent37 obbligatorio per ogni scheda pertinente | #4 body (gate) | — | — | harness fuori repo | PR #17 NOT EXECUTED | DEVIAZIONE ACCETTATA solo per la PR #17 (Decisione del proprietario del 20/12/2026); regole future in G-11 | RC-G05 |
 | A-STR-01 | Strategie contemporanee, duplicati, dati obsoleti, H24 | mandato §8 | StrategyEngine.ts | Strategie | parziali | C-STALE/CONFL/COOL | PARZIALE | RC-F01 |
 | A-FUT-13 | Futodds esteso, a fine roadmap | #13 | FutoddsApi.ts | Tips | — | — | PIANIFICATO | RC-E01 |
 | A-H24-01/02 | Automazione e stabilità H24 | mandato §10/§16 | — | — | — | — | MANCANTE | RC-A01, RC-M01, RC-M02 |
@@ -103,19 +103,19 @@ Vedi `05-matrice-exchange.md` (matrice e fonti per provider).
 
 | ID | Blocco | Impatto | Azione richiesta |
 |---|---|---|---|
-| G-01 | D-GEO-1: decisione sul trattamento della geolocalizzazione Betfair | Schede Betfair | Decisione del proprietario (RC-B01) |
-| G-02 | Documentazione Betfair: HTTP 403 | customerRef, limiti, endpoint Italia NON VERIFICATI | Lettura manuale o fonte autorizzata |
-| G-03 | Betional T&C cl. 7.3: bot vietati salvo pre-autorizzazione | REAL Betional | Decisione / pre-autorizzazione dell'operatore |
-| G-04 | Magic ToS 27.1 (divieto di "automated software") e 5.7 (robot/software: "all bets being void and accounts permanently blocked") | REAL Magic | Decisione del proprietario |
-| G-05 | Termini e API 96EX non accessibili (sito JS, marchio "BFB247") | REAL 96EX | Lettura manuale |
-| G-06 | API reale BetDEX: Basic Verification e ≥ $500/settimana | REAL BetDEX (budget zero) | Decisione; sandbox solo se autorizzata |
-| G-07 | BetDEX reference non documentato (R3) | REAL BetDEX | Conferma ufficiale (#14) |
-| G-08 | Host API di Golazo non verificato | RC-H13 | Conferma |
-| G-09 | Termini 4casters (4casters.io/rules) non letti | REAL 4casters; condizione di blocco di RC-H12 | Lettura |
+| G-01 | D-GEO-1: geolocalizzazione artificiale Betfair | Schede Betfair | DECISO (Decisione del proprietario del 20/12/2026): rimozione completa; solo localizzazione autentica; verificare l’assenza di impostazioni equivalenti; nessun aggiramento di geo, MFA o CAPTCHA; Betfair internazionale e Betfair Italia configurazioni distinte; RC-B01 resta la prima PR |
+| G-02 | Documentazione Betfair: HTTP 403 | customerRef, limiti, endpoint Italia NON VERIFICATI | DECISO: recuperare la documentazione ufficiale mediante fonti autorizzate; se inaccessibile, i requisiti dipendenti restano BLOCKED |
+| G-03 | Betional T&C cl. 7.3: bot vietati salvo pre-autorizzazione | REAL Betional | DECISO: Betional mantenuta; sviluppo offline, mock, SIM e test locali autorizzati; REAL BLOCKED fino all’autorizzazione dell’operatore |
+| G-04 | Magic ToS 27.1 (divieto di "automated software") e 5.7 (robot/software: "all bets being void and accounts permanently blocked") | REAL Magic | DECISO: funzionalità tecniche e SIM offline mantenute; nessuna automazione su account reali in contrasto con 27.1/5.7; verifica o autorizzazione ufficiale prima della certificazione REAL |
+| G-05 | Termini e API 96EX non accessibili (sito JS, marchio "BFB247") | REAL 96EX | DECISO: recuperare e verificare termini, documentazione e modalità consentite; REAL BLOCKED fino alla verifica |
+| G-06 | API reale BetDEX: Basic Verification e ≥ $500/settimana | REAL BetDEX (budget zero) | DECISO: nessuna spesa o volume per i $500/settimana; solo sandbox ufficiali gratuite ove disponibili e consentite; altrimenti mock e SIM |
+| G-07 | BetDEX reference non documentato (R3) | REAL BetDEX | DECISO: compatibilità del reference (#14) obbligatoria per il REAL |
+| G-08 | Host API di Golazo non verificato | RC-H13 | DECISO: verificare host e compatibilità API Key; nessuna equivalenza con 4casters presunta senza evidenza |
+| G-09 | Termini 4casters (4casters.io/rules) non letti | REAL 4casters; condizione di blocco di RC-H12 | DECISO: acquisire e verificare i termini ufficiali; REAL subordinato alle autorizzazioni applicabili |
 | G-10 | Repository upstream inaccessibile | Diff esatti upstream | Accesso al repository |
-| G-11 | Agent37: limiti gVisor (R8), libfuse2 assente | Livello di evidenza | Documentato |
-| G-12 | Futodds: piano Free (1 req/s, 100/giorno) | RC-E01 | Nessun piano a pagamento |
-| G-13 | N2: riproduzione necessaria | RC-N03 | Nuovo fallimento |
+| G-11 | Agent37: limiti gVisor (R8), libfuse2 assente | Livello di evidenza | DECISO: deviazione PR #17 accettata solo per quella PR. Per il futuro: CI Linux e Windows obbligatorie; Agent37 obbligatorio per le PR applicative pertinenti; artefatto dell’esatto commit; installazione isolata; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only, REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED |
+| G-12 | Futodds: piano Free (1 req/s, 100/giorno) | RC-E01 | DECISO: piano Free (1 req/s, 100/giorno), nessun abbonamento, nessuna esposizione di credenziali; #13 resta a fine roadmap; preservati 45 endpoint, AI Big Data Query, automazioni CSV, integrazione API diretta, 97 indicatori e 511 componenti (da verificare) |
+| G-13 | N2: causa NON DETERMINATA | RC-N03 (obbligatoria, P0, seconda PR; prerequisito delle certificazioni read-only) | DECISO: diagnosi attiva e obbligatoria su timeout, concorrenza, locking, persistenza, filesystem/EPERM e riavvio, senza attendere nuovi fallimenti; nessuna asserzione indebolita, nessun retry che nasconda fallimenti, nessuna ipotesi classificata come causa senza evidenza |
 | G-14 | Credenziali reali solo tramite azione dell'utente nell'app | RC-P* | Azione dell'utente |
 
 ## Registro H — Roadmap e schede PR
@@ -188,9 +188,9 @@ Fonte upstream: ZIP forniti dal proprietario, conservati su Agent37 (dati non fi
 | I-09 | Notifica "bot fermato automaticamente" (IPC `bot:auto-stopped`, notifica di sistema, flashFrame) | `AppOrchestrator`, `preload` | ASSENTE | DA IMPORTARE (fase M) | Osservabilità H24 |
 | I-10 | Bootstrap asincrono della casa con `bookmakerBootGeneration` (evita gare fra selezioni rapide) | `AppOrchestrator.ts` | ASSENTE | ADATTARE (attenzione) | Tocca le stesse aree di E03 (scheduler, recovery, autoStart, P3): va valutato con E06 |
 | I-11 | `chromeExecutable.ts`: ricerca di Chrome per SO + `CHROME_PATH` + `chromeMissingMessage` | nuovo + `externalChrome`, sessioni Betional/96EX | `main` ha già il proprio porting Linux (PR #1) | ADATTARE | Confrontare con `main` per evitare regressioni del porting; il test `chromeExecutable` differisce |
-| I-12 | Menu applicazione File/Edit/View/Window/Help, `titleBarOverlay`, AppMenuBar, IPC `app:popup-app-menu` | `window.ts`, `ipc`, `preload`, `App`, `Layout`, CSS | ASSENTE | DECISIONE DEL PROPRIETARIO / sicurezza | Il menu View include **`toggleDevTools`** e `reload` in produzione: richiede valutazione di sicurezza (fase B/N). Comportamento di `titleBarOverlay` su Linux da verificare |
+| I-12 | Menu applicazione File/Edit/View/Window/Help, `titleBarOverlay`, AppMenuBar, IPC `app:popup-app-menu` | `window.ts`, `ipc`, `preload`, `App`, `Layout`, CSS | ASSENTE | DECISO (Decisione del proprietario del 20/12/2026): DevTools disabilitati per impostazione predefinita in produzione, disponibili in sviluppo e diagnostica autorizzati (RC-B05). Nota: main non definisce un menu (nessun Menu.setApplicationMenu in window.ts), quindi oggi vale il menu predefinito di Electron con Toggle Developer Tools | Il menu View include **`toggleDevTools`** e `reload` in produzione: richiede valutazione di sicurezza (fase B/N). Comportamento di `titleBarOverlay` su Linux da verificare |
 | I-13 | Restyling dell'interfaccia (13 file CSS/TSX, icona SVG, `buttons.css`) | `ui/*` | ASSENTE | OPZIONALE (fase Q) | Solo estetica |
-| I-14 | `EX96_SIGNUP_URL` (link d'affiliazione `record.96.partners`) | `ex96Constants.ts` | ASSENTE | DECISIONE DEL PROPRIETARIO | Link commerciale, non funzionale |
+| I-14 | `EX96_SIGNUP_URL` (link d'affiliazione `record.96.partners`) | `ex96Constants.ts` | ASSENTE | DECISO (Decisione del proprietario del 20/12/2026): NON importare; collegamenti ufficiali diretti; nessun nuovo codice affiliato; licenze e attribuzioni preservate (verifica in RC-B05) | Link commerciale, non funzionale |
 | I-15 | `package.json`: blocco `build` electron-builder (AppImage, deb, nsis) e `build:linux` | `package.json` | `main` ha già un packaging certificato e diverso (PR #2/#3/#5) | ESCLUSA | Sostituirebbe il packaging certificato (AGENTS.md §6/§7) |
 | I-16 | README/GUIA upstream | docs | Parzialmente allineati (PR #17) | ADATTARE | Solo le parti pertinenti |
 

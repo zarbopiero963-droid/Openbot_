@@ -70,7 +70,7 @@ Nessun test di questa categoria per la scheda; i test della scheda sono elencati
 
 ### 22. Test di integrazione
 - T-C04-01: Backup→corruzione simulata→ripristino → atteso: DB identico, integrity_check ok
-- T-C04-02: Rotazione log con scrittura continua di 100 MB → atteso: al massimo 5 file da 10 MB (totale ≤ 50 MB) [SOGLIA PROPOSTA, da approvare dal proprietario (decisione 8): finché non approvata il test è BLOCKED]
+- T-C04-02: Rotazione log con scrittura continua di 100 MB → atteso: al massimo 5 file, ≤ 10 MB per file, totale ≤ 50 MB [SOGLIA APPROVATA dal proprietario il 20/12/2026; non modificabile autonomamente; non PASS prima dell’esecuzione]
 
 ### 23. Test di regressione
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
@@ -97,7 +97,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Backup/ripristino su profilo XDG temporaneo dell’artefatto installato.
+Backup/ripristino su profilo XDG temporaneo dell’artefatto installato. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.

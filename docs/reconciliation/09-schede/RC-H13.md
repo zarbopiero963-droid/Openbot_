@@ -45,6 +45,7 @@ RC-G02 contratto comune; AGENTS.md §3/§4.
 - Matrice endpoint-per-endpoint
 - Test incrociati di isolamento account/credenziali
 - Conferma host API
+- Verificare l’host API effettivo di Golazo e la compatibilità dell’autenticazione API Key con evidenza (nessuna equivalenza con 4casters presunta senza prova)
 
 ### 15. Attività escluse
 Mutazioni reali; LIVE.
@@ -66,15 +67,16 @@ Nessuna migrazione salvo indicato.
 
 ### 21. Test unitari
 - T-H13-02: Paginazione/filtri → atteso: tutte le pagine lette o esito inconclusivo esplicito
+- T-H13-03: Matrice endpoint Golazo vs 4casters con evidenza per riga → atteso: 0 righe marcate compatibili senza evidenza
 
 ### 22. Test di integrazione
 - T-H13-01: Suite contrattuale comune RC-G02 sull’adapter → atteso: PASS per capability supportate; UNSUPPORTED esplicito per le altre
 
 ### 23. Test di regressione
-- T-H13-04: Suite provider → atteso: PASS
+- T-H13-05: Suite provider → atteso: PASS
 
 ### 24. Test negativi
-- T-H13-03: 401/403/sessione scaduta → atteso: nessun loop; stato auth invalida; fail-closed
+- T-H13-04: 401/403/sessione scaduta → atteso: nessun loop; stato auth invalida; fail-closed
 
 ### 25. Test di sicurezza
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
@@ -95,7 +97,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Suite contrattuale con fixture sull’artefatto isolato; nessuna rete reale.
+Suite contrattuale con fixture sull’artefatto isolato; nessuna rete reale. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.

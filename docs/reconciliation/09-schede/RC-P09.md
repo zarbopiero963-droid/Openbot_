@@ -53,7 +53,7 @@ Produzione.
 RC-H09, RC-H10, RC-G05, RC-N03.
 
 ### 17. Prerequisiti
-Autorizzazione esplicita e credenziali sandbox (requisiti di accesso da verificare).
+Decisione del proprietario del 20/12/2026 (disposizione finale): solo sandbox ufficiale gratuita, ove disponibile e consentita, senza fondi reali; altrimenti NOT EXECUTED e si prosegue con mock e SIM.
 
 ### 18. Rischi
 Requisiti accesso API.
@@ -96,7 +96,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Runner isolato.
+Runner isolato. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.
@@ -111,7 +111,7 @@ Suite crash-recovery E03 esistente invariata (regressione).
 Report. Report §10 AGENTS.md con livello di evidenza per capability.
 
 ### 36. Condizioni di blocco
-Accesso sandbox.
+Sandbox non gratuita, non disponibile o non consentita.
 
 ### 37. Procedura di rollback
 Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.

@@ -4,7 +4,7 @@
 
 **Natura del documento:** PR esclusivamente documentale. Nessuna modifica funzionale. LIVE OFF. Budget reale zero. Nessuna operazione finanziaria.
 
-**Stato:** prodotto dall'implementatore e **in attesa della revisione indipendente** (punto 14) e dell'approvazione del proprietario (punto 15). Non è un'autocertificazione.
+**Stato:** revisione indipendente 1 CHANGES REQUESTED (corretta), revisione 2 APPROVED con 2 osservazioni minori (n-1, n-2, corrette). Il proprietario ha approvato condizionatamente roadmap e PR #75 il 20/12/2026 (disposizione finale); le decisioni sono registrate sotto. **Il merge resta subordinato alla terza revisione indipendente** e alla CI Linux e Windows PASS sullo stesso commit finale. Non è un'autocertificazione.
 
 ## Consegne (mandato §19)
 
@@ -17,7 +17,7 @@
 | 5 | Matrice funzionale exchange | `05-matrice-exchange.md` |
 | 6 | Matrice requisiti/codice/test | `06-matrice-requisiti-codice-test.md` |
 | 7 | Difetti e regressioni | `07-difetti-regressioni.md` |
-| 8 | Roadmap definitiva (proposta) | `08-roadmap.md` |
+| 8 | Roadmap definitiva (approvata condizionatamente il 20/12/2026) | `08-roadmap.md` |
 | 9 | Schede PR (41 campi) | `09-schede/RC-*.md`; issue #18–#74 e #76 (58 nuove) e #13, #14, #15, #16 (esistenti, aggiornate con commento) collegate alla #4; mappatura in `08-roadmap.md` |
 | 10 | Test Master Plan | `10-test-master-plan.md` |
 | 11 | Matrice dipendenze | `11-matrice-dipendenze.md` |
@@ -40,7 +40,7 @@
 4. **Capability stub:** `getOpenBets` e `getBetHistory` restituiscono `[]` in tutti i 6 adapter; `cancelBet` di Betfair restituisce sempre false; Betfair Italia non è implementata (RC-G02, RC-H06..H14).
 5. **Simulatore:**
    - la direzione dei prezzi è corretta (BACK → quota più alta, LAY → quota più bassa);
-   - 13 rilievi CodeRabbit su 14 della PR #11 sono corretti, 1 è aperto (D-CR-1);
+   - dei 20 rilievi CodeRabbit della PR #11, 18 sono corretti e 2 aperti; uno dei due è D-CR-1;
    - snapshot SIM: Magic è difettoso; BetDEX e 4casters/Golazo sono placeholder (RC-D01..D05).
 6. **Termini dei provider:**
    - Betional T&C 7.3 vieta i bot salvo pre-autorizzazione;
@@ -79,7 +79,7 @@ Le PR già mergiate sono 12; le PR di lavoro aperte sono 0.
 | Difetti D aperti con PR | 28/28 |
 | Schede con 41 campi | 62/62 (verifica automatica nel generatore) |
 | Schede con test propri (sezioni 21–25) | 62/62 |
-| Test con criterio misurabile definitivo | 212/217 (5 con soglia proposta, BLOCKED fino alla decisione) |
+| Test con criterio misurabile definitivo | 244/244 (7 con soglia approvata dal proprietario il 20/12/2026; nessuna soglia in attesa) |
 | Dipendenze circolari o fuori ordine | 0 (verifica automatica in `11`) |
 | Somme PR | 47 + 4 + 11 = 62 |
 
@@ -100,13 +100,42 @@ Il completamento dell'audit **non** equivale al completamento del software.
 | M-3 | RC-G04 con API Discovery e Protocol Analyzer; RC-G05 con Adapter Builder; nuova RC-G06 (adapter pilota multi-operatore) |
 | M-4 | Dipendenze delle RC-P* allineate al piano di certificazione |
 | M-5 | Test propri in tutte le schede; RC-P01…P08 con verifiche specifiche per provider |
-| M-6 | Soglie esplicite; quelle da decidere marcate PROPOSTA e BLOCKED; test documentali non automatizzabili |
+| M-6 | Soglie esplicite; quelle da decidere marcate PROPOSTA e BLOCKED (approvate dal proprietario il 20/12/2026); test documentali non automatizzabili |
 | m-1 | Run falliti: 77 + 2 = 79 |
 | m-2 | Contabilità CodeRabbit: 20 rilievi, 18 corretti, 2 aperti |
 | m-3 | RC-C04 considera la tabella logs e saveLog esistenti |
 | m-4 | RC-H12 con condizione di blocco sui termini 4casters |
 | m-5 | Magic ToS 5.7 registrata |
 | m-6 | Riserva sulla GUI Windows su desktop fisico |
+
+## Decisioni del proprietario del 20/12/2026 (disposizione finale) e loro registrazione
+
+| Punto | Decisione | Dove è registrata |
+|---|---|---|
+| n-1 | RC-P02 tra i prerequisiti di RC-P10; nessun provider certificato LIVE senza la propria certificazione read-only; Betfair Italia condizionata a RC-H14 | RC-P10 (#70), `11`, `12`, `10` (T-P10 nuovo) |
+| n-2 | D-CR-1: "1 dei 20" rilievi CodeRabbit (18 corretti, 2 aperti) | `07`, questo file |
+| G-01 / RC-B01 | Rimozione completa della geolocalizzazione artificiale; verifica di impostazioni equivalenti (overridePermissions, Emulation.*); Betfair internazionale e Italia distinte; RC-B01 prima PR | RC-B01 (#18), `04` G-01, `07` D-GEO-1 |
+| G-02…G-09 | Decisioni per provider; nessun operatore eliminato | `04` Registro G, `05` F-0bis, schede H e P |
+| RC-G06 | Pilota 96EX, offline con dati sintetici e fixture autorizzate; alternativa Betional documentata | RC-G06 (#76) |
+| G-11 Agent37 | Deviazione PR #17 accettata solo per quella PR; regole future | `04` A-AGENT37 e G-11, `07` D-DEV-17, campo Agent37 di tutte le schede, `12` |
+| I-12 / I-14 | DevTools disabilitati in produzione, disponibili in sviluppo/diagnostica autorizzati; nessun link affiliato, link ufficiali diretti | `04` Registro I, RC-B05 (#29) |
+| RC-F01 | Politica configurabile anti-duplicazione e conflitti | RC-F01 (#50) |
+| Soglie | T-C04-02, T-D05-02/03/04, T-M02-01/02/03 approvate come criteri iniziali; non modificabili autonomamente; non PASS prima dell’esecuzione | RC-C04, RC-D05, RC-M02, `10` |
+| G-12 Futodds | Piano Free; #13 a fine roadmap; contenuti da preservare | RC-E01 (#13), `04` G-12 |
+| G-13 / RC-N03 | Obbligatoria, P0, seconda PR; diagnosi attiva; causa NON DETERMINATA | RC-N03 (#16), `04` G-13 |
+| D-AMB-1..6 | Massima priorità; RC-H01 copre 5 endpoint, 3 percorsi, 15 trasmissioni, timeout, risposta persa, errore HTTP, risposta senza betId, mancanza di conferma, crash durante l’invio, duplicati | RC-H01 (#20) |
+
+### Storico dei conteggi
+
+| Dato | Prima versione (90cca37) | Dopo la revisione 1 (1cfc199) | Attuale (disposizione finale) |
+|---|---|---|---|
+| PR totali (obbligatorie / opzionali / condizionate) | 61 (45 / 4 / 12) | 62 (47 / 4 / 11) | 62 (47 / 4 / 11) |
+| Test pianificati | 181 | 217 (212 definitivi, 5 con soglia proposta) | 244 (tutti definitivi; 7 con soglia approvata) |
+| Schede / issue nuove / issue preesistenti aggiornate | 61 / 57 / 4 | 62 / 58 / 4 | 62 / 58 / 4 |
+| Requisiti con destinazione / difetti con PR | 25/25 / 24/24 | 26/26 / 28/28 | 26/26 / 28/28 |
+| Run CI falliti / rilievi CodeRabbit | 77 / 14 (13 corretti, 1 aperto: conteggio incompleto, rettificato da m-2) | 79 / 20 (18 corretti, 2 aperti) | 79 / 20 (18 corretti, 2 aperti) |
+
+I 27 test aggiunti dopo la revisione 2 derivano dalla disposizione finale (RC-B01, RC-B05, RC-D05, RC-F01, RC-G06, RC-H01, RC-H13, RC-N03, RC-P10). Nessuna nuova PR è stata creata.
 
 ## Metodo
 

@@ -42,8 +42,9 @@ src/execution/betSettlementMath.ts, src/execution/SimulationOrderAdapter.ts, set
 Commissione Magic 0% da ToS 11.1 (configurabile).
 
 ### 14. Attività
-- Impostazioni per provider/account
-- Soglia età snapshot
+- Impostazioni commissioni per provider/account
+- Età massima snapshot operativo di quote e liquidità: 5 s (approvata); non applicata a statistiche Futodds, pre-match e storici
+- Timestamp assente o inattendibile: fail-closed
 - Latenza simulata deterministica
 
 ### 15. Attività escluse
@@ -66,8 +67,11 @@ Migrazione additiva.
 
 ### 21. Test unitari
 - T-D05-01: Commissione 2% su vincita lorda 10,00 → atteso: P&L netto 9,80
-- T-D05-02: Snapshot con età 6 s e soglia 5 s → atteso: REJECTED [SOGLIA PROPOSTA, da approvare dal proprietario (decisione 8): finché non approvata il test è BLOCKED]
-- T-D05-03: Snapshot con età 4 s e soglia 5 s → atteso: accettato
+- T-D05-02: Snapshot operativo quote/liquidità con età 6 s (soglia 5 s) → atteso: REJECTED [SOGLIA APPROVATA dal proprietario il 20/12/2026; non modificabile autonomamente; non PASS prima dell’esecuzione]
+- T-D05-03: Snapshot operativo con età 4 s e requisiti soddisfatti → atteso: accettato [SOGLIA APPROVATA dal proprietario il 20/12/2026; non modificabile autonomamente; non PASS prima dell’esecuzione]
+- T-D05-04: Snapshot operativo con età esattamente 5 s → atteso: accettato (limite incluso: età massima 5 s) [SOGLIA APPROVATA dal proprietario il 20/12/2026; non modificabile autonomamente; non PASS prima dell’esecuzione]
+- T-D05-05: Snapshot con timestamp assente o non attendibile (futuro, non parsabile) → atteso: REJECTED fail-closed
+- T-D05-06: Statistiche Futodds, dati pre-match e storici più vecchi di 5 s → atteso: soglia NON applicata
 
 ### 22. Test di integrazione
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
@@ -97,7 +101,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Fixture.
+Fixture. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.

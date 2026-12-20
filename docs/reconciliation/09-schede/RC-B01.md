@@ -42,11 +42,14 @@ src/browser/betfairGeolocation.ts, src/browser/BrowserManager.ts, src/browser/ex
 AGENTS.md §3.2 (sessione autenticata dall’utente, nessun bypass); fail-closed §5.
 
 ### 14. Attività
-- Rimuovere SAO_PAULO_GEO e applyGeolocationOverride/applyGeolocation
-- Sostituire il permission handler con negazione di default o richiesta esplicita all’utente (decisione del proprietario)
-- Rendere handleGeolocationRequiredPage non automatica: notifica e stato BLOCKED
+- Rimuovere SAO_PAULO_GEO, applyGeolocationOverride (betfairGeolocation.ts) e applyGeolocation (externalChrome.ts:191-203), inclusi overridePermissions (externalChrome.ts:184)
+- Usare esclusivamente la localizzazione autentica e i normali controlli del provider: nessuna concessione automatica del permesso geolocation
+- Pagina "geolocation-required" mostrata all’utente senza tentativi automatici; capability BLOCKED
+- Ricerca su tutto il repository di impostazioni equivalenti (Emulation.*, setGeolocationOverride, overridePermissions, coordinate fisse, timezone/locale forzati) e rimozione
 - Confronto origin esatto (hostname in allowlist) al posto di includes("betfair")
-- Documentare in docs la decisione e la valutazione dei User-Agent forzati
+- Betfair internazionale e Betfair Italia come configurazioni distinte (nessuna condivisione implicita)
+- Valutazione documentata dei User-Agent forzati (betfairSite.ts:7-15)
+- Nessun aggiramento di restrizioni geografiche, MFA, CAPTCHA o controlli dell’operatore
 
 ### 15. Attività escluse
 Modifiche al flusso ordini, al login o ai domini supportati; nessuna nuova capability.
@@ -55,7 +58,7 @@ Modifiche al flusso ordini, al login o ai domini supportati; nessuna nuova capab
 Nessuna (prima PR della sequenza).
 
 ### 17. Prerequisiti
-DECISIONE DEL PROPRIETARIO su: negazione totale del permesso geolocation oppure consenso esplicito per sessione; trattamento dei User-Agent forzati.
+Decisione del proprietario del 20/12/2026 (disposizione finale): APPROVATA la rimozione completa della geolocalizzazione artificiale; nessun prerequisito residuo. RC-B01 è la prima PR di sviluppo.
 
 ### 18. Rischi
 Il sito Betfair può smettere di funzionare dove richiede la posizione: atteso e corretto (BLOCKED, non aggirato).
@@ -70,19 +73,21 @@ Nessun dato utente modificato; partizione sessione invariata.
 - T-B01-01: Nessun export/uso di setGeolocationOverride (test statico su sorgenti src/) → atteso: 0 occorrenze
 - T-B01-02: Permission handler: geolocation da origin non allowlisted → atteso: negato
 - T-B01-03: Permission handler: origin "evilbetfair.example" → atteso: negato (match esatto hostname)
+- T-B01-04: Configurazione Betfair internazionale e Betfair Italia → atteso: domini, partizioni e impostazioni distinti
 
 ### 22. Test di integrazione
-- T-B01-04: BrowserManager.ensureView con webContents mock → atteso: debugger.attach/sendCommand Emulation.* mai invocati
-- T-B01-05: Pagina geolocation-required simulata → atteso: nessun reload automatico; stato BLOCKED + log
+- T-B01-05: BrowserManager.ensureView con webContents mock → atteso: debugger.attach/sendCommand Emulation.* mai invocati
+- T-B01-06: Pagina geolocation-required simulata → atteso: nessun reload automatico; stato BLOCKED + log
 
 ### 23. Test di regressione
-- T-B01-06: Suite browser/betfair esistente → atteso: PASS invariata salvo test che asserivano l’override, aggiornati con motivazione
+- T-B01-07: Suite browser/betfair esistente → atteso: PASS invariata salvo test che asserivano l’override, aggiornati con motivazione
 
 ### 24. Test negativi
-- T-B01-07: Richiesta geolocation da iframe terzo → atteso: negata
+- T-B01-08: Richiesta geolocation da iframe terzo → atteso: negata
 
 ### 25. Test di sicurezza
-- T-B01-08: Ricerca nel bundle buildato (out/) di "setGeolocationOverride" → atteso: 0 occorrenze
+- T-B01-09: Ricerca nel bundle buildato (out/) di "setGeolocationOverride" → atteso: 0 occorrenze
+- T-B01-10: Ricerca nel repository di Emulation.*, overridePermissions, coordinate fisse e timezone/locale forzati → atteso: 0 occorrenze (escluso codice di test che verifica l’assenza)
 
 ### 26. Test SIM
 N/A (nessun impatto sul simulatore).
@@ -100,7 +105,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Installazione isolata dell’artefatto (XDG temporaneo, sysroot) e grep del bundle installato: 0 occorrenze override; nessun avvio contro Betfair reale.
+Installazione isolata dell’artefatto (XDG temporaneo, sysroot) e grep del bundle installato: 0 occorrenze override; nessun avvio contro Betfair reale. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.
@@ -117,7 +122,7 @@ Suite crash-recovery E03 esistente invariata (regressione).
 Diff, output grep su sorgenti e bundle, log test, run CI, report Agent37. Report §10 AGENTS.md con livello di evidenza per capability.
 
 ### 36. Condizioni di blocco
-Decisione proprietario mancante; qualsiasi richiesta di mantenere l’override (incompatibile con AGENTS.md: stop e escalation).
+Qualsiasi impostazione equivalente non rimovibile senza modificare il perimetro: stop ed escalation.
 
 ### 37. Procedura di rollback
 Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.

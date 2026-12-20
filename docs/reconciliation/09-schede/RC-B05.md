@@ -1,4 +1,4 @@
-# RC-B05 — Hardening Electron e decisione sul menu DevTools (D-SEC-2, I-12)
+# RC-B05 — Hardening Electron; DevTools disabilitati in produzione; link ufficiali senza affiliazione (D-SEC-2, I-12, I-14)
 
 Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15). LIVE OFF. Budget reale zero.
 
@@ -6,7 +6,7 @@ Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punt
 RC-B05
 
 ### 2. Titolo
-Hardening Electron e decisione sul menu DevTools (D-SEC-2, I-12)
+Hardening Electron; DevTools disabilitati in produzione; link ufficiali senza affiliazione (D-SEC-2, I-12, I-14)
 
 ### 3. Fase
 B — Sicurezza e protezione fondi
@@ -18,10 +18,10 @@ P2 · Classe: OBBLIGATORIO
 Ridurre la superficie di attacco delle viste browser provider e dell’IPC.
 
 ### 6. Motivazione
-BrowserView Betfair con sandbox:false (BrowserManager.ts:313-315); upstream S3 introduce menu con toggleDevTools/reload in produzione (I-12, da decidere).
+BrowserView Betfair con sandbox:false (BrowserManager.ts:313-315). Nessun Menu.setApplicationMenu su main (src/main/window.ts): Electron usa il menu predefinito, che include "Toggle Developer Tools" anche in produzione (osservazione statica registrata con I-12). setWindowOpenHandler apre qualsiasi URL esterno senza validazione (window.ts:33-36). Upstream I-12 introduce un menu con toggleDevTools/reload.
 
 ### 7. Requisiti di origine
-A-SEC-01, D-SEC-2, I-12
+A-SEC-01, D-SEC-2, I-12, I-14
 
 ### 8. Stato attuale (main 4a9feba)
 Finestra principale sandbox:true (window.ts:15-19); BrowserView provider sandbox:false; origin check con includes.
@@ -30,7 +30,7 @@ Finestra principale sandbox:true (window.ts:15-19); BrowserView provider sandbox
 Contenuto web provider eseguito senza sandbox del renderer.
 
 ### 10. Risultato atteso
-sandbox:true dove compatibile (o motivazione documentata e test), validazione mittente IPC, nessun DevTools in build di produzione salvo decisione contraria.
+sandbox:true dove compatibile (o motivazione documentata e test), validazione mittente IPC, DevTools e reload assenti nelle build di produzione e disponibili in sviluppo/diagnostica autorizzati, apertura di link esterni solo verso domini ufficiali, nessun codice affiliato.
 
 ### 11. Provider interessati
 Betfair, Betional, 96EX (viste browser)
@@ -42,9 +42,11 @@ src/browser/BrowserManager.ts, src/main/ipc.ts, src/main/window.ts, src/preload/
 AGENTS.md §6 non indebolire sicurezza.
 
 ### 14. Attività
-- Abilitare sandbox nelle BrowserView e verificare il funzionamento delle funzioni esistenti
+- Menu applicativo esplicito: DevTools e reload assenti in produzione, presenti in sviluppo/diagnostica autorizzata (flag di build o variabile documentata)
+- Abilitare sandbox nelle BrowserView e verificare il funzionamento
 - Validare senderFrame/origin in ipcMain handler
-- Decisione proprietario su I-12 e implementazione coerente
+- Allowlist per shell.openExternal (solo https e domini ufficiali)
+- Verifica che non esistano link affiliati (I-14 non importato; se presenti, sostituiti con link ufficiali diretti)
 
 ### 15. Attività escluse
 Rimozione geolocalizzazione (RC-B01).
@@ -53,7 +55,7 @@ Rimozione geolocalizzazione (RC-B01).
 RC-B01.
 
 ### 17. Prerequisiti
-Decisione I-12.
+Decisione del proprietario del 20/12/2026 (disposizione finale): I-12: DevTools disabilitati per impostazione predefinita nelle versioni di produzione e disponibili negli ambienti di sviluppo e diagnostica autorizzati. I-14: nessun codice affiliato; collegamenti ufficiali diretti; licenze e attribuzioni preservate.
 
 ### 18. Rischi
 Funzioni browser che dipendono da preload non sandboxato: da riscrivere con contextBridge.
@@ -71,13 +73,16 @@ Nessuna.
 - T-B05-02: BrowserView creata con webPreferences → atteso: sandbox=true, contextIsolation=true, nodeIntegration=false
 
 ### 23. Test di regressione
-- T-B05-04: Suite browser → atteso: PASS
+- T-B05-07: Suite browser → atteso: PASS
 
 ### 24. Test negativi
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
-- T-B05-03: Build produzione: menu senza toggleDevTools → atteso: assente (se decisione = rimuovere)
+- T-B05-03: Build di produzione: menu applicativo e scorciatoie → atteso: nessuna voce o scorciatoia DevTools/reload
+- T-B05-04: Build di sviluppo → atteso: DevTools disponibili
+- T-B05-05: shell.openExternal con URL non https o dominio non in allowlist → atteso: rifiutato
+- T-B05-06: Ricerca di codici affiliati (record.96.partners, ref=, aff=) nel repository → atteso: 0 occorrenze
 
 ### 26. Test SIM
 N/A.
@@ -95,7 +100,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Avvio artefatto isolato sotto Xvfb, verifica webPreferences via log diagnostico.
+Avvio artefatto isolato sotto Xvfb, verifica webPreferences via log diagnostico. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.

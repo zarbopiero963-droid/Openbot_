@@ -54,7 +54,7 @@ Mutazioni reali; LIVE.
 RC-G05
 
 ### 17. Prerequisiti
-RC-B01; docs Betfair 403: solo evidenza osservata autorizzata.
+RC-B01. Decisione del proprietario del 20/12/2026 (disposizione finale): recuperare la documentazione ufficiale Betfair mediante fonti autorizzate; se resta inaccessibile, i requisiti che ne dipendono restano BLOCKED (si procede solo con evidenza osservata autorizzata).
 
 ### 18. Rischi
 Endpoint interni non documentati possono cambiare (RC-G04 change detector).
@@ -96,7 +96,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Suite contrattuale con fixture sull’artefatto isolato; nessuna rete reale.
+Suite contrattuale con fixture sull’artefatto isolato; nessuna rete reale. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.

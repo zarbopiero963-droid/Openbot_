@@ -42,13 +42,14 @@ docs/certification/live-plan.md
 LIVE OFF; budget zero.
 
 ### 14. Attività
-- Documento
+- Documento di piano
+- Regola: nessun provider può essere dichiarato certificato LIVE senza la propria certificazione read-only precedente (RC-P01…P08); Betfair Italia resta condizionata a RC-H14 tramite RC-P02
 
 ### 15. Attività escluse
 Qualsiasi esecuzione.
 
 ### 16. Dipendenze
-RC-P01, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 (tutte le schede B incluse tramite queste).
+RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 (tutte le schede B incluse tramite queste).
 
 ### 17. Prerequisiti
 Approvazione esplicita del proprietario e budget (oggi zero).
@@ -70,7 +71,8 @@ Nessun test di questa categoria per la scheda; i test della scheda sono elencati
 
 ### 23. Test di regressione
 - T-P10-01: Revisione indipendente del piano → atteso: APPROVED
-- T-P10-02: Checklist LIVE: kill switch, limiti, L4 PASS, budget approvato → atteso: tutti i prerequisiti verificati; NESSUNA esecuzione in questa fase
+- T-P10-02: Verifica nel piano: ogni provider candidato al LIVE ha la propria certificazione read-only PASS (Betfair Italia: RC-P02 dopo RC-H14) → atteso: nessun provider senza read-only proprio nel piano LIVE
+- T-P10-03: Checklist LIVE: kill switch, limiti, L4 PASS, budget approvato → atteso: tutti i prerequisiti verificati; NESSUNA esecuzione in questa fase
 
 ### 24. Test negativi
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
@@ -94,7 +96,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-N/A.
+N/A. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.

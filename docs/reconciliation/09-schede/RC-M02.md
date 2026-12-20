@@ -53,7 +53,7 @@ REAL.
 RC-M01, RC-C04, RC-G05.
 
 ### 17. Prerequisiti
-Approvazione delle soglie proposte (decisione 8).
+Decisione del proprietario del 20/12/2026 (disposizione finale): soglie approvate come criteri iniziali di collaudo.
 
 ### 18. Rischi
 Risorse VPS limitate.
@@ -68,9 +68,9 @@ Profilo temporaneo.
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 22. Test di integrazione
-- T-M02-01: Soak SIM di 24 ore con polling Futodds simulato e 1 ordine paper ogni 5 minuti → atteso: 0 crash, 0 ordini duplicati, crescita RSS tra ora 1 e ora 24 ≤ 10% [SOGLIA PROPOSTA, da approvare dal proprietario (decisione 8): finché non approvata il test è BLOCKED]
-- T-M02-02: CPU media del processo principale durante il soak → atteso: ≤ 25% di un core [SOGLIA PROPOSTA, da approvare dal proprietario (decisione 8): finché non approvata il test è BLOCKED]
-- T-M02-03: Disco occupato da log e DB dopo 24 ore → atteso: ≤ 200 MB [SOGLIA PROPOSTA, da approvare dal proprietario (decisione 8): finché non approvata il test è BLOCKED]
+- T-M02-01: Soak SIM di almeno 24 ore consecutive su Agent37 isolato, polling Futodds simulato, 1 ordine paper ogni 5 minuti → atteso: 0 crash, 0 ordini duplicati, nessuna perdita di dati, crescita RSS tra ora 1 e ora 24 ≤ 10% [SOGLIA APPROVATA dal proprietario il 20/12/2026; non modificabile autonomamente; non PASS prima dell’esecuzione]
+- T-M02-02: CPU media del processo principale durante il soak (riportare separatamente renderer, browser e processi collegati) → atteso: processo principale ≤ 25% di un core; valori degli altri processi registrati [SOGLIA APPROVATA dal proprietario il 20/12/2026; non modificabile autonomamente; non PASS prima dell’esecuzione]
+- T-M02-03: Occupazione complessiva di database e log dopo 24 ore → atteso: ≤ 200 MB nell’ambiente controllato; configurazione iniziale, misure e carico registrati [SOGLIA APPROVATA dal proprietario il 20/12/2026; non modificabile autonomamente; non PASS prima dell’esecuzione]
 
 ### 23. Test di regressione
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
@@ -97,7 +97,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Sì (oggetto).
+Sì (oggetto). Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.
@@ -106,7 +106,7 @@ install-smoke CI Linux/Windows sull’artefatto della PR.
 Suite crash-recovery E03 esistente invariata (regressione).
 
 ### 34. Criteri di accettazione misurabili
-- Soglie approvate rispettate (valori proposti: 24 h, RSS ≤ +10%, CPU ≤ 25% di un core, disco ≤ 200 MB)
+- Soglie approvate rispettate: 24 h, RSS ≤ +10%, CPU processo principale ≤ 25% di un core, disco ≤ 200 MB
 
 ### 35. Evidenze richieste
 Report metriche. Report §10 AGENTS.md con livello di evidenza per capability.

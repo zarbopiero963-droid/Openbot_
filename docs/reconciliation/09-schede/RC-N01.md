@@ -98,7 +98,7 @@ CI Windows: suite completa, build, NSIS/portable, install-smoke.
 - T-N01-02: Avvio/chiusura 20 cicli → atteso: 0 processi residui
 
 ### 31. Agent37
-Avvio Chromium headless su artefatto isolato.
+Avvio Chromium headless su artefatto isolato. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.

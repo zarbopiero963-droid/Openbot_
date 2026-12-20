@@ -8,10 +8,10 @@ Stati: Disponibile · Parzialmente disponibile · Implementato ma non certificat
 | Installare su Windows con doppio click | Disponibile in CI (NSIS/portable, install-smoke); installazione con GUI su desktop Windows fisico NON certificata | RC-N02 |
 | Aggiornare senza perdere le configurazioni | Parzialmente disponibile (upgrade 0.1.0→0.1.1 testato) | RC-N02 |
 | Collegare Futodds | Disponibile (token cifrato) | RC-A01 (resilienza), RC-B06 (token in header) |
-| Ricevere dati affidabili in tempo reale | Parzialmente disponibile (polling, nessun controllo di età) | RC-F01 |
+| Ricevere dati affidabili in tempo reale | Parzialmente disponibile (polling, nessun controllo di età) | RC-F01, RC-D05 (età massima snapshot operativo 5 s, approvata il 20/12/2026) |
 | Creare e modificare strategie | Disponibile | — |
 | Simulare realisticamente gli ordini | Parziale: Betfair multi-livello; 96EX e Betional top-of-book; BetDEX, Magic, 4casters e Golazo non supportati | RC-D05 (tutti i provider con snapshot), poi RC-O01 |
-| Gestire strategie contemporanee | Parzialmente disponibile (nessuna politica sui conflitti) | RC-F01 |
+| Gestire strategie contemporanee | Parzialmente disponibile (nessuna politica sui conflitti) | RC-F01 (politica configurabile anti-duplicazione e conflitti approvata il 20/12/2026) |
 | Usare singolarmente ciascun exchange | In SIM: dopo la scheda H e la scheda D del provider. In REAL: bloccato da condizioni esterne | H/D del provider; RC-P* |
 | Recuperare ordini dopo un crash | Implementato ma non certificato (L1, BetDEX e 4casters) | RC-H01..H05 (tutti i provider), RC-C03 |
 | Gestire abbinamenti parziali | Implementato in SIM (L2); REAL R4 | RC-C02 |

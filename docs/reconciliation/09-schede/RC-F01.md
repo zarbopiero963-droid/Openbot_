@@ -1,4 +1,4 @@
-# RC-F01 — Strategie: dati obsoleti, conflitti tra strategie, cooldown persistente (C-STALE-1, C-CONFL-1, C-COOL-1)
+# RC-F01 — Protezione configurabile contro ordini duplicati e conflitti tra strategie; dati obsoleti; cooldown persistente (C-STALE-1, C-CONFL-1, C-COOL-1)
 
 Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15). LIVE OFF. Budget reale zero.
 
@@ -6,7 +6,7 @@ Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punt
 RC-F01
 
 ### 2. Titolo
-Strategie: dati obsoleti, conflitti tra strategie, cooldown persistente (C-STALE-1, C-CONFL-1, C-COOL-1)
+Protezione configurabile contro ordini duplicati e conflitti tra strategie; dati obsoleti; cooldown persistente (C-STALE-1, C-CONFL-1, C-COOL-1)
 
 ### 3. Fase
 F — Motore strategie
@@ -15,7 +15,7 @@ F — Motore strategie
 P1 · Classe: OBBLIGATORIO
 
 ### 5. Obiettivo
-Bloccare segnali su dati Futodds più vecchi di una soglia, gestire strategie diverse sullo stesso mercato/selezione (anche lati opposti) e rendere il cooldown persistente al riavvio.
+Impedire duplicazioni involontarie e coordinare strategie concorrenti con una politica configurabile, persistente, valida dopo crash/riavvio e tra processi, senza impedire operazioni intenzionalmente distinte e autorizzate.
 
 ### 6. Motivazione
 StrategyEngine.ts:46-210 cooldown in memoria (azzerato :59); nessun controllo età; idempotenza per strategia consente ordini concorrenti di strategie diverse.
@@ -42,18 +42,23 @@ src/strategies/StrategyEngine.ts, src/api/BotEngine.ts, src/storage/*
 Idempotenza esistente.
 
 ### 14. Attività
-- Età dato
-- Politica conflitti
-- Persistenza cooldown
+- Chiave di conflitto: provider, account, evento, mercato, selezione, direzione, modalità
+- Considerare ordini aperti, parzialmente abbinati, PENDING e UNKNOWN
+- Protezione persistente in DB sotto withOrderExecutionLock (crash, riavvio, più processi)
+- Limiti di esposizione aggregati (RC-B04) applicati anche tra strategie
+- Registrazione di ogni conflitto e decisione (RC-C01)
+- Configurazioni esplicite: priorità tra strategie; esclusività per evento, mercato, selezione; cumulo intenzionale autorizzato; hedging; cashout; operazioni opposte intenzionali
+- Nessuna strategia può aggirare rischio o anti-duplicato
+- Età massima dei dati operativi e cooldown persistente al riavvio
 
 ### 15. Attività escluse
-Dutching (RC-F02).
+Dutching (RC-F02); implementazione di cashout/hedging (RC-Q02): qui solo la politica di autorizzazione.
 
 ### 16. Dipendenze
 RC-B04.
 
 ### 17. Prerequisiti
-Decisione politica conflitti.
+Decisione del proprietario del 20/12/2026 (disposizione finale): approvata la politica di protezione configurabile descritta nelle attività.
 
 ### 18. Rischi
 Blocchi eccessivi: logging motivazioni.
@@ -65,20 +70,26 @@ Strategie esistenti invariate.
 Migrazione additiva.
 
 ### 21. Test unitari
-- T-F01-01: Dato vecchio → atteso: nessun segnale
-- T-F01-02: Due strategie lati opposti stessa selezione → atteso: politica applicata
+- T-F01-01: Due strategie, stessa chiave di conflitto, default → atteso: secondo ordine bloccato e conflitto registrato
+- T-F01-02: Ordine esistente PENDING/UNKNOWN/parziale con stessa chiave → atteso: nuovo ordine bloccato
+- T-F01-03: Esclusività per evento attiva → atteso: nessun secondo ordine sull’evento da altra strategia
+- T-F01-04: Priorità configurata A>B, segnali contemporanei → atteso: eseguito solo A
+- T-F01-05: Cumulo intenzionale autorizzato esplicitamente → atteso: ordine consentito entro limiti aggregati
+- T-F01-06: Operazione opposta intenzionale (hedging) autorizzata → atteso: consentita e registrata; senza autorizzazione bloccata
+- T-F01-07: Dato operativo più vecchio della soglia → atteso: nessun segnale
 
 ### 22. Test di integrazione
-- T-F01-03: Cooldown dopo riavvio → atteso: rispettato
+- T-F01-09: Due processi con strategie in conflitto simultanee → atteso: al più un ordine piazzato
+- T-F01-08: Protezione e cooldown dopo crash e riavvio → atteso: conflitto ancora rilevato; cooldown rispettato
 
 ### 23. Test di regressione
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 24. Test negativi
-Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
+- T-F01-10: Strategia configurata per ignorare rischio o anti-duplicato → atteso: configurazione rifiutata
 
 ### 25. Test di sicurezza
-Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
+- T-F01-11: Limite di esposizione aggregato superato da strategie diverse → atteso: ordine rifiutato
 
 ### 26. Test SIM
 Sì.
@@ -96,16 +107,18 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-SIM su artefatto.
+SIM su artefatto. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.
 
 ### 33. Crash/restart
-- T-F01-03: Cooldown dopo riavvio → atteso: rispettato
+- T-F01-08: Protezione e cooldown dopo crash e riavvio → atteso: conflitto ancora rilevato; cooldown rispettato
 
 ### 34. Criteri di accettazione misurabili
-- Tutti i casi PASS
+- 0 duplicati involontari in tutti gli scenari
+- 100% conflitti registrati con decisione
+- Operazioni intenzionali autorizzate non bloccate
 
 ### 35. Evidenze richieste
 Test. Report §10 AGENTS.md con livello di evidenza per capability.

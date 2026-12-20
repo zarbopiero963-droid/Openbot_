@@ -42,11 +42,12 @@ tests/e2e/*, src/storage/database.ts (persist rename)
 Condizione 5 autorizzazione N2: nessun test eliminato/indebolito.
 
 ### 14. Attività
-- Raccolta delle evidenze esistenti (log completi dei job 153493321951 e dei job N2)
-- Loop diagnostico in CI Windows su branch dedicato non destinato al merge: ripetizione dei test e2e cross-process con timing e codici di errore (EPERM, timeout)
-- Verifica delle ipotesi una per volta (timeout 5000 ms, persist rename, lock file, antivirus/indicizzazione del runner) con esito documentato
+- Raccolta delle evidenze esistenti (job 153493321951, job N2 di 50543392983, 49678678874)
+- Diagnosi attiva su branch non destinato al merge, senza attendere nuovi fallimenti spontanei: timeout, concorrenza, locking, persistenza, errori del filesystem, EPERM e riavvio
+- Loop diagnostico con strumentazione (timing, codici di errore, stato dei lock e dei file temporanei)
+- Ipotesi verificate una per volta; nessuna ipotesi classificata come causa senza evidenza riproducibile
 - Correzione della causa o spiegazione verificabile approvata dal proprietario
-- Nessun test eliminato, indebolito o disabilitato (condizione 5)
+- Nessuna asserzione indebolita, nessun retry che nasconda fallimenti, nessun test eliminato o disabilitato
 
 ### 15. Attività escluse
 Aumento timeout senza diagnosi.
@@ -70,6 +71,7 @@ N/A.
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 22. Test di integrazione
+- T-N03-05: Iniezione controllata di EPERM e ritardi su rename/persist durante e2e cross-process (branch diagnostico) → atteso: comportamento osservato e registrato; l’applicazione resta fail-closed
 - T-N03-01: Loop diagnostico: 500 iterazioni della suite e2e cross-process su runner Windows, prima della correzione → atteso: numero di fallimenti e firme di errore registrati (baseline)
 - T-N03-02: Stesso loop dopo la correzione → atteso: 0 fallimenti su 500 iterazioni
 
@@ -77,7 +79,7 @@ Nessun test di questa categoria per la scheda; i test della scheda sono elencati
 - T-N03-03: Suite completa Linux e Windows → atteso: PASS al primo attempt su 3 run consecutivi
 
 ### 24. Test negativi
-- T-N03-04: Diff della correzione: test rimossi, skip aggiunti o timeout aumentati senza motivazione diagnostica → atteso: 0 occorrenze
+- T-N03-04: Diff della correzione: test rimossi, skip aggiunti, asserzioni indebolite, timeout aumentati senza motivazione diagnostica o retry aggiunti ai test → atteso: 0 occorrenze
 
 ### 25. Test di sicurezza
 Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
@@ -100,7 +102,7 @@ CI Windows: suite completa, build, NSIS/portable, install-smoke.
 - T-N03-02: Stesso loop dopo la correzione → atteso: 0 fallimenti su 500 iterazioni
 
 ### 31. Agent37
-N/A (Windows).
+N/A (Windows). Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.

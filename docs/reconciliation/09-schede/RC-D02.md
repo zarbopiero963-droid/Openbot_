@@ -84,7 +84,7 @@ Sì.
 - T-D02-02: Ordine paper parziale → atteso: fill corretti
 
 ### 27. Sandbox
-sandbox.api.btdx.io esiste: uso CONDIZIONATO ad autorizzazione e credenziali sandbox.
+Decisione del proprietario del 20/12/2026 (disposizione finale): nessuna spesa o volume di trading per il requisito di $500/settimana; autorizzate esclusivamente sandbox ufficiali gratuite, ove disponibili e consentite, senza fondi reali; altrimenti mock deterministici e SIM.
 
 ### 28. REAL read-only
 CONDIZIONATO (RC-P05).
@@ -96,7 +96,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Fixture su artefatto.
+Fixture su artefatto. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.

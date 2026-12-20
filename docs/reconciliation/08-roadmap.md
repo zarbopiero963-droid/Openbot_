@@ -1,6 +1,6 @@
-# 08 — Roadmap definitiva proposta (fasi A–Q)
+# 08 — Roadmap definitiva (fasi A–Q)
 
-Sequenza tecnica proposta, in attesa di revisione indipendente e approvazione del proprietario. Una sola PR di lavoro alla volta. Le fasi sono organizzative; l’ordine segue le dipendenze reali e le decisioni approvate (#13 Futodds a fine roadmap; P1/P2/P3 prima di qualsiasi LIVE; R1 opzione A).
+Sequenza tecnica approvata condizionatamente dal proprietario il 20/12/2026 (disposizione finale; merge della PR #75 subordinato alla terza revisione indipendente). Una sola PR di lavoro alla volta. Le fasi sono organizzative; l’ordine segue le dipendenze reali e le decisioni approvate (#13 Futodds a fine roadmap; P1/P2/P3 prima di qualsiasi LIVE; R1 opzione A).
 
 | # | ID | Fase | Priorità | Classe | Titolo | Dipende da | Issue |
 |---|---|---|---|---|---|---|---|
@@ -16,7 +16,7 @@ Sequenza tecnica proposta, in attesa di revisione indipendente e approvazione de
 | 10 | RC-B03 | B | P0 | OBBLIGATORIO | E06b — Separazione SIM/REAL, gate LIVE OFF, nessuna attivazione REAL implicita (P2, P3, D-CR-1) | RC-B02 | #26 |
 | 11 | RC-B04 | B | P1 | OBBLIGATORIO | E06c — Limiti operativi applicati nel motore al confine adapter | RC-B03 | #27 |
 | 12 | RC-A01 | A | P2 | OBBLIGATORIO | AuthManager: errori transitori non revocano la sessione (I-08) | RC-B03 | #28 |
-| 13 | RC-B05 | B | P2 | OBBLIGATORIO | Hardening Electron e decisione sul menu DevTools (D-SEC-2, I-12) | RC-B01 | #29 |
+| 13 | RC-B05 | B | P2 | OBBLIGATORIO | Hardening Electron; DevTools disabilitati in produzione; link ufficiali senza affiliazione (D-SEC-2, I-12, I-14) | RC-B01 | #29 |
 | 14 | RC-B06 | B | P2 | OBBLIGATORIO | Redazione centralizzata dei segreti e token Futodds fuori dagli URL | RC-B05 | #30 |
 | 15 | RC-C01 | C | P1 | OBBLIGATORIO | Registro eventi ordine append-only (audit trail, C-AUD-1) | RC-B06 | #31 |
 | 16 | RC-C02 | C | P1 | OBBLIGATORIO | R4 — Quantità abbinata nelle righe REAL (Issue #15) | RC-C01 | #15 |
@@ -31,7 +31,7 @@ Sequenza tecnica proposta, in attesa di revisione indipendente e approvazione de
 | 25 | RC-G03 | G | P2 | OBBLIGATORIO | Universal Network Recorder con redazione e replay (UNAE moduli 1–2, PR-E storica) | RC-B06 | #40 |
 | 26 | RC-G04 | G | P2 | OBBLIGATORIO | API Discovery, Protocol Analyzer, Schema Registry e Change Detector (UNAE moduli 3–5, 8) | RC-G03 | #41 |
 | 27 | RC-G05 | G | P2 | OBBLIGATORIO | Adapter Builder, Adapter Runtime/Isolation e Certification Center con harness Agent37 versionato (UNAE 6, 7, 10; PR-F storica) | RC-G04 | #42 |
-| 28 | RC-G06 | G | P1 | OBBLIGATORIO | Prova di adattamento multi-operatore: adapter pilota senza API pubblica tramite UNAE (UNAE §5, passo 6) | RC-G05 | #76 |
+| 28 | RC-G06 | G | P1 | OBBLIGATORIO | Prova di adattamento multi-operatore: adapter pilota 96EX offline tramite UNAE (UNAE §5, passo 6) | RC-G05 | #76 |
 | 29 | RC-H06 | H | P1 | OBBLIGATORIO | Betfair: cancelBet, ordini aperti, storico e settlement via sessione utente (PR-A storica) | RC-G05 | #43 |
 | 30 | RC-H07 | H | P1 | OBBLIGATORIO | Betional: ordini aperti, storico, posizioni, cancellazione parziale (PR-B storica) | RC-H06, RC-G06 | #44 |
 | 31 | RC-H08 | H | P1 | OBBLIGATORIO | 96EX: offerte aperte, storico paginato, WebSocket con riconnessione (PR-C storica) | RC-H07, RC-G06 | #45 |
@@ -40,7 +40,7 @@ Sequenza tecnica proposta, in attesa di revisione indipendente e approvazione de
 | 34 | RC-H11 | H | P1 | OBBLIGATORIO | Magic Markets: completamento contratto (lista ordini, updates 70 min, posizione, heartbeat valutato) (PR-J) | RC-H10 | #47 |
 | 35 | RC-H12 | H | P1 | OBBLIGATORIO | 4casters: completamento contratto (401/403 senza loop, storico, posizioni, settlement, fee, paginazione) (PR-H) | RC-H11 | #48 |
 | 36 | RC-H13 | H | P1 | OBBLIGATORIO | Golazo: provider e account distinti, matrice di compatibilità endpoint vs 4casters, isolamento (PR-I) | RC-H12 | #49 |
-| 37 | RC-F01 | F | P1 | OBBLIGATORIO | Strategie: dati obsoleti, conflitti tra strategie, cooldown persistente (C-STALE-1, C-CONFL-1, C-COOL-1) | RC-B04 | #50 |
+| 37 | RC-F01 | F | P1 | OBBLIGATORIO | Protezione configurabile contro ordini duplicati e conflitti tra strategie; dati obsoleti; cooldown persistente (C-STALE-1, C-CONFL-1, C-COOL-1) | RC-B04 | #50 |
 | 38 | RC-F02 | F | P2 | OBBLIGATORIO | Dutching BACK/LAY e calcolo liability | RC-F01 | #51 |
 | 39 | RC-I01 | I | P2 | OBBLIGATORIO | Modifica ordine e risposte fuori sequenza (E01 residuo) | RC-G02, RC-H12 | #52 |
 | 40 | RC-I02 | I | P2 | OBBLIGATORIO | Posizioni aperte, P&L e responsabilità aggregati per account | RC-I01 | #53 |
@@ -61,7 +61,7 @@ Sequenza tecnica proposta, in attesa di revisione indipendente e approvazione de
 | 55 | RC-P07 | P | P3 | CONDIZIONATO | Certificazione REAL read-only 4casters | RC-H04, RC-D03, RC-H12, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #67 |
 | 56 | RC-P08 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Golazo | RC-H04, RC-D03, RC-H13, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #68 |
 | 57 | RC-P09 | P | P3 | CONDIZIONATO | BetDEX sandbox: test mutativi su ambiente ufficiale | RC-H09, RC-H10, RC-G05, RC-N03 | #69 |
-| 58 | RC-P10 | P | P3 | CONDIZIONATO | Pianificazione certificazione LIVE futura (solo documento, nessuna esecuzione) | RC-P01, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 | #70 |
+| 58 | RC-P10 | P | P3 | CONDIZIONATO | Pianificazione certificazione LIVE futura (solo documento, nessuna esecuzione) | RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 | #70 |
 | 59 | RC-Q01 | Q | P3 | OPZIONALE | Restyle UI dall’upstream (I-13) | RC-O01 | #71 |
 | 60 | RC-Q02 | Q | P3 | OPZIONALE | Cashout e hedging dove supportati | RC-O01 | #72 |
 | 61 | RC-Q03 | Q | P3 | OPZIONALE | Stop loss e take profit | RC-O01 | #73 |

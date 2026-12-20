@@ -56,7 +56,7 @@ Mutazioni reali; LIVE.
 RC-H11
 
 ### 17. Prerequisiti
-Lettura dei termini 4casters (4casters.io/rules) sull’uso automatizzato.
+Decisione del proprietario del 20/12/2026 (disposizione finale): acquisire e verificare i termini ufficiali e le condizioni di utilizzo delle API 4casters; le funzionalità REAL restano subordinate alle autorizzazioni applicabili.
 
 ### 18. Rischi
 Endpoint interni non documentati possono cambiare (RC-G04 change detector).
@@ -99,7 +99,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Suite contrattuale con fixture sull’artefatto isolato; nessuna rete reale.
+Suite contrattuale con fixture sull’artefatto isolato; nessuna rete reale. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.

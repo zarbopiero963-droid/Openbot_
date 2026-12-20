@@ -83,7 +83,7 @@ Nessun test di questa categoria per la scheda; i test della scheda sono elencati
 Fixture contrattuali.
 
 ### 27. Sandbox
-sandbox.api.btdx.io: uso CONDIZIONATO ad autorizzazione; accesso API reale richiede ≥$500/settimana (budget zero → BLOCKED).
+Decisione del proprietario del 20/12/2026 (disposizione finale): nessuna spesa o volume di trading per il requisito di $500/settimana; autorizzate esclusivamente sandbox ufficiali gratuite, ove disponibili e consentite, senza fondi reali; altrimenti mock deterministici e SIM.
 
 ### 28. REAL read-only
 CONDIZIONATO: certificazione read-only RC-P* con account dell’utente, login manuale, nessuna mutazione.
@@ -95,7 +95,7 @@ CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, i
 CI Windows: suite completa, build, NSIS/portable, install-smoke.
 
 ### 31. Agent37
-Suite contrattuale con fixture sull’artefatto isolato; nessuna rete reale.
+Suite contrattuale con fixture sull’artefatto isolato; nessuna rete reale. Regole Agent37 (decisione del 20/12/2026): artefatto dell’esatto commit; installazione isolata quando applicabile; avvio, arresto, persistenza e riavvio; protezione dell’installazione esistente; nessuna modifica dei dati utente; distinguere estrazione, installazione, esecuzione compilata, mock, SIM, sandbox, REAL read-only e REAL operativo; limiti gVisor, libfuse2 e GUI documentati; verifica impossibile = BLOCKED o NOT EXECUTED.
 
 ### 32. Installazione
 install-smoke CI Linux/Windows sull’artefatto della PR.
@@ -111,7 +111,7 @@ Suite crash-recovery E03 esistente invariata (regressione).
 Matrice capability aggiornata (docs/reconciliation/05). Report §10 AGENTS.md con livello di evidenza per capability.
 
 ### 36. Condizioni di blocco
-R3 senza conferma → REAL BLOCKED.
+Decisione del proprietario del 20/12/2026 (disposizione finale): compatibilità del reference (Issue #14) obbligatoria per la certificazione REAL.
 
 ### 37. Procedura di rollback
 Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.
