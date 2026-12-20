@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import { open, readFile, stat, unlink } from 'fs/promises'
+import { mkdir, open, readFile, stat, unlink } from 'fs/promises'
 import { setTimeout as delay } from 'timers/promises'
 import type { SqlValue } from 'sql.js'
 import type { SimulationBookSnapshot } from '../execution/SimulationMatchingEngine'
@@ -204,17 +204,27 @@ export class StorageManager {
   async initialize(userDataPath: string): Promise<DatabaseStatus> {
     try {
       this.dbPath = `${userDataPath}/openbot.db`
-      // N03 DIAGNOSTIC BRANCH ONLY (never merged): emulate a slow, unlocked read of the DB file
-      // during start-up in the cross-process child (holds a read handle for N ms).
-      const holdMs = Number(process.env.OPENBOT_N03_HOLD_READ_MS ?? 0)
-      if (holdMs > 0 && process.env.OPENBOT_CROSS_PROCESS_TEST_DIR) {
-        const fsMod = await import('fs')
-        if (fsMod.existsSync(this.dbPath)) {
-          const fd = fsMod.openSync(this.dbPath, 'r')
-          setTimeout(() => { try { fsMod.closeSync(fd) } catch { /* ignore */ } }, holdMs)
+      // RC-N03: read (and migrate) the database file only while owning the cross-process
+      // order lock. On Windows an unlocked read in a second process makes the owner's
+      // atomic rename in persist() fail with EPERM (evidence: Issue #16, T-N03-05).
+      await mkdir(userDataPath, { recursive: true })
+      const release = await acquireOrderExecutionLock(`${this.dbPath}.order.lock`)
+      try {
+        // N03 DIAGNOSTIC BRANCH ONLY (never merged): the injected slow read now happens at the
+        // real read site, i.e. inside the order lock (cross-process child only).
+        const holdMs = Number(process.env.OPENBOT_N03_HOLD_READ_MS ?? 0)
+        if (holdMs > 0 && process.env.OPENBOT_CROSS_PROCESS_TEST_DIR) {
+          const fsMod = await import('fs')
+          if (fsMod.existsSync(this.dbPath)) {
+            const fd = fsMod.openSync(this.dbPath, 'r')
+            await new Promise((resolve) => setTimeout(resolve, holdMs))
+            fsMod.closeSync(fd)
+          }
         }
+        await initDatabase(this.dbPath)
+      } finally {
+        await release()
       }
-      await initDatabase(this.dbPath)
       this.initialized = true
       return { initialized: true, path: this.dbPath }
     } catch (err) {

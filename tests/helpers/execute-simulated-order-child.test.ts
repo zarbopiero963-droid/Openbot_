@@ -59,4 +59,4 @@ childTest('execute one shared SIM order under the database file lock', async () 
     result: { success: result.success, status: result.status },
     bets: bets.map((bet) => ({ id: bet.id, status: bet.status, clientReference: bet.clientReference, externalBetId: bet.externalBetId }))
   }))
-})
+}, 25_000) // RC-N03: waits for the sibling's cross-process lock (start-up and order); below the parent's 30 s child timeout.
