@@ -27,7 +27,7 @@ import {
 } from './sessionDetection'
 import { acceptCookiesOnPage } from './betfairDomAutomation'
 import { installBrowserPasswordSave } from './betfairBrowserPassword'
-import { applyGeolocationOverride, handleGeolocationRequiredPage, setupBetfairSessionPermissions } from './betfairGeolocation'
+import { setupBetfairSessionPermissions } from './betfairGeolocation'
 import {
   betfairNetworkRecorder,
   type DiagnosticNetworkEntry,
@@ -320,7 +320,6 @@ export class BrowserManager {
 
     webContents.setUserAgent(BETFAIR_MOBILE_USER_AGENT)
     setupBetfairSessionPermissions(this.getSession())
-    void applyGeolocationOverride(webContents)
 
     webContents.setWindowOpenHandler(({ url }) => {
       shell.openExternal(url)

@@ -35,6 +35,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run package:linux
+      - name: RC-B01 bundle without artificial geolocation (T-B01-09)
+        run: |
+          if grep -rIlE "setGeolocationOverride|overridePermissions|Emulation\.setGeolocation" out/; then
+            echo "Artificial geolocation found in the built bundle"; exit 1
+          fi
       - name: Verify package artifacts
         run: |
           test -n "$(find release -maxdepth 1 -type f -name '*.deb' -print -quit)"

@@ -15,6 +15,11 @@ import { isBetfairExchangeUrl } from './sessionDetection'
 import { BETFAIR_PARTITION } from './BrowserManager'
 import { ACCEPT_COOKIES_SCRIPT, READ_LOGIN_CREDS_SCRIPT, WAIT_SSO_LOGIN_FORM_SCRIPT } from './betfairDomAutomation'
 import { DISMISS_EXPIRED_SESSION_SCRIPT, PAGE_SESSION_CHECK_SCRIPT } from './pageSessionCheck'
+import { checkGeolocationGate } from './betfairGeolocation'
+
+/** Messaggio all'utente (UI in portoghese come il resto del flusso Chrome). */
+const GEOLOCATION_BLOCKED_USER_ERROR =
+  'Betfair pediu localização no Chrome — o OpenBot não simula nem concede a localização automaticamente. Permita manualmente no Chrome, se aplicável, e clique em Verificar'
 import { buildWalletServiceUrl } from '../betfair/betfairApiEndpoints'
 
 export function isBetfairLoginErrorUrl(url: string): string | null {
@@ -164,42 +169,8 @@ export class ExternalChromeSession {
     const pages = await this.browser.pages()
     this.page = pages[0] ?? (await this.browser.newPage())
     await this.page.setUserAgent(BETFAIR_DESKTOP_USER_AGENT)
-    await this.grantBetfairPermissions()
-    await this.applyGeolocation()
 
     return this.page
-  }
-
-  private async grantBetfairPermissions(): Promise<void> {
-    if (!this.browser) return
-    const origins = [
-      'https://www.betfair.bet.br',
-      'https://www.betfair.com',
-      'https://identitysso.betfair.bet.br',
-      'https://identitysso.betfair.com'
-    ]
-    const context = this.browser.defaultBrowserContext()
-    for (const origin of origins) {
-      try {
-        await context.overridePermissions(origin, ['geolocation', 'notifications'])
-      } catch {
-        // origem pode não estar registrada ainda
-      }
-    }
-  }
-
-  private async applyGeolocation(): Promise<void> {
-    if (!this.page || this.page.isClosed()) return
-    try {
-      const client = await this.page.createCDPSession()
-      await client.send('Emulation.setGeolocationOverride', {
-        latitude: -23.5505,
-        longitude: -46.6333,
-        accuracy: 100
-      })
-    } catch {
-      // geolocalização opcional
-    }
   }
 
   async openLoginPage(siteUrl?: string, force = false): Promise<string> {
@@ -355,8 +326,6 @@ export class ExternalChromeSession {
     }
 
     const page = await this.ensurePage()
-    await this.grantBetfairPermissions()
-    await this.applyGeolocation()
     try {
       await page.bringToFront()
     } catch {
@@ -372,13 +341,11 @@ export class ExternalChromeSession {
   async openExchange(siteUrl?: string): Promise<string> {
     const page = await this.ensurePage()
     const exchangeUrl = resolveBetfairExchangeUrl(siteUrl) || BETFAIR_BR_EXCHANGE_URL
-    await this.grantBetfairPermissions()
-    await this.applyGeolocation()
     logger.info(`Chrome: abrindo Exchange ${exchangeUrl}`, 'ExternalChrome')
     await page.goto(exchangeUrl, { waitUntil: 'domcontentloaded', timeout: 60000 })
     await delay(2000)
     await this.acceptCookies(page)
-    await this.handleGeolocationGate(exchangeUrl)
+    await this.handleGeolocationGate()
     return page.url()
   }
 
@@ -388,15 +355,15 @@ export class ExternalChromeSession {
   async completePostLogin(siteUrl?: string): Promise<{ ok: boolean; url: string; error?: string }> {
     const page = await this.ensurePage()
     const exchangeUrl = resolveBetfairExchangeUrl(siteUrl) || BETFAIR_BR_EXCHANGE_URL
-    await this.grantBetfairPermissions()
-    await this.applyGeolocation()
 
     const leftLogin = await this.waitLeaveLogin(60000)
     if (!leftLogin && isBetfairSsoLoginPage(page.url())) {
       return { ok: false, url: page.url(), error: 'Login não saiu da tela SSO no Chrome' }
     }
 
-    await this.handleGeolocationGate(exchangeUrl)
+    if (!(await this.handleGeolocationGate())) {
+      return { ok: false, url: page.url(), error: GEOLOCATION_BLOCKED_USER_ERROR }
+    }
 
     if (!isBetfairExchangeUrl(page.url()) || isBetfairSsoLoginPage(page.url())) {
       await page.goto(exchangeUrl, { waitUntil: 'domcontentloaded', timeout: 60000 })
@@ -404,17 +371,11 @@ export class ExternalChromeSession {
     }
 
     await this.acceptCookies(page)
-    await this.applyGeolocation()
-    await this.handleGeolocationGate(exchangeUrl)
     await delay(1500)
 
     const url = page.url()
-    if (url.toLowerCase().includes('geolocation-required')) {
-      return {
-        ok: false,
-        url,
-        error: 'Betfair pediu localização no Chrome — permita o acesso e clique em Verificar'
-      }
+    if (!(await this.handleGeolocationGate())) {
+      return { ok: false, url, error: GEOLOCATION_BLOCKED_USER_ERROR }
     }
 
     const pageState = await this.readPageSessionState()
@@ -436,27 +397,15 @@ export class ExternalChromeSession {
     }
   }
 
-  private async handleGeolocationGate(exchangeUrl: string, maxAttempts = 4): Promise<void> {
+  /**
+   * RC-B01: rileva la pagina "geolocation-required" senza simulare la posizione,
+   * senza ricaricare e senza nuovi tentativi automatici (capability BLOCKED).
+   */
+  private async handleGeolocationGate(): Promise<boolean> {
     const page = await this.ensurePage()
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const url = page.url().toLowerCase()
-      if (!url.includes('geolocation-required')) return
-
-      logger.info(
-        `Chrome: Betfair pediu geolocalização — tentativa ${attempt}/${maxAttempts}`,
-        'ExternalChrome'
-      )
-      await this.applyGeolocation()
-      await delay(2500)
-      try {
-        await page.goto(exchangeUrl, { waitUntil: 'domcontentloaded', timeout: 45000 })
-        await delay(2000)
-        await this.acceptCookies(page)
-      } catch {
-        // segue
-      }
-    }
+    return checkGeolocationGate(page.url(), 'ExternalChrome')
   }
+
 
   private async readPageSessionState(): Promise<string> {
     const page = await this.ensurePage()
@@ -561,15 +510,15 @@ export class ExternalChromeSession {
   async restorePersistedSession(siteUrl?: string): Promise<{ ok: boolean; url: string }> {
     const exchangeUrl = resolveBetfairExchangeUrl(siteUrl) || BETFAIR_BR_EXCHANGE_URL
     const page = await this.ensurePage()
-    await this.grantBetfairPermissions()
-    await this.applyGeolocation()
     await this.injectCookiesFromElectron()
 
     logger.info(`Chrome: restaurando Exchange ${exchangeUrl}`, 'ExternalChrome')
     await page.goto(exchangeUrl, { waitUntil: 'domcontentloaded', timeout: 60000 })
     await delay(2500)
     await this.acceptCookies(page)
-    await this.handleGeolocationGate(exchangeUrl)
+    if (!(await this.handleGeolocationGate())) {
+      return { ok: false, url: page.url() }
+    }
 
     const confirmed = await this.isConfirmedSession()
     if (confirmed) {

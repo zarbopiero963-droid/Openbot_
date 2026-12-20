@@ -1,70 +1,93 @@
-import type { Session, WebContents } from 'electron'
+import type { Session } from 'electron'
 import { logger } from '@logging/index'
 
-const SAO_PAULO_GEO = {
-  latitude: -23.5505,
-  longitude: -46.6333,
-  accuracy: 100
+/**
+ * RC-B01 (D-GEO-1) — decisione del proprietario del 20/12/2026:
+ * nessuna geolocalizzazione artificiale. OpenBot non imposta coordinate,
+ * non concede automaticamente il permesso `geolocation` e non ritenta
+ * automaticamente la pagina "geolocation-required". Si usa solo la
+ * localizzazione autentica e i normali controlli del provider; se Betfair
+ * richiede la posizione, la capability resta BLOCKED e l'utente viene informato.
+ */
+
+/** Hostname esatti del sito Betfair internazionale (.com). */
+export const BETFAIR_INTERNATIONAL_HOSTS: readonly string[] = Object.freeze([
+  'www.betfair.com',
+  'identitysso.betfair.com'
+])
+
+/** Hostname esatti del sito Betfair Brasile (.bet.br). */
+export const BETFAIR_BRAZIL_HOSTS: readonly string[] = Object.freeze([
+  'www.betfair.bet.br',
+  'identitysso.betfair.bet.br'
+])
+
+/**
+ * Betfair Italia (betfair.it) NON è implementata (RC-H14): è una configurazione
+ * distinta e non condivide implicitamente l'allowlist dei siti .com/.bet.br.
+ */
+export const BETFAIR_SUPPORTED_HOSTS: readonly string[] = Object.freeze([
+  ...BETFAIR_INTERNATIONAL_HOSTS,
+  ...BETFAIR_BRAZIL_HOSTS
+])
+
+function hostnameOf(url: string | undefined | null): string | null {
+  if (!url) return null
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'https:') return null
+    return parsed.hostname.toLowerCase()
+  } catch {
+    return null
+  }
+}
+
+/** Confronto esatto dell'hostname (niente `includes('betfair')`). */
+export function isAllowlistedBetfairOrigin(url: string | undefined | null): boolean {
+  const host = hostnameOf(url)
+  return host !== null && BETFAIR_SUPPORTED_HOSTS.includes(host)
+}
+
+/**
+ * Decisione sui permessi della partizione Betfair: fail-closed.
+ * Nessun permesso viene concesso automaticamente, `geolocation` compresa,
+ * qualunque sia l'origin (anche quelle in allowlist).
+ */
+export function decideBetfairPermission(permission: string, requestingUrl: string | undefined | null): boolean {
+  if (permission === 'geolocation' && isAllowlistedBetfairOrigin(requestingUrl)) {
+    logger.warning(
+      'Betfair ha richiesto la geolocalizzazione: permesso non concesso automaticamente (solo localizzazione autentica; capability BLOCKED)',
+      'BetfairGeolocation'
+    )
+  }
+  return false
 }
 
 export function setupBetfairSessionPermissions(session: Session): void {
   session.setPermissionRequestHandler((webContents, permission, callback, details) => {
-    const origin = details.requestingUrl ?? webContents.getURL()
-    if (permission === 'geolocation' && origin.includes('betfair')) {
-      callback(true)
-      return
-    }
-    callback(false)
+    const origin = details?.requestingUrl ?? webContents?.getURL()
+    callback(decideBetfairPermission(permission, origin))
   })
 
   session.setPermissionCheckHandler((_webContents, permission, requestingOrigin) => {
-    if (permission === 'geolocation' && requestingOrigin.includes('betfair')) {
-      return true
-    }
-    return false
+    return decideBetfairPermission(permission, requestingOrigin)
   })
 }
 
-export async function applyGeolocationOverride(webContents: WebContents): Promise<void> {
-  try {
-    if (!webContents.debugger.isAttached()) {
-      webContents.debugger.attach('1.3')
-    }
-    await webContents.debugger.sendCommand('Emulation.setGeolocationOverride', SAO_PAULO_GEO)
-  } catch (err) {
-    logger.debug(
-      `Geolocalização CDP não aplicada: ${err instanceof Error ? err.message : String(err)}`,
-      'BetfairGeolocation'
-    )
-  }
+export function isGeolocationRequiredUrl(url: string | undefined | null): boolean {
+  return (url ?? '').toLowerCase().includes('geolocation-required')
 }
 
-export async function handleGeolocationRequiredPage(
-  webContents: WebContents,
-  exchangeUrl: string,
-  maxAttempts = 5
-): Promise<boolean> {
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const url = webContents.getURL().toLowerCase()
-    if (!url.includes('geolocation-required')) return true
+export const GEOLOCATION_BLOCKED_MESSAGE =
+  'Betfair richiede la localizzazione: OpenBot non la simula né la concede automaticamente. ' +
+  'Capability BLOCKED finché il sito non accetta la localizzazione autentica dell’utente.'
 
-    logger.info(
-      `Betfair pede geolocalização — tentativa ${attempt}/${maxAttempts}`,
-      'BetfairGeolocation'
-    )
-
-    await delay(5000)
-    try {
-      await webContents.loadURL(exchangeUrl)
-      await delay(3000)
-    } catch {
-      // segue
-    }
-  }
-
-  return !webContents.getURL().toLowerCase().includes('geolocation-required')
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+/**
+ * Rileva la pagina "geolocation-required" senza ricaricare né ritentare.
+ * Restituisce `false` (BLOCKED) se la pagina è presente.
+ */
+export function checkGeolocationGate(url: string | undefined | null, source: string): boolean {
+  if (!isGeolocationRequiredUrl(url)) return true
+  logger.warning(`${GEOLOCATION_BLOCKED_MESSAGE} Nessun nuovo tentativo automatico.`, source)
+  return false
 }
