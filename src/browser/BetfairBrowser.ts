@@ -2,6 +2,7 @@ import type { BrowserWindow } from 'electron'
 import { logger } from '@logging/index'
 import type { BetfairLoginResult } from '@bolt-types/index'
 import { betfairLoginService } from './BetfairLoginService'
+import { GEOLOCATION_BLOCKED_USER_ERROR } from './externalChrome'
 import {
   browserManager,
   type BrowserBounds,
@@ -129,6 +130,10 @@ export class BetfairBrowser {
   async loginWithBrowser(): Promise<BetfairLoginResult> {
     const result = await betfairLoginService.loginWithBrowser(browserManager.getBetfairUrl())
     browserManager.applyLoginResult(result)
+    if (result.success && browserManager.isGeolocationBlocked()) {
+      // RC-B01: sessione autenticata ma pagina "geolocation-required": capability BLOCKED.
+      return { success: false, error: GEOLOCATION_BLOCKED_USER_ERROR, url: result.url }
+    }
     return result
   }
 

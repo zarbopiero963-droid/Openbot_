@@ -510,6 +510,11 @@ export class BrowserManager {
   }
 
   async updateSessionAfterLogin(): Promise<void> {
+    // RC-B01: un login riuscito non è evidenza che la localizzazione sia risolta.
+    if (externalChromeSession.isShowingGeolocationRequired()) {
+      this.markGeolocationBlocked()
+      return
+    }
     this.geolocationBlocked = false
     this.setStatus('connected', { url: this.betfairUrl })
     this.startSessionPolling()
@@ -604,11 +609,13 @@ export class BrowserManager {
       const { betfairLoginService } = await import('./BetfairLoginService')
       const result = await betfairLoginService.loginWithBrowser(this.betfairUrl)
       this.applyLoginResult(result)
-      if (result.success) {
+      if (result.success && !this.geolocationBlocked) {
         logger.info('Login automático após sessão expirada concluído', 'BrowserManager')
       } else {
         logger.warning(
-          `Login automático após sessão expirada falhou: ${result.error ?? 'erro desconhecido'}`,
+          `Login automático após sessão expirada falhou: ${
+            result.error ?? (this.geolocationBlocked ? GEOLOCATION_BLOCKED_USER_ERROR : 'erro desconhecido')
+          }`,
           'BrowserManager'
         )
       }
