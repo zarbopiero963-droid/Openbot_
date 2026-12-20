@@ -68,16 +68,16 @@ Nessuna.
 - T-D02-01: Fixture prezzi BetDEX → atteso: livelli con size
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+- T-D02-02: Ordine paper parziale → atteso: fill corretti
 
 ### 23. Test di regressione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 Sì.

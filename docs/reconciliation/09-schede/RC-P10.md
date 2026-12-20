@@ -48,7 +48,7 @@ LIVE OFF; budget zero.
 Qualsiasi esecuzione.
 
 ### 16. Dipendenze
-Tutte le schede B, RC-O01, RC-P*.
+RC-P01, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 (tutte le schede B incluse tramite queste).
 
 ### 17. Prerequisiti
 Approvazione esplicita del proprietario e budget (oggi zero).
@@ -63,19 +63,20 @@ N/A.
 N/A.
 
 ### 21. Test unitari
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 23. Test di regressione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+- T-P10-01: Revisione indipendente del piano → atteso: APPROVED
+- T-P10-02: Checklist LIVE: kill switch, limiti, L4 PASS, budget approvato → atteso: tutti i prerequisiti verificati; NESSUNA esecuzione in questa fase
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 N/A.

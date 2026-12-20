@@ -1,4 +1,4 @@
-# RC-G04 — API Discovery, Schema Registry e Change Detector (UNAE moduli 3–5, 8)
+# RC-G04 — API Discovery, Protocol Analyzer, Schema Registry e Change Detector (UNAE moduli 3–5, 8)
 
 Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15). LIVE OFF. Budget reale zero.
 
@@ -6,7 +6,7 @@ Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punt
 RC-G04
 
 ### 2. Titolo
-API Discovery, Schema Registry e Change Detector (UNAE moduli 3–5, 8)
+API Discovery, Protocol Analyzer, Schema Registry e Change Detector (UNAE moduli 3–5, 8)
 
 ### 3. Fase
 G — Contratti comuni exchange
@@ -42,9 +42,11 @@ src/browser/*, docs/providers/*
 Nessun endpoint inventato.
 
 ### 14. Attività
-- Schema registry
-- Validazione runtime
-- Disattivazione capability su drift
+- API Discovery: catalogo degli endpoint osservati (metodo, percorso, parametri, frequenza) dalla registrazione opt-in RC-G03, senza endpoint inventati
+- Protocol Analyzer: classificazione per endpoint di modello di autenticazione/sessione, idempotenza, paginazione, codici di errore e canale (HTTP/WS)
+- Schema Registry versionato in repo
+- Validazione runtime dei payload
+- Change Detector: disattivazione fail-closed delle capability su drift
 
 ### 15. Attività escluse
 Generazione automatica di adapter.
@@ -66,18 +68,20 @@ Nessuna.
 
 ### 21. Test unitari
 - T-G04-01: Payload con campo mancante → atteso: capability BLOCKED, ordini fail-closed
+- T-G04-02: Discovery su fixture registrate di 2 provider → atteso: catalogo endpoint deterministico, 0 endpoint non osservati
+- T-G04-03: Protocol Analyzer su fixture con sessione cookie e con API key → atteso: modello di autenticazione e paginazione classificati correttamente per 100% degli endpoint della fixture
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 23. Test di regressione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 N/A.

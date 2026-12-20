@@ -9,7 +9,7 @@
 | Review | 13 | 13 | 13 | 0 | — |
 | Review comment inline | 18 | 18 | 18 | 0 | PR #11: 8 thread su 8 risolti |
 | Commenti di bot (CodeRabbit) | 22 | 22 | 22 | 0 | 11 boilerplate; quelli con rilievi letti per intero (direttiva del 19/12) |
-| Workflow run | 248 | 248 (metadati) | 80 fallimenti analizzati per step | 0 | 78 failure + 2 attempt-1 |
+| Workflow run | 248 | 248 (metadati) | 79 fallimenti analizzati per step | 0 | 77 failure + 2 attempt-1 (corretto dopo la revisione 1) |
 | Snapshot upstream | 3 (S1, S2, S3) | 3 (manifest) | 3 | repository upstream: BLK | `04-registri-A-I.md` § I |
 | Documentazione provider | 9 provider | 6 con fonti lette | vedi `05` | Betfair (403), 96EX (JS), BetDEX learn/termini PDF, 4casters rules | — |
 | Mandati e disposizioni del proprietario | tutti quelli in sessione | tutti | — | 0 | sequenza in 15 punti, N2, R1/R3, Agent37 |

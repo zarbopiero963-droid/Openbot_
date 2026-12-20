@@ -65,7 +65,7 @@ Invariata.
 Nessuna migrazione salvo decisione N4.
 
 ### 21. Test unitari
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 22. Test di integrazione
 - T-C03-01: Settlement e recovery simultanei sulla stessa riga → atteso: stato finale deterministico, 1 sola transizione per evento
@@ -74,10 +74,10 @@ Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro de
 - T-C03-02: E03 → atteso: PASS
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 N/A.

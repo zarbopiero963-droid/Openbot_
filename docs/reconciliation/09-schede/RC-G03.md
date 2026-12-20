@@ -69,13 +69,13 @@ File in profilo utente, retention limitata.
 - T-G03-02: Replay fixture → atteso: risposte deterministiche
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 23. Test di regressione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
 - T-G03-01: Registrazione con cookie/token sintetici → atteso: redatti al 100%

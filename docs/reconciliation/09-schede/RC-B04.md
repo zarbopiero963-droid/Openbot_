@@ -79,7 +79,7 @@ Nessuna migrazione.
 - T-B04-04: Limiti mancanti/NaN in configurazione → atteso: fail-closed: REJECTED
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 SIM: limiti applicati identicamente.

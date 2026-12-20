@@ -1,4 +1,4 @@
-# RC-H01 — Betfair: stop al retry cieco su endpoint alternativi e customerRef stabile (D-AMB-3, I-05)
+# RC-H01 — Betfair: stop agli invii multipli (endpoint e trasporti), nessun esito senza betId, customerRef stabile (D-AMB-3, D-AMB-6, I-05)
 
 Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15). LIVE OFF. Budget reale zero.
 
@@ -6,7 +6,7 @@ Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punt
 RC-H01
 
 ### 2. Titolo
-Betfair: stop al retry cieco su endpoint alternativi e customerRef stabile (D-AMB-3, I-05)
+Betfair: stop agli invii multipli (endpoint e trasporti), nessun esito senza betId, customerRef stabile (D-AMB-3, D-AMB-6, I-05)
 
 ### 3. Fase
 H — Integrazione specifica provider
@@ -18,13 +18,13 @@ P0 · Classe: OBBLIGATORIO
 Eliminare il percorso che classifica come REJECTED un esito ambiguo di placement su Betfair internazionale/Brasile e aggiungere lookup read-only prima di qualsiasi nuovo invio.
 
 ### 6. Motivazione
-D-AMB-3 (src/betfair/BetfairApiExecutor.ts:445-544): su esito non ok passa fino a 6 endpoint di placement alternativi in sequenza; customerRef non lookup-capable.
+D-AMB-3 (src/betfair/BetfairApiExecutor.ts:440-483 e :152-174): per lo stesso ordine vengono tentati in sequenza fino a 5 endpoint di placement (4 solo per il sito BR: etx-json-rpc-place, etx-json-rpc-placeOrders, etx-placeOrders-rest, etx-json-rpc-aping; 1 globale: ero-global-placeOrders) e ogni tentativo passa da fetchWithSession, che su esito !ok ripete la STESSA POST su fino a 3 trasporti (Chrome esterno :157-159, pagina :168-170, partizione :173): fino a 15 POST (BR) o 3 (internazionale) per un solo ordine, anche dopo un timeout successivo all’accettazione lato server. D-AMB-6 (:496-527): l’esito viene promosso ad ACCEPTED/UNMATCHED anche senza betId ("Ordem enviada — betId pendente"), contro AGENTS.md §4.
 
 ### 7. Requisiti di origine
-A-GOV-04, D-AMB-3
+A-GOV-04, D-AMB-3, D-AMB-6, I-05
 
 ### 8. Stato attuale (main 4a9feba)
-src/betfair/BetfairApiExecutor.ts:445-544
+src/betfair/BetfairApiExecutor.ts:152-174 (fetchWithSession, 3 trasporti), :440-483 (5 endpoint), :483-527 (ciclo e promozione senza betId).
 
 ### 9. Problema da risolvere
 Possibile doppio ordine reale dopo esito ambiguo.
@@ -36,16 +36,18 @@ Esito ambiguo → UNKNOWN con reference stabile; riconciliazione read-only; ness
 Betfair internazionale/Brasile
 
 ### 12. File e componenti
-src/betfair/BetfairApiExecutor.ts, tests/betfairinternazionale/*
+src/betfair/BetfairApiExecutor.ts (placeOrder e fetchWithSession), src/betfair/BetfairProvider.ts, tests/betfair/*
 
 ### 13. Contratti da rispettare
 RC-G01; R1 opzione A.
 
 ### 14. Attività
-- Interrompere la catena dopo il primo invio con esito incerto
+- Per le POST mutative: un solo trasporto per invio; nessun fallback di trasporto dopo che la richiesta può essere stata ricevuta (fetchWithSession resta invariato per le letture)
+- Interrompere la catena di endpoint dopo il primo invio con esito incerto; endpoint successivi ammessi solo se l’errore precedente prova il mancato invio (es. errore di costruzione richiesta, sessione assente prima dell’invio)
+- Esito senza betId → PENDING/UNKNOWN, mai ACCEPTED/UNMATCHED
 - customerRef stabile derivato dal clientReference (I-05)
 - Lookup read-only per customerRef tramite endpoint interno della sessione utente se disponibile, altrimenti UNKNOWN
-- Documentare quali endpoint sono tentativi pre-invio (sicuri) e quali post-invio
+- Documentare quali errori sono pre-invio (sicuri) e quali post-invio
 
 ### 15. Attività escluse
 Nuove capability (open/history).
@@ -66,20 +68,22 @@ Nessuna migrazione.
 Nessuna.
 
 ### 21. Test unitari
-- T-H01-01: Errore di trasporto dopo invio → atteso: UNKNOWN, nessun secondo invio
-- T-H01-02: Risposta ok con id → atteso: ACCEPTED/UNMATCHED come oggi
+- T-H01-01: Primo trasporto con timeout su POST di placement → atteso: UNKNOWN; 0 POST sugli altri trasporti (spy per trasporto)
+- T-H01-02: Primo endpoint con esito non ok post-invio (sito BR) → atteso: UNKNOWN; 0 POST sugli altri 4 endpoint
+- T-H01-03: Risposta ok senza betId → atteso: PENDING/UNKNOWN, mai ACCEPTED/UNMATCHED
+- T-H01-04: Errore pre-invio provato (sessione assente) → atteso: fallback consentito e registrato
 
 ### 22. Test di integrazione
-- T-H01-04: Risposta persa dopo invio (mock) → atteso: UNKNOWN, riconciliato al lookup
+- T-H01-05: Risposta persa dopo l’accettazione lato server (mock) su ciascuno dei 3 trasporti → atteso: esattamente 1 POST totale per ordine; stato UNKNOWN
 
 ### 23. Test di regressione
-- T-H01-05: Suite provider → atteso: PASS
+- T-H01-07: Letture tramite fetchWithSession (saldo, mercati) → atteso: fallback di trasporto invariato e PASS
 
 ### 24. Test negativi
-- T-H01-03: Lookup restituisce lista vuota → atteso: UNKNOWN (non REJECTED) salvo prova documentata
+- T-H01-06: Lookup per customerRef non disponibile → atteso: UNKNOWN (fail-closed), nessun reinvio
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 SIM non toccato.
@@ -106,8 +110,8 @@ install-smoke CI Linux/Windows sull’artefatto della PR.
 Suite crash-recovery E03 esistente invariata (regressione).
 
 ### 34. Criteri di accettazione misurabili
-- 0 secondi invii negli scenari di fault injection
-- 100% esiti ambigui → UNKNOWN
+- Numero di POST di placement per ordine = 1 in 100% degli scenari di fault injection (prima: fino a 15)
+- 0 esiti ACCEPTED/UNMATCHED senza betId
 
 ### 35. Evidenze richieste
 Test, CI, Agent37. Report §10 AGENTS.md con livello di evidenza per capability.

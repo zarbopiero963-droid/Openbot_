@@ -21,7 +21,7 @@ Completare per 4casters le capability del contratto comune (RC-G02) supportate d
 getOpenBets/getBetHistory [] (FourcastersProvider.ts:520/:524); API Key importata in PR #17.
 
 ### 7. Requisiti di origine
-PR-H storica, A-E05
+PR-H storica, A-E05, D-LOW-1, D-LOW-2
 
 ### 8. Stato attuale (main 4a9feba)
 getOpenBets/getBetHistory [] (FourcastersProvider.ts:520/:524); API Key importata in PR #17.
@@ -46,6 +46,8 @@ RC-G02 contratto comune; AGENTS.md §3/§4.
 - Cancel by reference (coda 15/s, 423 durante cancel-all)
 - Rate limit 20 ordini/s
 - Termini su bot da leggere (4casters.io/rules)
+- LOW-1 (PR #17): test automatico del ripristino in storeFourcastersCredentials (AppOrchestrator.ts:1104)
+- LOW-2 (PR #17): documentazione 4casters con gli endpoint di trading utilizzabili con la API Key (fonte ufficiale da citare con URL e data)
 
 ### 15. Attività escluse
 Mutazioni reali; LIVE.
@@ -54,7 +56,7 @@ Mutazioni reali; LIVE.
 RC-H11
 
 ### 17. Prerequisiti
-Nessuno.
+Lettura dei termini 4casters (4casters.io/rules) sull’uso automatizzato.
 
 ### 18. Rischi
 Endpoint interni non documentati possono cambiare (RC-G04 change detector).
@@ -67,18 +69,19 @@ Nessuna migrazione salvo indicato.
 
 ### 21. Test unitari
 - T-H12-02: Paginazione/filtri → atteso: tutte le pagine lette o esito inconclusivo esplicito
+- T-H12-03: LOW-1: storeFourcastersCredentials con errore di salvataggio dopo la cancellazione delle credenziali precedenti → atteso: credenziali precedenti ripristinate; nessun segreto nei log
 
 ### 22. Test di integrazione
 - T-H12-01: Suite contrattuale comune RC-G02 sull’adapter → atteso: PASS per capability supportate; UNSUPPORTED esplicito per le altre
 
 ### 23. Test di regressione
-- T-H12-04: Suite provider → atteso: PASS
+- T-H12-05: Suite provider → atteso: PASS
 
 ### 24. Test negativi
-- T-H12-03: 401/403/sessione scaduta → atteso: nessun loop; stato auth invalida; fail-closed
+- T-H12-04: 401/403/sessione scaduta → atteso: nessun loop; stato auth invalida; fail-closed
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 Fixture contrattuali.
@@ -112,7 +115,7 @@ Suite crash-recovery E03 esistente invariata (regressione).
 Matrice capability aggiornata (docs/reconciliation/05). Report §10 AGENTS.md con livello di evidenza per capability.
 
 ### 36. Condizioni di blocco
-Nessuno.
+Termini 4casters non letti o che vietano l’automazione: stop per le parti REAL (AGENTS.md §11); le parti difensive e la documentazione restano eseguibili.
 
 ### 37. Procedura di rollback
 Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.

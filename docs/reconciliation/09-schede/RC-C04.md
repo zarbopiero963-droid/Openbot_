@@ -24,7 +24,7 @@ Backup solo pre-migrazione (database.ts:229-262); log solo in memoria, 1000 voci
 A-PLAT-BKP, A-PLAT-LOG, C-BKP-1, C-LOG-1
 
 ### 8. Stato attuale (main 4a9feba)
-Vedi motivazione.
+Backup solo pre-migrazione (database.ts:229-262). Log in memoria, 1000 voci (logging/index.ts:40-86). Esistono già la tabella logs (migrations.ts:155-167) e storage.saveLog (storage/index.ts:1153), senza chiamanti.
 
 ### 9. Problema da risolvere
 Perdita di diagnostica dopo crash; nessun ripristino guidato.
@@ -42,6 +42,7 @@ src/storage/database.ts, src/logging/index.ts, src/main/*, src/ui (impostazioni)
 Nessuna modifica distruttiva ai dati utente (§6).
 
 ### 14. Attività
+- Decidere e documentare se riusare la tabella logs/saveLog esistenti o sostituirle con file ruotati (nessuno schema nuovo senza motivazione)
 - Backup on-demand e pianificato
 - Ripristino con verifica
 - Logger su file con rotazione
@@ -65,16 +66,17 @@ Percorsi XDG invariati.
 Backup in sottocartella del profilo.
 
 ### 21. Test unitari
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 22. Test di integrazione
 - T-C04-01: Backup→corruzione simulata→ripristino → atteso: DB identico, integrity_check ok
+- T-C04-02: Rotazione log con scrittura continua di 100 MB → atteso: al massimo 5 file da 10 MB (totale ≤ 50 MB) [SOGLIA PROPOSTA, da approvare dal proprietario (decisione 8): finché non approvata il test è BLOCKED]
 
 ### 23. Test di regressione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
 - T-C04-03: Segreti nei log su file → atteso: assenti

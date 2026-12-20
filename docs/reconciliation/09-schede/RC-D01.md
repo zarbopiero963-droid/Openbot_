@@ -70,16 +70,16 @@ Nessuna.
 - T-D01-02: price_list vuoto → atteso: REJECTED in SIM (fail-closed)
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+- T-D01-04: Ordine paper Magic con size 50 e stake 80 → atteso: parziale 50, residuo 30
 
 ### 23. Test di regressione
 - T-D01-03: Test SIM esistenti → atteso: PASS
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 Sì: fixture deterministiche.

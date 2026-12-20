@@ -1,4 +1,4 @@
-# RC-G05 — Adapter Runtime/Isolation e Certification Center con harness Agent37 versionato (UNAE 6–7, 10; PR-F storica)
+# RC-G05 — Adapter Builder, Adapter Runtime/Isolation e Certification Center con harness Agent37 versionato (UNAE 6, 7, 10; PR-F storica)
 
 Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punto 11). **Non è un’autorizzazione a implementare**: lo sviluppo riprende solo dopo l’approvazione del proprietario (punto 15). LIVE OFF. Budget reale zero.
 
@@ -6,7 +6,7 @@ Scheda di pianificazione collegata alla Issue #4 (riconciliazione generale, punt
 RC-G05
 
 ### 2. Titolo
-Adapter Runtime/Isolation e Certification Center con harness Agent37 versionato (UNAE 6–7, 10; PR-F storica)
+Adapter Builder, Adapter Runtime/Isolation e Certification Center con harness Agent37 versionato (UNAE 6, 7, 10; PR-F storica)
 
 ### 3. Fase
 G — Contratti comuni exchange
@@ -42,6 +42,7 @@ scripts/agent37/*, docs/certification/*
 Vincoli Agent37 (no /opt/OpenBot, no DB utente, no credenziali reali).
 
 ### 14. Attività
+- Adapter Builder: scheletro di adapter generato dal registry (RC-G04) con dichiarazione di capability (RC-G02), senza logica di ordine generata automaticamente
 - Versionare harness
 - Isolamento account (chiave account in ogni stato)
 - Report standard
@@ -66,16 +67,16 @@ Nessuna.
 Solo directory temporanee.
 
 ### 21. Test unitari
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+- T-G05-03: Adapter Builder da registry di prova → atteso: adapter compilabile che supera la suite contrattuale dichiarando UNSUPPORTED le capability assenti
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+- T-G05-01: Install isolata artefatto main → atteso: PASS, /opt/OpenBot invariato (sha app.asar)
 
 ### 23. Test di regressione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
 - T-G05-02: Guardia rete → atteso: 0 connessioni verso host provider

@@ -15,7 +15,7 @@ Livelli di evidenza (AGENTS.md §5): **L1** unit/mock · **L2** SIM · **L3** sa
 | A-GOV-06 | Nessun segreto in log, fixture o artefatti | AGENTS.md §6 | safeStorage negli store; redactTipUrl | — | parziali | token Futodds in query (non loggato) | PARZIALE | RC-B06 |
 | A-GOV-11 | Stop conditions | AGENTS.md §11 | — | — | — | D-GEO-1, termini provider | APPLICATO (escalation in #4) | — |
 | A-SEQ | Sequenza vincolante in 15 punti | #4 body, "aggiornamento 3" | — | — | — | Punti 1–8 completati; punto 9 in corso | IN CORSO | punti 10–15 |
-| A-N2 | Autorizzazione condizionata N2: 7 condizioni | #4 c35 | — | — | — | #16 aperta | VINCOLANTE | RC-N03 |
+| A-N2 | Autorizzazione condizionata N2: 7 condizioni (in particolare 4: #16 aperta fino a diagnosi; 7: rischi risolti prima della certificazione REAL) | #4 c7876262274 | — | — | — | #16 aperta | VINCOLANTE: RC-N03 obbligatoria in seconda posizione e dipendenza di tutte le RC-P* | RC-N03 |
 | A-R3 | Rischio R3 accettato solo per E03; BetDEX REAL BLOCKED | #4 c33/c36, #14 | BetDEX reference | — | — | — | VINCOLANTE | RC-H09 |
 | A-R1A | La recovery è read-only (opzione A) | decisione del proprietario (PR #12) | OrderReconciliationService, recovered_at | — | 26 test E03 | Agent37 E03 75/75 | IMPLEMENTATO L1 + mock su bundle | — |
 | A-E01 | Ciclo PENDING/UNKNOWN, idempotenza, reference stabile | #4 E01 | PR #6 (migrazione 018) | — | test E01 | PR #6 merged 5f9f2ff | IMPLEMENTATO L1/L2; modifica ordine MANCANTE | RC-I01 |
@@ -25,7 +25,8 @@ Livelli di evidenza (AGENTS.md §5): **L1** unit/mock · **L2** SIM · **L3** sa
 | A-E06 | Sicurezza e safety | #4 E06 | — | — | — | P1–P3 | MANCANTE | RC-B02..B04 |
 | A-E07 | End-to-end | #4 E07 | — | — | — | — | MANCANTE | RC-O01 |
 | A-MOT-DUTCH | Dutching BACK/LAY e liability (gruppo 4, fuori dalla tranche E01–E07) | #4 body §4 | assente | — | — | — | MANCANTE | RC-F02 |
-| A-UNAE-01..10 | Universal Network Adapter Engine (vincolante) | #4 c7744061730 | parziale (diagnostica Betfair) | — | — | — | MANCANTE | RC-G03, G04, G05, G02, RC-C01 |
+| A-UNAE-01..10 | Universal Network Adapter Engine (vincolante): recorder, redazione, discovery, protocol analyzer, schema registry, adapter builder, runtime/isolamento, change detector, reconciliation, certification center | #4 c7744061730 | parziale (diagnostica Betfair) | — | — | — | MANCANTE | RC-G03 (1–2), RC-G04 (3–5, 8), RC-G05 (6, 7, 10), RC-G01/RC-C01 (9), RC-G02 (contratto) |
+| A-UNAE-PILOT | Prova multi-operatore: adapter pilota senza API pubbliche, core invariato, nessuna regressione Betfair (§5 e passo 6) | #4 c7744061730 | assente | — | — | — | MANCANTE | RC-G06 |
 | A-PROV-* | Provider da integrare: 96EX, Betfair Italia, BetDEX, Magic, 4casters, Golazo (separato), Betional | #4 PROV-old; decisione 15/12 (Golazo separato) | adapter in src/* tranne Betfair Italia | HousePicker | per adapter | — | PARZIALE (Betfair Italia ASSENTE) | RC-H*, RC-P* |
 | A-DIST-L | Linux deb/AppImage, install/upgrade/purge | PR #1–#3 | electron-builder | — | install-smoke | CI | IMPLEMENTATO (GUI desktop fisica non certificata) | RC-N02, RC-M02 |
 | A-DIST-W | Windows NSIS/portable, install/upgrade/uninstall | PR #5 | — | — | install-smoke Windows | CI | IMPLEMENTATO | RC-N02 |
@@ -92,7 +93,7 @@ Vedi `07-difetti-regressioni.md`.
 | E-09 | Copertura CodeRabbit | PR #11 fino a 085c295; #12 e #17 senza review del bot | — | registro GitHub |
 | E-10 | GUI su desktop fisico | NON certificata (solo Xvfb; SIGTRAP allo shutdown nella PR #1) | — | PR #1 |
 | E-11 | Certificazioni L3, L4, L5 | NESSUNA eseguita | — | — |
-| E-12 | Run totali | 248 analizzati: 78 failure + 2 attempt-1 nascosti dal rerun | CI | runs-failed-steps |
+| E-12 | Run totali | 248 analizzati: 77 con conclusione failure + 2 attempt-1 falliti nascosti dal rerun = 79 (corretto dopo la revisione 1; la prima versione indicava 78 + 2) | CI | runs |
 
 ## Registro F — Provider, API e funzionalità GUI
 
@@ -105,12 +106,12 @@ Vedi `05-matrice-exchange.md` (matrice e fonti per provider).
 | G-01 | D-GEO-1: decisione sul trattamento della geolocalizzazione Betfair | Schede Betfair | Decisione del proprietario (RC-B01) |
 | G-02 | Documentazione Betfair: HTTP 403 | customerRef, limiti, endpoint Italia NON VERIFICATI | Lettura manuale o fonte autorizzata |
 | G-03 | Betional T&C cl. 7.3: bot vietati salvo pre-autorizzazione | REAL Betional | Decisione / pre-autorizzazione dell'operatore |
-| G-04 | Magic ToS 27.1: divieto di "automated software" | REAL Magic | Decisione del proprietario |
+| G-04 | Magic ToS 27.1 (divieto di "automated software") e 5.7 (robot/software: "all bets being void and accounts permanently blocked") | REAL Magic | Decisione del proprietario |
 | G-05 | Termini e API 96EX non accessibili (sito JS, marchio "BFB247") | REAL 96EX | Lettura manuale |
 | G-06 | API reale BetDEX: Basic Verification e ≥ $500/settimana | REAL BetDEX (budget zero) | Decisione; sandbox solo se autorizzata |
 | G-07 | BetDEX reference non documentato (R3) | REAL BetDEX | Conferma ufficiale (#14) |
 | G-08 | Host API di Golazo non verificato | RC-H13 | Conferma |
-| G-09 | Termini 4casters (4casters.io/rules) non letti | REAL 4casters | Lettura |
+| G-09 | Termini 4casters (4casters.io/rules) non letti | REAL 4casters; condizione di blocco di RC-H12 | Lettura |
 | G-10 | Repository upstream inaccessibile | Diff esatti upstream | Accesso al repository |
 | G-11 | Agent37: limiti gVisor (R8), libfuse2 assente | Livello di evidenza | Documentato |
 | G-12 | Futodds: piano Free (1 req/s, 100/giorno) | RC-E01 | Nessun piano a pagamento |

@@ -50,7 +50,7 @@ Solo sandbox autorizzata.
 Produzione.
 
 ### 16. Dipendenze
-RC-H09, RC-H10, RC-G05.
+RC-H09, RC-H10, RC-G05, RC-N03.
 
 ### 17. Prerequisiti
 Autorizzazione esplicita e credenziali sandbox (requisiti di accesso da verificare).
@@ -65,19 +65,19 @@ N/A.
 N/A.
 
 ### 21. Test unitari
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+- T-P09-01: Place/cancel/lookup by reference → atteso: stati coerenti, nessun duplicato
 
 ### 23. Test di regressione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 Prerequisito.

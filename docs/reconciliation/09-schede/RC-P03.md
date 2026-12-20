@@ -50,10 +50,10 @@ Nessuna mutazione; nessun segreto in report.
 Ordini reali, cancellazioni, depositi.
 
 ### 16. Dipendenze
-Schede H del provider, RC-G05, RC-B02, RC-B03.
+RC-H02, RC-H07, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03.
 
 ### 17. Prerequisiti
-T&C 7.3: pre-autorizzazione dell’operatore o decisione proprietario.
+Pre-autorizzazione Betional o decisione del proprietario (T&C 7.3).
 
 ### 18. Rischi
 Uso di credenziali reali: solo nell’app, mai in chat.
@@ -65,19 +65,21 @@ N/A.
 Profilo dedicato.
 
 ### 21. Test unitari
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+- T-P03-01: /api/positions vs posizioni nella GUI Betional → atteso: stesso numero di posizioni e stessi importi
+- T-P03-02: Storico paginato (RC-H07) per un intervallo di 7 giorni → atteso: numero di righe = GUI
+- T-P03-03: Spy di rete su tutta la sessione di certificazione → atteso: 0 richieste mutative (POST/PUT/DELETE) salvo quelle di autenticazione documentate
 
 ### 23. Test di regressione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 Prerequisito.
@@ -87,7 +89,9 @@ Vedi registro F.
 
 ### 28. REAL read-only
 Oggetto della scheda.
-- T-P03-01: Lettura saldo/mercati/ordini con spy mutazioni → atteso: 0 richieste mutative; dati coerenti con GUI provider
+- T-P03-01: /api/positions vs posizioni nella GUI Betional → atteso: stesso numero di posizioni e stessi importi
+- T-P03-02: Storico paginato (RC-H07) per un intervallo di 7 giorni → atteso: numero di righe = GUI
+- T-P03-03: Spy di rete su tutta la sessione di certificazione → atteso: 0 richieste mutative (POST/PUT/DELETE) salvo quelle di autenticazione documentate
 
 ### 29. Linux
 CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, install-smoke.
@@ -105,14 +109,14 @@ install-smoke CI Linux/Windows sull’artefatto della PR.
 Suite crash-recovery E03 esistente invariata (regressione).
 
 ### 34. Criteri di accettazione misurabili
-- 0 mutazioni
-- Capability classificate
+- Tutti i confronti con differenza 0 o BLOCKED motivato
+- 0 richieste mutative non documentate
 
 ### 35. Evidenze richieste
 Report sanitizzato. Report §10 AGENTS.md con livello di evidenza per capability.
 
 ### 36. Condizioni di blocco
-T&C 7.3: pre-autorizzazione dell’operatore o decisione proprietario.
+Pre-autorizzazione Betional o decisione del proprietario (T&C 7.3).
 
 ### 37. Procedura di rollback
 Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.

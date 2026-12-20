@@ -5,7 +5,7 @@ Stati: Disponibile · Parzialmente disponibile · Implementato ma non certificat
 | Traguardo | Stato attuale | Dopo la PR |
 |---|---|---|
 | Installare OpenBot su Linux | Disponibile (deb/AppImage, CI install-smoke; GUI su desktop fisico non certificata) | RC-M02 per la stabilità prolungata |
-| Installare su Windows con doppio click | Disponibile (NSIS/portable, CI) | — |
+| Installare su Windows con doppio click | Disponibile in CI (NSIS/portable, install-smoke); installazione con GUI su desktop Windows fisico NON certificata | RC-N02 |
 | Aggiornare senza perdere le configurazioni | Parzialmente disponibile (upgrade 0.1.0→0.1.1 testato) | RC-N02 |
 | Collegare Futodds | Disponibile (token cifrato) | RC-A01 (resilienza), RC-B06 (token in header) |
 | Ricevere dati affidabili in tempo reale | Parzialmente disponibile (polling, nessun controllo di età) | RC-F01 |

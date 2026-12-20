@@ -79,7 +79,7 @@ Nessuna.
 - T-H03-03: Lookup restituisce lista vuota → atteso: UNKNOWN (non REJECTED) salvo prova documentata
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 SIM non toccato.

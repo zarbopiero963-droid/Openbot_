@@ -17,7 +17,7 @@ Nessuna caratteristica è stata attribuita a un provider sulla base di un altro.
 | Betional | §3.2: API pubblica inesistente (exchange-api.betional.com/api → 404) | betional.com/articles/terms-and-conditions (senza data), /trading-software | **UFF**: T&C cl. 7.3 vieta bot e AI salvo bot pre-autorizzati o promossi dall'operatore; cl. 2.1 uso personale; cl. 9.4 divieto di reverse engineering |
 | 96EX | §3.2 (codice) | 96ex.one/pt/ (renderizzato in JS, mostra il marchio "BFB247") | **BLK**: termini, API e policy sui bot non accessibili |
 | BetDEX | §3.1 API ufficiale | developers.betdex.com, llms.txt; OpenAPI Monaco v0.1 (general, wallet-key) | **UFF**. Sandbox `sandbox.api.btdx.io`, prod `prod.api.btdx.io`. Requisiti: App ID, Wallet ID, API Key, Basic Verification, ≥ $500/settimana. Token 30 min, refresh 1 settimana. Limite 5000 req/min. `reference` = `{"type":"string"}` senza vincoli. GET /orders: almeno un filtro, page size 500. Termini PDF (25/05/2026) NON letti |
-| Magic Markets | §3.1 API ufficiale v2 | magicmarkets.com/llms-full.txt (letto ~80k di 156k caratteri); docs.magicmarkets.com; ToS (15/12/2026) | **UFF**. Header X-Api-Key; deposito minimo 10 USDT; nessuna sandbox. `request_uuid` è la chiave di idempotenza: un duplicato restituisce 400 `order_already_created`; esiste il lookup `orders/tracked/{uuid}`. ToS 27.1 vieta "automated software"; 26.3 solo uso privato; 7.1.11 un account per persona/IP/nucleo |
+| Magic Markets | §3.1 API ufficiale v2 | magicmarkets.com/llms-full.txt (letto ~80k di 156k caratteri); docs.magicmarkets.com; ToS (15/12/2026) | **UFF**. Header X-Api-Key; deposito minimo 10 USDT; nessuna sandbox. `request_uuid` è la chiave di idempotenza: un duplicato restituisce 400 `order_already_created`; esiste il lookup `orders/tracked/{uuid}`. ToS 27.1 vieta "automated software"; 5.7 robot/software → scommesse annullate e account bloccato; 26.3 solo uso privato; 7.1.11 un account per persona/IP/nucleo |
 | 4casters | §3.1 API ufficiale | docs.4casters.io (api-keys, place-order, cancel-order, getBetByUserReference, getMe, getOrderbook, rate-limiting, intro, help) | **UFF**. Host api.4casters.io; nessuna sandbox (OpenAPI: solo Production). API key valida su tutte le rotte tranne l'amministrazione. `userReference` senza vincoli né unicità. Limite 20 ordini/s sostenuti. Termini su bot NON letti |
 | Golazo | da classificare (stesso operatore di 4casters) | golazo44.com, /rules | **UFF**: operatore "four c bet limitada". White-label NON dichiarato; host API **NV** |
 | Futodds | API dati (#13) | Issue #13 (45 GET catalogati) | **DOC-INT**; piano Free 1 req/s, 100/giorno |
@@ -34,7 +34,7 @@ La tabella riporta lo stato di ogni capability del contratto rispetto alle 17 co
 | **MERCATI** — mercati/quote (getMarkets) | Impl :94 | — | Impl :131 | Impl :259 | Impl :221 | Impl :90 | Impl :189 | Impl |
 | profondità / snapshot SIM (getMarketData) | Impl multi-livello :176 · SIM ok | — | top-of-book :143 | top-of-book :273 | **placeholder** :235 → SIM fail-closed | **difettoso** :111 (evento errato, nessuna size) | **placeholder** :206 | come 4casters |
 | aggiornamenti in tempo reale | polling | — | polling | WS parziale | Uff: stream (non impl.) | Uff: WS (non impl.) | Uff: WS (non impl.) | NV |
-| **ORDINI** — BACK/LAY limite (placeBet) | Impl :307 · **D-AMB-3** | — | Impl :208 · **D-AMB-1** | Impl :402 · **D-AMB-5** | Impl :317 | Impl :180 · **D-AMB-2** | Impl :326 · **D-AMB-4** | come 4casters |
+| **ORDINI** — BACK/LAY limite (placeBet) | Impl :307 · **D-AMB-3, D-AMB-6** | — | Impl :208 · **D-AMB-1** | Impl :402 · **D-AMB-5** | Impl :317 | Impl :180 · **D-AMB-2** | Impl :326 · **D-AMB-4** | come 4casters |
 | reference stabile e lookup | customerRef inviato, nessun lookup | — | assente | assente | Impl :82/:93 (R3/R5) | Uff: tracked/{uuid}; Impl: assente | Impl :103/:109 | come 4casters |
 | cancellazione | **non supportata (sempre false)** :332 | — | Impl :318 | Impl :631 | Impl :464 | Impl :326 (Uff: close, close_many, close_all) | Impl :514 by reference | come 4casters |
 | modifica | Mancante | — | Mancante | Mancante | NV | Uff: non documentata | Uff: edit esiste; Impl assente | NV |
@@ -45,7 +45,7 @@ La tabella riporta lo stato di ogni capability del contratto rispetto alle 17 co
 | commissioni | manuale (SIM) | — | manuale | manuale | NV | Uff 0% (ToS 11.1) | NV | NV |
 | cashout / hedging / stop loss / take profit | non implementati: proposte opzionali (RC-Q02, RC-Q03) | | | | | Uff: cashout solo calcio | | |
 | **Termini sull'automazione** | BLK | BLK | **VIETATO salvo pre-autorizzazione** | BLK | Requisiti di accesso API | **ToS 27.1 conflittuale** | NV | Clausola anti-frode generica |
-| **PR** | RC-B01, H01, H06, P01 | RC-H14, P02 | RC-H02, D04, H07, P03 | RC-H05, D04, H08, P04 | RC-D02, H09, H10, P05, P09 | RC-H03, D01, H11, P06 | RC-H04, D03, H12, P07 | RC-D03, H13, P08 |
+| **PR** | RC-B01, H01, H06, P01 | RC-H14, P02 | RC-H02, D04, G06 (pilota, se scelto), H07, P03 | RC-H05, D04, H08, P04 | RC-D02, H09, H10, P05, P09 | RC-H03, D01, H11, P06 | RC-H04, D03, H12, P07 | RC-D03, H13, P08 |
 
 I numeri di riga si riferiscono al file `…Provider.ts` del provider.
 

@@ -73,6 +73,7 @@ Migrazione additiva con backup verificato (pattern 020).
 - T-B02-02: Bot acceso, kill switch ON durante ciclo → atteso: 0 nuove chiamate placeBet; bot fermato
 - T-B02-03: Settlement con ordini aperti e kill switch ON → atteso: 0 cancelIfOpen
 - T-B02-07: Due processi: attivazione in A durante placement in B (lock) → atteso: B non invia dopo l’attivazione; ordine in volo → UNKNOWN
+- T-B02-06: Kill switch ON, crash, riavvio → atteso: resta ON; nessuna mutazione all’avvio
 
 ### 23. Test di regressione
 - T-B02-04: Suite E02/E03 → atteso: PASS
@@ -81,7 +82,7 @@ Migrazione additiva con backup verificato (pattern 020).
 - T-B02-05: Kill switch ON e cambio modalità a REAL → atteso: rifiutato
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 SIM: kill switch blocca anche gli ordini paper (coerenza).

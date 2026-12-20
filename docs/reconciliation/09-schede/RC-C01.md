@@ -71,12 +71,13 @@ Backup verificato pre-migrazione (pattern database.ts:229-262).
 ### 22. Test di integrazione
 - T-C01-02: Crash tra transizione ed evento (fault injection) → atteso: entrambi o nessuno
 - T-C01-05: Migrazione su DB legacy 019/020 → atteso: backup creato e verificato, eventi baseline
+- T-C01-06: Reinstallazione della versione precedente su DB migrato 021 (copia di prova) → atteso: avvio OK, tabella eventi ignorata, nessuna perdita di dati
 
 ### 23. Test di regressione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
 - T-C01-03: UPDATE/DELETE su order_events → atteso: rifiutato dal trigger

@@ -7,7 +7,8 @@ Snapshot: `main` 4a9feba. Gli stati sono verificati nel codice dove è indicato 
 | **D-GEO-1** | **CRITICAL (conformità)** | Geolocalizzazione falsificata (San Paolo) e permesso geolocation concesso in automatico a qualsiasi origin che contenga "betfair"; ritenta fino a 5 volte la pagina geolocation-required | betfairGeolocation.ts:4-8,10-26,28-40; BrowserManager.ts:323; externalChrome.ts:191-203; importato in 28cacd9 e presente anche in upstream | APERTO, preesistente | RC-B01 |
 | D-AMB-1 | HIGH | Betional: `!placed.ok` → REJECTED senza lookup | BetionalProvider.ts:234-241 | APERTO | RC-H02 |
 | D-AMB-2 | HIGH | Magic: requestUuid casuale a ogni chiamata; esito non ok o order_id assente → REJECTED | MagicMarketsProvider.ts:236-249; docs ufficiali | APERTO | RC-H03 |
-| D-AMB-3 | HIGH | Betfair: fino a 6 endpoint di placement tentati in sequenza dopo un esito non ok (retry cieco) | BetfairApiExecutor.ts:445-544 | APERTO | RC-H01 |
+| D-AMB-3 | HIGH | Betfair: invii multipli dello stesso ordine. Fino a 5 endpoint di placement in sequenza (4 solo BR + 1 globale) e, per ciascuno, fino a 3 trasporti in cascata in fetchWithSession (Chrome esterno, pagina, partizione) che ripetono la stessa POST su esito !ok: fino a 15 POST (BR) o 3 (internazionale) per un ordine. Correzione dopo la revisione 1: la prima versione indicava 6 endpoint e ometteva i trasporti | BetfairApiExecutor.ts:152-174, 440-483 | APERTO | RC-H01 |
+| D-AMB-6 | HIGH | Betfair: esito promosso ad ACCEPTED/UNMATCHED senza betId ("Ordem enviada — betId pendente"), contro AGENTS.md §4 | BetfairApiExecutor.ts:496-527 | APERTO | RC-H01 |
 | D-AMB-4 | MEDIUM-HIGH | 4casters/Golazo: lista vuota dal lookup → REJECTED | FourcastersProvider.ts:415-436 | APERTO | RC-H04 |
 | D-AMB-5 | MEDIUM | 96EX: solo evaluate-timeout porta a PENDING | Ex96Provider.ts:425-461 | APERTO | RC-H05 |
 | (contesto D-AMB) | — | Un REJECTED senza id esterno non blocca un reinvio | ExecutionEngine.ts:141-146 | — | RC-G01 |
@@ -24,14 +25,17 @@ Snapshot: `main` 4a9feba. Gli stati sono verificati nel codice dove è indicato 
 | R7 | LOW | Settlement e recovery non serializzati | — | PARZIALE | RC-C03 |
 | R8 | LOW | Guardia di rete dell'harness Agent37 in-process (gVisor) | — | LIMITE DOCUMENTATO | — |
 | N1 | — | Orchestratore E03 | — | CORRETTO in f80954a | — |
-| N2 | MEDIUM | Flake Windows; causa NON DETERMINATA | #16 | APERTO, rischio accettato con condizioni | RC-N03 |
+| N2 | MEDIUM | Flake Windows; causa NON DETERMINATA | #16 | APERTO, rischio accettato con condizioni (solo E03); diagnosi OBBLIGATORIA in seconda posizione e prerequisito di ogni RC-P* (condizioni 4 e 7) | RC-N03 |
+| D-LOW-1 | LOW | PR #17: manca il test automatico del ripristino in storeFourcastersCredentials | AppOrchestrator.ts:1104; body #4 ("Restano aperti") | APERTO | RC-H12 |
+| D-LOW-2 | LOW | PR #17: la documentazione 4casters non cita gli endpoint di trading utilizzabili con la API Key | body #4; il revisore segnala che docs.4casters.io/pages/authentication.md indica la API Key per "bots, scripts, backend jobs" (da citare con URL e data in RC-H12) | APERTO | RC-H12 |
+| D-GOL-KEY | LOW | PR #17: API Key Golazo non verificata su conto reale | body #4 | APERTO (BLOCKED: richiede account dell'utente) | RC-P08 |
 | N3 | LOW | Il backfill della migrazione 020 si basa su status_message | — | LIMITE | RC-C03 |
 | N4 | LOW | Marcatore read-only permanente; il downgrade lo ignora | — | LIMITE | RC-C03 |
 | D-WIN-1 | MEDIUM | Altri fallimenti Windows: run 49818264509 attempt 1 (TestTimeoutError, e2e:181, main ae2fe87); run 49678678874 EPERM su rename | job 153493321951 | Evidenza per #16, causa NON DETERMINATA | RC-N03 |
 | D-REP-1 | LOW (processo) | Il body della #4 riportava "CI post-merge E02 PASS" senza menzionare l'attempt 1 FAIL | run 49818264509 | RETTIFICATO in questa riconciliazione | — |
 | D-DOC-1 | LOW (documentale) | I commenti #4 7754302941 e PR #11 7754302103 riportano la direzione dei prezzi inversa. Corretta, da codice e test: BACK → quota più alta; LAY → quota più bassa | SimulationMatchingEngine.ts:80-82 | RETTIFICATO in questa riconciliazione | — |
 | D-CR-1 | LOW | L'esposizione in BotEngine legge la modalità dopo execute | BotEngine.ts:266 | APERTO (1 dei 14 rilievi CR della PR #11) | RC-B03 |
-| D-CR-OK | — | 13 rilievi CR su 14 (review 6361848442) verificati corretti su main | SimulationMatchingEngine.ts:80-101; SimulationOrderAdapter; storage index.ts:651-831; database.ts (retry 019); AppOrchestrator.ts:82; test :163-165 | CORRETTI | — |
+| D-CR-OK | — | Review CodeRabbit 6361848442: 20 rilievi in totale (14 nel body: 13 Minor + 1 Trivial; 6 Major inline). Corretti 18: i 13 del body elencati in D-CR-1 escluso; inline 4938216204 (direzione, quotedMeetsLimit), 4938216193 (commissione configurabile, SettingsPage), 4938216172 (riconciliazione SIM attiva con bookmaker, indipendente dalla modalità: simulationReconciliation.ts:4-6), 4938216179 (PENDING/UNKNOWN SIM esclusi dal settlement: storage index.ts:926-943), 4938216219 (runTransaction ripristina lo snapshot: database.ts:394-418). Aperti 2: D-CR-1 e 4938216212 (snapshot SIM BetDEX/4casters, e parte Magic = D-MAG-1) | come indicato | 18 CORRETTI / 2 APERTI | RC-B03, RC-D01..D03 |
 | D-MAG-1 | MEDIUM | Magic getMarketData: id evento errato (segmento sport), nessuna size | MagicMarketsProvider.ts:111 | APERTO; thread PR #11 segnato risolto ma il bot non conferma | RC-D01 |
 | D-SEC-2 | MEDIUM | BrowserView provider con sandbox:false | BrowserManager.ts:313-315 | APERTO | RC-B05 |
 | D-SEC-3 | LOW | Token Futodds nella query string (non loggato) | FutoddsApi.ts:12-14 | APERTO | RC-B06 |

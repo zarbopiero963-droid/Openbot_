@@ -70,7 +70,7 @@ Nessuna.
 - T-A01-03: 401 → atteso: revoca
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 23. Test di regressione
 - T-A01-05: Auth tests → atteso: PASS
@@ -79,7 +79,7 @@ Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro de
 - T-A01-04: Transient oltre timeout massimo → atteso: revoca e stop
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 SIM: bot non piazza durante sospensione.

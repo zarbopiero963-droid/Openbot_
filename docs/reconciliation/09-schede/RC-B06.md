@@ -69,13 +69,13 @@ Nessuna.
 - T-B06-02: buildFutoddsUrl → atteso: nessun api_token in URL
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 23. Test di regressione
 - T-B06-04: TipsService → atteso: PASS
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
 - T-B06-03: Scansione artefatti test/log CI per pattern segreti → atteso: 0 occorrenze

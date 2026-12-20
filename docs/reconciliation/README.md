@@ -18,7 +18,7 @@
 | 6 | Matrice requisiti/codice/test | `06-matrice-requisiti-codice-test.md` |
 | 7 | Difetti e regressioni | `07-difetti-regressioni.md` |
 | 8 | Roadmap definitiva (proposta) | `08-roadmap.md` |
-| 9 | Schede PR (41 campi) | `09-schede/RC-*.md`; issue #18–#74 (57 nuove) e #13, #14, #15, #16 (esistenti, aggiornate con commento) collegate alla #4; mappatura in `08-roadmap.md` |
+| 9 | Schede PR (41 campi) | `09-schede/RC-*.md`; issue #18–#74 e #76 (58 nuove) e #13, #14, #15, #16 (esistenti, aggiornate con commento) collegate alla #4; mappatura in `08-roadmap.md` |
 | 10 | Test Master Plan | `10-test-master-plan.md` |
 | 11 | Matrice dipendenze | `11-matrice-dipendenze.md` |
 | 12 | Piano certificazione | `12-piano-certificazione.md` |
@@ -33,7 +33,7 @@
    - Viola AGENTS.md §3.2.
    - Il codice è preesistente (import 28cacd9, presente anche negli snapshot upstream).
    - Serve una decisione del proprietario. Destinazione: RC-B01, prima PR della sequenza proposta.
-2. **D-AMB-1..5 (HIGH/MEDIUM):** cinque adapter trasformano esiti ambigui in REJECTED o ritentano alla cieca (Betfair: fino a 6 endpoint).
+2. **D-AMB-1..6 (HIGH/MEDIUM):** cinque adapter trasformano esiti ambigui in REJECTED o ritentano alla cieca. Betfair invia la stessa POST fino a 15 volte (5 endpoint × 3 trasporti; corretto dopo la revisione 1) e promuove ad ACCEPTED anche senza betId (D-AMB-6).
    - Un REJECTED senza id esterno non blocca un reinvio, quindi c'è rischio di doppio ordine reale.
    - Destinazione: RC-G01, RC-H01..H05.
 3. **P1/P2/P3** restano aperti: kill switch assente, mutazioni in SIM, REAL implicito. Sono prerequisiti di qualsiasi LIVE (RC-B02..B04).
@@ -59,10 +59,10 @@
 
 | Classe | PR |
 |---|---|
-| Obbligatorie | 45 |
+| Obbligatorie | 47 |
 | Opzionali | 4 |
-| Condizionate | 12 |
-| **Totale complessivo** | **61** |
+| Condizionate | 11 |
+| **Totale complessivo** | **62** |
 
 Le PR già mergiate sono 12; le PR di lavoro aperte sono 0.
 
@@ -73,15 +73,15 @@ Le PR già mergiate sono 12; le PR di lavoro aperte sono 0.
 | Fonti GitHub censite | 17/17 elementi, 67/67 commenti, 13/13 review, 18/18 review comment, 22/22 commenti bot, 248/248 run |
 | File del repository censiti | 251/251 |
 | Provider con audit documentale | 9/9 tentati: 6 con fonti ufficiali lette, 3 BLOCKED o parziali (Betfair, 96EX, Futodds via #13) |
-| Requisiti del Registro A con stato | 29/29 |
-| Requisiti non completi con destinazione | 25/25 |
+| Requisiti del Registro A con stato | 30/30 |
+| Requisiti non completi con destinazione | 26/26 |
 | Lacune C con PR | 15/15 |
-| Difetti D aperti con PR | 24/24 |
-| Schede con 41 campi | 61/61 (verifica automatica nel generatore) |
-| Schede con test | 61/61 |
-| Test con criterio PASS/FAIL | 181/181 |
+| Difetti D aperti con PR | 28/28 |
+| Schede con 41 campi | 62/62 (verifica automatica nel generatore) |
+| Schede con test propri (sezioni 21–25) | 62/62 |
+| Test con criterio misurabile definitivo | 212/217 (5 con soglia proposta, BLOCKED fino alla decisione) |
 | Dipendenze circolari o fuori ordine | 0 (verifica automatica in `11`) |
-| Somme PR | 45 + 4 + 12 = 61 |
+| Somme PR | 47 + 4 + 11 = 62 |
 
 **Limiti dichiarati:**
 - le pagine ufficiali Betfair non sono accessibili;
@@ -89,6 +89,24 @@ Le PR già mergiate sono 12; le PR di lavoro aperte sono 0.
 - il codice è stato verificato staticamente, senza esecuzioni reali.
 
 Il completamento dell'audit **non** equivale al completamento del software.
+
+## Correzioni dopo la revisione indipendente 1 (commento #4 7877360489, CHANGES REQUESTED)
+
+| Rilievo | Correzione |
+|---|---|
+| B-1 | RC-N03 (N2) OBBLIGATORIA, seconda nella sequenza, con diagnosi attiva; dipendenza di tutte le RC-P*; RC-P05 dipende da RC-H09 (R3) |
+| M-1 | D-AMB-3 corretto (5 endpoint × 3 trasporti, fino a 15 POST); nuovo D-AMB-6 (ACCEPTED senza betId); RC-H01 riscritta con test per trasporto |
+| M-2 | D-LOW-1, D-LOW-2 (e D-GOL-KEY) registrati, destinazione RC-H12/RC-P08 |
+| M-3 | RC-G04 con API Discovery e Protocol Analyzer; RC-G05 con Adapter Builder; nuova RC-G06 (adapter pilota multi-operatore) |
+| M-4 | Dipendenze delle RC-P* allineate al piano di certificazione |
+| M-5 | Test propri in tutte le schede; RC-P01…P08 con verifiche specifiche per provider |
+| M-6 | Soglie esplicite; quelle da decidere marcate PROPOSTA e BLOCKED; test documentali non automatizzabili |
+| m-1 | Run falliti: 77 + 2 = 79 |
+| m-2 | Contabilità CodeRabbit: 20 rilievi, 18 corretti, 2 aperti |
+| m-3 | RC-C04 considera la tabella logs e saveLog esistenti |
+| m-4 | RC-H12 con condizione di blocco sui termini 4casters |
+| m-5 | Magic ToS 5.7 registrata |
+| m-6 | Riserva sulla GUI Windows su desktop fisico |
 
 ## Metodo
 

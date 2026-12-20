@@ -74,7 +74,7 @@ Nessuna.
 - T-B05-04: Suite browser → atteso: PASS
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
 - T-B05-03: Build produzione: menu senza toggleDevTools → atteso: assente (se decisione = rimuovere)

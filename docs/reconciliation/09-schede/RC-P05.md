@@ -50,10 +50,10 @@ Nessuna mutazione; nessun segreto in report.
 Ordini reali, cancellazioni, depositi.
 
 ### 16. Dipendenze
-Schede H del provider, RC-G05, RC-B02, RC-B03.
+RC-H09, RC-H10, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03.
 
 ### 17. Prerequisiti
-R3 confermato; accesso API (Basic Verification, ≥$500/settimana: budget zero → BLOCKED).
+R3 confermato (#14); accesso API (≥ $500/settimana) disponibile.
 
 ### 18. Rischi
 Uso di credenziali reali: solo nell’app, mai in chat.
@@ -65,19 +65,22 @@ N/A.
 Profilo dedicato.
 
 ### 21. Test unitari
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+- T-P05-01: POST /sessions con credenziali dell’utente (unica POST ammessa, documentata) → atteso: token ottenuto; 0 altre richieste non GET
+- T-P05-02: GET /orders con appIds e references → atteso: ordini coincidenti con la GUI BetDEX
+- T-P05-03: GET /orders/by-reference/{reference} su ordine storico noto → atteso: stesso ordine e stato
+- T-P05-04: Spy di rete su tutta la sessione di certificazione → atteso: 0 richieste mutative (POST/PUT/DELETE) salvo quelle di autenticazione documentate
 
 ### 23. Test di regressione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 Prerequisito.
@@ -87,7 +90,10 @@ Vedi registro F.
 
 ### 28. REAL read-only
 Oggetto della scheda.
-- T-P05-01: Lettura saldo/mercati/ordini con spy mutazioni → atteso: 0 richieste mutative; dati coerenti con GUI provider
+- T-P05-01: POST /sessions con credenziali dell’utente (unica POST ammessa, documentata) → atteso: token ottenuto; 0 altre richieste non GET
+- T-P05-02: GET /orders con appIds e references → atteso: ordini coincidenti con la GUI BetDEX
+- T-P05-03: GET /orders/by-reference/{reference} su ordine storico noto → atteso: stesso ordine e stato
+- T-P05-04: Spy di rete su tutta la sessione di certificazione → atteso: 0 richieste mutative (POST/PUT/DELETE) salvo quelle di autenticazione documentate
 
 ### 29. Linux
 CI Linux: typecheck, suite completa, build, npm audit, packaging deb/AppImage, install-smoke.
@@ -105,14 +111,14 @@ install-smoke CI Linux/Windows sull’artefatto della PR.
 Suite crash-recovery E03 esistente invariata (regressione).
 
 ### 34. Criteri di accettazione misurabili
-- 0 mutazioni
-- Capability classificate
+- Tutti i confronti con differenza 0 o BLOCKED motivato
+- 0 richieste mutative non documentate
 
 ### 35. Evidenze richieste
 Report sanitizzato. Report §10 AGENTS.md con livello di evidenza per capability.
 
 ### 36. Condizioni di blocco
-R3 confermato; accesso API (Basic Verification, ≥$500/settimana: budget zero → BLOCKED).
+R3 confermato (#14); accesso API (≥ $500/settimana) disponibile.
 
 ### 37. Procedura di rollback
 Revert del commit squash su main tramite nuova PR; migrazioni solo additive con backup verificato pre-migrazione, nessun rollback distruttivo dei dati utente; eventuale ripristino da backup solo con conferma del proprietario.

@@ -65,19 +65,22 @@ Profilo utente preservato.
 Upgrade non distruttivo.
 
 ### 21. Test unitari
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 22. Test di integrazione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+- T-N02-04: AppImage extract-and-run → atteso: avvio ok
+- T-N02-01: Upgrade deb/NSIS con DB di prova → atteso: DB/config preservati, integrity_check ok
+- T-N02-02: Aggiornamento 0.1.x→versione corrente con impostazioni personalizzate → atteso: impostazioni identiche dopo l’aggiornamento
+- T-N02-03: Downgrade alla versione precedente dopo l’aggiornamento → atteso: avvio OK o rifiuto esplicito documentato, nessuna perdita
 
 ### 23. Test di regressione
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 24. Test negativi
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 25. Test di sicurezza
-Nessun test specifico oltre alla suite completa (motivazione: fuori perimetro della scheda).
+Nessun test di questa categoria per la scheda; i test della scheda sono elencati nelle altre sezioni 21–25.
 
 ### 26. Test SIM
 N/A.
