@@ -195,6 +195,10 @@ export class BrowserManager {
       this.statusEpoch++
       this.geolocationBlocked = false
       logger.info('Verificar: página de localização não está mais aberta — nova verificação', 'BrowserManager')
+      const status = await this.checkSession()
+      // m-1: dopo lo sblocco esplicito il polling riprende come dopo un open() riuscito.
+      if (!this.geolocationBlocked && status === 'connected') this.startSessionPolling()
+      return status
     }
     return this.checkSession()
   }
@@ -548,6 +552,12 @@ export class BrowserManager {
       this.markGeolocationBlocked()
       return
     }
+    // RC-B01 (sesta revisione, M-1): un login automatico non toglie mai un blocco sopraggiunto;
+    // solo un'azione esplicita (open, Verificar, ripristino con gate superato) lo fa.
+    if (this.geolocationBlocked && this.autoReloginInFlight) {
+      logger.warning('Login automático concluído com capability BLOCKED — bloqueio mantido', 'BrowserManager')
+      return
+    }
     const epoch = ++this.statusEpoch
     this.geolocationBlocked = false
     this.setStatus('connected', { url: this.betfairUrl })
@@ -635,20 +645,35 @@ export class BrowserManager {
     if (this.autoReloginInFlight) return
     if (Date.now() - this.lastAutoReloginAt < BrowserManager.AUTO_RELOGIN_COOLDOWN_MS) return
 
+    // RC-B01 (sesta revisione, M-1): il blocco può arrivare durante ogni await; si ricontrollano
+    // blocco ed epoca prima di ogni passo con effetti (dialogo, login).
+    const epoch = this.statusEpoch
+    const superseded = (): boolean => this.geolocationBlocked || epoch !== this.statusEpoch
+
     if (externalChromeSession.hasOpenPage()) {
       const showingLoginOrExpired = await externalChromeSession.isShowingLoginOrExpired()
+      if (superseded()) return
       if (!showingLoginOrExpired && status !== 'expired') return
     } else if (status !== 'expired') {
       return
     }
 
+    if (superseded() || this.autoReloginInFlight) return
     this.autoReloginInFlight = true
     this.lastAutoReloginAt = Date.now()
     logger.info('Sessão Betfair expirada — iniciando login automático', 'BrowserManager')
 
     try {
       await externalChromeSession.dismissExpiredSessionDialog()
+      if (superseded()) {
+        logger.info('Login automático cancelado: verificação superada ou capability BLOCKED', 'BrowserManager')
+        return
+      }
       const { betfairLoginService } = await import('./BetfairLoginService')
+      if (superseded()) {
+        logger.info('Login automático cancelado: verificação superada ou capability BLOCKED', 'BrowserManager')
+        return
+      }
       const result = await betfairLoginService.loginWithBrowser(this.betfairUrl)
       this.applyLoginResult(result)
       if (result.success && !this.geolocationBlocked) {

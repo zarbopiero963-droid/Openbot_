@@ -238,3 +238,101 @@ describe('RC-B01 — race: verifiche in volo che terminano dopo il blocco (R4-1)
   })
 
 })
+
+describe('RC-B01 — sesta revisione (M-1): blocco durante gli await del login automatico', () => {
+  type Internals = {
+    maybeAutoRelogin: (status: string) => Promise<void>
+    sessionCheckTimer?: unknown
+  }
+  const internals = (bm: unknown) => bm as Internals
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    pending = []
+    chrome.hasOpenPage.mockReturnValue(true)
+    chrome.isShowingGeolocationRequired.mockReturnValue(false)
+    loginWithBrowser.mockImplementation(async () => ({ success: false, error: 'x' }))
+  })
+
+  function deferred<T>() {
+    let resolve!: (v: T) => void
+    const promise = new Promise<T>((r) => (resolve = r))
+    return { promise, resolve }
+  }
+
+  it('blocco durante isShowingLoginOrExpired → nessun dismiss né loginWithBrowser, stato error', async () => {
+    const { bm, statuses } = manager()
+    bm.setAutoReloginEnabled(true)
+    const gate = deferred<boolean>()
+    chrome.isShowingLoginOrExpired.mockImplementationOnce(() => gate.promise)
+    const run = internals(bm).maybeAutoRelogin('expired')
+    await bm.open()
+    gate.resolve(true)
+    await run
+    expect(chrome.dismissExpiredSessionDialog).not.toHaveBeenCalled()
+    expect(loginWithBrowser).not.toHaveBeenCalled()
+    expect(bm.getStatus()).toMatchObject({ status: 'error', error: BLOCKED_ERROR })
+    expect(statuses).not.toContain('connected')
+  })
+
+  it('blocco durante dismissExpiredSessionDialog → loginWithBrowser mai chiamato', async () => {
+    const { bm } = manager()
+    bm.setAutoReloginEnabled(true)
+    chrome.isShowingLoginOrExpired.mockResolvedValueOnce(true)
+    const dismiss = deferred<boolean>()
+    chrome.dismissExpiredSessionDialog.mockImplementationOnce(() => dismiss.promise)
+    const run = internals(bm).maybeAutoRelogin('expired')
+    for (let i = 0; i < 50 && chrome.dismissExpiredSessionDialog.mock.calls.length === 0; i++) await Promise.resolve()
+    expect(chrome.dismissExpiredSessionDialog).toHaveBeenCalledTimes(1)
+    await bm.open()
+    dismiss.resolve(true)
+    await run
+    expect(loginWithBrowser).not.toHaveBeenCalled()
+    expect(bm.getStatus()).toMatchObject({ status: 'error', error: BLOCKED_ERROR })
+  })
+
+  it('blocco durante il login automatico → il login riuscito non toglie il blocco', async () => {
+    const { bm, statuses } = manager()
+    bm.setAutoReloginEnabled(true)
+    chrome.isShowingLoginOrExpired.mockResolvedValueOnce(true)
+    const loginGate = deferred<void>()
+    loginWithBrowser.mockImplementationOnce(async () => {
+      await loginGate.promise
+      await bm.updateSessionAfterLogin()
+      return { success: true }
+    })
+    const run = internals(bm).maybeAutoRelogin('expired')
+    for (let i = 0; i < 50 && loginWithBrowser.mock.calls.length === 0; i++) await Promise.resolve()
+    expect(loginWithBrowser).toHaveBeenCalledTimes(1)
+    await bm.open()
+    loginGate.resolve()
+    await run
+    expect(bm.isGeolocationBlocked()).toBe(true)
+    expect(bm.getStatus()).toMatchObject({ status: 'error', error: BLOCKED_ERROR })
+    expect(statuses).not.toContain('connected')
+    expect(internals(bm).sessionCheckTimer).toBeUndefined()
+  })
+
+  it('controprova: senza blocco il login automatico procede e chiama loginWithBrowser una volta', async () => {
+    const { bm } = manager()
+    bm.setAutoReloginEnabled(true)
+    chrome.isShowingLoginOrExpired.mockResolvedValueOnce(true)
+    await internals(bm).maybeAutoRelogin('expired')
+    expect(chrome.dismissExpiredSessionDialog).toHaveBeenCalledTimes(1)
+    expect(loginWithBrowser).toHaveBeenCalledTimes(1)
+  })
+
+  it('m-1: Verificar che toglie il blocco con sessione connected fa ripartire il polling', async () => {
+    const { bm, stop } = manager()
+    await bm.open()
+    expect(bm.isGeolocationBlocked()).toBe(true)
+    expect(internals(bm).sessionCheckTimer).toBeUndefined()
+    const verify = bm.verifySessionByUser()
+    await untilPending()
+    release(true)
+    expect(await verify).toBe('connected')
+    expect(bm.isGeolocationBlocked()).toBe(false)
+    expect(internals(bm).sessionCheckTimer).toBeDefined()
+    stop()
+  })
+})
