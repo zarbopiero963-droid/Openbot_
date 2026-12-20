@@ -80,6 +80,12 @@ export class BrowserManager {
   private lastAutoReloginAt = 0
   /** RC-B01: Betfair ha mostrato "geolocation-required" — capability BLOCKED fino a nuova azione utente. */
   private geolocationBlocked = false
+  /**
+   * RC-B01: epoca delle verifiche di sessione. Incrementata a ogni blocco e a ogni azione
+   * esplicita che riesegue il gate: una verifica partita in un'epoca precedente non scrive
+   * più lo stato (nessuna race con polling, ripristino, login o BrowserView).
+   */
+  private statusEpoch = 0
   private static readonly SESSION_POLL_MS = 20_000
   private static readonly AUTO_RELOGIN_COOLDOWN_MS = 2 * 60_000
   private listeners: Array<(status: BrowserStatus) => void> = []
@@ -154,6 +160,7 @@ export class BrowserManager {
    * messaggio all'utente; nessun fallback wallet, nessun polling, nessun nuovo tentativo.
    */
   private markGeolocationBlocked(url?: string): void {
+    this.statusEpoch++
     this.geolocationBlocked = true
     this.stopSessionPolling()
     this.setStatus('error', { error: GEOLOCATION_BLOCKED_USER_ERROR, ...(url ? { url } : {}) })
@@ -185,6 +192,7 @@ export class BrowserManager {
         logger.info('Verificar: Betfair ainda exige localização — capability BLOCKED', 'BrowserManager')
         return this.status.status
       }
+      this.statusEpoch++
       this.geolocationBlocked = false
       logger.info('Verificar: página de localização não está mais aberta — nova verificação', 'BrowserManager')
     }
@@ -194,12 +202,15 @@ export class BrowserManager {
   /** Se o Chrome já estiver aberto, leva a Exchange para o site configurado. */
   async reopenExchangeIfVisible(): Promise<void> {
     if (!externalChromeSession.hasOpenPage()) return
-    this.geolocationBlocked = false
+    const epoch = ++this.statusEpoch
     const opened = await externalChromeSession.openExchange(this.betfairUrl)
     if (opened.geolocationBlocked) {
       this.markGeolocationBlocked(opened.url)
       return
     }
+    if (epoch !== this.statusEpoch) return
+    // Il blocco si toglie solo dopo l'esito positivo del nuovo gate.
+    this.geolocationBlocked = false
     await externalChromeSession.syncCookiesToElectronPartition()
     await this.persistSessionData()
     await this.checkSession()
@@ -217,7 +228,8 @@ export class BrowserManager {
       'BrowserManager'
     )
 
-    this.geolocationBlocked = false
+    const epoch = ++this.statusEpoch
+    const stale = (): boolean => epoch !== this.statusEpoch
     try {
       if (externalChromeSession.isAvailable()) {
         const restored = await externalChromeSession.restorePersistedSession(this.betfairUrl)
@@ -226,6 +238,9 @@ export class BrowserManager {
           this.markGeolocationBlocked(restored.url)
           return
         }
+        if (stale()) return
+        // Il blocco si toglie solo dopo l'esito positivo del nuovo gate.
+        this.geolocationBlocked = false
         if (restored.ok) {
           this.setStatus('connected', { url: restored.url })
           this.startSessionPolling()
@@ -234,7 +249,10 @@ export class BrowserManager {
         }
       }
 
+      if (stale()) return
+      this.geolocationBlocked = false
       const walletOk = await this.confirmWalletSession()
+      if (stale()) return
       if (walletOk) {
         this.setStatus('connected', { url: await this.resolveStartupUrl() })
         logger.info('Sessão Betfair restaurada (cookies + wallet)', 'BrowserManager')
@@ -411,6 +429,8 @@ export class BrowserManager {
         `Betfair: falha ao carregar ${validatedURL} — ${errorDescription}`,
         'BrowserManager'
       )
+      // RC-B01: mentre BLOCKED si conserva il messaggio di localizzazione per l'utente.
+      if (this.geolocationBlocked) return
       this.setStatus('error', { error: errorDescription, url: validatedURL })
     })
 
@@ -440,7 +460,8 @@ export class BrowserManager {
   }
 
   async open(): Promise<BrowserStatus> {
-    this.geolocationBlocked = false
+    // Invalida le verifiche in volo; il blocco resta attivo finché il nuovo gate non dà esito.
+    const epoch = ++this.statusEpoch
     this.setStatus('connecting')
     try {
       if (externalChromeSession.isAvailable()) {
@@ -449,10 +470,16 @@ export class BrowserManager {
           this.markGeolocationBlocked(opened.url)
           return this.getStatus()
         }
+        if (epoch !== this.statusEpoch) return this.getStatus()
+        this.geolocationBlocked = false
+        this.setStatus('connecting')
         await externalChromeSession.syncCookiesToElectronPartition()
         await this.persistSessionData()
+      } else {
+        this.geolocationBlocked = false
       }
       await this.checkSession()
+      if (this.geolocationBlocked) return this.getStatus()
       this.startSessionPolling()
       logger.info('Sessão Betfair verificada via Chrome', 'BrowserManager')
     } catch (err) {
@@ -521,10 +548,12 @@ export class BrowserManager {
       this.markGeolocationBlocked()
       return
     }
+    const epoch = ++this.statusEpoch
     this.geolocationBlocked = false
     this.setStatus('connected', { url: this.betfairUrl })
     this.startSessionPolling()
     const detected = await this.resolveSessionState()
+    if (epoch !== this.statusEpoch) return
     this.setStatus(this.mapDetectedState(detected), { url: this.betfairUrl })
   }
 
@@ -545,7 +574,12 @@ export class BrowserManager {
       // BLOCKED: nessuna promozione a `connected` né login automatico.
       return this.status.status
     }
+    const epoch = this.statusEpoch
     const detected = await this.resolveSessionState()
+    if (epoch !== this.statusEpoch || this.geolocationBlocked) {
+      // Verifica superata da un blocco o da un'azione esplicita: non scrive lo stato.
+      return this.status.status
+    }
     const mapped = this.mapDetectedState(detected)
     this.setStatus(mapped, { url: this.betfairUrl })
     if (mapped !== 'connected') {
@@ -568,6 +602,7 @@ export class BrowserManager {
   private async updateSessionFromView(): Promise<void> {
     if (!this.view || this.geolocationBlocked) return
 
+    const epoch = this.statusEpoch
     const url = this.view.webContents.getURL()
     let detected = await this.resolveSessionState(url)
 
@@ -575,6 +610,7 @@ export class BrowserManager {
       await delay(1500)
       detected = await this.resolveSessionState(url)
     }
+    if (epoch !== this.statusEpoch || this.geolocationBlocked) return
 
     const status = this.mapDetectedState(detected)
 
@@ -652,6 +688,7 @@ export class BrowserManager {
 
   async disconnectSession(): Promise<void> {
     this.sessionWasConnected = false
+    this.statusEpoch++
     this.geolocationBlocked = false
     this.autoReloginEnabled = false
     this.autoReloginInFlight = false

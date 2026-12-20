@@ -55,9 +55,15 @@ function release(value: boolean) {
   for (const r of all) r(value)
 }
 async function untilPending() {
-  for (let i = 0; i < 50 && pending.length === 0; i++) await Promise.resolve()
+  // Attende (al massimo ~2 s) che una verifica del wallet sia effettivamente sospesa.
+  for (let i = 0; i < 400 && pending.length === 0; i++) await new Promise((r) => setTimeout(r, 5))
   expect(pending.length).toBeGreaterThan(0)
 }
+
+const loginWithBrowser = vi.fn(async () => ({ success: false, error: 'x' }))
+vi.mock('../../src/browser/BetfairLoginService', () => ({
+  betfairLoginService: { loginWithBrowser }
+}))
 
 vi.mock('../../src/betfair/BetfairApiExecutor', () => ({
   betfairApiExecutor: { canAccessWallet }
@@ -142,13 +148,93 @@ describe('RC-B01 — race: verifiche in volo che terminano dopo il blocco (R4-1)
     stop()
   })
 
-  it('controprova: open() dopo il blocco riparte da connecting (sblocco esplicito con nuovo gate)', async () => {
+  it('R5-1: open() dopo il blocco con gate ancora BLOCKED → il blocco resta attivo durante il gate, mai connecting/connected', async () => {
     const { bm, statuses } = manager()
     await bm.open()
-    chrome.openExchange.mockResolvedValueOnce({ url: GEO_URL, geolocationBlocked: true })
     statuses.length = 0
     await bm.open()
-    expect(statuses[0]).toBe('connecting')
+    expect(statuses).not.toContain('connecting')
+    expect(statuses).not.toContain('connected')
+    expect(bm.getStatus()).toMatchObject({ status: 'error', error: BLOCKED_ERROR })
+  })
+
+  it('controprova: open() dopo il blocco con gate superato → blocco tolto, verifica normale', async () => {
+    const { bm, statuses, stop } = manager()
+    await bm.open()
+    chrome.openExchange.mockResolvedValueOnce({ url: 'https://www.betfair.bet.br/exchange/plus/', geolocationBlocked: false })
+    statuses.length = 0
+    const reopen = bm.open()
+    await untilPending()
+    release(true)
+    await reopen
+    expect(bm.isGeolocationBlocked()).toBe(false)
+    expect(statuses).toEqual(['connecting', 'connected'])
+    stop()
+  })
+
+  it('R5-1: tick in volo + blocco + nuovo open() con gate sospeso → nessun connected nella finestra', async () => {
+    const { bm, statuses } = manager()
+    const tick = bm.checkSession()
+    await untilPending()
+    await bm.open()
+    let releaseGate!: (v: { url: string; geolocationBlocked: boolean }) => void
+    chrome.openExchange.mockImplementationOnce(
+      () => new Promise((resolve) => (releaseGate = resolve))
+    )
+    const reopen = bm.open()
+    release(true)
+    await tick
+    expect(bm.getStatus().status).toBe('error')
+    expect(statuses).not.toContain('connected')
+    releaseGate({ url: GEO_URL, geolocationBlocked: true })
+    await reopen
+    expect(statuses).not.toContain('connected')
+    expect(bm.getStatus()).toMatchObject({ status: 'error', error: BLOCKED_ERROR })
+  })
+
+  it('R5-1: tick in volo che rileva expired durante il nuovo gate → nessun auto-relogin né expired', async () => {
+    fakeSession.cookies.get.mockResolvedValueOnce([
+      { name: 'ssoid', value: 'x', domain: '.betfair.bet.br', path: '/' }
+    ] as never)
+    const { bm, statuses } = manager()
+    bm.setAutoReloginEnabled(true)
+    ;(bm as unknown as { sessionWasConnected: boolean }).sessionWasConnected = true
+    const tick = bm.checkSession()
+    await untilPending()
+    await bm.open()
+    let releaseGate!: (v: { url: string; geolocationBlocked: boolean }) => void
+    chrome.openExchange.mockImplementationOnce(
+      () => new Promise((resolve) => (releaseGate = resolve))
+    )
+    const reopen = bm.open()
+    release(false)
+    await tick
+    expect(loginWithBrowser).not.toHaveBeenCalled()
+    expect(statuses).not.toContain('expired')
+    releaseGate({ url: GEO_URL, geolocationBlocked: true })
+    await reopen
+    expect(loginWithBrowser).not.toHaveBeenCalled()
+  })
+
+  it('R5-1: reopenExchangeIfVisible e preparePersistedSession con gate sospeso restano BLOCKED (BrowserView e checkSession concorrenti inerti)', async () => {
+    chrome.hasOpenPage.mockReturnValue(true)
+    const { bm, statuses } = manager()
+    await bm.open()
+    let releaseGate!: (v: { url: string; geolocationBlocked: boolean }) => void
+    chrome.openExchange.mockImplementationOnce(() => new Promise((resolve) => (releaseGate = resolve)))
+    const tick = (bm as unknown as { updateSessionFromView: () => Promise<void> }).updateSessionFromView()
+    const reopen = bm.reopenExchangeIfVisible()
+    releaseGate({ url: GEO_URL, geolocationBlocked: true })
+    await Promise.all([tick, reopen])
+    let releaseRestore!: (v: { ok: boolean; url: string; geolocationBlocked?: boolean }) => void
+    chrome.restorePersistedSession.mockImplementationOnce(() => new Promise((resolve) => (releaseRestore = resolve)))
+    const restore = bm.preparePersistedSession()
+    await Promise.resolve()
+    expect(await bm.checkSession()).toBe('error')
+    releaseRestore({ ok: false, url: GEO_URL, geolocationBlocked: true })
+    await restore
+    expect(statuses).not.toContain('connected')
     expect(bm.getStatus().status).toBe('error')
   })
+
 })
