@@ -1,0 +1,52 @@
+name: N03 diagnostic (branch only, never merged)
+
+on:
+  push:
+    branches: [claude/relaxed-albattani-ws5pur]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  loop:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cross-process e2e loop (T-N03-01)
+        env:
+          N03_ITERATIONS: '50'
+          N03_SHARD: ${{ matrix.shard }}
+        run: node scripts/n03/loop.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n03-loop-shard-${{ matrix.shard }}
+          path: n03-out
+          retention-days: 14
+
+  rename-stress:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rename while another process reads (T-N03-05)
+        run: |
+          node scripts/n03/rename-stress.mjs control 3000
+          node scripts/n03/rename-stress.mjs reader 3000

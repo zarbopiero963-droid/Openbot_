@@ -177,9 +177,17 @@ export class OrderReconciliationService {
           report.unresolved++
           report.outcomes.push({ betId: bet.id, outcome: 'error' })
         }
-      } catch {
+      } catch (diagError) {
         report.unresolved++
         report.outcomes.push({ betId: bet.id, outcome: 'error' })
+        // N03 DIAGNOSTIC BRANCH ONLY (never merged): record the swallowed error.
+        if (process.env.OPENBOT_N03_DIAG_DIR) {
+          const { appendFileSync } = await import('fs')
+          const e = diagError as NodeJS.ErrnoException
+          appendFileSync(`${process.env.OPENBOT_N03_DIAG_DIR}/reconcile-errors.jsonl`, JSON.stringify({
+            at: Date.now(), pid: process.pid, betId: bet.id, code: e?.code, syscall: e?.syscall, message: String(e?.message ?? e)
+          }) + '\n')
+        }
       }
     }
     return report

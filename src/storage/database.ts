@@ -25,6 +25,14 @@ function persist(): void {
     renameSync(temporaryPath, dbPath)
   } catch (error) {
     try { unlinkSync(temporaryPath) } catch { /* temporary file may already be gone */ }
+    // N03 DIAGNOSTIC BRANCH ONLY (never merged): record rename failures.
+    if (process.env.OPENBOT_N03_DIAG_DIR) {
+      const e = error as NodeJS.ErrnoException
+      try {
+        writeFileSync(`${process.env.OPENBOT_N03_DIAG_DIR}/persist-error-${process.pid}-${Date.now()}.json`,
+          JSON.stringify({ pid: process.pid, code: e?.code, syscall: e?.syscall, message: String(e?.message ?? e) }))
+      } catch { /* diagnostics must not change behaviour */ }
+    }
     throw error
   }
 }
