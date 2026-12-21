@@ -34,8 +34,8 @@ export function parseRoadmap(text) {
     if (!line.startsWith('|')) { cols = null; continue }
     const c = cells(line)
     if (c.includes('ID') && c.includes('Classe')) {
-      cols = { id: c.indexOf('ID'), cls: c.indexOf('Classe'), priority: c.indexOf('Priorità'), deps: c.indexOf('Dipende da') }
-      if (Object.values(cols).some((i) => i < 0)) errors.push(`roadmap: intestazione di tabella senza le colonne ID/Classe/Priorità/Dipende da: ${line.trim()}`)
+      cols = { id: c.indexOf('ID'), cls: c.indexOf('Classe'), priority: c.indexOf('Priorità'), deps: c.indexOf('Dipende da'), issue: c.indexOf('Issue') }
+      if (Object.values(cols).some((i) => i < 0)) errors.push(`roadmap: intestazione di tabella senza le colonne ID/Classe/Priorità/Dipende da/Issue: ${line.trim()}`)
       continue
     }
     if (!/^\|\s*(\d+\s*\|\s*)?RC-/.test(line)) continue
@@ -43,7 +43,7 @@ export function parseRoadmap(text) {
     const id = c[cols.id]
     if (!/^RC-(?:NP|[A-Z])\d{2}$/.test(id ?? '')) { errors.push(`roadmap: colonna ID non valida nella riga: ${line.trim().slice(0, 60)}`); continue }
     if (cards.has(id)) errors.push(`roadmap: scheda duplicata ${id}`)
-    cards.set(id, { id, priority: c[cols.priority], cls: c[cols.cls], deps: cardsIn(c[cols.deps] ?? '') })
+    cards.set(id, { id, priority: c[cols.priority], cls: c[cols.cls], deps: cardsIn(c[cols.deps] ?? ''), issue: c[cols.issue] })
   }
   const m = text.match(/## Ordine cronologico completo[^\n]*\n+([^\n]+)/)
   const order = m ? m[1].split('→').map((s) => s.trim()) : []
@@ -175,6 +175,11 @@ export function checkRegisters(root) {
     if (NEEDS_REASON.has(st) && EMPTY.has(fields['Motivazione dello stato'] ?? '')) errors.push(`registro ${id}: ${st} senza motivazione`)
     const cardRefs = cardsIn(fields['Scheda'] ?? '')
     for (const c of cardRefs) if (!roadmap.cards.has(c)) errors.push(`registro ${id}: scheda inesistente ${c}`)
+    // The issue of every destination card (from the roadmap) must be listed in the entry's Issue field.
+    for (const c of cardRefs) {
+      const iss = roadmap.cards.get(c)?.issue
+      if (iss && /^#\d+$/.test(iss) && !(fields['Issue'] ?? '').split(/[^#\d]+/).includes(iss)) errors.push(`registro ${id}: issue ${iss} della scheda ${c} assente dal campo Issue`)
+    }
     if (!CLOSED.has(st) && !NO_CARD_OK.has(st) && cardRefs.length === 0) errors.push(`registro ${id}: voce aperta senza scheda di destinazione`)
     if (!CLOSED.has(st) && EMPTY.has(fields['Issue'] ?? '')) errors.push(`registro ${id}: voce aperta senza issue`)
     if (st === 'COVERED_BY_EXISTING_CARD' || st === 'PLANNED') {

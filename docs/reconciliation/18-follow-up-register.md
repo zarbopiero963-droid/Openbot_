@@ -42,7 +42,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-H03-C | Chiave API assente tra betslip e ordine → UNKNOWN invece di NOT_SENT | P3 | VERIFIED | RC-H03 | #22 |
 | FU-H03-D | 404 senza envelope trattato come ordine assente | P1 | VERIFIED | RC-H03 | #22 |
 | FU-H03-F | Titoli di test e frasi oltre il livello di evidenza (Magic) | P3 | VERIFIED | RC-H03 | #22 |
-| FU-H03-E | take_only: ordine Magic recuperato dal lookup chiuso con attesa ricalcolata dal recupero | P3 | COVERED_BY_EXISTING_CARD | RC-H11 | #48 |
+| FU-H03-E | take_only: ordine Magic recuperato dal lookup chiuso con attesa ricalcolata dal recupero | P3 | COVERED_BY_EXISTING_CARD | RC-H11 | #47 |
 | FU-N03-A | Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false | P2 | COVERED_BY_EXISTING_CARD | RC-N02 (principale), RC-M01 | #57, #55 |
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
@@ -727,7 +727,7 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Stato:** COVERED_BY_EXISTING_CARD
 - **Motivazione dello stato:** Nella #87 è stato DOCUMENTATO come rischio residuo in DT-005, non corretto (giro 2 c7910994259: «DOCUMENTATO»). È correggibile tecnicamente calcolando l'attesa dall'istante di invio: integrato nella scheda RC-H11 (completamento del contratto Magic)
 - **Dipendenze:** RC-H03
-- **Issue:** #48
+- **Issue:** #47
 - **Scheda:** RC-H11
 - **PR prevista:** PR di RC-H11
 - **Test richiesti:** T-H11-FU-01

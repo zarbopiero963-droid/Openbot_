@@ -71,6 +71,11 @@ describe('reconciliation registers — counter-proofs on altered copies', () => 
     expect(errorsMatching(/FU-N03-D: RESOLVED senza «Evidenze/)).not.toHaveLength(0)
   })
 
+  it('detects an Issue field inconsistent with the destination card (review #91, M-3)', () => {
+    edit(`${R}/18-follow-up-register.md`, /(### FU-H03-E[\s\S]*?- \*\*Issue:\*\* )#47/, '$1#48')
+    expect(errorsMatching(/FU-H03-E: issue #47 della scheda RC-H11 assente/)).not.toHaveLength(0)
+  })
+
   it('detects a required test that is not planned in the Test Master Plan', () => {
     edit(`${R}/10-test-master-plan.md`, /^\| T-H07-FU-01 \|[^\n]*\n/m, '')
     const errs = run(dir).errors
