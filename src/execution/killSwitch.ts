@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'crypto'
-import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs'
+import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs'
+import { dirname } from 'path'
 import { logger } from '@logging/index'
 import type { KillSwitchReason, KillSwitchRecord, KillSwitchState } from '@bolt-types/index'
 
@@ -237,6 +238,10 @@ export class KillSwitch {
           return unreadable('unreadable', `Estado do kill switch inacessível (${code ?? 'erro'})`)
         }
       }
+    }
+    // Without the data directory there is no state to read. Windows reports it as a missing file.
+    if (!existsSync(dirname(this.flagPath))) {
+      return unreadable('no-directory', 'Estado do kill switch inacessível (pasta de dados ausente)')
     }
     return OFF
   }

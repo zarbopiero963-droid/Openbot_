@@ -107,7 +107,18 @@ describe('state: durable, fail-closed, cleared only explicitly', () => {
     expect(isolated.isActive()).toBe(true)
     expect(isolated.clear('other')).toBe(false)
     expect(isolated.isActive()).toBe(true)
+    mkdirSync(join(dir, 'missing'))
+    expect(isolated.isActive()).toBe(true)
     expect(isolated.clear(isolated.getState().record!.id)).toBe(true)
+    expect(isolated.isActive()).toBe(false)
+  })
+
+  it('a missing data directory is not a missing flag file → ON on every platform', () => {
+    const isolated = new KillSwitch()
+    isolated.configure(join(dir, 'absent', 'flag.json'))
+    expect(isolated.getState().record?.reason).toBe('STATE_UNREADABLE')
+    mkdirSync(join(dir, 'absent'))
+    expect(isolated.isActive()).toBe(false)
   })
 
   it('is configured even when the data directory cannot be created', async () => {
