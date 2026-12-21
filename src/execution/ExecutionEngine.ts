@@ -302,7 +302,9 @@ export class ExecutionEngine {
               : `${eventName} — ordem unmatched @ ${orderOdds.toFixed(2)}, aguardando corresponder`
             : nextStatus === 'LAPSED'
               ? `${eventName} — não correspondida${result.message ? ` — ${result.message}` : ''} @ ${orderOdds.toFixed(2)}`
-              : result.betId
+              : nextStatus === 'PENDING' || nextStatus === 'UNKNOWN'
+              ? `${eventName} — resultado incerto (${nextStatus})${result.betId ? ` — betId ${result.betId}` : ''}; reinvio bloqueado até reconciliação`
+            : result.betId
                 ? `${eventName} — ordem aceita — betId ${result.betId} @ ${recordedOdds.toFixed(2)}`
                 : `${eventName} — ordem aceita @ ${recordedOdds.toFixed(2)}`,
           'ExecutionEngine',
@@ -327,9 +329,10 @@ export class ExecutionEngine {
         logger.warning(uncertain
           ? `${eventName} — resultado incerto (${storedStatus}); reinvio bloqueado até reconciliação`
           : `${eventName} — ordem rejeitada — ${result.error}`, 'ExecutionEngine', { strategyId: signal.strategyId })
-        if (storedStatus !== result.status) {
-          // The caller sees the persisted status: an unproven rejection is reported as UNKNOWN.
-          return { ...result, status: storedStatus }
+        if (storedStatus !== result.status || result.success) {
+          // The caller sees the persisted status: an unproven rejection or a contradictory
+          // success is reported as an unsuccessful UNKNOWN (counted conservatively by BotEngine).
+          return { ...result, success: false, status: storedStatus }
         }
       }
 

@@ -89,7 +89,7 @@ describe('RC-G01 — REAL placement outcomes in ExecutionEngine (mock provider; 
   it('a contradictory success (success + REJECTED) is stored as UNKNOWN, never ACCEPTED', async () => {
     const { engine, provider, storage: s } = await setup(async () => ({ success: true, status: 'REJECTED', betId: 'ext-3' }))
     const result = await engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')
-    expect(result.status).toBe('UNKNOWN')
+    expect(result).toMatchObject({ success: false, status: 'UNKNOWN' })
     const stored = await rows(s)
     expect(stored[0]).toMatchObject({ status: 'UNKNOWN', externalBetId: 'ext-3' })
   })

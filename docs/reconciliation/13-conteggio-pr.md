@@ -49,7 +49,7 @@ Fotografia alla data della riconciliazione (prima di qualsiasi merge di roadmap)
 |---|---|---|---|
 | RC-B01 (#18) | #77 | `c236bc8` (20/12/2026) | COMPLETATA — revisione indipendente 7 APPROVED su `c5f230e`; CI PR 6/6 success; Agent37 31 PASS / 0 FAIL |
 | RC-N03 (#16) | #80 | `221d3d3` (20/12/2026) | COMPLETATA — revisione indipendente APPROVED su `a7979ec`; T-N03-02 0/500; T-N03-03 3/3 run Linux e Windows al primo tentativo |
-| RC-NP00 (#81) | #82 | `b99b417` (20/12/2026) | COMPLETATA — revisione indipendente APPROVED su `62360cd` (giro 3); CI PR 6/6 e post-merge Linux/Windows success; documentale |
+| RC-NP00 (#81) | #82 | `b99b417` (20/12/2026) | COMPLETATA — disposizione aggiuntiva confermata dal proprietario (#4, commento 7896277942); revisione indipendente APPROVED su `62360cd` (giro 3); CI PR 6/6 e post-merge Linux/Windows success; documentale |
 
 - PR di roadmap completate: **3** (obbligatorie 3, condizionate 0): RC-B01, RC-N03, RC-NP00.
 - **Schede originarie residue: 60** — obbligatorie **49**, condizionate **11**, opzionali **0**.
