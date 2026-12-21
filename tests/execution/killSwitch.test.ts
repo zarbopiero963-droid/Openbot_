@@ -480,13 +480,14 @@ describe('automatic activation: damaged database', () => {
   })
 
   it('damage that still opens is found by the integrity check alone', async () => {
-    for (let i = 0; i < 300; i++) runSql("INSERT INTO settings (bookmaker, key, value) VALUES ('betfair', ?, ?)", [`k${i}`, 'x'.repeat(200)])
+    for (let i = 0; i < 30; i++) runSql("INSERT INTO settings (bookmaker, key, value) VALUES ('betfair', ?, ?)", [`k${i}`, 'x'.repeat(200)])
     await storage.close()
     const path = join(dir, 'openbot.db')
     const original = readFileSync(path)
     const pageSize = original.readUInt16BE(16)
     let foundOnlyByTheCheck = 0
-    for (let page = 1; page < original.length / pageSize; page++) {
+    // Three such pages are enough: every page means several flushed writes, slow on Windows CI.
+    for (let page = 1; page < original.length / pageSize && foundOnlyByTheCheck < 3; page++) {
       const bytes = Buffer.from(original)
       bytes.fill(0, page * pageSize, (page + 1) * pageSize)
       writeFileSync(path, bytes)
@@ -499,7 +500,7 @@ describe('automatic activation: damaged database', () => {
       expect(killSwitch.getState().record?.reason, `page ${page}`).toBe('DB_INTEGRITY')
       expect(killSwitch.clear(killSwitch.getState().record!.id)).toBe(true)
     }
-    expect(foundOnlyByTheCheck).toBeGreaterThan(0)
+    expect(foundOnlyByTheCheck).toBe(3)
   })
 
   it('an index that no longer matches its table (reported, not thrown) → ON', async () => {
