@@ -1,0 +1,135 @@
+name: Windows NSIS diagnostics
+
+# RC-R03 (#90), FU-CI-NSIS: diagnostic workflow, separate from the required gates.
+# Each matrix job is a fresh windows-latest runner that reproduces windows-install-smoke exactly
+# (npm ci, build 0.1.0 installer and portable, build 0.1.1, silent install 0.1.0 and upgrade to 0.1.1),
+# then repeats install/upgrade/uninstall cycles. WER local dumps and Application event log entries are
+# collected for every abnormal installer exit. No step is retried: every attempt is recorded as it happened.
+on:
+  workflow_dispatch:
+    inputs:
+      runners:
+        description: 'Fresh runners (each reproduces the first install of windows-install-smoke)'
+        default: '100'
+      extra_cycles:
+        description: 'Additional install/upgrade/uninstall cycles on each runner'
+        default: '2'
+  # Temporary trigger to collect the evidence before the workflow exists on main (workflow_dispatch
+  # only works from the default branch). Removed before merge (RC-R03).
+  push:
+    branches: ['claude/r03-nsis-diagnostics-*']
+    paths: ['.github/workflows/windows-nsis-diagnostics.yml', 'scripts/ci/nsis-diagnostics.ps1']
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      runners: ${{ steps.plan.outputs.runners }}
+      extra: ${{ steps.plan.outputs.extra }}
+    steps:
+      - id: plan
+        env:
+          RUNNERS: ${{ inputs.runners || '100' }}
+          EXTRA: ${{ inputs.extra_cycles || '2' }}
+        run: |
+          case "$RUNNERS" in ''|*[!0-9]*) echo "runners must be an integer"; exit 1;; esac
+          case "$EXTRA" in ''|*[!0-9]*) echo "extra_cycles must be an integer"; exit 1;; esac
+          if [ "$RUNNERS" -lt 1 ] || [ "$RUNNERS" -gt 200 ]; then echo "runners must be 1..200"; exit 1; fi
+          if [ "$EXTRA" -gt 10 ]; then echo "extra_cycles must be 0..10"; exit 1; fi
+          echo "runners=$(seq -s, 1 "$RUNNERS" | sed 's/^/[/;s/$/]/')" >> "$GITHUB_OUTPUT"
+          echo "extra=$EXTRA" >> "$GITHUB_OUTPUT"
+
+  cycles:
+    needs: plan
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        runner: ${{ fromJSON(needs.plan.outputs.runners) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Record runner image
+        shell: pwsh
+        run: |
+          Write-Host "ImageOS=$env:ImageOS ImageVersion=$env:ImageVersion"
+          try { Get-MpComputerStatus | Select-Object AMRunningMode, RealTimeProtectionEnabled, AntivirusSignatureVersion | Format-List } catch { Write-Host 'Defender status unavailable' }
+      - name: Enable WER local dumps for the installers
+        shell: pwsh
+        run: |
+          $dumps = Join-Path $env:RUNNER_TEMP 'wer-dumps'
+          New-Item -ItemType Directory -Force -Path $dumps | Out-Null
+          $base = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
+          foreach ($exe in @('OpenBot-Setup-0.1.0-win-x64.exe', 'OpenBot-Setup-0.1.1-win-x64.exe', 'Uninstall OpenBot.exe', 'Un_A.exe')) {
+            $key = Join-Path $base $exe
+            New-Item -Path $key -Force | Out-Null
+            New-ItemProperty -Path $key -Name DumpFolder -PropertyType ExpandString -Value $dumps -Force | Out-Null
+            New-ItemProperty -Path $key -Name DumpType -PropertyType DWord -Value 2 -Force | Out-Null
+            New-ItemProperty -Path $key -Name DumpCount -PropertyType DWord -Value 5 -Force | Out-Null
+          }
+      - run: npm ci
+      - name: Build 0.1.0 installer and portable candidate
+        shell: pwsh
+        run: |
+          npm run package:windows
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\openbot-smoke" | Out-Null
+          Copy-Item 'release/OpenBot-Setup-0.1.0-win-x64.exe' "$env:RUNNER_TEMP\openbot-smoke/"
+      - name: Build 0.1.1 upgrade candidate
+        shell: pwsh
+        run: |
+          npm version 0.1.1 --no-git-tag-version
+          npm run package:windows
+          Copy-Item 'release/OpenBot-Setup-0.1.1-win-x64.exe' "$env:RUNNER_TEMP\openbot-smoke/"
+      - name: Install/upgrade/uninstall cycles
+        shell: pwsh
+        run: |
+          ./scripts/ci/nsis-diagnostics.ps1 -Smoke (Join-Path $env:RUNNER_TEMP 'openbot-smoke') -OutDir (Join-Path $env:RUNNER_TEMP 'nsis-diag') -RunnerIndex '${{ matrix.runner }}' -ExtraCycles ${{ needs.plan.outputs.extra }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nsis-diag-${{ matrix.runner }}
+          path: ${{ runner.temp }}/nsis-diag
+          if-no-files-found: warn
+          retention-days: 14
+
+  summary:
+    needs: cycles
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nsis-diag-*
+          path: diag
+      - name: Aggregate
+        run: |
+          {
+            echo '## NSIS diagnostics'
+            echo
+            echo "Runners with results: $(ls -d diag/nsis-diag-* 2>/dev/null | wc -l)"
+            echo
+            echo '| Phase | Attempts | Non-zero exits |'
+            echo '|---|---|---|'
+            cat diag/*/cycles.csv 2>/dev/null | grep -v '^runner,' | awk -F, '{a[$3]++; if ($8 != "True") f[$3]++} END {for (p in a) printf "| %s | %d | %d |\n", p, a[p], f[p]+0}' | sort
+            echo
+            echo 'First install on a fresh runner (cycle 0, install-0.1.0):'
+            cat diag/*/cycles.csv 2>/dev/null | awk -F, '$2 == 0 && $3 == "install-0.1.0" {n++; if ($8 != "True") f++} END {printf "%d attempts, %d non-zero exits\n", n, f+0}'
+            echo
+            echo 'Non-zero exits:'
+            echo '```'
+            cat diag/*/cycles.csv 2>/dev/null | grep -v '^runner,' | awk -F, '$8 != "True"'
+            echo '```'
+            echo
+            echo 'Faulting modules reported by Windows Error Reporting:'
+            echo '```'
+            grep -rhoE "Faulting module name: [^,]+, version: [^,]+|Exception code: 0x[0-9a-fA-F]+|Fault offset: 0x[0-9a-fA-F]+" diag/*/crash-*/application-events.txt 2>/dev/null | sort | uniq -c
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
