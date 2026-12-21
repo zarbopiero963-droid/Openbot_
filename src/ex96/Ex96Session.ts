@@ -2,6 +2,7 @@ import { join } from 'path'
 import { app } from 'electron'
 import puppeteer, { type Browser, type Frame, type Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
+import { killSwitch } from '@execution/killSwitch'
 import { findChromeExecutable } from '../browser/externalChrome'
 import type { BetfairBrowserStatus, BetfairLoginResult } from '@bolt-types/index'
 import { isLoginStatusShell } from './ex96AuthGate'
@@ -188,7 +189,7 @@ export class Ex96Session {
   async requestJson(
     path: string,
     options?: { method?: string; body?: unknown; openIfMissing?: boolean; timeoutMs?: number }
-  ): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string; rawText?: string; notSent?: boolean }> {
+  ): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string; rawText?: string; notSent?: boolean; killSwitch?: boolean }> {
     let frame: Frame
     try {
       frame = await this.getExchangeFrame(options?.openIfMissing ?? true)
@@ -200,6 +201,10 @@ export class Ex96Session {
       const method = options?.method ?? (options?.body !== undefined ? 'POST' : 'GET')
       const timeoutMs = options?.timeoutMs ?? 20000
       const hasBody = options?.body !== undefined
+      // RC-B02: obtaining the frame above may take over a minute, so the caller's check is not enough.
+      // Every write here is an order; no await between this check and evaluate.
+      const blocked = method !== 'GET' ? killSwitch.blockMutation(`96EX ${method} ${path}`) : null
+      if (blocked) return { ok: false, error: blocked, notSent: true, killSwitch: true }
       const result = (await frame.evaluate(
         async (
           origin: string,

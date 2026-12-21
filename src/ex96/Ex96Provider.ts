@@ -462,7 +462,8 @@ export class Ex96Provider implements BettingProvider {
     killSwitch.tripOnAuthFailure('96EX', placed.status)
     if (!placed.ok) {
       if (placed.notSent) {
-        // The exchange frame was never obtained: the request was not handed to the page.
+        // The exchange frame was never obtained, or the kill switch: the request was not handed to the page.
+        if (placed.killSwitch) return notSentRejection('KILL_SWITCH', placed.error ?? 'Kill switch ativo')
         return notSentRejection('SESSION_UNAVAILABLE', `96EX: ${placed.error ?? 'sessão indisponível'}`)
       }
       // No documented 96EX error proves that the offer was not created (RC-G01 M-2): any failure
@@ -720,6 +721,18 @@ export class Ex96Provider implements BettingProvider {
         `96EX: não consegui cancelar a ordem ${offerId} por casar — ${cancel.error ?? 'erro'}. Cancele no site.`,
         'Ex96Provider'
       )
+      // The matched part is a position: as in the other partial fills, it is recorded and settled.
+      if (current.sizeMatched > 0) {
+        return {
+          success: true,
+          betId: offerId,
+          status: 'ACCEPTED',
+          matched: true,
+          matchedStake: current.sizeMatched,
+          matchedOdds: current.averagePrice > 0 ? current.averagePrice : undefined,
+          message: 'Parcialmente casada; o resto não foi cancelado e pode estar aberto. Cancele no site.'
+        }
+      }
       return { success: true, betId: offerId, status: 'UNMATCHED' }
     }
 

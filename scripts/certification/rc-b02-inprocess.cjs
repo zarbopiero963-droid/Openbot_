@@ -1,7 +1,7 @@
 // RC-B02 in-process mock on the COMPILED main bundle: the bundle code is executed unmodified (only an
 // export line is appended in memory) with an `electron` stub. The real compiled IPC handlers,
 // AppOrchestrator, KillSwitch, StorageManager (real SQLite file in a temporary directory),
-// ExecutionEngine and providers run; the browser sessions, `fetch` and the credential stores are replaced
+// ExecutionEngine and providers run; the browser sessions (only their page for the navigation cases), `fetch` and the credential stores are replaced
 // by in-memory fakes that record every mutative request. Separate processes are used for the crash.
 // No network, no account, placeholder credentials never sent anywhere.
 // Evidence level 1 on the artifact (not SIM). LIVE OFF.
@@ -139,6 +139,44 @@ async function activateAndDie() {
   await new Promise(() => {})
 }
 
+/** A REAL placement whose process dies while the provider is being called. */
+async function placeAndDie() {
+  await start()
+  b.executionEngine.setMode('REAL', { restore: true })
+  const dying = { placeBet: async () => { fs.writeSync(1, 'PLACING\n'); process.kill(process.pid, 'SIGKILL'); await new Promise(() => {}) } }
+  await b.executionEngine.execute(signal('lost'), dying, b.storageManager, 'A v B', 'M')
+}
+const inChild = (option, dir) => spawnSync(process.execPath, [__filename, bundlePath, option, dir], { encoding: 'utf8', timeout: 60000 })
+const isOn = (reason) => Boolean(b.killSwitch && b.killSwitch.getState().active && (!reason || b.killSwitch.getState().record.reason === reason))
+const turnOff = () => { if (isOn()) b.killSwitch.clear(b.killSwitch.getState().record.id) }
+
+/** Real compiled session, simulated page: `activate` runs while the page navigates before the write. */
+async function whileNavigating(session, home, frameUrl, run, activate, navigation) {
+  const own = { ensurePage: session.ensurePage, fetchJson: session.fetchJson, requestJson: session.requestJson }
+  let url = 'about:blank', navigations = 0
+  const sent = []
+  const evaluate = async (_fn, ...args) => {
+    const [target, method] = frameUrl ? args.slice(1) : args
+    if (method === 'GET') {
+      url = 'about:blank'
+      return frameUrl
+        ? { status: 200, text: JSON.stringify({ content: [{ offerId: 'of1', marketId: '1.2', selectionId: '3', side: 'BACK', price: 2, averagePrice: 0, offerState: 'PLACED', sizePlaced: 10, sizeMatched: 0, sizeRemaining: 10 }], last: true, totalElements: 1 }) }
+        : { ok: true, status: 200, data: [] }
+    }
+    sent.push(method + ' ' + target)
+    // Not confirmed: the counter-proof ends here, without following the order.
+    return frameUrl ? { status: 500, text: '' } : { ok: false, status: 500 }
+  }
+  const page = { isClosed: () => false, url: () => url, evaluate, goto: async () => { if (++navigations === navigation && activate && b.killSwitch) b.killSwitch.activate('MANUAL', 'navigation'); url = home }, frames: () => (url === home ? [{ url: () => frameUrl, evaluate }] : []) }
+  delete session.fetchJson
+  delete session.requestJson
+  session.ensurePage = async () => page
+  try { await run() } catch (e) { sent.push('threw ' + e.message) }
+  delete session.ensurePage
+  for (const [key, value] of Object.entries(own)) if (key !== 'ensurePage' && value) session[key] = value
+  return sent
+}
+
 async function main() {
   const child = spawnSync(process.execPath, [__filename, bundlePath, '--activate', userData], { encoding: 'utf8', timeout: 60000 })
   check('compiled: IPC activation in process A, then SIGKILL', /ACTIVATED true MANUAL/.test(child.stdout) && child.signal === 'SIGKILL')
@@ -191,10 +229,54 @@ async function main() {
   const auto = await ipc('app:get-kill-switch').catch(() => ({}))
   check('compiled: HTTP 403 on an order -> automatic activation (AUTH_INVALID), 1 request', mutations.length === 1 && auto.active === true && auto.record.reason === 'AUTH_INVALID')
 
+  turnOff()
+
+  const betional = [b.betionalSession, 'https://betional.com/', null], ex96 = [b.ex96Session, 'https://96ex.one/game_play2/Exchange', 'https://ex.96ex.one/']
+  for (const [name, args, navigation] of [['Betional place', betional, 2], ['Betional cancel', betional, 1], ['96EX place', ex96, 2], ['96EX cancel', ex96, 2]]) {
+    const off = await whileNavigating(...args, paths[name], false, navigation)
+    turnOff()
+    const during = await whileNavigating(...args, paths[name], true, navigation)
+    check(`compiled: real session, ${name}: sent with OFF (${off.length}), activation during the navigation -> ${during.length} requests`, off.length > 0 && during.length === 0 && isOn('MANUAL'))
+    turnOff()
+  }
+
+  const other = inChild('--activate', userData)
+  sent = await sentBy()
+  check('compiled: activation by a second process -> this running process sends nothing', /ACTIVATED true/.test(other.stdout) && sent.length === 0 && isOn('MANUAL'))
   await b.storageManager.close()
+
+  const flag = path.join(userData, 'openbot.db.kill-switch.json')
+  fs.rmSync(flag, { force: true })
+  await b.storageManager.initialize(userData)
+  check('compiled: flag file removed, database row ON -> still ON after a restart', isOn())
+  await b.storageManager.close()
+  fs.writeFileSync(flag, '{ damaged')
+  check('compiled: damaged flag file -> ON', isOn('STATE_UNREADABLE'))
+
+  const lost = fs.mkdtempSync(path.join(os.tmpdir(), 'b02-lost-'))
+  const died = inChild('--place-and-die', lost)
+  placed = 0
+  await b.storageManager.initialize(lost)
+  b.executionEngine.setMode('REAL', { restore: true })
+  const next = await b.executionEngine.execute(signal('next'), fake, b.storageManager, 'C v D', 'M').catch((e) => ({ error: e.message }))
+  b.executionEngine.setMode('SIMULATION')
+  check('compiled: SIGKILL during a REAL placement (fake provider), restart -> next order not sent, automatic activation',
+    /PLACING/.test(died.stdout) && died.signal === 'SIGKILL' && blocked(next) && placed === 0 && isOn('AMBIGUOUS_UNRESOLVED'))
+  turnOff()
+  await b.storageManager.close()
+
+  const db = path.join(lost, 'openbot.db'), bytes = fs.readFileSync(db), size = bytes.readUInt16BE(16)
+  bytes.fill(0, size * 2, size * 3)
+  fs.writeFileSync(db, bytes)
+  fs.rmSync(db + '.kill-switch.json', { force: true })
+  await b.storageManager.initialize(lost)
+  check('compiled: damaged database at start-up -> automatic activation', isOn('DB_INTEGRITY'))
+  await b.storageManager.close().catch(() => {})
+  fs.rmSync(lost, { recursive: true, force: true })
+
   console.log(`IN-PROCESS TOTAL PASS=${pass} FAIL=${fail}`)
   fs.rmSync(userData, { recursive: true, force: true })
   process.exit(fail === 0 ? 0 : 1)
 }
 quiet()
-;(phase === '--activate' ? activateAndDie() : main()).catch((e) => { console.log('FAIL  harness error ' + e.message); process.exit(2) })
+;(phase === '--activate' ? activateAndDie() : phase === '--place-and-die' ? placeAndDie() : main()).catch((e) => { console.log('FAIL  harness error ' + e.message); process.exit(2) })

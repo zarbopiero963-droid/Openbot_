@@ -18,7 +18,7 @@ import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import type { BettingProvider, Bookmaker, PlaceBetResult, Signal } from '@bolt-types/index'
 import { StorageManager } from '@storage/index'
-import { queryAll, queryGet, runSql } from '../../src/storage/database'
+import { initDatabase, queryAll, queryGet, runSql } from '../../src/storage/database'
 import { KillSwitch, killSwitch } from '../../src/execution/killSwitch'
 import { AMBIGUOUS_ORDER_GRACE_MS, ExecutionEngine } from '../../src/execution/ExecutionEngine'
 
@@ -108,6 +108,15 @@ describe('state: durable, fail-closed, cleared only explicitly', () => {
     expect(isolated.clear('other')).toBe(false)
     expect(isolated.isActive()).toBe(true)
     expect(isolated.clear(isolated.getState().record!.id)).toBe(true)
+  })
+
+  it('is configured even when the data directory cannot be created', async () => {
+    writeFileSync(join(dir, 'file'), '')
+    const configure = vi.spyOn(killSwitch, 'configure')
+    expect((await new StorageManager().initialize(join(dir, 'file', 'sub'))).initialized).toBe(false)
+    expect(configure).toHaveBeenCalledWith(join(dir, 'file', 'sub') + '/openbot.db.kill-switch.json')
+    configure.mockRestore()
+    expect(killSwitch.isActive()).toBe(true)
   })
 
   it('deactivation needs the exact activation: a newer one from another process is not lost', async () => {
@@ -227,6 +236,16 @@ describe('T-B02-01 / T-B02-07 — ExecutionEngine', () => {
     expect(bets()).toMatchObject([{ status: 'REJECTED' }])
   })
 
+  it('SIM: activation while the market snapshot is being read → no paper order', async () => {
+    const provider = { getMarketData: vi.fn(async () => {
+      killSwitch.activate('MANUAL', 'during snapshot')
+      return { id: 'm', eventId: 'e1', name: 'M', status: 'OPEN', selections: [{ id: 'x', name: 'X', layOffers: [{ odds: 2, available: 100 }], backOffers: [] }] }
+    }) } as unknown as BettingProvider
+    expect(await engine('SIMULATION').execute(signal(), provider, storage, 'A v B', 'M')).toMatchObject(blockedResult)
+    expect(queryAll('SELECT * FROM simulated_provider_orders')).toEqual([])
+    expect(bets()).toMatchObject([{ status: 'REJECTED' }])
+  })
+
   it('SIM cancellation is blocked too', async () => {
     await storage.activateKillSwitch('MANUAL', 'x')
     const spy = vi.spyOn(storage, 'cancelSimulatedProviderOrder')
@@ -316,6 +335,60 @@ describe('automatic activation: outcomes that cannot be reconciled', () => {
     expect(killSwitch.isActive()).toBe(false)
   })
 
+  it('a success without the provider order id (PENDING) → ON', async () => {
+    await engine('REAL').execute(signal(), fake({ success: true, status: 'PENDING' }).provider, storage, 'A v B', 'M')
+    expect(bets()).toMatchObject([{ status: 'PENDING' }])
+    expect(killSwitch.getState().record?.reason).toBe('AMBIGUOUS_UNRESOLVED')
+  })
+
+  it('PENDING with the provider order id is followed normally → OFF', async () => {
+    await engine('REAL').execute(signal(), fake({ success: true, status: 'PENDING', betId: 'p1' }).provider, storage, 'A v B', 'M')
+    await engine('REAL').execute(signal('e2'), fake().provider, storage, 'C v D', 'M')
+    expect(killSwitch.isActive()).toBe(false)
+  })
+
+  /** A placement whose process died after the row was stored: the provider answer never came. */
+  async function crashDuringPlacement(bookmaker: Bookmaker): Promise<void> {
+    await storage.close()
+    storage = await open(bookmaker)
+    const update = vi.spyOn(storage, 'updateBetStatus').mockRejectedValue(new Error('process killed'))
+    await engine('REAL').execute(signal(), fake(new Error('gone')).provider, storage, 'A v B', 'M').catch(() => undefined)
+    update.mockRestore()
+    expect(killSwitch.isActive()).toBe(false)
+    await storage.close()
+    storage = await open(bookmaker)
+    expect(bets()).toMatchObject([{ status: 'PENDING', mode: 'REAL' }])
+  }
+
+  it.each(['betfair', 'ex96', 'betional', 'fourcasters', 'golazo'] as const)(
+    '%s: PENDING row left by a crash → the next REAL order is not sent, ON; not again once acknowledged', async (bookmaker) => {
+      await crashDuringPlacement(bookmaker)
+      const { placeBet, provider } = fake()
+      expect(await engine('REAL').execute(signal('e2'), provider, storage, 'C v D', 'M')).toMatchObject(blockedResult)
+      expect(placeBet).not.toHaveBeenCalled()
+      const { record } = killSwitch.getState()
+      expect(record?.reason).toBe('AMBIGUOUS_UNRESOLVED')
+      expect(storage.countUncertainRealOrders()).toBe(1)
+      await storage.deactivateKillSwitch(record!.id)
+      expect((await engine('REAL').execute(signal('e2'), provider, storage, 'C v D', 'M')).status).toBe('ACCEPTED')
+      expect(killSwitch.isActive()).toBe(false)
+    }
+  )
+
+  it('the same row is found at start-up in REAL mode, and ignored in SIMULATION', async () => {
+    await crashDuringPlacement('betfair')
+    await engine('SIMULATION').checkOrphanedOrders(storage)
+    expect(killSwitch.isActive()).toBe(false)
+    await engine('REAL').checkOrphanedOrders(storage)
+    expect(killSwitch.getState().record?.reason).toBe('AMBIGUOUS_UNRESOLVED')
+  })
+
+  it('with automatic reconciliation the row is left to it', async () => {
+    await crashDuringPlacement('magicmarkets')
+    await engine('REAL').execute(signal('e2'), fake().provider, storage, 'C v D', 'M')
+    expect(killSwitch.isActive()).toBe(false)
+  })
+
   async function magicUncertain(matches: unknown[] | null) {
     await storage.close()
     storage = await open('magicmarkets')
@@ -383,6 +456,40 @@ describe('automatic activation: damaged database', () => {
     await expect(engine('REAL').execute(signal(), provider, storage, 'A v B', 'M')).rejects.toThrow()
     expect(placeBet).not.toHaveBeenCalled()
     expect(killSwitch.getState().record?.reason).toBe('DB_INTEGRITY')
+  })
+
+  it('damage that still opens is found by the integrity check alone', async () => {
+    for (let i = 0; i < 300; i++) runSql("INSERT INTO settings (bookmaker, key, value) VALUES ('betfair', ?, ?)", [`k${i}`, 'x'.repeat(200)])
+    await storage.close()
+    const path = join(dir, 'openbot.db')
+    const original = readFileSync(path)
+    const pageSize = original.readUInt16BE(16)
+    let foundOnlyByTheCheck = 0
+    for (let page = 1; page < original.length / pageSize; page++) {
+      const bytes = Buffer.from(original)
+      bytes.fill(0, page * pageSize, (page + 1) * pageSize)
+      writeFileSync(path, bytes)
+      // Same opening and migrations, without the check: does the damage go unnoticed?
+      const unnoticed = await initDatabase(path).then(() => true, () => false)
+      if (unnoticed) foundOnlyByTheCheck++
+      writeFileSync(path, bytes)
+      const damaged = new StorageManager()
+      if ((await damaged.initialize(dir)).initialized) await damaged.close()
+      expect(killSwitch.getState().record?.reason, `page ${page}`).toBe('DB_INTEGRITY')
+      expect(killSwitch.clear(killSwitch.getState().record!.id)).toBe(true)
+    }
+    expect(foundOnlyByTheCheck).toBeGreaterThan(0)
+  })
+
+  it('an index that no longer matches its table (reported, not thrown) → ON', async () => {
+    runSql("INSERT INTO settings (bookmaker, key, value) VALUES ('betfair', 'integrityprobe', 'x')")
+    await storage.close()
+    const path = join(dir, 'openbot.db')
+    const bytes = readFileSync(path)
+    bytes.write('integritypr0be', bytes.indexOf('integrityprobe'))
+    writeFileSync(path, bytes)
+    expect((await storage.initialize(dir)).initialized).toBe(true)
+    expect(killSwitch.getState().record).toMatchObject({ reason: 'DB_INTEGRITY', detail: expect.stringContaining('index') })
   })
 
   it('a missing state row → ON', async () => {

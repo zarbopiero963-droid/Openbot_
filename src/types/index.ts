@@ -230,10 +230,6 @@ export interface PlaceBetRequest {
  *   (or authorised evidence) defines as "order not placed"; see CERTAIN_REJECTION_CODES.
  * Without this evidence an unsuccessful placement is persisted as UNKNOWN, never REJECTED.
  */
-/**
- * Typed reasons for a placement refused before any order transmission. Set only by code paths
- * that return before the provider's order-submission call; never derived from error text.
- */
 /** RC-B02: state of the execution kill switch. */
 export type KillSwitchReason = 'MANUAL' | 'AUTH_INVALID' | 'AMBIGUOUS_UNRESOLVED' | 'DB_INTEGRITY' | 'STATE_UNREADABLE'
 
@@ -249,6 +245,10 @@ export interface KillSwitchState {
   record?: KillSwitchRecord
 }
 
+/**
+ * Typed reasons for a placement refused before any order transmission. Set only by code paths
+ * that return before the provider's order-submission call; never derived from error text.
+ */
 export type NotSentReason =
   | 'SESSION_UNAVAILABLE'
   | 'INVALID_STAKE'

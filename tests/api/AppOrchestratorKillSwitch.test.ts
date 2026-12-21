@@ -18,6 +18,7 @@ vi.mock('electron', () => ({
 vi.mock('@auth/index', () => ({
   authManager: {
     initialize: vi.fn(), isAuthorized: () => m.auth.authorized,
+    setBookmaker: vi.fn(), restoreSession: vi.fn(async () => { throw new Error('test: selection stops here') }),
     subscribe: (listener: (session: object) => void) => { m.auth.listener = listener }
   }
 }))
@@ -96,5 +97,17 @@ describe('RC-B02 — AppOrchestrator', () => {
     m.bot.running = true
     m.auth.listener!({ authorized: false, tokenStored: true, tokenRejected: true })
     expect(killSwitch.getState().record?.reason).toBe('AUTH_INVALID')
+  })
+
+  it('selecting a bookmaker in REAL mode with an order left without confirmation → ON', async () => {
+    await storageManager.saveSettings({ ...(await storageManager.getSettings()), defaultMode: 'REAL' })
+    await storageManager.saveBet({
+      id: 'lost', strategyId: 's', strategyName: 'S', eventId: 'e', eventName: 'A v B', marketId: 'm', marketName: 'M', selectionId: 'x',
+      selectionName: 'X', side: 'BACK', odds: 2, stake: 1, status: 'PENDING', mode: 'REAL', placedAt: new Date().toISOString(), clientReference: 'ref'
+    }, 'dup')
+    internals().bookmaker = null
+    await expect(app.selectBookmaker('betfair')).rejects.toThrow('selection stops here')
+    expect(app.getKillSwitch().record?.reason).toBe('AMBIGUOUS_UNRESOLVED')
+    expect(app.getUncertainRealOrderCount()).toBe(1)
   })
 })

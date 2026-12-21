@@ -53,6 +53,7 @@ export interface BoltAPI {
   setMode: (mode: OperationMode) => Promise<OperationMode>
   onModeChange: (callback: (mode: OperationMode) => void) => () => void
   getKillSwitch: () => Promise<KillSwitchState>
+  getUncertainRealOrderCount: () => Promise<number | null>
   activateKillSwitch: () => Promise<KillSwitchState>
   deactivateKillSwitch: (activationId: string, confirmed: boolean) => Promise<KillSwitchState>
   onKillSwitchChange: (callback: (state: KillSwitchState) => void) => () => void

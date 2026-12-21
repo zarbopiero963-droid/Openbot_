@@ -240,11 +240,12 @@ export class StorageManager {
   async initialize(userDataPath: string): Promise<DatabaseStatus> {
     try {
       this.dbPath = `${userDataPath}/openbot.db`
+      // Before anything that can fail: without its file the switch would read OFF.
+      killSwitch.configure(`${this.dbPath}.kill-switch.json`)
       // RC-N03: read (and migrate) the database file only while owning the cross-process
       // order lock. On Windows an unlocked read in a second process makes the owner's
       // atomic rename in persist() fail with EPERM (evidence: Issue #16, T-N03-05).
       await mkdir(userDataPath, { recursive: true })
-      killSwitch.configure(`${this.dbPath}.kill-switch.json`)
       const release = await acquireOrderExecutionLock(`${this.dbPath}.order.lock`)
       try {
         await initDatabase(this.dbPath)
@@ -360,6 +361,15 @@ export class StorageManager {
     })
   }
 
+  /** PENDING/UNKNOWN REAL orders of every bookmaker, or null when the database cannot be read. */
+  countUncertainRealOrders(): number | null {
+    try {
+      return Number(queryGet<{ n: number }>("SELECT COUNT(*) AS n FROM bets WHERE mode = 'REAL' AND status IN ('PENDING', 'UNKNOWN')")?.n ?? 0)
+    } catch {
+      return null
+    }
+  }
+
   /** Uncertain REAL orders already acknowledged by the operator when turning the switch off. */
   getKillSwitchAcknowledgedBetIds(): ReadonlySet<string> {
     const row = queryGet<{ acknowledged_bet_ids: string }>('SELECT acknowledged_bet_ids FROM kill_switch WHERE id = 1')
@@ -370,7 +380,6 @@ export class StorageManager {
       return new Set()
     }
   }
-
 
   async getSettings(): Promise<AppSettings> {
     if (!this.initialized || !this.bookmaker) return getDefaultSettings()

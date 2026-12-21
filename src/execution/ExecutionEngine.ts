@@ -143,6 +143,11 @@ export class ExecutionEngine {
     // RC-B02: checked while owning the order lock, before anything is stored or sent (SIM included).
     const blocked = killSwitch.blockMutation(`${eventName} — nova ordem`)
     if (blocked) return notSentRejection('KILL_SWITCH', blocked)
+    if (this.mode === 'REAL') {
+      await this.tripOnOrphanedOrders(storage)
+      const orphaned = killSwitch.blockMutation(`${eventName} — nova ordem`)
+      if (orphaned) return notSentRejection('KILL_SWITCH', orphaned)
+    }
 
     // Freeze the mode for this in-flight placement; UI mode changes affect only later orders.
     const executionMode = this.mode
@@ -328,7 +333,8 @@ export class ExecutionEngine {
       }
 
       const storedStatus = resolvePlacementStatus(result, getActiveBookmaker())
-      if (storedStatus === 'UNKNOWN') this.tripOnUnreconcilablePlacement(provider, betId, eventName)
+      // PENDING without the provider's order id cannot be followed either.
+      if (storedStatus === 'UNKNOWN' || (storedStatus === 'PENDING' && !result.betId)) this.tripOnUnreconcilablePlacement(provider, betId, eventName)
       // success + REJECTED/SETTLED is contradictory: persisted as UNKNOWN, never as accepted.
       const contradictorySuccess = result.success && storedStatus === 'UNKNOWN' && result.status !== 'UNKNOWN'
       if (result.success && !contradictorySuccess) {
@@ -398,14 +404,38 @@ export class ExecutionEngine {
     return notSentRejection('KILL_SWITCH', blocked)
   }
 
+  private hasAutomaticReconciliation(): boolean {
+    const bookmaker = getActiveBookmaker()
+    return Boolean(bookmaker && REAL_RECONCILIATION_BOOKMAKERS.includes(bookmaker))
+  }
+
+  /** Start-up or bookmaker selection in REAL mode: takes the order lock, reads only. */
+  async checkOrphanedOrders(storage: StorageManager): Promise<void> {
+    if (this.mode !== 'REAL' || this.hasAutomaticReconciliation()) return
+    await storage.withOrderExecutionLock(() => this.tripOnOrphanedOrders(storage))
+  }
+
+  /**
+   * RC-B02: a REAL row still PENDING/UNKNOWN without the provider's order id, read while owning the
+   * order lock (so no placement is in flight), is the trace of a crash or of a lost answer. Where no
+   * automatic reconciliation exists nobody will ever resolve it: stop until the operator has seen it.
+   */
+  private async tripOnOrphanedOrders(storage: StorageManager): Promise<void> {
+    if (this.hasAutomaticReconciliation() || killSwitch.isActive()) return
+    const uncertain = (await storage.getOrdersAwaitingReconciliation('REAL')).filter((item) => !item.externalBetId)
+    if (uncertain.length === 0) return
+    const acknowledged = storage.getKillSwitchAcknowledgedBetIds()
+    const bet = uncertain.find((item) => !acknowledged.has(item.id))
+    if (bet) killSwitch.trip('AMBIGUOUS_UNRESOLVED', `Ordem REAL ${bet.id} (${bet.eventName}) sem confirmação da casa e sem reconciliação automática`)
+  }
+
   /**
    * RC-B02: the automatic REAL reconciliation exists only for providers with a reviewed lookup by
    * client reference; for any other, an uncertain order can only be resolved by the operator.
    */
   private tripOnUnreconcilablePlacement(provider: BettingProvider, betId: string, eventName: string): void {
-    const bookmaker = getActiveBookmaker()
     const lookup = provider as Partial<OrderReferenceLookup>
-    if (bookmaker && REAL_RECONCILIATION_BOOKMAKERS.includes(bookmaker) && lookup.referenceLookupMode === 'REAL') return
+    if (this.hasAutomaticReconciliation() && lookup.referenceLookupMode === 'REAL') return
     killSwitch.trip('AMBIGUOUS_UNRESOLVED', `Ordem REAL ${betId} (${eventName}) com resultado incerto, sem reconciliação automática nesta casa`)
   }
 }

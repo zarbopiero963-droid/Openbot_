@@ -44,6 +44,7 @@ export function registerIpcHandlers(): void {
     return current
   })
   ipcMain.handle('app:get-kill-switch', () => appOrchestrator.getKillSwitch())
+  ipcMain.handle('app:get-uncertain-real-orders', () => appOrchestrator.getUncertainRealOrderCount())
   ipcMain.handle('app:activate-kill-switch', () => appOrchestrator.activateKillSwitch())
   ipcMain.handle('app:deactivate-kill-switch', (_e, activationId: unknown, confirmed: unknown) =>
     appOrchestrator.deactivateKillSwitch(String(activationId ?? ''), confirmed === true)

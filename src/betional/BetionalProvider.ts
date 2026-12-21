@@ -258,6 +258,8 @@ export class BetionalProvider implements BettingProvider {
     const placed = await betionalSession.fetchJson('/api/orders', { method: 'POST', body })
     killSwitch.tripOnAuthFailure('Betional', placed.status)
     if (!placed.ok) {
+      // Stopped inside the session, before the request was handed to the page.
+      if (placed.killSwitch) return notSentRejection('KILL_SWITCH', placed.error ?? 'Kill switch ativo')
       // No documented Betional error proves that the order was not created (RC-G01 M-2):
       // any failure after the POST is uncertain, never REJECTED, never resent.
       const detail = typeof placed.data === 'string' ? placed.data.slice(0, 180) : placed.error

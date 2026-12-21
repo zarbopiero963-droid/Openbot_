@@ -89,8 +89,9 @@ export default function App() {
         if (confirmed) setKillSwitch(await window.boltAPI.activateKillSwitch())
         return
       }
+      const uncertain = await window.boltAPI.getUncertainRealOrderCount()
       const confirmed = window.confirm(
-        `Desativar o kill switch?\n\nMotivo da ativação: ${killSwitch.record?.detail || killSwitch.record?.reason || 'desconhecido'}\n\nConfira antes, no site da casa, as ordens abertas ou incertas. O bot continua parado até você iniciá-lo.`
+        `Desativar o kill switch?\n\nMotivo da ativação: ${killSwitch.record?.detail || killSwitch.record?.reason || 'desconhecido'}\nOrdens REAL com resultado incerto: ${uncertain ?? 'não disponível'}\n\nConfira antes, no site da casa, as ordens abertas ou incertas. O bot continua parado até você iniciá-lo.`
       )
       if (confirmed) {
         setKillSwitch(await window.boltAPI.deactivateKillSwitch(killSwitch.record?.id ?? '', true))

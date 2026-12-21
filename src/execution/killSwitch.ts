@@ -31,6 +31,23 @@ function isMissing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException).code === 'ENOENT'
 }
 
+/**
+ * On Windows the rename fails for a moment while another process (or an antivirus) has the target
+ * open. A few short synchronous attempts: an activation must reach every process at once.
+ */
+function renameWithRetry(from: string, to: string): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to)
+      return
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? ''
+      if (attempt >= 4 || !['EPERM', 'EACCES', 'EBUSY'].includes(code)) throw error
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+    }
+  }
+}
+
 /** Where the flag file waits while a deactivation verifies it. */
 function clearingPath(flagPath: string): string {
   return `${flagPath}.clearing`
@@ -122,7 +139,8 @@ export class KillSwitch {
 
   /** Automatic activation: an activation already in force keeps its original reason. */
   trip(reason: KillSwitchReason, detail: string): void {
-    if (!this.isActive()) this.activate(reason, detail)
+    if (this.isActive()) logger.warning(`Kill switch já ativo; outro motivo: ${reason} — ${detail}`, 'KillSwitch')
+    else this.activate(reason, detail)
   }
 
   /** The provider refused the credentials of a mutative request: stop every further mutation. */
@@ -194,7 +212,7 @@ export class KillSwitch {
     const temporaryPath = `${this.flagPath}.${process.pid}.${randomUUID()}.tmp`
     try {
       writeFileSync(temporaryPath, JSON.stringify(record), { mode: 0o600, flush: true })
-      renameSync(temporaryPath, this.flagPath)
+      renameWithRetry(temporaryPath, this.flagPath)
       this.latch = null
     } catch (error) {
       this.latch = record

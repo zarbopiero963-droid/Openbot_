@@ -21,6 +21,7 @@ const boltAPI = {
     return () => ipcRenderer.removeListener('app:mode-changed', handler)
   },
   getKillSwitch: () => ipcRenderer.invoke('app:get-kill-switch'),
+  getUncertainRealOrderCount: () => ipcRenderer.invoke('app:get-uncertain-real-orders'),
   activateKillSwitch: () => ipcRenderer.invoke('app:activate-kill-switch'),
   deactivateKillSwitch: (activationId: string, confirmed: boolean) =>
     ipcRenderer.invoke('app:deactivate-kill-switch', activationId, confirmed),

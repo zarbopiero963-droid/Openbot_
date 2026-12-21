@@ -2,6 +2,7 @@ import { join } from 'path'
 import { app } from 'electron'
 import puppeteer, { type Browser, type Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
+import { killSwitch } from '@execution/killSwitch'
 import { findChromeExecutable } from '../browser/externalChrome'
 import type { BetfairBrowserStatus, BetfairLoginResult } from '@bolt-types/index'
 
@@ -156,8 +157,9 @@ export class BetionalSession {
 
   async fetchJson(
     url: string,
-    options?: { method?: string; body?: unknown }
-  ): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string }> {
+    /** `sessionOnly`: a write that is not an order (logout), allowed with the kill switch ON. */
+    options?: { method?: string; body?: unknown; sessionOnly?: boolean }
+  ): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string; notSent?: boolean; killSwitch?: boolean }> {
     try {
       const page = await this.ensurePage()
       if (!page.url().includes('betional.com')) {
@@ -166,6 +168,10 @@ export class BetionalSession {
       }
       const method = options?.method ?? (options?.body !== undefined ? 'POST' : 'GET')
       const body = options?.body !== undefined ? JSON.stringify(options.body) : undefined
+      // RC-B02: opening Chrome and navigating above may take a minute, so the caller's check is not
+      // enough. Every write is an order unless declared otherwise; no await between here and evaluate.
+      const blocked = method !== 'GET' && !options?.sessionOnly ? killSwitch.blockMutation(`Betional ${method} ${url}`) : null
+      if (blocked) return { ok: false, error: blocked, notSent: true, killSwitch: true }
       return (await page.evaluate(
         async (targetUrl: string, httpMethod: string, serializedBody?: string) => {
           try {
@@ -409,7 +415,7 @@ export class BetionalSession {
     this.sessionWasConnected = false
     if (this.page && !this.page.isClosed()) {
       try {
-        await this.fetchJson('/api/auth/logout', { method: 'POST', body: {} })
+        await this.fetchJson('/api/auth/logout', { method: 'POST', body: {}, sessionOnly: true })
       } catch {
         // logout é melhor esforço
       }

@@ -210,6 +210,11 @@ export class AppOrchestrator {
     return killSwitch.getState()
   }
 
+  /** Uncertain REAL orders the operator must check before turning the switch off; null = unknown. */
+  getUncertainRealOrderCount(): number | null {
+    return storageManager.countUncertainRealOrders()
+  }
+
   /** Operator action: effective before returning, the bot is stopped by the kill switch listener. */
   async activateKillSwitch(): Promise<KillSwitchState> {
     return storageManager.activateKillSwitch('MANUAL', 'Ativado pelo operador')
@@ -333,6 +338,12 @@ export class AppOrchestrator {
     const selectedSettings = storageManager.isInitialized()
       ? await storageManager.withOrderExecutionLock(updateBookmakerScope)
       : await updateBookmakerScope()
+    if (storageManager.isInitialized()) {
+      // Takes the order lock itself. Repeated before every REAL order: a failure only delays the warning.
+      await executionEngine.checkOrphanedOrders(storageManager).catch((error: unknown) =>
+        logger.warning(`Verificação das ordens REAL incertas não concluída: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator')
+      )
+    }
     tipsService.stop()
     tipsService.start()
 
