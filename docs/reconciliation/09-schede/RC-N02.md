@@ -139,3 +139,4 @@ Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (D
 
 - **FU-N03-A** — Lock di avvio openbot.db.order.lock: diagnosi e messaggio all'utente per lock stale con PID riassegnato o EPERM/EACCES/EBUSY permanente (attesa fino a 120 s, poi initialized false); nessuna perdita di dati (o-2 della revisione #80). Test: T-N02-FU-02.
 - **FU-N03-C** — Il test fresh-install del lock deve fallire se il lock precede mkdir (o-4 della revisione #80). Test: T-N02-FU-01.
+- **FU-R03-A** — RC-R03 ha portato il solo packaging Windows a electron-builder 26.12.1 (correzione del template NSIS, DT-010); il packaging Linux resta su 26.0.12. Allineare le versioni, o registrarne il motivo, con verifica completa di deb e AppImage in CI e su Agent37. Test: T-N02-FU-03.

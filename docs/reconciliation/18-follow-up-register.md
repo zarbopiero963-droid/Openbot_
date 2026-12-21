@@ -37,7 +37,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-H02-D | Ipotesi limit=30 e lista ordini non filtrata | P2 | BLOCKED | RC-P03 | #63 |
 | FU-H02-E | Adozione di un ordine identico altrui tra istantanea e lookup (rischio residuo M-1 #86) | P2 | BLOCKED | RC-P03, RC-P10 | #63, #70 |
 | FU-H02-F | Righe «Test» ed «Evidenze» di DT-004 ferme al giro 1 | P3 | VERIFIED | RC-H03 | #22 |
-| FU-H03-A | Magic Markets: riconciliazione al riavvio degli ordini UNKNOWN via tracked/{uuid} | P1 | RESOLVED | RC-R01 | #88 |
+| FU-H03-A | Magic Markets: riconciliazione al riavvio degli ordini UNKNOWN via tracked/{uuid} | P1 | VERIFIED | RC-R01 | #88 |
 | FU-H03-B | MagicApi ripeteva fino a 3 POST /v2/orders/ dopo errore di trasporto | P0 | VERIFIED | RC-H03 | #22 |
 | FU-H03-C | Chiave API assente tra betslip e ordine → UNKNOWN invece di NOT_SENT | P3 | VERIFIED | RC-H03 | #22 |
 | FU-H03-D | 404 senza envelope trattato come ordine assente | P1 | VERIFIED | RC-H03 | #22 |
@@ -69,7 +69,8 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B01-D | Chrome esterno: rimuovere --disable-blink-features=AutomationControlled e l'esclusione di --enable-automation | P2 | COVERED_BY_EXISTING_CARD | RC-B05 | #78, #29 |
 | FU-NP06-A | Validatore Combo per le gambe corsa | P2 | COVERED_BY_EXISTING_CARD | RC-NP06 | #81 |
 | FU-UI-A | Testo Golazo in HousePicker «Usuário e senha» → «API Key» (I-17) | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
-| FU-CI-NSIS | Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke | P2 | PLANNED | RC-R03 | #90 |
+| FU-CI-NSIS | Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke | P2 | RESOLVED | RC-R03 | #90 |
+| FU-R03-A | Versioni di electron-builder diverse tra packaging Linux (26.0.12) e Windows (26.12.1) | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -84,7 +85,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **63**. Per stato: PLANNED 5, COVERED_BY_EXISTING_CARD 29, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 18, NOT_APPLICABLE 1. Per priorità: P0 1, P1 9, P2 25, P3 28.
+Totale voci: **64**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 30, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 19, NOT_APPLICABLE 1. Per priorità: P0 1, P1 9, P2 25, P3 29.
 
 ## 3. Schede delle voci
 
@@ -595,19 +596,19 @@ Totale voci: **63**. Per stato: PLANNED 5, COVERED_BY_EXISTING_CARD 29, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P1
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Risolto dalla PR di RC-R01 (DT-009): MagicMarketsProvider è un OrderReferenceLookup REAL basato su GET /v2/orders/tracked/{request_uuid}/; lo scheduler REAL read-only di AppOrchestrator lo usa per Magic Markets con lo stesso perimetro di BetDEX; 404, errori e ordini non attribuibili lasciano la riga UNKNOWN; mai un reinvio, una chiusura o un REJECTED dedotto da un'assenza. Diventa VERIFIED dopo la revisione indipendente sullo SHA mergiato
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Risolto in RC-R01 (PR #94): MagicMarketsProvider è un lookup REAL e il selettore dello scheduler REAL di AppOrchestrator lo usa per Magic Markets; 404, errori e ordini non attribuibili lasciano la riga UNKNOWN; mai un reinvio, una chiusura o un REJECTED dedotto da un'assenza. Revisione #94 giro 2 APPROVED sullo SHA finale
 - **Dipendenze:** RC-H03
 - **Issue:** #88
 - **Scheda:** RC-R01
-- **PR prevista:** PR di RC-R01
+- **PR prevista:** #94
 - **Test richiesti:** T-R01-01…06
 - **Criteri di accettazione:** Sezione 34 di RC-R01
 - **Certificazione richiesta:** Livello 1 su artefatto; REAL in RC-P06
 - **Autorizzazioni esterne:** G-04 per il REAL
-- **Evidenze della risoluzione:** tests/magicmarkets/magicRestartReconcile.test.ts (T-R01-01, 02, 04, 05, 06), tests/magicmarkets/magicCrashRestart.test.ts (T-R01-03, processo figlio terminato dopo la POST), tests/api/realOrderReconciliationTarget.test.ts; controprova su main e mutazioni 11/11; harness scripts/certification/rc-r01-inprocess.cjs 11/11 (bundle di main 2/11)
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR di RC-R01
+- **Evidenze della risoluzione:** tests/magicmarkets/magicRestartReconcile.test.ts (T-R01-01, 02, 04, 05, 06), tests/magicmarkets/magicCrashRestart.test.ts (T-R01-03, processo figlio terminato dopo la POST), tests/api/realOrderReconciliationTarget.test.ts; controprova su main e mutazioni 12/12; harness scripts/certification/rc-r01-inprocess.cjs 11/11 (bundle di main 2/11); CI PR 6/6 e post-merge Linux 50874232252 / Windows 50874232340 PASS; Agent37 39/0 sullo SHA finale (c7923043197)
+- **Commit finale:** 179de76
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/94#issuecomment-7922747362
 - **Data di chiusura:** 21/12/2026
 
 ### FU-H03-B
@@ -1515,7 +1516,7 @@ Totale voci: **63**. Per stato: PLANNED 5, COVERED_BY_EXISTING_CARD 29, BLOCKED 
 - **Data di individuazione:** 21/12/2026
 - **Fonte originale:** 13-conteggio; log dei job; rapporti §10 #85
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/4#issuecomment-7905251449
-- **Commit di riferimento:** —
+- **Commit di riferimento:** 179de76
 - **Provider o componente:** CI Windows (passo «Install 0.1.0 and upgrade to 0.1.1»)
 - **Descrizione tecnica:** 5 occorrenze su 161 run «Windows packages»: 49512431077, 49514776216, 49562850662 (15/12), 50746825986 tentativo 1, 50751818084 tentativo 1 (21/12). Avviene prima dell'esecuzione del codice OpenBot.
 - **Impatto funzionale:** Gate Windows non deterministico
@@ -1523,8 +1524,8 @@ Totale voci: **63**. Per stato: PLANNED 5, COVERED_BY_EXISTING_CARD 29, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** PLANNED
-- **Motivazione dello stato:** Nuova scheda RC-R03 (diagnosi §13.2, senza retry nel job)
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Causa individuata con dump WER (DT-010): template multiUser.nsh di electron-builder < 26.12.0 legge 16 KiB dalla stringa di SHGetKnownFolderPath; packaging Windows su electron-builder 26.12.1. Diventa VERIFIED dopo la revisione indipendente sullo SHA mergiato
 - **Dipendenze:** —
 - **Issue:** #90
 - **Scheda:** RC-R03
@@ -1532,6 +1533,35 @@ Totale voci: **63**. Per stato: PLANNED 5, COVERED_BY_EXISTING_CARD 29, BLOCKED 
 - **Test richiesti:** T-R03-01…05
 - **Criteri di accettazione:** Sezione 34 di RC-R03
 - **Certificazione richiesta:** CI Windows
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** Run diagnostici 50876426736 (26.0.12: 4/300 crash, System.dll+0x1581) e 50882230016 (26.12.1: 0/500 installazioni, 0/500 upgrade, 0/500 disinstallazioni); tests/ci/windowsPackaging.test.ts (T-R03-03, T-R03-04, versione); T-R03-05 nel run diagnostico sul commit della PR
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR di RC-R03
+- **Data di chiusura:** 21/12/2026
+
+### FU-R03-A
+
+- **Titolo:** Versioni di electron-builder diverse tra packaging Linux (26.0.12) e Windows (26.12.1)
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** PR di RC-R03 (#90), DT-010
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/90
+- **Commit di riferimento:** 179de76
+- **Provider o componente:** package.json (package:linux, package:windows), packaging deb/AppImage
+- **Descrizione tecnica:** RC-R03 aggiorna solo il packaging Windows a electron-builder 26.12.1 per la correzione del template NSIS; il packaging Linux resta su 26.0.12 per non cambiare un artefatto certificato su Agent37 senza necessità. Due versioni della stessa toolchain aumentano il costo di manutenzione.
+- **Impatto funzionale:** Nessuno immediato
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N02 (aggiornamento senza perdita di configurazioni, packaging AppImage), che verifica comunque deb e AppImage su Linux e Agent37
+- **Dipendenze:** RC-N01
+- **Issue:** #57
+- **Scheda:** RC-N02
+- **PR prevista:** PR di RC-N02
+- **Test richiesti:** T-N02-FU-03
+- **Criteri di accettazione:** Una sola versione fissata di electron-builder per Linux e Windows, oppure motivazione registrata; deb e AppImage verificati in CI e su Agent37 con la versione scelta
+- **Certificazione richiesta:** CI Linux e Windows, Agent37
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
 - **Commit finale:** —
