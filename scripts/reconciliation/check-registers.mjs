@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Automatic consistency check of the reconciliation registers (AGENTS.md §14.4).
 // No external dependencies: Node built-ins only. Run: node scripts/reconciliation/check-registers.mjs [repoRoot]
 // Exit code 0 = PASS, 1 = at least one error (each error printed on its own line).
