@@ -1,10 +1,10 @@
 # 18 — Registro permanente dei follow-up
 
-Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dichiarati e le attività residue di OpenBot. Creato il 21/12/2026 dalla PR straordinaria di riconciliazione su mandato del proprietario («Mandato operativo supplementare — riconciliazione organizzativa, censimento integrale dei follow-up e gestione permanente delle attività residue»). Le regole permanenti sono in AGENTS.md §14.
+Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dichiarati e le attività residue di OpenBot. Creato il 21/12/2026 dalla PR straordinaria di riconciliazione (#91) su mandato del proprietario («Mandato operativo supplementare — riconciliazione organizzativa, censimento integrale dei follow-up e gestione permanente delle attività residue», trascritto integralmente nella Issue #4, commento 7911910123). Le regole permanenti sono in AGENTS.md §14.
 
 ## 1. Regole del registro
 
-1. **ID permanenti.** Ogni voce ha un ID univoco `FU-<origine>-<lettera>` (origine = scheda o area: G01, H01, N03, CI, GOV, DOC, …). Un ID non si riusa e non si rinumera. Le voci completate non si eliminano: cambiano stato.
+1. **ID permanenti.** Ogni voce ha un ID univoco `FU-<origine>-<suffisso>` (origine = scheda o area: G01, H01, N03, CI, GOV, DOC, …; suffisso = lettera progressiva o, per voci uniche, un nome breve come NSIS). Un ID non si riusa e non si rinumera. Le voci completate non si eliminano: cambiano stato.
 2. **Un significato per ID.** Se un ID è stato usato con due significati, il significato originale resta e l'altro riceve un nuovo ID (esempio: FU-H02-A / FU-H02-B, errata pubblicata sulle issue).
 3. **Stati ammessi:** OPEN, PLANNED, IN_PROGRESS, COVERED_BY_EXISTING_CARD, DEDICATED_PR_REQUIRED, BLOCKED, WAITING_EXTERNAL, OWNER_DECISION_REQUIRED, RESOLVED, VERIFIED, DUPLICATE, SUPERSEDED, NOT_APPLICABLE. DUPLICATE, SUPERSEDED e NOT_APPLICABLE richiedono una motivazione. RESOLVED significa corretto con evidenza; VERIFIED significa corretto e confermato da una revisione indipendente sullo SHA mergiato.
 4. **Destinazione obbligatoria.** Ogni voce non chiusa indica una scheda o un'issue di destinazione esistente, oppure lo stato OWNER_DECISION_REQUIRED / WAITING_EXTERNAL / BLOCKED con la motivazione.
@@ -13,7 +13,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 7. **Chiusura solo con evidenze**: commit finale, test, revisione indipendente e data. Il rinvio a una scheda non è una risoluzione.
 8. **Controllo automatico.** `scripts/reconciliation/check-registers.mjs` (eseguito in CI da `tests/docs/reconciliationRegisters.test.ts`) verifica ID univoci, campi obbligatori, stati ammessi, schede e issue di destinazione esistenti, coerenza con le schede e i conteggi. Una modifica al registro che rompe il controllo fa fallire la CI.
 9. **Campi «Commit finale» con valore «da annotare nella PR successiva»**: le voci chiuse dalla PR straordinaria ricevono lo SHA di merge nella prima PR successiva (AGENTS.md §14.4: nessun push diretto su `main`).
-10. **Fonti del censimento del 21/12/2026:** 65 issue, 22 PR, 208 commenti di issue/PR, 49 revisioni, commenti inline, 12 rapporti §10, checkpoint della #4, registri `docs/reconciliation/*`, schede, TODO/FIXME/stub nel codice, test saltati, 341 run CI (83 tentativi falliti). Fonti non accessibili o non esaminate integralmente: elencate nel rapporto finale della PR straordinaria.
+10. **Fonti del censimento del 21/12/2026:** 65 issue, 22 PR, 208 commenti di issue/PR, 49 tra revisioni formali e commenti di revisione censiti (l'API non restituisce revisioni formali sulle PR #77–#87: le revisioni indipendenti sono commenti), commenti inline, 12 rapporti §10, checkpoint della #4, registri `docs/reconciliation/*`, schede, TODO/FIXME/stub nel codice, test saltati, 341 run CI (83 tentativi falliti). Fonti non accessibili o non esaminate integralmente: elencate nel rapporto finale della PR straordinaria.
 
 
 ## 2. Riepilogo
@@ -23,25 +23,26 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-G01-M | Gestione manuale assistita degli ordini incerti (opzione 3 di M-2) | P1 | PLANNED | RC-R02 | #89 |
 | FU-G01-B | Righe REJECTED legacy senza evidenza non bloccano il reinvio | P2 | PLANNED | RC-R02 | #89 |
 | FU-G01-C | Eccezione in una lettura pre-invio → UNKNOWN permanente | P2 | PLANNED | RC-R02 | #89 |
+| FU-G01-F | Citare la fonte del modello betslip/ordine Magic nella scheda | P3 | VERIFIED | RC-H03 | #22 |
 | FU-G01-D | Indentazione irregolare in ExecutionEngine | P3 | COVERED_BY_EXISTING_CARD | RC-Q04 | #74 |
 | FU-G01-E | «Rifiuto certo dal provider» non implementato per la maggior parte dei provider | P2 | COVERED_BY_EXISTING_CARD | RC-H04, RC-H05, RC-H06…H13, RC-NP03 | #23, #24, #43–#49, #81 |
 | FU-H01-A | ENDPOINT_NOT_EXECUTED irraggiungibile e senza test | P3 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
 | FU-H01-B | Gli harness in-process non contano esattamente le POST | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
 | FU-H01-C | Harness di certificazione solo Linux | P3 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
-| FU-H01-D | Lookup Betfair per customerRef | P1 | BLOCKED | RC-H06, RC-P01 | #43, #61 |
+| FU-H01-D | Lookup Betfair per customerRef | P1 | BLOCKED | RC-H06, RC-R02, RC-P01 | #43, #89, #61 |
 | FU-H01-E | Sito BR: un errore non di protocollo sul primo endpoint rende UNKNOWN tutti gli ordini | P2 | WAITING_EXTERNAL | RC-P01 | #61 |
 | FU-H02-A | Istantanea Betional con HTTP 401/403 → NOT_SENT SESSION_UNAVAILABLE prima della POST | P2 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
 | FU-H02-B | Betional: nessuna riconciliazione al riavvio (assenza di riferimento del cliente) | P1 | PLANNED | RC-R02 (principale), RC-H07 | #89, #44 |
 | FU-H02-C | Ordine Betional adottato e parzialmente abbinato → ACCEPTED con residuo non tracciato | P1 | COVERED_BY_EXISTING_CARD | RC-C02, RC-H07 | #15, #44 |
 | FU-H02-D | Ipotesi limit=30 e lista ordini non filtrata | P2 | BLOCKED | RC-P03 | #63 |
-| FU-H02-E | Adozione di un ordine identico altrui tra istantanea e lookup (rischio residuo M-1 #86) | P2 | VERIFIED | RC-H02 | #21 |
+| FU-H02-E | Adozione di un ordine identico altrui tra istantanea e lookup (rischio residuo M-1 #86) | P2 | BLOCKED | RC-P03, RC-P10 | #63, #70 |
 | FU-H02-F | Righe «Test» ed «Evidenze» di DT-004 ferme al giro 1 | P3 | VERIFIED | RC-H03 | #22 |
 | FU-H03-A | Magic Markets: riconciliazione al riavvio degli ordini UNKNOWN via tracked/{uuid} | P1 | PLANNED | RC-R01 | #88 |
 | FU-H03-B | MagicApi ripeteva fino a 3 POST /v2/orders/ dopo errore di trasporto | P0 | VERIFIED | RC-H03 | #22 |
 | FU-H03-C | Chiave API assente tra betslip e ordine → UNKNOWN invece di NOT_SENT | P3 | VERIFIED | RC-H03 | #22 |
 | FU-H03-D | 404 senza envelope trattato come ordine assente | P1 | VERIFIED | RC-H03 | #22 |
-| FU-H03-E | take_only: ordine recuperato chiuso con attesa ricalcolata dal recupero | P2 | VERIFIED | RC-H03 | #22 |
 | FU-H03-F | Titoli di test e frasi oltre il livello di evidenza (Magic) | P3 | VERIFIED | RC-H03 | #22 |
+| FU-H03-E | take_only: ordine Magic recuperato dal lookup chiuso con attesa ricalcolata dal recupero | P3 | COVERED_BY_EXISTING_CARD | RC-H11 | #48 |
 | FU-N03-A | Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false | P2 | COVERED_BY_EXISTING_CARD | RC-N02 (principale), RC-M01 | #57, #55 |
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
@@ -67,7 +68,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | RESOLVED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | RESOLVED | — | #4 |
 
-Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 2, WAITING_EXTERNAL 1, OWNER_DECISION_REQUIRED 1, RESOLVED 12, VERIFIED 7, NOT_APPLICABLE 1. Per priorità: P0 1, P1 6, P2 20, P3 19.
+Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 3, WAITING_EXTERNAL 1, OWNER_DECISION_REQUIRED 1, RESOLVED 12, VERIFIED 6, NOT_APPLICABLE 1. Per priorità: P0 1, P1 6, P2 19, P3 21.
 
 ## 3. Schede delle voci
 
@@ -157,6 +158,35 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Commit finale:** —
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
+
+### FU-G01-F
+
+- **Titolo:** Citare la fonte del modello betslip/ordine Magic nella scheda
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #83 giro 2, o-4
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/83#issuecomment-7903600126
+- **Commit di riferimento:** 2598f57
+- **Provider o componente:** Magic Markets (documentazione)
+- **Descrizione tecnica:** Il revisore chiedeva di citare la fonte ufficiale del modello betslip/ordine; il §10 della #83 lo assegnava a RC-H03.
+- **Impatto funzionale:** Tracciabilità
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Risolto in RC-H03: DT-005 cita la documentazione ufficiale (llms-full.txt, sha256 15cd4184…8bd9); revisione #87 giro 2 APPROVED
+- **Dipendenze:** —
+- **Issue:** #22
+- **Scheda:** RC-H03
+- **PR prevista:** #87
+- **Test richiesti:** —
+- **Criteri di accettazione:** Fonte citata
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** DT-005 in 17-registro-decisioni-tecniche.md
+- **Commit finale:** 6798f02
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910994259
+- **Data di chiusura:** 21/12/2026
 
 ### FU-G01-D
 
@@ -320,10 +350,10 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Stato:** BLOCKED
 - **Motivazione dello stato:** Documentazione ufficiale inaccessibile (G-02); lettura reale non autorizzata. Risoluzione assistita nel frattempo con RC-R02
 - **Dipendenze:** G-02, RC-R02
-- **Issue:** #43, #61
-- **Scheda:** RC-H06, RC-P01
+- **Issue:** #43, #89, #61
+- **Scheda:** RC-H06, RC-R02, RC-P01
 - **PR prevista:** PR di RC-H06
-- **Test richiesti:** Lookup read-only con schema ufficiale; poi L4 in RC-P01
+- **Test richiesti:** T-H06-FU-02 (BLOCKED fino alla documentazione); T-R02-03 per la risoluzione assistita; poi L4 in RC-P01
 - **Criteri di accettazione:** Lookup implementato solo con documentazione verificata
 - **Certificazione richiesta:** Livello 4 condizionato
 - **Autorizzazioni esterne:** Accesso alla documentazione ufficiale; autorizzazione read-only (RC-P01)
@@ -491,20 +521,20 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P2
-- **Stato:** VERIFIED
-- **Motivazione dello stato:** Mitigazione implementata e verificata dalla revisione indipendente; rischio residuo registrato in DT-004; verifica operatore tramite RC-R02
-- **Dipendenze:** —
-- **Issue:** #21
-- **Scheda:** RC-H02
-- **PR prevista:** #86
-- **Test richiesti:** Harness 10/10, mutazione M-1
-- **Criteri di accettazione:** 0 cancellazioni automatiche di ordini adottati
-- **Certificazione richiesta:** Livello 1 su artefatto
-- **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** PR #86, giro 2 APPROVED
-- **Commit finale:** 3936b73
-- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/86#issuecomment-7905678862
-- **Data di chiusura:** 21/12/2026
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Mitigazione (nessuna cancellazione automatica di un ordine adottato) implementata e VERIFICATA nella #86 (giro 2 APPROVED c7905678862, harness 10/10, mutazione M-1). Il rischio residuo NON è eliminabile senza riferimento del cliente: resta tracciato qui. La sua misura richiede la lettura reale della lista (RC-P03, BLOCKED per T&C 7.3); prima di qualsiasi uso REAL la sua accettazione è una decisione del proprietario (§13.7), da sottoporre nel piano RC-P10
+- **Dipendenze:** RC-P03, RC-P10
+- **Issue:** #63, #70
+- **Scheda:** RC-P03, RC-P10
+- **PR prevista:** PR di RC-P03
+- **Test richiesti:** Verifica read-only della lista e della finestra di adozione
+- **Criteri di accettazione:** Rischio misurato e accettato o eliminato prima di qualsiasi uso REAL
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione dell'operatore (G-03); decisione del proprietario sul rischio residuo
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
 
 ### FU-H02-F
 
@@ -532,7 +562,7 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** DT-004 aggiornato nella PR #87
 - **Commit finale:** 6798f02
-- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910789315
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910994259
 - **Data di chiusura:** 21/12/2026
 
 ### FU-H03-A
@@ -651,35 +681,6 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910994259
 - **Data di chiusura:** 21/12/2026
 
-### FU-H03-E
-
-- **Titolo:** take_only: ordine recuperato chiuso con attesa ricalcolata dal recupero
-- **Data di individuazione:** 21/12/2026
-- **Fonte originale:** Revisione #87 giro 1, o-3
-- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910789315
-- **Commit di riferimento:** 553d96a
-- **Provider o componente:** Magic Markets (MagicApi, MagicMarketsProvider, test, documentazione)
-- **Descrizione tecnica:** Durata effettiva più lunga al massimo del tempo di polling; chiusura di un ordine provato come nostro.
-- **Impatto funzionale:** Vedi descrizione
-- **Impatto finanziario potenziale:** Nessuno
-- **Impatto sulla sicurezza:** Nessuno
-- **Gravità:** MEDIA
-- **Priorità:** P2
-- **Stato:** VERIFIED
-- **Motivazione dello stato:** Corretto in 3cb4e64, revisione indipendente giro 2 APPROVED, CI 6/6, Agent37 37/0, merge 6798f02
-- **Dipendenze:** —
-- **Issue:** #22
-- **Scheda:** RC-H03
-- **PR prevista:** #87
-- **Test richiesti:** tests/magicmarkets/*
-- **Criteri di accettazione:** Vedi revisione giro 2
-- **Certificazione richiesta:** Livello 1 su artefatto
-- **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** Rischio residuo documentato in DT-005, accettato dal revisore
-- **Commit finale:** 6798f02
-- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910994259
-- **Data di chiusura:** 21/12/2026
-
 ### FU-H03-F
 
 - **Titolo:** Titoli di test e frasi oltre il livello di evidenza (Magic)
@@ -708,6 +709,35 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Commit finale:** 6798f02
 - **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910994259
 - **Data di chiusura:** 21/12/2026
+
+### FU-H03-E
+
+- **Titolo:** take_only: ordine Magic recuperato dal lookup chiuso con attesa ricalcolata dal recupero
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #87 giro 1, o-3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910789315
+- **Commit di riferimento:** 6798f02
+- **Provider o componente:** Magic Markets (MagicMarketsProvider, take_only)
+- **Descrizione tecnica:** Per un ordine take_only recuperato dal lookup ancora open, l'attesa prima di POST orders/{id}/close/ parte dal recupero e non dall'invio: la durata effettiva supera quella richiesta al più del tempo di polling (circa 3 s). La chiusura riguarda solo un ordine provato come nostro dal request_uuid.
+- **Impatto funzionale:** Ordine aperto qualche secondo più del richiesto
+- **Impatto finanziario potenziale:** Limitato: esposizione aperta più a lungo di circa 3 s
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Nella #87 è stato DOCUMENTATO come rischio residuo in DT-005, non corretto (giro 2 c7910994259: «DOCUMENTATO»). È correggibile tecnicamente calcolando l'attesa dall'istante di invio: integrato nella scheda RC-H11 (completamento del contratto Magic)
+- **Dipendenze:** RC-H03
+- **Issue:** #48
+- **Scheda:** RC-H11
+- **PR prevista:** PR di RC-H11
+- **Test richiesti:** T-H11-FU-01
+- **Criteri di accettazione:** Attesa di take_only calcolata dall'invio anche per un ordine recuperato dal lookup
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
 
 ### FU-N03-A
 
@@ -811,7 +841,7 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Gravità:** BASSA
 - **Priorità:** P3
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Riportato nel rapporto §10 della #80
+- **Motivazione dello stato:** Dati riportati nell'errata del 21/12/2026 sulla #80 (c7911931059): il rapporto §10 originale non li conteneva (rilievo o-4 della revisione della PR straordinaria)
 - **Dipendenze:** —
 - **Issue:** #16
 - **Scheda:** RC-N03
@@ -820,10 +850,10 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Criteri di accettazione:** Dato riportato
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** Rapporto §10 #80 (https://github.com/zarbopiero963-droid/Openbot_/issues/4#issuecomment-7895914281)
-- **Commit finale:** 221d3d3
+- **Evidenze della risoluzione:** Errata sulla #80 con i dati del job inject (run 50652606268, job 156297328895): https://github.com/zarbopiero963-droid/Openbot_/issues/80#issuecomment-7911931059. Il rapporto §10 originale (c7895914281) non li riportava
+- **Commit finale:** 221d3d3 (codice); dati annotati il 21/12/2026
 - **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/80#issuecomment-7891401488
-- **Data di chiusura:** 20/12/2026
+- **Data di chiusura:** 21/12/2026
 
 ### FU-B01-A
 
@@ -1072,16 +1102,16 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Gravità:** BASSA
 - **Priorità:** P2
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Il mandato supplementare del proprietario del 21/12/2026 «integra tutte le disposizioni precedentemente approvate, compresa l'autonomia decisionale permanente prevista da AGENTS.md §13» (trascritto nella #4 da questa PR; la trascrizione resta dell'agente)
+- **Motivazione dello stato:** Il mandato supplementare del proprietario del 21/12/2026, trascritto integralmente nella #4 (c7911910123), «integra tutte le disposizioni precedentemente approvate, compresa l'autonomia decisionale permanente prevista da AGENTS.md §13». Limite: proprietario e agente pubblicano con lo stesso account, quindi anche questa è una trascrizione dell'agente del messaggio ricevuto in sessione
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Test richiesti:** —
 - **Criteri di accettazione:** Conferma registrata
 - **Certificazione richiesta:** —
 - **Autorizzazioni esterne:** —
-- **Evidenze della risoluzione:** Trascrizione del mandato supplementare nella #4
+- **Evidenze della risoluzione:** Trascrizione integrale del mandato supplementare: https://github.com/zarbopiero963-droid/Openbot_/issues/4#issuecomment-7911910123
 - **Commit finale:** da annotare nella PR successiva
 - **Revisione indipendente:** Revisione indipendente della PR straordinaria
 - **Data di chiusura:** 21/12/2026
@@ -1134,7 +1164,7 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Test richiesti:** Controllo automatico dei registri
 - **Criteri di accettazione:** DT-002 completo
 - **Certificazione richiesta:** Documentale
@@ -1159,11 +1189,11 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Gravità:** BASSA
 - **Priorità:** P3
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Test richiesti:** Controllo automatico dei registri (tests/docs)
 - **Criteri di accettazione:** Registri e issue coerenti
 - **Certificazione richiesta:** Documentale
@@ -1188,11 +1218,11 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Gravità:** MEDIA
 - **Priorità:** P2
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Test richiesti:** Controllo automatico dei registri (tests/docs)
 - **Criteri di accettazione:** Registri e issue coerenti
 - **Certificazione richiesta:** Documentale
@@ -1217,11 +1247,11 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Gravità:** MEDIA
 - **Priorità:** P2
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Test richiesti:** Controllo automatico dei registri (tests/docs)
 - **Criteri di accettazione:** Registri e issue coerenti
 - **Certificazione richiesta:** Documentale
@@ -1246,11 +1276,11 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Gravità:** MEDIA
 - **Priorità:** P2
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Test richiesti:** Controllo automatico dei registri (tests/docs)
 - **Criteri di accettazione:** Registri e issue coerenti
 - **Certificazione richiesta:** Documentale
@@ -1275,16 +1305,16 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Gravità:** BASSA
 - **Priorità:** P3
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Test richiesti:** Controllo automatico dei registri (tests/docs)
 - **Criteri di accettazione:** Registri e issue coerenti
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** —
-- **Evidenze della risoluzione:** Errata sulla #83 e FU-G01-E registrato
+- **Evidenze della risoluzione:** Precisazione pubblicata sulla #19 (c7911652989) nel commento di chiusura, e FU-G01-E registrato
 - **Commit finale:** da annotare nella PR successiva
 - **Revisione indipendente:** Revisione indipendente della PR straordinaria
 - **Data di chiusura:** 21/12/2026
@@ -1304,11 +1334,11 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Gravità:** BASSA
 - **Priorità:** P2
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Test richiesti:** Controllo automatico dei registri (tests/docs)
 - **Criteri di accettazione:** Registri e issue coerenti
 - **Certificazione richiesta:** Documentale
@@ -1333,11 +1363,11 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Gravità:** BASSA
 - **Priorità:** P3
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Test richiesti:** Controllo automatico dei registri (tests/docs)
 - **Criteri di accettazione:** Registri e issue coerenti
 - **Certificazione richiesta:** Documentale
@@ -1362,11 +1392,11 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Gravità:** BASSA
 - **Priorità:** P3
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Test richiesti:** Controllo automatico dei registri (tests/docs)
 - **Criteri di accettazione:** Registri e issue coerenti
 - **Certificazione richiesta:** Documentale
@@ -1391,11 +1421,11 @@ Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 
 - **Gravità:** BASSA
 - **Priorità:** P3
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up (#91)
 - **Test richiesti:** Controllo automatico dei registri (tests/docs)
 - **Criteri di accettazione:** Registri e issue coerenti
 - **Certificazione richiesta:** Documentale
@@ -1415,6 +1445,8 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-G05-FU-01 | FU-H01-B | RC-G05 | Ogni scenario dell'harness asserisce il numero esatto di POST | Un retry iniettato fa fallire lo scenario |
 | T-G05-FU-02 | FU-H01-C | RC-G05 | Harness eseguibile su Windows (cartella dati da `os.tmpdir()`) | Il job Windows fallisce con il percorso fisso |
 | T-G05-FU-03 | FU-A37-A | RC-G05 | Script Agent37 versionato: controllo dello spazio libero e pulizia della cartella run | Spazio insufficiente simulato → BLOCKED, non PASS |
+| T-H06-FU-02 | FU-H01-D | RC-H06 | Lookup Betfair per customerRef implementato solo con lo schema ufficiale verificato | BLOCKED finché la documentazione (G-02) non è accessibile; mai PASS senza documentazione |
+| T-H11-FU-01 | FU-H03-E | RC-H11 | Attesa di take_only calcolata dall'invio anche per un ordine recuperato dal lookup | Sul codice attuale l'attesa parte dal recupero |
 | T-H07-FU-01 | FU-H02-A | RC-H07 | 401/403 sull'istantanea Betional → NOT_SENT SESSION_UNAVAILABLE con 0 POST | Sul codice attuale la POST parte (test rosso) |
 | T-C02-FU-01 | FU-H02-C | RC-C02 | Ordine adottato parzialmente abbinato: quantità abbinata e residua persistite; esposizione corretta dopo riavvio | Sul codice attuale il residuo non è persistito |
 | T-N02-FU-02 | FU-N03-A | RC-N02 | Lock stale con PID riassegnato / EPERM permanente simulato: diagnosi e tempo di avvio documentati, nessuna perdita di dati | Senza diagnosi l'utente vede solo initialized false |

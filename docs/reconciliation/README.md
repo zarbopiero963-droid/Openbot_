@@ -135,9 +135,9 @@ Il completamento dell'audit **non** equivale al completamento del software.
 | Dato | Prima versione (90cca37) | Dopo la revisione 1 (1cfc199) | Disposizione finale (PR #75) | Decisione 20/12, Q01..Q04 obbligatorie | Mandato Next Play, 20/12 | Attuale (schede R, 21/12) |
 |---|---|---|---|---|---|---|
 | PR totali (obbligatorie / opzionali / condizionate) | 61 (45 / 4 / 12) | 62 (47 / 4 / 11) | 62 (47 / 4 / 11) | 62 (51 / 0 / 11) | 74 (61 / 0 / 13): 62 originarie + 12 RC-NP | 77 (64 / 0 / 13): + 3 RC-R |
-| Test pianificati | 181 | 217 (212 definitivi, 5 con soglia proposta) | 244 (tutti definitivi; 7 con soglia approvata) | 244 (invariato) | 315 (244 + 6 RC-B06 + 65 T-NP) | 345 (+ 19 T-R + 11 test dei follow-up) |
+| Test pianificati | 181 | 217 (212 definitivi, 5 con soglia proposta) | 244 (tutti definitivi; 7 con soglia approvata) | 244 (invariato) | 315 (244 + 6 RC-B06 + 65 T-NP) | 347 (+ 19 T-R + 13 test dei follow-up) |
 | Schede / issue nuove / issue preesistenti aggiornate | 61 / 57 / 4 | 62 / 58 / 4 | 62 / 58 / 4 | 62 / 58 / 4 (invariato) | 74 / 59 (+#81, unica issue per le 12 schede RC-NP) / 4 | 77 / 62 (+#88, #89, #90) / 4 |
-| Requisiti con destinazione / difetti con PR | 25/25 / 24/24 | 26/26 / 28/28 | 26/26 / 28/28 | invariato | 26/26 / 28/28 + 21/21 NP-* | invariato; follow-up censiti: 46 (`18`) |
+| Requisiti con destinazione / difetti con PR | 25/25 / 24/24 | 26/26 / 28/28 | 26/26 / 28/28 | invariato | 26/26 / 28/28 + 21/21 NP-* | invariato; follow-up censiti: 47 (`18`) |
 | Run CI falliti / rilievi CodeRabbit | 77 / 14 (13 corretti, 1 aperto: conteggio incompleto, rettificato da m-2) | 79 / 20 (18 corretti, 2 aperti) | 79 / 20 (18 corretti, 2 aperti) | invariato | invariato | 341 run censiti, 83 tentativi falliti (censimento del 21/12/2026) |
 
 I 27 test aggiunti dopo la revisione 2 derivano dalla disposizione finale (RC-B01, RC-B05, RC-D05, RC-F01, RC-G06, RC-H01, RC-H13, RC-N03, RC-P10). Nessuna nuova PR è stata creata.

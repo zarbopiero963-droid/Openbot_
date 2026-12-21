@@ -128,3 +128,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Uso singolo di Magic Markets in SIM e preparazione certificazione.
+
+### Follow-up integrati (registro 18, 21/12/2026)
+
+Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (DT-006). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-H03-E** — Ordine take_only recuperato dal lookup: l'attesa prima della chiusura va calcolata dall'istante di invio, non dal recupero (o-3 della revisione #87, documentato in DT-005). Test: T-H11-FU-01.

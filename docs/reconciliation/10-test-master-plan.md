@@ -357,11 +357,13 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-O01-FU-01 | End-to-end | RC-O01 | FU-N03-B | Processi figli e2e terminati | Suite e2e cross-process | Figlio appeso simulato | Timeout del test | afterEach termina i figli; nessun processo residuo | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza la correzione il figlio resta vivo | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-B05-FU-01 | Concorrenza | RC-B05 | FU-B01-A | Login utente durante auto-relogin | Auto-relogin in corso | Mock del browser Betfair | Login dell'utente | Esito chiaro all'utente senza ripetizione silenziosa | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Comportamento attuale: fail-closed muto | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-B05-FU-02 | Sicurezza | RC-B05 | FU-B01-B | Blocco geolocalizzazione mantenuto | Login utente fallito | Mock del browser Betfair | Login non-utente successivo | Blocco mantenuto | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Epoca non azzerata → blocco rimosso | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-H06-FU-02 | Contract | RC-H06 | FU-H01-D | Lookup Betfair per customerRef conforme allo schema ufficiale | Documentazione ufficiale accessibile (G-02); oggi BLOCKED | Fixture costruite solo dallo schema ufficiale verificato | Lookup read-only dopo esito incerto | Ordine trovato o assente secondo lo schema; mai REJECTED senza evidenza | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza documentazione verificata il test resta BLOCKED, mai PASS | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-H11-FU-01 | Unit | RC-H11 | FU-H03-E | Attesa di take_only calcolata dall'invio | Ordine take_only recuperato dal lookup ancora open | Mock HTTP Magic con orologio simulato | Recupero dopo esito incerto e chiusura | close inviato all'istante invio + durata richiesta (tolleranza documentata) | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Sul codice attuale l'attesa parte dal recupero (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
 - Concorrenza: 8
-- Contract: 16
+- Contract: 17
 - Crash/restart: 11
 - Documentale: 4
 - End-to-end: 4
@@ -380,10 +382,10 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Sandbox: 4
 - Sicurezza: 26
 - Stabilità: 3
-- Unit: 96
+- Unit: 97
 - Windows: 7
-- Totale test pianificati: 345 (315 nella tabella principale + 30 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 345/345; con soglia PROPOSTA in attesa di decisione: 0/345; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/345. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 11
+- Totale test pianificati: 347 (315 nella tabella principale + 32 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 347/347; con soglia PROPOSTA in attesa di decisione: 0/347; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/347. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 13
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

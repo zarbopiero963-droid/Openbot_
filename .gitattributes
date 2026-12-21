@@ -1,0 +1,5 @@
+# Line endings (PR #91, review o-11 and M-1): scripts imported by the tests and archived
+# verifiable copies must be byte-identical on Linux and Windows checkouts.
+*.mjs text eol=lf
+*.cjs text eol=lf
+docs/reconciliation/archivio/** -text

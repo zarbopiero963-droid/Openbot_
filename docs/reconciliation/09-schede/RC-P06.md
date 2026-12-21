@@ -50,7 +50,7 @@ Nessuna mutazione; nessun segreto in report.
 Ordini reali, cancellazioni, depositi.
 
 ### 16. Dipendenze
-RC-H03, RC-D01, RC-H11, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03.
+RC-H03, RC-R01, RC-D01, RC-H11, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03.
 
 ### 17. Prerequisiti
 Decisione del proprietario del 20/12/2026 (disposizione finale): verifica o autorizzazione ufficiale di Magic Markets (ToS 27.1 e 5.7) prima di qualsiasi certificazione REAL; nessun deposito.

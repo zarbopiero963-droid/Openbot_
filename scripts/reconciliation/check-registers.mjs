@@ -28,15 +28,22 @@ const cardsIn = (text) => [...new Set(text.match(CARD_RE) ?? [])]
 export function parseRoadmap(text) {
   const cards = new Map()
   const errors = []
+  // Columns are located from the header of each table, so a layout change fails loudly instead of silently.
+  let cols = null
   for (const line of text.split('\n')) {
-    if (!/^\|\s*(\d+\s*\|\s*)?RC-/.test(line)) continue
+    if (!line.startsWith('|')) { cols = null; continue }
     const c = cells(line)
-    const numbered = /^\d+$/.test(c[0])
-    const [id, , priority, cls] = numbered ? c.slice(1) : c
-    const deps = numbered ? c[6] : c[6]
-    if (!/^RC-(?:NP|[A-Z])\d{2}$/.test(id)) continue
+    if (c.includes('ID') && c.includes('Classe')) {
+      cols = { id: c.indexOf('ID'), cls: c.indexOf('Classe'), priority: c.indexOf('Priorità'), deps: c.indexOf('Dipende da') }
+      if (Object.values(cols).some((i) => i < 0)) errors.push(`roadmap: intestazione di tabella senza le colonne ID/Classe/Priorità/Dipende da: ${line.trim()}`)
+      continue
+    }
+    if (!/^\|\s*(\d+\s*\|\s*)?RC-/.test(line)) continue
+    if (!cols) { errors.push(`roadmap: riga di scheda fuori da una tabella con intestazione: ${line.trim().slice(0, 60)}`); continue }
+    const id = c[cols.id]
+    if (!/^RC-(?:NP|[A-Z])\d{2}$/.test(id ?? '')) { errors.push(`roadmap: colonna ID non valida nella riga: ${line.trim().slice(0, 60)}`); continue }
     if (cards.has(id)) errors.push(`roadmap: scheda duplicata ${id}`)
-    cards.set(id, { id, priority, cls, deps: cardsIn(deps ?? '') })
+    cards.set(id, { id, priority: c[cols.priority], cls: c[cols.cls], deps: cardsIn(c[cols.deps] ?? '') })
   }
   const m = text.match(/## Ordine cronologico completo[^\n]*\n+([^\n]+)/)
   const order = m ? m[1].split('→').map((s) => s.trim()) : []
@@ -195,7 +202,8 @@ export function checkRegisters(root) {
   const docs = readdirSync(join(root, R)).filter((f) => f.endsWith('.md'))
   const known = new Set(docs)
   for (const f of [...docs.map((d) => `${R}/${d}`), ...files.map((d) => `${R}/09-schede/${d}`), 'AGENTS.md']) {
-    for (const m of rd(f).matchAll(/(?<![\w/-])(\d{2}-[a-z0-9-]+\.md)\b/g)) if (!known.has(m[1])) errors.push(`${f}: riferimento rotto ${m[1]}`)
+    // Bare names and the prefixes `docs/reconciliation/` and `../` (from 09-schede) all point to docs/reconciliation.
+    for (const m of rd(f).matchAll(/(?<![\w/.-])(docs\/reconciliation\/|\.\.\/)?(\d{2}-[a-z0-9-]+\.md)\b/g)) if (!known.has(m[2])) errors.push(`${f}: riferimento rotto ${m[1] ?? ''}${m[2]}`)
   }
   for (const p of ['scripts/reconciliation/check-registers.mjs']) if (!existsSync(join(root, p))) errors.push(`file mancante ${p}`)
 

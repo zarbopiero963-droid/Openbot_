@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 // @ts-expect-error -- plain ESM script without type declarations
 import { checkRegisters } from '../../scripts/reconciliation/check-registers.mjs'
 
@@ -119,6 +120,27 @@ describe('reconciliation registers — counter-proofs on altered copies', () => 
     expect(run(dir).errors).toEqual([])
     edit(`${R}/13-conteggio-pr.md`, 'PR residue complessive: 70**', 'PR residue complessive: 68**')
     expect(errorsMatching(/PR residue = 68, atteso 70/)).not.toHaveLength(0)
+  })
+
+  it('imports and runs the check script itself when checked out with CRLF line endings (Windows)', async () => {
+    // Counter-proof of the Windows failure on 1cab82a (shebang + CRLF → SyntaxError at import).
+    const script = file('scripts/reconciliation/check-registers.crlf.mjs')
+    writeFileSync(script, readFileSync(join(ROOT, 'scripts/reconciliation/check-registers.mjs'), 'utf8').replace(/\r?\n/g, '\r\n'))
+    const mod = (await import(pathToFileURL(script).href)) as { checkRegisters: (root: string) => Result }
+    expect(mod.checkRegisters(dir).errors).toEqual([])
+  })
+
+  it('checks references with the docs/reconciliation/ and ../ prefixes', () => {
+    edit('AGENTS.md', 'docs/reconciliation/18-follow-up-register.md', 'docs/reconciliation/19-inesistente.md')
+    edit(`${R}/09-schede/RC-C02.md`, '../18-follow-up-register.md', '../19-altro-inesistente.md')
+    expect(errorsMatching(/AGENTS\.md: riferimento rotto docs\/reconciliation\/19-inesistente\.md/)).not.toHaveLength(0)
+    expect(errorsMatching(/RC-C02\.md: riferimento rotto \.\.\/19-altro-inesistente\.md/)).not.toHaveLength(0)
+  })
+
+  it('fails loudly when a roadmap table loses its dependency column', () => {
+    edit(`${R}/08-roadmap.md`, "| ID | Fase | Priorità | Classe | Titolo | Inserimento nell'ordine | Dipende da | Issue |\n|---|---|---|---|---|---|---|---|\n| RC-R01",
+      "| ID | Fase | Priorità | Classe | Titolo | Inserimento nell'ordine | Dipendenze | Issue |\n|---|---|---|---|---|---|---|---|\n| RC-R01")
+    expect(errorsMatching(/intestazione di tabella senza le colonne/)).not.toHaveLength(0)
   })
 
   it('detects a broken reference to a reconciliation document', () => {

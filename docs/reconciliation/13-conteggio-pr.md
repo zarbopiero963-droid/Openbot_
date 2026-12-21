@@ -66,7 +66,7 @@ Fotografia alla data della riconciliazione (prima di qualsiasi merge di roadmap)
 - **PR straordinarie fuori numerazione** (non contano nelle 77): #75 (riconciliazione documentale), #79, #84 (AGENTS.md §13), PR di riconciliazione dei follow-up del 21/12/2026.
 - Storico: 74 (61 / 0 / 13) prima delle schede R; 68 (56 / 0 / 12) prima della disposizione aggiuntiva Next Play; 62 prima del mandato Next Play. Il valore «68 residue» del 21/12/2026 era la baseline prima del merge di RC-H03 e delle schede R.
 - **Prossima PR operativa:** RC-H04 (#23), dopo il merge della PR straordinaria.
-- **Follow-up:** dal 21/12/2026 tutti i follow-up (rilievi di revisione, limiti dichiarati, attività residue) sono censiti con ID permanente, destinazione, priorità e stato nel registro `18-follow-up-register.md` (46 voci al censimento). Il testo libero dei follow-up che era in questa sezione è stato sostituito dal registro; correzioni rispetto al testo precedente:
+- **Follow-up:** dal 21/12/2026 tutti i follow-up (rilievi di revisione, limiti dichiarati, attività residue) sono censiti con ID permanente, destinazione, priorità e stato nel registro `18-follow-up-register.md` (46 voci al censimento del 21/12/2026, 47 dopo la revisione indipendente della #91: aggiunta FU-G01-F). Il testo libero dei follow-up che era in questa sezione è stato sostituito dal registro; correzioni rispetto al testo precedente:
   - o-2…o-5 della #80 erano descritti in modo sfalsato: ora sono FU-N03-A…D;
   - FU-CI-NSIS conta 5 occorrenze su 161 run «Windows packages», non 2 su 40;
   - o-6 della #86 è FU-H02-C (→ RC-C02), non FU-G01-M;

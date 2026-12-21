@@ -65,11 +65,11 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 | 55 | RC-P03 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Betional | RC-H02, RC-H07, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #63 |
 | 56 | RC-P04 | P | P3 | CONDIZIONATO | Certificazione REAL read-only 96EX | RC-H05, RC-H08, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #64 |
 | 57 | RC-P05 | P | P3 | CONDIZIONATO | Certificazione REAL read-only BetDEX | RC-H09, RC-H10, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #65 |
-| 58 | RC-P06 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Magic Markets | RC-H03, RC-D01, RC-H11, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #66 |
+| 58 | RC-P06 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Magic Markets | RC-H03, RC-R01, RC-D01, RC-H11, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #66 |
 | 59 | RC-P07 | P | P3 | CONDIZIONATO | Certificazione REAL read-only 4casters | RC-H04, RC-D03, RC-H12, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #67 |
 | 60 | RC-P08 | P | P3 | CONDIZIONATO | Certificazione REAL read-only Golazo | RC-H04, RC-D03, RC-H13, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | #68 |
 | 61 | RC-P09 | P | P3 | CONDIZIONATO | BetDEX sandbox: test mutativi su ambiente ufficiale | RC-H09, RC-H10, RC-G05, RC-N03 | #69 |
-| 62 | RC-P10 | P | P3 | CONDIZIONATO | Pianificazione certificazione LIVE futura (solo documento, nessuna esecuzione) | RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 | #70 |
+| 62 | RC-P10 | P | P3 | CONDIZIONATO | Pianificazione certificazione LIVE futura (solo documento, nessuna esecuzione) | RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01, RC-R02 | #70 |
 
 ## Schede Next Play (mandato del proprietario del 20/12/2026)
 
@@ -96,13 +96,13 @@ RC-P10 (piano LIVE, solo documento) non dipende da RC-NP05: la regola n-1 resta 
 
 ## Schede R — Follow-up consolidati (PR straordinaria di riconciliazione del 21/12/2026)
 
-Schede create dal censimento dei follow-up su mandato del proprietario del 21/12/2026 («ti autorizzo a creare e inserire autonomamente le nuove schede tecniche necessarie»; decisione tecnica DT-006). La numerazione 1–62 e gli identificativi Next Play restano invariati. Registro dei follow-up: `18-follow-up-register.md`.
+Schede create dal censimento dei follow-up su mandato del proprietario del 21/12/2026 («ti autorizzo a creare e inserire autonomamente le nuove schede tecniche necessarie», testo integrale nella Issue #4, commento 7911910123; decisione tecnica DT-006). RC-R02 copre anche FU-G01-B, FU-G01-C, FU-H02-B e FU-H01-D (registro 18). La numerazione 1–62 e gli identificativi Next Play restano invariati. Registro dei follow-up: `18-follow-up-register.md`.
 
 | ID | Fase | Priorità | Classe | Titolo | Inserimento nell'ordine | Dipende da | Issue |
 |---|---|---|---|---|---|---|---|
-| RC-R01 | R | P1 | OBBLIGATORIO | Magic Markets: riconciliazione al riavvio degli ordini UNKNOWN tramite tracked/{uuid} (FU-H03-A) | dopo RC-H05 (8), prima di RC-B02 (9) | RC-H03 | #88 |
-| RC-R03 | R | P2 | OBBLIGATORIO | CI Windows: diagnosi del crash dell'installer NSIS 0.1.0 in windows-install-smoke (FU-CI-NSIS) | dopo RC-R01, prima di RC-B02 (9) | — | #90 |
-| RC-R02 | R | P1 | OBBLIGATORIO | Gestione manuale assistita degli ordini incerti con evidenze, conferma e audit (FU-G01-M, FU-G01-B, FU-G01-C, FU-H02-B, FU-H01-D) | dopo RC-C01 (15), prima di RC-C02 (16) | RC-C01, RC-H05, RC-R01 | #89 |
+| RC-R01 | R | P1 | OBBLIGATORIO | Magic Markets: riconciliazione al riavvio degli ordini UNKNOWN tramite request_uuid e tracked/{uuid} (FU-H03-A) | dopo RC-H05 (8), prima di RC-B02 (9) | RC-H03 | #88 |
+| RC-R03 | R | P2 | OBBLIGATORIO | Windows: diagnosi dell’instabilità dell’installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke (FU-CI-NSIS) | dopo RC-R01, prima di RC-B02 (9) | — | #90 |
+| RC-R02 | R | P1 | OBBLIGATORIO | Gestione manuale assistita degli ordini incerti con evidenze, conferma dell’operatore e audit (FU-G01-M) | dopo RC-C01 (15), prima di RC-C02 (16) | RC-C01, RC-H05, RC-R01 | #89 |
 
 Motivazione della collocazione (DT-006): RC-R01 riusa direttamente il lookup consegnato da RC-H03 e chiude un UNKNOWN permanente di un provider REST; va completata prima del kill switch e del gate SIM/REAL perché questi presuppongono uno stato degli ordini riconciliato. RC-R03 rende affidabile il gate Windows richiesto da ogni PR successiva; non ha dipendenze ed è anticipata per ridurre i tentativi ripetuti. RC-R02 richiede l'audit append-only di RC-C01 per registrare la conferma dell'operatore e precede RC-C02, che modifica le stesse righe REAL.
 

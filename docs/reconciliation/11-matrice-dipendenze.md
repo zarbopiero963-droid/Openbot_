@@ -61,11 +61,11 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 | RC-P03 | RC-H02, RC-H07, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | Decisione del proprietario del 20/12/2026 (disposizione finale): automazione REAL BLOCKED fino all’autorizzazione dell’operatore Betional (T&C 7.3); nessuna autenticazione su account reali senza autorizzazione espressa. |
 | RC-P04 | RC-H05, RC-H08, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | Decisione del proprietario del 20/12/2026 (disposizione finale): termini e documentazione 96EX verificati; REAL BLOCKED fino ad allora. |
 | RC-P05 | RC-H09, RC-H10, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | Decisione del proprietario del 20/12/2026 (disposizione finale): nessuna spesa/volume per il requisito $500/settimana: REAL read-only BetDEX BLOCKED finché l’accesso non è ottenibile senza spesa; reference compatibile (#14) obbligatorio. |
-| RC-P06 | RC-H03, RC-D01, RC-H11, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | Decisione del proprietario del 20/12/2026 (disposizione finale): verifica o autorizzazione ufficiale di Magic Markets (ToS 27.1 e 5.7) prima di qualsiasi certificazione REAL; nessun deposito. |
+| RC-P06 | RC-H03, RC-R01, RC-D01, RC-H11, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | Decisione del proprietario del 20/12/2026 (disposizione finale): verifica o autorizzazione ufficiale di Magic Markets (ToS 27.1 e 5.7) prima di qualsiasi certificazione REAL; nessun deposito. |
 | RC-P07 | RC-H04, RC-D03, RC-H12, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | Termini 4casters letti. |
 | RC-P08 | RC-H04, RC-D03, RC-H13, RC-G05, RC-B02, RC-B03, RC-B04, RC-N03 | Host API Golazo confermato (RC-H13). |
 | RC-P09 | RC-H09, RC-H10, RC-G05, RC-N03 | Decisione del proprietario del 20/12/2026 (disposizione finale): solo sandbox ufficiale gratuita, ove disponibile e consentita, senza fondi reali; altrimenti NOT EXECUTED e si prosegue con mock e SIM. |
-| RC-P10 | RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 | Approvazione esplicita del proprietario e budget (oggi zero). |
+| RC-P10 | RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01, RC-R02 | Approvazione esplicita del proprietario e budget (oggi zero). |
 | RC-NP00 | — | Nessuno: solo documentazione. |
 | RC-NP01 | RC-G02, RC-B03, RC-B05, RC-B06 | Nessuno (backend basic_text: decisione presa il 20/12/2026, opzione A, rifiuto; archivio di RC-B06). |
 | RC-NP02 | RC-NP01, RC-D03 | Nessuno. |
@@ -83,7 +83,7 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 | RC-R02 | RC-C01, RC-H05, RC-R01 | Nessuno (solo SIM/mock; nessuna lettura reale). |
 
 ## Controllo automatico
-- Schede: 77 (62 originarie + 12 RC-NP + 3 RC-R); archi di dipendenza: 169 (165 + 4 delle schede R)
+- Schede: 77 (62 originarie + 12 RC-NP + 3 RC-R); archi di dipendenza: 171 (165 + 4 delle schede R + 2 verso le certificazioni: RC-P06 → RC-R01, RC-P10 → RC-R02)
 - Violazioni di ordine o cicli: 0 (ordine verificato con le schede RC-NP e RC-R inserite nei punti di 08-roadmap.md)
 - Dal 21/12/2026 la verifica è automatica in CI: `scripts/reconciliation/check-registers.mjs` (esistenza, assenza di cicli, rispetto dell'ordine cronologico, coerenza tra schede e roadmap).
 

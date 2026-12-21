@@ -347,13 +347,13 @@ In addition to §12:
 
 ## 14. Permanent follow-up tracking, reconciliation and closure policy
 
-Owner mandate of 21/12/2026 («Mandato operativo supplementare — riconciliazione organizzativa, censimento integrale dei follow-up e gestione permanente delle attività residue», recorded in Issue #4). It applies to every AI agent (Claude, Codex, ChatGPT, or any future agent) and to every contributor. It adds to sections 1–13 and relaxes none of them; sections 12 and 13 remain fully in force.
+Owner mandate of 21/12/2026 («Mandato operativo supplementare — riconciliazione organizzativa, censimento integrale dei follow-up e gestione permanente delle attività residue», full text recorded in Issue #4, comment 7911910123). It applies to every AI agent (Claude, Codex, ChatGPT, or any future agent) and to every contributor. It adds to sections 1–13 and relaxes none of them; sections 12 and 13 remain fully in force.
 
 ### 14.1 No finding is lost
 
 - Every finding, review observation, declared limitation, NOT EXECUTED or BLOCKED result, skipped test, CI anomaly and residual activity that is not resolved in the PR where it appears becomes a follow-up in `docs/reconciliation/18-follow-up-register.md`.
 - A follow-up that exists only in a comment, a review, a PR description or a chat message is not tracked. Comments may point to the register; they never replace it.
-- Each entry has a permanent unique ID (`FU-<origin>-<letter>`), never reused or renumbered; one meaning per ID. A completed entry is never deleted: its state changes.
+- Each entry has a permanent unique ID (`FU-<origin>-<suffix>`, the suffix being a progressive letter or, for a single item, a short name such as `NSIS`), never reused or renumbered; one meaning per ID. A completed entry is never deleted: its state changes.
 - Each entry records at least: title, date, source and URL, reference commit, component, description, functional, financial and security impact, severity, priority (P0–P3), state with rationale, dependencies, issue, card, planned PR, required tests, acceptance criteria, required certification level, external authorizations, and, when closed, resolution evidence, final commit, independent review and closing date.
 - States are only those listed in the register. DUPLICATE, SUPERSEDED and NOT_APPLICABLE require a stated reason. Every open entry has a destination: an existing card or issue, or BLOCKED / WAITING_EXTERNAL / OWNER_DECISION_REQUIRED with the reason.
 
