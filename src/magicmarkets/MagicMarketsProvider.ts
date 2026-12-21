@@ -271,6 +271,11 @@ export class MagicMarketsProvider implements BettingProvider {
       currentScore: request.currentScore
     })
 
+    if (!order.ok && order.notSent === true) {
+      // Proven by MagicApi.request: no fetch was attempted (review #87, o-1).
+      return notSentRejection('SESSION_UNAVAILABLE', order.error ?? 'Chave da API Magic Markets ausente; ordem não enviada')
+    }
+
     let placedOrder: MagicOrder | undefined =
       order.ok && order.order?.order_id !== undefined && order.order.order_id !== null ? order.order : undefined
     if (!placedOrder) {

@@ -43,6 +43,8 @@ export interface MagicCreateOrderOutcome<T> {
   code?: string
   order?: T
   error?: string
+  /** True only when the code proves no HTTP request was attempted (no API key): RC-G01 NOT_SENT. */
+  notSent?: boolean
 }
 
 export type MagicTrackedLookup<T> =

@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // /v2/orders/tracked/{uuid}/ 200 / 404). fetch is mocked: no network, no API key. LIVE OFF.
 
 vi.mock('@logging/index', () => ({ logger: { info: vi.fn(), warning: vi.fn(), debug: vi.fn(), error: vi.fn() } }))
-vi.mock('../../src/magicmarkets/MagicApiKeyStore', () => ({ magicApiKeyStore: { retrieve: () => 'test-key-not-real' } }))
+const key = vi.hoisted(() => ({ value: 'test-key-not-real' as string | null }))
+vi.mock('../../src/magicmarkets/MagicApiKeyStore', () => ({ magicApiKeyStore: { retrieve: () => key.value } }))
 
 import { MagicApi } from '../../src/magicmarkets/MagicApi'
 
@@ -18,6 +19,7 @@ function json(status: number, body?: unknown) {
 }
 
 beforeEach(() => {
+  key.value = 'test-key-not-real'
   replies = []
   calls.length = 0
   vi.stubGlobal('fetch', vi.fn(async (url: URL, init: { method: string; body?: string }) => {
@@ -74,13 +76,35 @@ describe('RC-H03 — MagicApi.createOrder', () => {
     expect(await new MagicApi().createOrder(input)).toMatchObject({ ok: false, status: 400, code: 'validation_error' })
   })
 
-  it('transport errors: the client-level retries reuse the SAME request_uuid (documented idempotency, no duplicate possible)', async () => {
-    replies = [new Error('socket hang up'), new Error('ECONNRESET'), { status: 400, body: { status: 'error', code: 'order_already_created', data: { order_id: 5001 } } }, { status: 200, body: { status: 'ok', data: ORDER } }]
+  it('transport error → exactly ONE POST, never retried (review #87 M-1; AGENTS.md §4), status 0', async () => {
+    replies = [new Error('socket hang up'), { status: 201, body: { status: 'ok', data: ORDER } }]
     const r = await new MagicApi().createOrder(input)
-    expect(r).toMatchObject({ ok: true, order: ORDER })
-    const postUuids = calls.filter((c) => c.method === 'POST').map((c) => (c.body as { request_uuid: string }).request_uuid)
-    expect(postUuids).toEqual([UUID, UUID, UUID])
+    expect(r).toMatchObject({ ok: false, status: 0 })
+    expect(r.notSent).toBeUndefined()
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('429 throttled on the order POST → not retried either (1 POST), not ok with code', async () => {
+    replies = [{ status: 429, body: { status: 'error', code: 'throttled', data: { retry_after: 1 } } }, { status: 201, body: { status: 'ok', data: ORDER } }]
+    const r = await new MagicApi().createOrder(input)
+    expect(r).toMatchObject({ ok: false, status: 429, code: 'throttled' })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('GET requests keep their transport retries (only the order POST is single-attempt)', async () => {
+    replies = [new Error('ECONNRESET'), { status: 200, body: { status: 'ok', data: ORDER } }]
+    expect(await new MagicApi().getTrackedOrder(UUID)).toEqual({ kind: 'found', order: ORDER })
+    expect(calls).toHaveLength(2)
   }, 10000)
+
+  it('no API key → notSent (proven: no fetch at all), review #87 o-1', async () => {
+    key.value = null
+    replies = [{ status: 201, body: { status: 'ok', data: ORDER } }]
+    const r = await new MagicApi().createOrder(input)
+    expect(r).toMatchObject({ ok: false, status: 0, notSent: true })
+    expect(calls).toHaveLength(0)
+  })
 
   it('5xx without envelope → not ok, no code', async () => {
     replies = [{ status: 503, body: undefined }]
@@ -103,9 +127,11 @@ describe('RC-H03 — MagicApi.getTrackedOrder (GET /v2/orders/tracked/{uuid}/)',
     expect(await new MagicApi().getTrackedOrder(UUID)).toEqual({ kind: 'not-found' })
   })
 
-  it('404 with another code, 400 invalid UUID, 401, 5xx, 200 without order_id → error (never "no order")', async () => {
+  it('404 with another code or without envelope (review #87 o-2), 400 invalid UUID, 401, 5xx, 200 without order_id → error (never "no order")', async () => {
     for (const reply of [
       { status: 404, body: { status: 'error', code: 'something_else' } },
+      { status: 404, body: undefined },
+      { status: 404, body: { detail: 'Not Found' } },
       { status: 400, body: { status: 'error', code: 'validation_error' } },
       { status: 401, body: { status: 'error', code: 'auth_error' } },
       { status: 500, body: undefined },

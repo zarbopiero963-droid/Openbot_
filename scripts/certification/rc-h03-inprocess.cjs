@@ -65,7 +65,7 @@ const check = (name, cond) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`
   check('compiled: HTTP 503 after the POST, tracked 404 -> UNKNOWN (was REJECTED), no betId', r.status === 'UNKNOWN' && !r.rejectionEvidence && !r.betId)
   check('compiled: exactly 1 POST carrying request_uuid = client reference; 3 tracked lookups by the same uuid', posts().length === 1 && posts()[0].body.request_uuid === REF && lookups().length === 3 && lookups().every((c) => c.path === `/v2/orders/tracked/${REF}/`))
   r = await run([new Error('socket hang up')], [notFound()])
-  check('compiled: transport failure -> UNKNOWN; client retries reuse the SAME request_uuid (documented idempotency)', r.status === 'UNKNOWN' && posts().length >= 1 && posts().every((c) => c.body.request_uuid === REF))
+  check('compiled: transport failure -> UNKNOWN, exactly 1 POST (never retried, review #87 M-1), 3 tracked lookups', r.status === 'UNKNOWN' && posts().length === 1 && posts()[0].body.request_uuid === REF && lookups().length === 3)
   r = await run([err(400, 'validation_error')], [notFound()])
   check('compiled: documented refusal 400 validation_error + 404 on every lookup -> REJECTED with provider evidence, 1 POST', r.status === 'REJECTED' && r.rejectionEvidence && r.rejectionEvidence.kind === 'PROVIDER_REJECTED' && r.rejectionEvidence.code === 'validation_error' && posts().length === 1 && lookups().length === 3)
   r = await run([err(400, 'validation_error')], [reply(500, undefined)])
