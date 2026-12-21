@@ -256,16 +256,33 @@ describe('RC-H02 — T-H02-04: lost response, order recovered by the read-only l
     expect(posts()).toHaveLength(1)
   })
 
-  it('recovered order still open with PERSIST → UNMATCHED; without PERSIST → existing cancel path', async () => {
+  it('recovered order still open with PERSIST → UNMATCHED, no DELETE', async () => {
     m.post = [{ ok: false, status: 0, error: 'timeout' }]
     m.lists = [{ ok: true, status: 200, data: [] }, { ok: true, status: 200, data: [row({ status: 'open', stakeMatched: 0 })] }]
     expect(await provider().placeBet(req({ persistenceType: 'PERSIST' }))).toMatchObject({ status: 'UNMATCHED', betId: 'o-new' })
     expect(posts()).toHaveLength(1)
-    m.calls = []
+    expect(deletes()).toHaveLength(0)
+  })
+
+  it('review #86 M-1: an order adopted by the lookup is never cancelled automatically (not provably ours)', async () => {
+    m.post = [{ ok: false, status: 0, error: 'timeout' }]
     m.lists = [{ ok: true, status: 200, data: [] }, { ok: true, status: 200, data: [row({ status: 'open', stakeMatched: 0 })] }]
-    expect(await provider().placeBet(req())).toMatchObject({ status: 'CANCELLED', betId: 'o-new' })
-    expect(deletes()).toEqual([{ url: '/api/orders?ids=o-new', method: 'DELETE' }])
+    const open = await provider().placeBet(req())
+    expect(open).toMatchObject({ success: true, status: 'UNMATCHED', betId: 'o-new' })
+    expect(open.message).toContain('não foi cancelado automaticamente')
+    expect(deletes()).toHaveLength(0)
     expect(posts()).toHaveLength(1)
+    m.calls = []
+    m.lists = [{ ok: true, status: 200, data: [] }, { ok: true, status: 200, data: [row({ status: 'open', stake: 10, stakeMatched: 4 })] }]
+    const partial = await provider().placeBet(req())
+    expect(partial).toMatchObject({ success: true, status: 'ACCEPTED', betId: 'o-new', matched: true, matchedStake: 4 })
+    expect(deletes()).toHaveLength(0)
+  })
+
+  it('a directly confirmed order (POST response with id) keeps the existing cancel path', async () => {
+    m.post = [{ ok: true, status: 200, data: { offers: [row({ id: 'o9', status: 'open', stakeMatched: 0 })] } }]
+    expect(await provider().placeBet(req())).toMatchObject({ status: 'CANCELLED', betId: 'o9' })
+    expect(deletes()).toEqual([{ url: '/api/orders?ids=o9', method: 'DELETE' }])
   })
 
   it('ok response without the order, then found → recovered', async () => {

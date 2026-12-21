@@ -319,7 +319,7 @@ export class BetionalProvider implements BettingProvider {
     )
     if (poll.outcome === 'found' && poll.value.kind === 'found') {
       logger.info(`Betional: ordem localizada após resultado incerto (${reason})`, 'BetionalProvider')
-      return this.finalizeOffer(poll.value.offer, request, keepInPlay)
+      return this.finalizeOffer(poll.value.offer, request, keepInPlay, { adoptedByLookup: true })
     }
     if (poll.outcome === 'found') return unknown('mais de uma ordem compatível na lista, identificação ambígua')
     if (poll.outcome === 'lookup-failed') return unknown('consulta de ordens indisponível')
@@ -329,7 +329,8 @@ export class BetionalProvider implements BettingProvider {
   private async finalizeOffer(
     initial: Record<string, unknown>,
     request: PlaceBetRequest,
-    keepInPlay: boolean
+    keepInPlay: boolean,
+    options: { adoptedByLookup?: boolean } = {}
   ): Promise<PlaceBetResult> {
     let offer = initial
     let state = classifyBetionalOrder(offer)
@@ -358,6 +359,25 @@ export class BetionalProvider implements BettingProvider {
     }
 
     const unmatchedLeft = state.status === 'open' || state.status === 'sending' || state.status === 'partial'
+    if (unmatchedLeft && !keepInPlay && state.id && options.adoptedByLookup) {
+      // RC-H02 (review #86 M-1): an order adopted by the attribute lookup is not provably ours
+      // (no client reference exists on Betional). Never cancel it automatically: a DELETE could hit
+      // an identical order placed manually or by another instance. It stays tracked for the operator.
+      logger.warning(
+        `Betional: ordem ${state.id} localizada pela consulta e ainda não casada; cancelamento automático não executado (identidade sem referência do cliente)`,
+        'BetionalProvider'
+      )
+      const status = betStatusFromBetional(state)
+      return {
+        success: true,
+        status,
+        betId: state.id,
+        matched: state.matchedRatio > 0,
+        matchedStake: state.stakeMatched || undefined,
+        matchedOdds: state.matchedRatio > 0 ? state.odds : undefined,
+        message: 'Ordem localizada após resultado incerto; o restante não casado não foi cancelado automaticamente. Confira em Minhas apostas.'
+      }
+    }
     if (unmatchedLeft && !keepInPlay && state.id) {
       await this.cancelBet(state.id)
       if (state.matchedRatio > 0) {

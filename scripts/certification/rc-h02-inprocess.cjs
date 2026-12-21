@@ -51,6 +51,8 @@ const check = (name, cond) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`
   check('compiled: HTTP 400 after the POST -> UNKNOWN, never REJECTED, 1 POST', r.status === 'UNKNOWN' && posts() === 1)
   r = await run({ ok: false, status: 0, error: 'timeout' }, [{ ok: true, status: 200, data: [] }, { ok: true, status: 200, data: [row()] }])
   check('compiled: lost response, new strictly matching order -> ACCEPTED with its id, 1 POST', r.status === 'ACCEPTED' && r.betId === 'o-new' && posts() === 1)
+  r = await run({ ok: false, status: 0, error: 'timeout' }, [{ ok: true, status: 200, data: [] }, { ok: true, status: 200, data: [row({ status: 'open', stakeMatched: 0 })] }])
+  check('compiled: order adopted by the lookup and still open is never cancelled automatically (0 DELETE), 1 POST', r.status === 'UNMATCHED' && r.betId === 'o-new' && calls.filter((c) => c.method === 'DELETE').length === 0 && posts() === 1)
   r = await run({ ok: false, status: 0, error: 'timeout' }, [{ ok: true, status: 200, data: [row({ id: 'o-old' })] }])
   check('compiled: identical order already existing before the POST is not adopted -> UNKNOWN, 1 POST', r.status === 'UNKNOWN' && !r.betId && posts() === 1)
   r = await run({ ok: false, status: 503 }, [{ ok: true, status: 200, data: [] }, { ok: true, status: 200, data: [row({ id: 'a' }), row({ id: 'b' })] }])
