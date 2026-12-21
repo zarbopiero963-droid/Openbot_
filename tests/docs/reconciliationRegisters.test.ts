@@ -33,6 +33,17 @@ describe('reconciliation registers — counter-proofs on altered copies', () => 
     writeFileSync(file(p), out)
   }
   const errorsMatching = (re: RegExp): string[] => run(dir).errors.filter((e) => re.test(e))
+  // State-independent values (they change at every merge): read them from the copy under test.
+  const residue = (): number => {
+    const m = readFileSync(file(`${R}/13-conteggio-pr.md`), 'utf8').match(/PR residue complessive: (\d+)\*\*/)
+    expect(m, 'totale residuo non trovato in 13-conteggio-pr.md').not.toBeNull()
+    return Number(m![1])
+  }
+  const firstOpenCard = (): string => {
+    const m = readFileSync(file(`${R}/08-roadmap.md`), 'utf8').match(/~~ → (RC-[A-Z]+\d{2}) →/)
+    expect(m, 'nessuna scheda aperta dopo una barrata nella roadmap').not.toBeNull()
+    return m![1]
+  }
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'openbot-registers-'))
@@ -102,8 +113,9 @@ describe('reconciliation registers — counter-proofs on altered copies', () => 
   })
 
   it('detects totals inconsistent with the roadmap', () => {
-    edit(`${R}/13-conteggio-pr.md`, 'PR residue complessive: 70**', 'PR residue complessive: 68**')
-    expect(errorsMatching(/PR residue = 68, atteso 70/)).not.toHaveLength(0)
+    const n = residue()
+    edit(`${R}/13-conteggio-pr.md`, `PR residue complessive: ${n}**`, `PR residue complessive: ${n - 2}**`)
+    expect(errorsMatching(new RegExp(`PR residue = ${n - 2}, atteso ${n}`))).not.toHaveLength(0)
   })
 
   it('detects a duplicated card and a card file missing from the roadmap', () => {
@@ -114,8 +126,9 @@ describe('reconciliation registers — counter-proofs on altered copies', () => 
   })
 
   it('detects a completed card not reflected in the progress table', () => {
-    edit(`${R}/08-roadmap.md`, '→ RC-H04 →', '→ ~~RC-H04~~ →')
-    expect(errorsMatching(/RC-H04 barrata nella roadmap ma non COMPLETATA/)).not.toHaveLength(0)
+    const id = firstOpenCard()
+    edit(`${R}/08-roadmap.md`, `→ ${id} →`, `→ ~~${id}~~ →`)
+    expect(errorsMatching(new RegExp(`${id} barrata nella roadmap ma non COMPLETATA`))).not.toHaveLength(0)
   })
 
   it('accepts CRLF line endings (Windows checkout)', () => {
@@ -123,8 +136,9 @@ describe('reconciliation registers — counter-proofs on altered copies', () => 
       writeFileSync(file(p), readFileSync(file(p), 'utf8').replace(/\r?\n/g, '\r\n'))
     }
     expect(run(dir).errors).toEqual([])
-    edit(`${R}/13-conteggio-pr.md`, 'PR residue complessive: 70**', 'PR residue complessive: 68**')
-    expect(errorsMatching(/PR residue = 68, atteso 70/)).not.toHaveLength(0)
+    const n = residue()
+    edit(`${R}/13-conteggio-pr.md`, `PR residue complessive: ${n}**`, `PR residue complessive: ${n - 2}**`)
+    expect(errorsMatching(new RegExp(`PR residue = ${n - 2}, atteso ${n}`))).not.toHaveLength(0)
   })
 
   it('imports and runs the check script itself when checked out with CRLF line endings (Windows)', async () => {
