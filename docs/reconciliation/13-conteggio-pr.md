@@ -51,7 +51,7 @@ Fotografia alla data della riconciliazione (prima di qualsiasi merge di roadmap)
 | RC-N03 (#16) | #80 | `221d3d3` (20/12/2026) | COMPLETATA — revisione indipendente APPROVED su `a7979ec`; T-N03-02 0/500; T-N03-03 3/3 run Linux e Windows al primo tentativo |
 | RC-NP00 (#81) | #82 | `b99b417` (20/12/2026) | COMPLETATA — disposizione aggiuntiva confermata dal proprietario (#4, commento 7896277942); revisione indipendente APPROVED su `62360cd` (giro 3); CI PR 6/6 e post-merge Linux/Windows success; documentale |
 | RC-G01 (#19) | #83 | `2598f57` (21/12/2026) | COMPLETATA — M-2 opzione 1 decisa dal proprietario; revisione indipendente giro 2 APPROVED su `e694a26` (commento 7903600126); CI PR 6/6 success |
-| (straordinaria, fuori numerazione) | #84 | `1331345` (21/12/2026) | COMPLETATA — revisione indipendente giro 2 APPROVED su `80dd8cc` (commento 7903989774); CI PR 6/6 success | Governance: AGENTS.md §13 autonomia decisionale tecnica permanente (mandato del proprietario del 21/12/2026); non altera numerazione né conteggi delle schede |
+| (straordinaria, fuori numerazione) | #84 | `1331345` (21/12/2026) | COMPLETATA — revisione indipendente giro 2 APPROVED su `80dd8cc` (commento 7903989774); CI PR 6/6 success; Governance: AGENTS.md §13 autonomia decisionale tecnica permanente (mandato del proprietario del 21/12/2026); non altera numerazione né conteggi delle schede |
 
 - PR di roadmap completate: **4** (obbligatorie 4, condizionate 0): RC-B01, RC-N03, RC-NP00, RC-G01.
 - **Schede originarie residue: 59** — obbligatorie **48**, condizionate **11**, opzionali **0**.

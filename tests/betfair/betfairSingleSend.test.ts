@@ -147,31 +147,79 @@ describe('RC-H01 — single transmission per placement', () => {
     expect(t.calls).toHaveLength(0)
   })
 
-  it('every endpoint proves not executed → NOT_SENT ENDPOINT_NOT_EXECUTED (REJECTED)', async () => {
+  it('M-1: a JSON-RPC-shaped -32601 on a REST endpoint is NOT proof: BR chain stops at the REST endpoint → UNKNOWN', async () => {
     const ex = new BetfairApiExecutor()
     useTransport(ex, 'partition')
     t.respond = (_tr, url) => (url.includes('/imply') ? { ok: true, status: 200, data: {} } : notExecuted)
     const result = await ex.placeBet(null, req())
-    expect(result.rejectionEvidence).toEqual({ kind: 'NOT_SENT', reason: 'ENDPOINT_NOT_EXECUTED' })
-    expect(resolvePlacementStatus(result, 'betfair')).toBe('REJECTED')
-    expect(placements()).toHaveLength(5)
+    expect(result.status).toBe('UNKNOWN')
+    expect(result.rejectionEvidence).toBeUndefined()
+    expect(resolvePlacementStatus(result, 'betfair')).toBe('UNKNOWN')
+    // 2 JSON-RPC endpoints proven not executed, then etx-placeOrders-rest (REST): stop there.
+    expect(placements()).toHaveLength(3)
+    expect(placements()[2].url).toContain('/transactional/v1.0/placeOrders')
   })
 
-  describe('T-H01-05 matrix: 5 endpoints × 3 transports, uncertain outcome at endpoint k', () => {
+  it('M-1: international site (REST global endpoint only) answering -32601 → UNKNOWN, never NOT_SENT', async () => {
+    const ex = new BetfairApiExecutor()
+    useTransport(ex, 'chrome', INTL)
+    t.respond = (_tr, url) => (url.includes('/imply') ? { ok: true, status: 200, data: {} } : notExecuted)
+    const result = await ex.placeBet(null, req())
+    expect(result.status).toBe('UNKNOWN')
+    expect(result.rejectionEvidence).toBeUndefined()
+    expect(placements()).toHaveLength(1)
+  })
+
+  it('status 0 with a JSON-RPC protocol body is not proof (no response received) → UNKNOWN, 1 POST', async () => {
+    const ex = new BetfairApiExecutor()
+    useTransport(ex, 'chrome')
+    t.respond = (_tr, url) => (url.includes('/imply') ? { ok: true, status: 200, data: {} } : { ok: false, status: 0, data: notExecuted.data })
+    const result = await ex.placeBet(null, req())
+    expect(result.status).toBe('UNKNOWN')
+    expect(placements()).toHaveLength(1)
+  })
+
+  it('SUCCESS without betId inside a BR JSON-RPC batch → PENDING, 1 POST', async () => {
+    const ex = new BetfairApiExecutor()
+    useTransport(ex, 'page')
+    t.respond = (_tr, url) => (url.includes('/imply') ? { ok: true, status: 200, data: {} } : { ok: true, status: 200, data: [{ jsonrpc: '2.0', id: '1.234', result: { status: 'SUCCESS' } }] })
+    const result = await ex.placeBet(null, req())
+    expect(result).toMatchObject({ success: false, status: 'PENDING' })
+    expect(placements()).toHaveLength(1)
+  })
+
+  it('o-1: the transport error is kept in the diagnostic when there is no response body', async () => {
+    const ex = new BetfairApiExecutor()
+    useTransport(ex, 'chrome')
+    t.respond = (_tr, url) => (url.includes('/imply') ? { ok: true, status: 200, data: {} } : { ok: false, error: 'net::ERR_TIMED_OUT' })
+    const result = await ex.placeBet(null, req())
+    expect(result.error).toContain('net::ERR_TIMED_OUT')
+  })
+
+  describe('T-H01-05 matrix: every reachable first-uncertain endpoint × 3 transports', () => {
+    // Only JSON-RPC endpoints can be proven not executed, so on the BR site the uncertain send can
+    // fall on endpoints 0–2 (2 = first REST endpoint, where the chain always stops); the global
+    // endpoint is the first send on the international site. etx-json-rpc-aping (BR #3) and the
+    // global endpoint are never reached on BR after a REST answer (asserted below).
+    const scenarios: Array<{ site: string; proven: number; label: string }> = [
+      { site: BR, proven: 0, label: BR_ENDPOINTS[0] },
+      { site: BR, proven: 1, label: BR_ENDPOINTS[1] },
+      { site: BR, proven: 2, label: BR_ENDPOINTS[2] },
+      { site: INTL, proven: 0, label: BR_ENDPOINTS[4] }
+    ]
     for (const transport of TRANSPORTS) {
-      for (let k = 0; k < BR_ENDPOINTS.length; k++) {
-        it(`${transport} × ${BR_ENDPOINTS[k]} → exactly 1 possibly-executed transmission, then stop`, async () => {
+      for (const sc of scenarios) {
+        it(`${transport} × ${sc.label} → exactly 1 possibly-executed transmission, then stop`, async () => {
           const ex = new BetfairApiExecutor()
-          useTransport(ex, transport)
+          useTransport(ex, transport, sc.site)
           let n = 0
-          t.respond = (_tr, url) => (url.includes('/imply') ? { ok: true, status: 200, data: {} } : n++ < k ? notExecuted : { ok: false, error: 'socket hang up' })
+          t.respond = (_tr, url) => (url.includes('/imply') ? { ok: true, status: 200, data: {} } : n++ < sc.proven ? notExecuted : { ok: false, error: 'socket hang up' })
           const result = await ex.placeBet(null, req())
           expect(result.status).toBe('UNKNOWN')
           const sent = placements()
-          expect(sent).toHaveLength(k + 1)
+          expect(sent).toHaveLength(sc.proven + 1)
           expect(new Set(sent.map((c) => c.transport))).toEqual(new Set([transport]))
-          // only the last one could have been executed: all previous were JSON-RPC "not executed"
-          expect(sent.length - k).toBe(1)
+          expect(sent.some((c) => JSON.stringify(c.body).includes('SportsAPING/v1.0/placeOrders'))).toBe(false)
         })
       }
     }

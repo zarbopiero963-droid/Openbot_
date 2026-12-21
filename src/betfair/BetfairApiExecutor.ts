@@ -46,6 +46,14 @@ interface BetfairFetchResult {
 export type { BetfairFetchResult }
 
 export type BetfairMutationTransport = 'chrome' | 'page' | 'partition'
+interface BetfairPlacementAttempt {
+  url: string
+  body: unknown
+  label: string
+  /** Only 'json-rpc' attempts may be proven not executed by a JSON-RPC protocol error. */
+  protocol: 'json-rpc' | 'rest'
+}
+
 export interface BetfairMutationResult extends BetfairFetchResult {
   transport: BetfairMutationTransport
 }
@@ -531,10 +539,12 @@ export class BetfairApiExecutor {
         return this.acceptedPlacement(webContents, request, parsed, attempt.label, eventPrefix)
       }
 
-      lastError = parsed.error ?? result.error ?? lastError
-      if (provesBetfairRequestNotExecuted(result)) {
-        // JSON-RPC 2.0 protocol error (parse error / invalid request / method not found): the
-        // call was not executed, so the next endpoint may be tried with the same customerRef.
+      // Without a response body the transport error is the meaningful diagnostic.
+      lastError = (result.data === undefined ? result.error : undefined) ?? parsed.error ?? result.error ?? lastError
+      if (attempt.protocol === 'json-rpc' && provesBetfairRequestNotExecuted(result)) {
+        // JSON-RPC 2.0 protocol error (parse error / invalid request / method not found) on a
+        // JSON-RPC request: the call was not executed, so the next endpoint may be tried with the
+        // same customerRef. Never applied to REST endpoints, where JSON-RPC semantics do not hold.
         logger.warning(
           `${eventPrefix}PlaceBet ${attempt.label} (${result.transport}): não executado (${lastError}); tentando o próximo endpoint`,
           'BetfairApiExecutor'
@@ -554,7 +564,8 @@ export class BetfairApiExecutor {
       }
     }
 
-    // Every endpoint proved the call was not executed: certain not-sent rejection.
+    // Reached only if every attempt was a JSON-RPC call proven not executed (today the REST
+    // global endpoint is always last, so a REST answer always ends the loop above).
     return notSentRejection('ENDPOINT_NOT_EXECUTED', lastError)
   }
 
@@ -562,34 +573,38 @@ export class BetfairApiExecutor {
     payload: Record<string, unknown>,
     rpcParams: Record<string, unknown>,
     rpcId: string
-  ): Array<{ url: string; body: unknown; label: string }> {
-    const attempts: Array<{ url: string; body: unknown; label: string }> = []
+  ): BetfairPlacementAttempt[] {
+    const attempts: BetfairPlacementAttempt[] = []
     if (isBetfairBrSite(this.configuredSiteUrl)) {
       const rpcUrl = buildBetfairApiUrl(BETFAIR_BR_ETX_JSON_RPC_URL)
       attempts.push(
         {
           url: rpcUrl,
           body: this.buildEtxJsonRpcBatch('ExchangeTransactional/v1.0/place', rpcParams, rpcId),
-          label: 'etx-json-rpc-place'
+          label: 'etx-json-rpc-place',
+          protocol: 'json-rpc'
         },
         {
           url: rpcUrl,
           body: this.buildEtxJsonRpcBatch('ExchangeTransactional/v1.0/placeOrders', rpcParams, rpcId),
-          label: 'etx-json-rpc-placeOrders'
+          label: 'etx-json-rpc-placeOrders',
+          protocol: 'json-rpc'
         },
         {
           url: buildBetfairApiUrl(BETFAIR_BR_PLACE_ORDERS_URL),
           body: payload,
-          label: 'etx-placeOrders-rest'
+          label: 'etx-placeOrders-rest',
+          protocol: 'rest'
         },
         {
           url: rpcUrl,
           body: { jsonrpc: '2.0', method: 'SportsAPING/v1.0/placeOrders', params: payload, id: 1 },
-          label: 'etx-json-rpc-aping'
+          label: 'etx-json-rpc-aping',
+          protocol: 'json-rpc'
         }
       )
     }
-    attempts.push({ url: BETFAIR_GLOBAL_PLACE_ORDERS_URL, body: payload, label: 'ero-global-placeOrders' })
+    attempts.push({ url: BETFAIR_GLOBAL_PLACE_ORDERS_URL, body: payload, label: 'ero-global-placeOrders', protocol: 'rest' })
     return attempts
   }
 

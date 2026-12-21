@@ -62,7 +62,7 @@ Cada ordem é transmitida **no máximo uma vez** que possa ter sido executada.
 - **Transporte:** um único transporte é escolhido antes do envio. Em ordem de prioridade: Chrome externo, página do exchange, partição Electron. Uma POST de ordem nunca passa a outro transporte. As leituras (`fetchWithSession`) mantêm o fallback de transporte.
 - **Endpoints (site BR):**
   - a cadeia de endpoints para no primeiro resultado que não prove a não execução;
-  - o endpoint seguinte só é tentado se a Betfair respondeu (status HTTP recebido) com erro de protocolo JSON-RPC 2.0 para todas as chamadas da resposta: `-32700` parse error, `-32600` invalid request ou `-32601` method not found. Pela especificação JSON-RPC 2.0, esses erros significam que a chamada não foi executada;
+  - o endpoint seguinte só é tentado se a tentativa atual for **JSON-RPC** e a Betfair respondeu (status HTTP recebido) com erro de protocolo JSON-RPC 2.0 para todas as chamadas da resposta: `-32700` parse error, `-32600` invalid request ou `-32601` method not found. Pela especificação JSON-RPC 2.0, esses erros significam que a chamada não foi executada. Em um endpoint REST (`etx-placeOrders-rest`, `ero-global-placeOrders`) nenhuma resposta prova a não execução: a cadeia para ali;
   - o mesmo `customerRef` é usado em todas as tentativas.
 - **`customerRef`:** é o `clientReference` estável do `ExecutionEngine`, com no máximo 32 caracteres `[A-Za-z0-9_-]`. Sem uma referência válida, a ordem não é enviada (`NOT_SENT CLIENT_REFERENCE_INVALID`). Não há mais fallback `Date.now()`.
 
@@ -79,9 +79,12 @@ Erros **depois do envio** (incertos):
 - HTTP 4xx/5xx;
 - corpo vazio ou não interpretável;
 - erro JSON-RPC de negócio;
+- recusa de negócio explícita com HTTP 200 (`status: FAILURE` com `errorCode`, por exemplo `INSUFFICIENT_FUNDS` ou `MARKET_SUSPENDED`). Enquanto nenhum código estiver na tabela de recusas certas do RC-G01, a exposição fica retida até a reconciliação (FU-G01-M);
 - lote misto.
 
 Todos ficam `UNKNOWN`, sem novo envio. Uma resposta `SUCCESS` **sem betId** fica `PENDING` (nunca `ACCEPTED`/`UNMATCHED`). Dados de correspondência lidos da posição do mercado só são usados se o `betId` for o mesmo da ordem.
+
+**Limite conhecido (site BR):** se o primeiro endpoint BR responder com algo diferente de um erro de protocolo JSON-RPC (por exemplo um 404 HTML), todas as ordens BR ficam `UNKNOWN` e nunca chegam a um endpoint seguinte que funcione. É a escolha fail-closed. Deve ser verificado quando houver evidência autorizada (RC-P01/RC-P02).
 
 **Busca por `customerRef`:** não há endpoint verificado na documentação oficial (HTTP 403 em 19/12/2026) nem no código. Por isso `BetfairProvider` não implementa `findOrdersByClientReference`. A reconciliação mantém `UNKNOWN` (fail-closed, procedimento do operador; FU-G01-M) e o bot não reenvia.
 
