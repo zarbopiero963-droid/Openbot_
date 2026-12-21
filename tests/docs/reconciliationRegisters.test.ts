@@ -61,8 +61,8 @@ describe('reconciliation registers — counter-proofs on altered copies', () => 
   })
 
   it('detects a state outside the allowed list', () => {
-    edit(`${R}/18-follow-up-register.md`, /(### FU-CI-NSIS[\s\S]*?- \*\*Stato:\*\* )PLANNED/, '$1DONE')
-    expect(errorsMatching(/FU-CI-NSIS: stato non ammesso/)).not.toHaveLength(0)
+    edit(`${R}/18-follow-up-register.md`, /(### FU-R03-A[\s\S]*?- \*\*Stato:\*\* )COVERED_BY_EXISTING_CARD/, '$1DONE')
+    expect(errorsMatching(/FU-R03-A: stato non ammesso/)).not.toHaveLength(0)
   })
 
   it('detects a destination card that does not exist', () => {
@@ -71,8 +71,8 @@ describe('reconciliation registers — counter-proofs on altered copies', () => 
   })
 
   it('detects an open follow-up without destination', () => {
-    edit(`${R}/18-follow-up-register.md`, /(### FU-CI-NSIS[\s\S]*?- \*\*Scheda:\*\* )RC-R03/, '$1—')
-    expect(errorsMatching(/FU-CI-NSIS: voce aperta senza scheda/)).not.toHaveLength(0)
+    edit(`${R}/18-follow-up-register.md`, /(### FU-R03-A[\s\S]*?- \*\*Scheda:\*\* )RC-N02/, '$1—')
+    expect(errorsMatching(/FU-R03-A: voce aperta senza scheda/)).not.toHaveLength(0)
   })
 
   it('detects NOT_APPLICABLE without a reason and RESOLVED without evidence', () => {
@@ -95,8 +95,8 @@ describe('reconciliation registers — counter-proofs on altered copies', () => 
   })
 
   it('detects summary rows inconsistent with the detailed entries', () => {
-    edit(`${R}/18-follow-up-register.md`, /^\| FU-CI-NSIS \| ([^|]+)\| P2 \| PLANNED \|/m, '| FU-CI-NSIS | $1| P2 | BLOCKED |')
-    expect(errorsMatching(/stato di FU-CI-NSIS incoerente/)).not.toHaveLength(0)
+    edit(`${R}/18-follow-up-register.md`, /^\| FU-R03-A \| ([^|]+)\| P3 \| COVERED_BY_EXISTING_CARD \|/m, '| FU-R03-A | $1| P3 | BLOCKED |')
+    expect(errorsMatching(/stato di FU-R03-A incoerente/)).not.toHaveLength(0)
   })
 
   it('detects a circular dependency between cards', () => {
