@@ -54,6 +54,9 @@ function clearingPath(flagPath: string): string {
   return `${flagPath}.clearing`
 }
 
+/** States that depend on a momentary access problem; a damaged file has the id of its content instead. */
+const UNREACHABLE_IDS = ['unreadable', 'no-directory']
+
 function unreadable(id: string, detail: string): KillSwitchState {
   return { active: true, record: { id, reason: 'STATE_UNREADABLE', detail, activatedAt: '' } }
 }
@@ -138,9 +141,13 @@ export class KillSwitch {
     return state
   }
 
-  /** Automatic activation: an activation already in force keeps its original reason. */
+  /**
+   * Automatic activation: an activation already in force keeps its original reason. ON only because
+   * the state cannot be reached now is not an activation: it may read OFF again later, so this one is kept.
+   */
   trip(reason: KillSwitchReason, detail: string): void {
-    if (this.isActive()) logger.warning(`Kill switch já ativo; outro motivo: ${reason} — ${detail}`, 'KillSwitch')
+    const { active, record } = this.getState()
+    if (active && !UNREACHABLE_IDS.includes(record?.id ?? '')) logger.warning(`Kill switch já ativo; outro motivo: ${reason} — ${detail}`, 'KillSwitch')
     else this.activate(reason, detail)
   }
 

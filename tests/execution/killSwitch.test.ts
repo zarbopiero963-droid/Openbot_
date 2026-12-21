@@ -121,6 +121,16 @@ describe('state: durable, fail-closed, cleared only explicitly', () => {
     expect(isolated.isActive()).toBe(false)
   })
 
+  it('an automatic activation while the data directory is away survives its return; the first reason stays', () => {
+    const isolated = new KillSwitch()
+    isolated.configure(join(dir, 'away', 'flag.json'))
+    isolated.tripOnAuthFailure('X', 401)
+    mkdirSync(join(dir, 'away'))
+    expect(isolated.getState().record?.reason).toBe('AUTH_INVALID')
+    isolated.trip('DB_INTEGRITY', 'later')
+    expect(isolated.getState().record?.reason).toBe('AUTH_INVALID')
+  })
+
   it('is configured even when the data directory cannot be created', async () => {
     writeFileSync(join(dir, 'file'), '')
     const configure = vi.spyOn(killSwitch, 'configure')
