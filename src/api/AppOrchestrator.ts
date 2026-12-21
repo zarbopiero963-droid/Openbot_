@@ -16,7 +16,7 @@ import { strategyEngine } from '@strategies/index'
 import { executionEngine, settlementService, MAGIC_UNMATCHED_REFRESH_MS } from '@execution/index'
 import { shouldRunSimulationReconciliation } from '../execution/simulationReconciliation'
 import { SimulationReconciliationScheduler } from '../execution/SimulationReconciliationScheduler'
-import type { OrderReferenceLookup } from '../execution/OrderReconciliationService'
+import { selectRealReconciliationLookup, type RealReconciliationCandidate } from './realOrderReconciliationTarget'
 import { storageManager } from '@storage/index'
 import { logger } from '@logging/index'
 import { botEngine } from './BotEngine'
@@ -87,15 +87,17 @@ export class AppOrchestrator {
     (error) => logger.warning(`Riconciliazione SIM non completata: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator'),
     15000
   )
-  // REAL recovery is deliberately enabled only for BetDEX, whose native lookup
-  // validates wallet, provider market/outcome and the original requested stake.
+  // REAL recovery is deliberately enabled only for reviewed native lookups (BetDEX: wallet,
+  // provider market/outcome and requested stake; Magic Markets, RC-R01: tracked request_uuid).
   // It runs GET-only and is kept separate from the SIM expiry/reconciliation loop.
   private readonly realOrderReconciliation = new SimulationReconciliationScheduler(
-    () => this.bookmaker === 'betdex' && executionEngine.getMode() === 'REAL' && betdexProvider.isConnected(),
+    () => this.realReconciliationLookup() !== null,
     async () => {
-      const report = await executionEngine.reconcileRealOrders(storageManager, betdexProvider as unknown as OrderReferenceLookup)
+      const provider = this.realReconciliationLookup()
+      if (!provider) return
+      const report = await executionEngine.reconcileRealOrders(storageManager, provider)
       if (report.scanned > 0) {
-        logger.info(`Riconciliazione REAL read-only BetDEX: ${report.reconciled}/${report.scanned} recuperati, ${report.unresolved} ancora incerti`, 'AppOrchestrator')
+        logger.info(`Riconciliazione REAL read-only ${bookmakerLabel(provider.bookmaker)}: ${report.reconciled}/${report.scanned} recuperati, ${report.unresolved} ancora incerti`, 'AppOrchestrator')
         this.broadcastBetsUpdated()
       }
     },
@@ -227,11 +229,19 @@ export class AppOrchestrator {
     this.simulationReconciliation.stop()
   }
 
+  private realReconciliationLookup(): RealReconciliationCandidate | null {
+    return selectRealReconciliationLookup(this.bookmaker, executionEngine.getMode(), {
+      betdex: betdexProvider,
+      magicmarkets: magicMarketsProvider
+    })
+  }
+
   private refreshRealOrderReconciliation(): void {
-    if (this.bookmaker === 'betdex' && executionEngine.getMode() === 'REAL' && betdexProvider.isConnected()) {
+    const provider = this.realReconciliationLookup()
+    if (provider) {
       if (!this.realOrderReconciliation.isRunning()) {
         this.realOrderReconciliation.start()
-        logger.info('Riconciliazione REAL read-only BetDEX attiva (intervallo 15s)', 'AppOrchestrator')
+        logger.info(`Riconciliazione REAL read-only ${bookmakerLabel(provider.bookmaker)} attiva (intervallo 15s)`, 'AppOrchestrator')
       }
     } else {
       this.realOrderReconciliation.stop()

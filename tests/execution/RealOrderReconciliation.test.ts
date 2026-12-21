@@ -65,7 +65,8 @@ describe('ExecutionEngine REAL recovery entry point', () => {
     const report = await engine.reconcileRealOrders(storage, provider)
     expect(report).toMatchObject({ scanned: 1, reconciled: 1, unresolved: 0 })
     expect(calls).toEqual(['lock', 'read:REAL', 'apply:REAL'])
-    expect(lookup).toHaveBeenCalledWith('betdex-ref-1')
+    // RC-R01: the lookup also receives the persisted row being reconciled (read-only context).
+    expect(lookup).toHaveBeenCalledWith('betdex-ref-1', realPending)
     expect(mutative.placeBet).not.toHaveBeenCalled()
     expect(mutative.cancelBet).not.toHaveBeenCalled()
     expect(mutative.cancelIfOpen).not.toHaveBeenCalled()

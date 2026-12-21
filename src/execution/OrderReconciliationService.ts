@@ -21,7 +21,12 @@ export interface OrderReferenceLookup {
   readonly bookmaker: Bookmaker
   readonly accountKey: string
   readonly referenceLookupMode: OperationMode
-  findOrdersByClientReference(reference: string): Promise<ProviderOrderMatch[] | null | undefined>
+  /**
+   * `bet` is the persisted row being reconciled (RC-R01): a provider whose reference carries no
+   * order identity (Magic Markets `request_uuid`) reads it to attribute the order; the service
+   * still validates every identity field of the returned match. Other providers ignore it.
+   */
+  findOrdersByClientReference(reference: string, bet?: Readonly<BetRecord>): Promise<ProviderOrderMatch[] | null | undefined>
 }
 
 export interface ReconciliationStorage {
@@ -82,13 +87,13 @@ function matchesExactly(
 
 async function lookupWithTimeout(
   provider: OrderReferenceLookup,
-  reference: string,
+  bet: BetRecord,
   timeoutMs: number
 ): Promise<ProviderOrderMatch[] | null | undefined | 'timeout'> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([
-      provider.findOrdersByClientReference(reference),
+      provider.findOrdersByClientReference(bet.clientReference as string, bet),
       new Promise<'timeout'>((resolve) => { timer = setTimeout(() => resolve('timeout'), timeoutMs) })
     ])
   } finally {
@@ -140,7 +145,7 @@ export class OrderReconciliationService {
       }
 
       try {
-        const result = await lookupWithTimeout(provider, bet.clientReference, timeoutMs)
+        const result = await lookupWithTimeout(provider, bet, timeoutMs)
         if (result === 'timeout') {
           report.unresolved++
           report.outcomes.push({ betId: bet.id, outcome: 'timeout' })

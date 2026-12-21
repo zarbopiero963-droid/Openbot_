@@ -28,6 +28,8 @@ import {
   type MagicCreateOrderOutcome
 } from './magicOrderReference'
 import { pollReconcileLookup } from '@execution/uncertainOrderReconcile'
+import type { OrderReferenceLookup, ProviderOrderMatch } from '@execution/OrderReconciliationService'
+import { MAGIC_RECONCILIATION_ACCOUNT_KEY, magicIdentityFromRecord, magicRecoveryMatch } from './magicOrderRecovery'
 import { formatOddRangeExpected, isOddInRange } from '@strategies/conditionEvaluator'
 import {
   clampOrderDurationSeconds,
@@ -42,7 +44,10 @@ function delay(ms: number): Promise<void> {
 export const MAGIC_LOOKUP_ATTEMPTS = 3
 export const MAGIC_LOOKUP_DELAY_MS = 1500
 
-export class MagicMarketsProvider implements BettingProvider {
+export class MagicMarketsProvider implements BettingProvider, OrderReferenceLookup {
+  readonly bookmaker = 'magicmarkets' as const
+  /** RC-R01: restart recovery is read-only and only for REAL rows (SIM rows stay local). */
+  readonly referenceLookupMode = 'REAL' as const
   private connected = false
   private balance = 0
   private balanceFetchedAt = 0
@@ -57,6 +62,37 @@ export class MagicMarketsProvider implements BettingProvider {
   /** The persisted client reference is the request_uuid sent to Magic Markets (RC-H03). */
   createClientReference(): string {
     return crypto.randomUUID()
+  }
+
+  /** Account of the configured API key (the API has no account id); empty while disconnected. */
+  get accountKey(): string {
+    return this.connected ? MAGIC_RECONCILIATION_ACCOUNT_KEY : ''
+  }
+
+  /**
+   * RC-R01 (FU-H03-A): read-only restart recovery of an UNKNOWN row through
+   * GET /v2/orders/tracked/{request_uuid}/. One GET per call; nothing is placed, closed or resent.
+   * - reference neither a UUID nor a 32-hex legacy id, missing row identity, disconnected → undefined, no request;
+   * - 404 `not_found` → null: not proof that no order exists (purged after several days), the row
+   *   stays UNKNOWN;
+   * - any other failure (400, 401/403, 429, 5xx, network) or an order that cannot be attributed
+   *   → undefined: the row stays UNKNOWN;
+   * - 200 → one match built from the provider order (magicRecoveryMatch), checked by the service.
+   */
+  async findOrdersByClientReference(reference: string, bet?: Readonly<BetRecord>): Promise<ProviderOrderMatch[] | null | undefined> {
+    if (!this.connected || !bet || bet.clientReference !== reference) return undefined
+    const requestUuid = magicRequestUuid(reference)
+    if (!requestUuid || !magicIdentityFromRecord(bet)) return undefined
+    const tracked = await magicApi.getTrackedOrder(requestUuid)
+    if (tracked.kind === 'not-found') return null
+    if (tracked.kind !== 'found') return undefined
+    const match = magicRecoveryMatch(tracked.order, bet, this.accountKey)
+    if (!match) {
+      logger.warning(`Magic Markets: ordem ${String(tracked.order.order_id)} (request_uuid ${requestUuid}) não atribuível com segurança; aposta continua incerta`, 'MagicMarketsProvider')
+      return undefined
+    }
+    logger.info(`Magic Markets: ordem ${match.externalBetId} lida por request_uuid ${requestUuid} na reconciliação (${match.status}); identidade a validar antes de atualizar a aposta`, 'MagicMarketsProvider')
+    return [match]
   }
 
   isConnected(): boolean {

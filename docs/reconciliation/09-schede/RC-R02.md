@@ -18,10 +18,10 @@ P1 · Classe: OBBLIGATORIO
 Dare all’operatore un percorso sicuro e verificabile per risolvere le righe UNKNOWN e PENDING che la riconciliazione automatica non può risolvere, senza mai cancellare arbitrariamente un’esposizione potenzialmente reale.
 
 ### 6. Motivazione
-FU-G01-M (decisione del proprietario su M-2 della #83: opzione 1 implementata, opzione 3 esclusa da RC-G01 e da realizzare separatamente). Raccoglie FU-G01-B (righe REJECTED legacy senza evidenza), FU-G01-C (eccezione in lettura pre-invio → UNKNOWN), FU-H02-B (Betional senza riconciliazione al riavvio), FU-H05-A (96EX senza riconciliazione al riavvio, PR di RC-H05), FU-H01-D (lookup Betfair per customerRef BLOCKED) e P4 (UNKNOWN legacy BetDEX).
+FU-G01-M (decisione del proprietario su M-2 della #83: opzione 1 implementata, opzione 3 esclusa da RC-G01 e da realizzare separatamente). Raccoglie FU-G01-B (righe REJECTED legacy senza evidenza), FU-G01-C (eccezione in lettura pre-invio → UNKNOWN), FU-H02-B (Betional senza riconciliazione al riavvio), FU-H05-A (96EX senza riconciliazione al riavvio, PR di RC-H05), FU-R01-A e FU-R01-B (Magic Markets: ordine purgato upstream con tracked 404, conto non più configurato; PR di RC-R01), FU-H01-D (lookup Betfair per customerRef BLOCKED) e P4 (UNKNOWN legacy BetDEX).
 
 ### 7. Requisiti di origine
-A-GOV-04, C-AUD-1, FU-G01-M, FU-G01-B, FU-G01-C, FU-H02-B, FU-H05-A, FU-H01-D, P4
+A-GOV-04, C-AUD-1, FU-G01-M, FU-G01-B, FU-G01-C, FU-H02-B, FU-H05-A, FU-R01-A, FU-R01-B, FU-H01-D, P4
 
 ### 8. Stato attuale (main 6798f02)
 Nessun percorso operatore: le righe UNKNOWN/PENDING bloccano il reinvio e restano nell’esposizione (`getOpenExposure`, `getOpenBetsCount`) per sempre.

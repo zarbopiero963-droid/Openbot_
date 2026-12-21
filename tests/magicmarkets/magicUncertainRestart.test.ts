@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // HTTP client (magicApi), Telegram and logging are mocked (evidence level 1, LIVE OFF).
 // The engine persists the client reference before the POST; Magic receives it as request_uuid. After a
 // lost response the tracked lookup finds nothing → the row stays UNKNOWN, carries the same reference
-// that was sent, restart-time reconciliation reports 'unsupported' (FU-H03-A) and nothing is sent again.
+// that was sent and nothing is sent again. Restart-time reconciliation (RC-R01, FU-H03-A) now repeats only
+// the read-only tracked lookup: 404 → 'not-found', the row stays UNKNOWN (tests/magicmarkets/magicRestartReconcile.test.ts).
 
 const t = vi.hoisted(() => ({ posts: [] as string[], lookups: [] as string[] }))
 
@@ -97,9 +98,11 @@ describe('RC-H03 — Magic Markets uncertain placement across reconciliation and
     expect(magicRequestUuid(row.clientReference)).toBe(t.posts[0])
 
     const p = provider()
-    expect(typeof (p as unknown as Partial<OrderReferenceLookup>).findOrdersByClientReference).toBe('undefined')
-    const report = await new OrderReconciliationService().reconcile(storage, p as unknown as OrderReferenceLookup, 'REAL', 'acct')
-    expect(report.outcomes).toEqual([{ betId: row.id, outcome: 'unsupported' }])
+    const lookupsBefore = t.lookups.length
+    const report = await new OrderReconciliationService().reconcile(storage, p as OrderReferenceLookup, 'REAL', p.accountKey)
+    expect(report.outcomes).toEqual([{ betId: row.id, outcome: 'not-found' }])
+    expect(t.lookups.slice(lookupsBefore)).toEqual([t.posts[0]])
+    expect(t.posts).toHaveLength(1)
 
     await storage.close()
     storage = await open()

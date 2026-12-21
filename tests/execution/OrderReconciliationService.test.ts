@@ -132,7 +132,8 @@ describe('OrderReconciliationService', () => {
     const report = await new OrderReconciliationService().reconcile(storage, provider, 'REAL', 'real-wallet-1')
     expect(report).toMatchObject({ scanned: 1, reconciled: 1, unresolved: 0 })
     expect(storage.records[0]).toMatchObject({ mode: 'REAL', status: 'UNMATCHED', externalBetId: 'provider-order-99', stake: 5, odds: 2.1 })
-    expect(lookup).toHaveBeenCalledWith('stable-ref-001')
+    // RC-R01: the lookup also receives the persisted row being reconciled (read-only context).
+    expect(lookup).toHaveBeenCalledWith('stable-ref-001', expect.objectContaining({ clientReference: 'stable-ref-001', mode: 'REAL', eventId: 'futodds-event-1' }))
     // The lookup contract has no placement or cancellation method.
     expect('placeBet' in provider).toBe(false)
   })
