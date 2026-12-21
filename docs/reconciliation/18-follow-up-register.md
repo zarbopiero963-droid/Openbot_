@@ -54,6 +54,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-H05-C | 96EX: ipotesi sulla lista myBets (pagina di 50, last/totalElements, filtri) non verificate sul servizio reale | P2 | BLOCKED | RC-P04 | #64 |
 | FU-H05-D | 96EX: istantanea pre-invio con HTTP 401/403 non ferma l'invio | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
 | FU-H05-E | 96EX: helper legacy dell'esito incerto non più usati dal provider | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
+| FU-H05-F | 96EX: durata massima dell'istantanea e dei lookup dopo un esito incerto | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
 | FU-N03-A | Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false | P2 | COVERED_BY_EXISTING_CARD | RC-N02 (principale), RC-M01 | #57, #55 |
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
@@ -79,7 +80,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **58**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 25, BLOCKED 6, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 18, NOT_APPLICABLE 1. Per priorità: P0 1, P1 8, P2 23, P3 26.
+Totale voci: **59**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 26, BLOCKED 6, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 18, NOT_APPLICABLE 1. Per priorità: P0 1, P1 8, P2 23, P3 27.
 
 ## 3. Schede delle voci
 
@@ -961,7 +962,7 @@ Totale voci: **58**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 25, BLOCKED 
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/24
 - **Commit di riferimento:** 83aa5cd
 - **Provider o componente:** Ex96Provider.resolveUncertainPlacement, ex96Uncertain.findNewEx96Offer
-- **Descrizione tecnica:** Senza riferimento del cliente l'offerta creata da un invio incerto si riconosce solo per attributi (mercato, selezione, lato, quota, stake) e per assenza dall'istantanea pre-invio. Un'offerta identica creata nella finestra di pochi secondi da un'altra fonte (inserimento manuale, altra istanza sullo stesso conto) può essere adottata; due candidate → UNKNOWN. Mitigazione implementata: nessuna cancellazione automatica di un'offerta adottata.
+- **Descrizione tecnica:** Senza riferimento del cliente l'offerta creata da un invio incerto si riconosce solo per attributi (mercato, selezione, lato, quota, stake) e per assenza dall'istantanea pre-invio. Un'offerta identica creata nella finestra di pochi secondi da un'altra fonte (inserimento manuale, altra istanza sullo stesso conto, oppure un'offerta di un invio precedente dello stesso bot rimasto UNKNOWN che compare in lista in ritardo, dopo l'istantanea — revisione #93 o-4) può essere adottata; due candidate → UNKNOWN. Mitigazione implementata: nessuna cancellazione automatica di un'offerta adottata.
 - **Impatto funzionale:** Attribuzione errata possibile
 - **Impatto finanziario potenziale:** Limitato (nessuna operazione mutativa su un'offerta non provata)
 - **Impatto sulla sicurezza:** Nessuno
@@ -1062,6 +1063,35 @@ Totale voci: **58**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 25, BLOCKED 
 - **PR prevista:** PR di RC-H08
 - **Test richiesti:** T-H08-FU-02
 - **Criteri di accettazione:** Helper rimossi o allineati a matchesEx96Offer, con test; nessun uso permissivo
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H05-F
+
+- **Titolo:** 96EX: durata massima dell'istantanea e dei lookup dopo un esito incerto
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione indipendente giro 1 della PR #93, o-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/93#issuecomment-7921078262
+- **Commit di riferimento:** da0e93c
+- **Provider o componente:** Ex96Provider.placeBet / resolveUncertainPlacement, Ex96Session.requestJson (timeout predefinito 20 s)
+- **Descrizione tecnica:** L'istantanea pre-invio e i 4 lookup usano requestJson con il timeout predefinito di 20 s: nel caso peggiore (GET bloccate) placeBet resta in attesa per circa 2 minuti tenendo il lock di esecuzione degli ordini prima di restituire UNKNOWN. Nessun rischio di doppio invio. Analogo di FU-H04-C per 4casters.
+- **Impatto funzionale:** Esecuzione delle strategie bloccata più a lungo nel caso peggiore
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H08 (completamento del contratto 96EX: gestione delle risposte e dei tempi della sessione)
+- **Dipendenze:** RC-H05
+- **Issue:** #45
+- **Scheda:** RC-H08
+- **PR prevista:** PR di RC-H08
+- **Test richiesti:** T-H08-FU-03
+- **Criteri di accettazione:** Durata totale di istantanea e lookup limitata e documentata; superato il limite → UNKNOWN, 1 solo POST
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -1791,6 +1821,7 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-H12-FU-05 | FU-H04-F | RC-H12 | 401/403 al place con API key → NOT_SENT solo con garanzia documentata, altrimenti UNKNOWN con 1 POST | Classificazione NOT_SENT senza fonte → test rosso |
 | T-H08-FU-01 | FU-H05-D | RC-H08 | 401/403 sull'istantanea 96EX → NOT_SENT SESSION_UNAVAILABLE con 0 POST, solo con evidenza | Sul codice di RC-H05 la POST parte (test rosso) |
 | T-H08-FU-02 | FU-H05-E | RC-H08 | Helper legacy dell'esito incerto 96EX rimossi o allineati al confronto rigoroso | Un'adozione con lato mancante o tolleranza 0,05 fa fallire il test |
+| T-H08-FU-03 | FU-H05-F | RC-H08 | Durata totale dell'istantanea e dei lookup 96EX limitata e documentata | GET bloccate simulate: placeBet oltre il limite → test rosso |
 
 ## 5. Manutenzione
 

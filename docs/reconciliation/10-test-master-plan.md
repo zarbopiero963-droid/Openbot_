@@ -366,6 +366,7 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-H12-FU-05 | Unit | RC-H12 | FU-H04-F | 401/403 al place con API key | Fonte ufficiale sull'ordine autenticazione/elaborazione | Mock HTTP del client 4casters (solo fetch simulato) | POST place con risposta 401 o 403 | NOT_SENT SESSION_UNAVAILABLE solo con garanzia documentata; altrimenti UNKNOWN dopo il lookup, 1 solo POST | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Classificazione NOT_SENT senza fonte → test rosso | Log test + run CI sullo SHA finale |
 | T-H08-FU-01 | Unit | RC-H08 | FU-H05-D | 401/403 sull'istantanea 96EX prima dell'invio | Evidenza che 401/403 sulla lista implica il rifiuto della POST | Mock della sessione 96EX | Istantanea con 401 o 403 | NOT_SENT SESSION_UNAVAILABLE con 0 POST solo con evidenza; altrimenti UNKNOWN con 1 POST | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Sul codice di RC-H05 la POST parte (test rosso) | 
 | T-H08-FU-02 | Unit | RC-H08 | FU-H05-E | Helper legacy dell'esito incerto 96EX | RC-H05 completata | Fixture di offerte 96EX | Uso degli helper legacy | Rimossi, oppure allineati al confronto rigoroso (lato obbligatorio, quota e stake esatti) | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Un'adozione con lato mancante o tolleranza 0,05 fa fallire il test | 
+| T-H08-FU-03 | Fault injection | RC-H08 | FU-H05-F | Durata totale di istantanea e lookup 96EX dopo un esito incerto | Esito incerto del placeBets | GET della lista bloccate o lente simulate | placeBet con esito incerto | UNKNOWN entro il limite documentato, 1 solo POST | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza limite la placeBet supera la soglia (test rosso) | 
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -374,7 +375,7 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Crash/restart: 11
 - Documentale: 4
 - End-to-end: 4
-- Fault injection: 11
+- Fault injection: 12
 - Installazione: 4
 - Integrazione: 13
 - LIVE futura (solo pianificata): 1
@@ -391,8 +392,8 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Stabilità: 3
 - Unit: 101
 - Windows: 7
-- Totale test pianificati: 354 (315 nella tabella principale + 39 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 354/354; con soglia PROPOSTA in attesa di decisione: 0/354; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/354. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 20
+- Totale test pianificati: 355 (315 nella tabella principale + 40 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 355/355; con soglia PROPOSTA in attesa di decisione: 0/355; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/355. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 21
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

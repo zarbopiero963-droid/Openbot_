@@ -508,6 +508,8 @@ export class Ex96Provider implements BettingProvider {
     snapshot: Ex96OfferSnapshot,
     reason: string
   ): Promise<PlaceBetResult> {
+    // The offer may exist (and hold balance) whatever the outcome below: never trust the cached balance.
+    this.invalidateBalanceCache()
     const unknown = (why: string): PlaceBetResult => {
       logger.warning(`96EX: resultado incerto (${reason}); ${why}; sem novo envio`, 'Ex96Provider')
       return {
@@ -557,6 +559,18 @@ export class Ex96Provider implements BettingProvider {
     const matchedOdds = offer.averagePrice > 0 ? offer.averagePrice : undefined
     if (status === 'LAPSED' || status === 'CANCELLED' || status === 'VOIDED') {
       return { success: false, status, betId: offer.offerId, error: `96EX: ordem ${offer.offerId} ${offer.offerState}` }
+    }
+    if (status === 'SETTLED') {
+      // Already settled: only a matched part can have been settled; without one the state is contradictory.
+      if (offer.sizeMatched > 0) {
+        return { success: true, status: 'ACCEPTED', betId: offer.offerId, matched: true, matchedStake: offer.sizeMatched, matchedOdds }
+      }
+      return {
+        success: false,
+        status: 'UNKNOWN',
+        betId: offer.offerId,
+        error: `Oferta 96EX ${offer.offerId} liquidada sem parte casada na lista. Confira em Minhas apostas.`
+      }
     }
     if (status === 'UNKNOWN') {
       return {

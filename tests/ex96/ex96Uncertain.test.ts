@@ -192,6 +192,24 @@ describe('RC-H05 — T-H05-04 lost response, offer reconciled by the lookup', ()
     listReplies = [EMPTY, list(row({ offerState: 'LAPSED', sizeRemaining: 0 }))]
     expect(await provider().placeBet(req())).toMatchObject({ success: false, status: 'LAPSED', betId: 'new-1' })
   })
+  it('adopted offer already SETTLED with a matched part → ACCEPTED for the matched stake (review #93 o-3)', async () => {
+    listReplies = [EMPTY, list(row({ offerState: 'SETTLED', sizeMatched: 10, sizeRemaining: 0, averagePrice: 2 }))]
+    const result = await provider().placeBet(req())
+    expect(result).toMatchObject({ success: true, status: 'ACCEPTED', betId: 'new-1', matched: true, matchedStake: 10 })
+    expect(cancels()).toHaveLength(0)
+  })
+  it('adopted offer SETTLED without a matched part → UNKNOWN with its offerId, never UNMATCHED (review #93 o-3)', async () => {
+    listReplies = [EMPTY, list(row({ offerState: 'SETTLED', sizeMatched: 0, sizeRemaining: 0 }))]
+    const result = await provider().placeBet(req())
+    expect(result).toMatchObject({ success: false, status: 'UNKNOWN', betId: 'new-1' })
+    expect(resolvePlacementStatus(result, 'ex96')).toBe('UNKNOWN')
+  })
+  it('uncertain outcome invalidates the cached balance, even when it stays UNKNOWN (review #93 o-2)', async () => {
+    const p = provider()
+    const spy = vi.spyOn(p, 'invalidateBalanceCache')
+    expectUnknownOnePost(await p.placeBet(req()))
+    expect(spy).toHaveBeenCalled()
+  })
   it('adopted offer with an unrecognised state → UNKNOWN with its offerId', async () => {
     listReplies = [EMPTY, list(row({ offerState: 'WEIRD' }))]
     const result = await provider().placeBet(req())
