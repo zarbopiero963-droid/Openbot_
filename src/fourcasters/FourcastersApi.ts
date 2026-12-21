@@ -151,20 +151,23 @@ export class FourcastersApi {
   private async request<T>(
     method: 'GET' | 'POST',
     path: string,
-    opts: { query?: Query; body?: unknown; retries?: number } = {}
+    opts: { query?: Query; body?: unknown; retries?: number; singleAttempt?: boolean } = {}
   ): Promise<FcResult<T>> {
     const url = new URL(`${this.baseUrl}/${path.replace(/^\//, '')}`)
     for (const [k, v] of Object.entries(opts.query ?? {})) {
       if (v !== undefined) url.searchParams.set(k, String(v))
     }
-    const retries = opts.retries ?? 2
+    // RC-H04: singleAttempt = the request reaches fetch at most once (no retry, no re-login resend).
+    const retries = opts.singleAttempt ? 0 : opts.retries ?? 2
     let last: FcResult<T> = { ok: false, status: 0, error: 'sem resposta' }
     let relogged = false
 
     for (let attempt = 0; attempt <= retries; attempt++) {
+      let sent = false
       try {
         const apiKey = this.credentials()?.apiKey?.trim()
         const token = apiKey ? undefined : await this.ensureToken()
+        sent = true
         const res = await fetch(url, {
           method,
           headers: {
@@ -196,7 +199,7 @@ export class FourcastersApi {
           return { ok: false, status: res.status, error: apiKeyErrorMessage(this.label, res.status, detail) }
         }
         last = { ok: false, status: res.status, error: detail }
-        if (!apiKey && res.status === 401 && !relogged && Date.now() - this.lastLoginAt > RELOGIN_MIN_INTERVAL_MS) {
+        if (!opts.singleAttempt && !apiKey && res.status === 401 && !relogged && Date.now() - this.lastLoginAt > RELOGIN_MIN_INTERVAL_MS) {
           // Token vencido ou invalidado: um novo login e a mesma chamada de novo.
           relogged = true
           this.token = undefined
@@ -211,7 +214,11 @@ export class FourcastersApi {
         }
         return last
       } catch (err) {
-        last = { ok: false, status: 0, error: errorMessage(err) }
+        // notSent: the failure happened before fetch was called (credentials/login), so nothing left the app.
+        last = sent
+          ? { ok: false, status: 0, error: errorMessage(err) }
+          : { ok: false, status: 0, error: errorMessage(err), notSent: true }
+        if (opts.singleAttempt) return last
         if (/usuário ou senha|bloqueada|verificação humana|tentativas de login|Informe o usuário|Informe a API Key/i.test(last.error)) {
           return last
         }
@@ -253,11 +260,14 @@ export class FourcastersApi {
     return result.data.data
   }
 
-  /** Envia uma ordem. Sem novas tentativas: sem resposta, quem chama procura pelo userReference. */
+  /**
+   * Envia uma ordem uma única vez (RC-H04): sem novas tentativas e sem reenvio após novo login.
+   * Sem resposta conclusiva, quem chama procura pelo userReference (somente leitura).
+   */
   async placeOrder(order: FcPlaceOrder): Promise<FcResult<FcPlaceResult>> {
     const result = await this.request<{ data?: { createdSessions?: FcPlaceResult[] } }>('POST', '/session/v3/place', {
       body: { orders: [order] },
-      retries: 0
+      singleAttempt: true
     })
     if (!result.ok) {
       logger.warning(`${this.label} place recusado (${result.status}): ${result.error}`, 'FourcastersApi')

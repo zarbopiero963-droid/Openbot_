@@ -131,3 +131,13 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Uso singolo di 4casters in SIM e preparazione certificazione.
+
+### Follow-up integrati (registro 18, 21/12/2026)
+
+Estensione dichiarata dalla PR di RC-H04 (#23, DT-007). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-H04-A** — Riconciliazione REAL al riavvio: `findOrdersByClientReference` deve fornire l'identità completa (evento, mercato, selezione, lato, stake richiesta), altrimenti un ordine trovato resta «mismatch». Test: T-H12-FU-01.
+- **FU-H04-B** — `errorType` per ordine: codice certo solo con garanzia documentata di non inserimento e lookup vuoto. Test: T-H12-FU-02.
+- **FU-H04-C** — Durata totale dei lookup dopo un esito incerto limitata e documentata. Test: T-H12-FU-03.
+- **FU-H04-E** — `rejected_order_too_small` (valore assente dallo schema ErrorType documentato): RC-H04 ha rimosso il reinvio automatico «só tomar» (revisione #92, M-1); l'errore resta UNKNOWN. Classificarlo come rifiuto certo solo con fonte documentata e lookup vuoto; mai reinvio automatico. Test: T-H12-FU-04.
+- **FU-H04-F** — 401/403 al place con API key: oggi UNKNOWN dopo il lookup; NOT_SENT solo con garanzia documentata che l'autenticazione precede l'elaborazione. Test: T-H12-FU-05.

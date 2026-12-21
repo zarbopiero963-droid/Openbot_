@@ -55,7 +55,8 @@ Fotografia alla data della riconciliazione (prima di qualsiasi merge di roadmap)
 | RC-H01 (#20) | #85 | `9dc14a8` (21/12/2026) | COMPLETATA — revisione indipendente giro 2 APPROVED su `d91797e` (commento 7904986020); CI PR 6/6 success; Agent37 v3 37 PASS / 0 FAIL (harness in-process 7/7) |
 | RC-H02 (#21) | #86 | `3936b73` (21/12/2026) | COMPLETATA — revisione indipendente giro 2 APPROVED su `e9b4034` (commento 7905678862); CI PR 6/6 success; post-merge Linux/Windows success; Agent37 36 PASS / 0 FAIL (harness in-process 10/10) |
 | RC-H03 (#22) | #87 | `6798f02` (21/12/2026) | COMPLETATA — revisione indipendente giro 2 APPROVED su `3cb4e64` (commento 7910994259); CI PR 6/6 success; post-merge Linux 50795716621 / Windows 50795716554 success; Agent37 37 PASS / 0 FAIL (harness in-process 10/10, livello 1 sull'artefatto) |
-| (straordinaria, fuori numerazione) | PR di riconciliazione dei follow-up | (da annotare nella PR successiva) | IN CORSO — registro `18-follow-up-register.md`, schede RC-R01…R03, AGENTS.md §14, controllo automatico dei registri; non è una scheda di roadmap |
+| (straordinaria, fuori numerazione) | #91 | `a592d49` (21/12/2026) | COMPLETATA — revisione indipendente giro 3 APPROVED su `b7fa0a9` (commento 7912077494); CI PR 6/6 success (run 50801144127 Linux, 50801143828 Windows); post-merge Linux 50802237673 / Windows 50802237592 success al primo tentativo; registro `18-follow-up-register.md`, schede RC-R01…R03, AGENTS.md §14, controllo automatico dei registri; non è una scheda di roadmap. Dati annotati dalla PR di RC-H04 |
+| RC-H04 (#23) | PR di RC-H04 | (da annotare nella PR successiva) | IN CORSO — 4casters/Golazo: lista vuota del lookup non equivale a REJECTED (D-AMB-4, DT-007); estensione documentale dichiarata: FU-GOV-B in AGENTS.md §13.6 e dati di merge della #91 |
 
 - PR di roadmap completate: **7** (obbligatorie 7, condizionate 0): RC-B01, RC-N03, RC-NP00, RC-G01, RC-H01, RC-H02, RC-H03.
 - **Schede originarie (1–62):** completate 6 (RC-B01, RC-N03, RC-G01, RC-H01, RC-H02, RC-H03); residue **56** — obbligatorie **45**, condizionate **11**, opzionali 0.
@@ -63,10 +64,10 @@ Fotografia alla data della riconciliazione (prima di qualsiasi merge di roadmap)
 - **Schede R** (follow-up consolidati, PR straordinaria del 21/12/2026, DT-006): **3**, tutte obbligatorie (RC-R01 #88, RC-R02 #89, RC-R03 #90); residue 3.
 - **Totale complessivo aggiornato: 77** = 62 originarie + 12 Next Play + 3 R; obbligatorie **64** (51 + 10 + 3), condizionate **13** (11 + 2), opzionali 0. Verifica: 64 + 0 + 13 = 77.
 - **PR completate: 7. PR residue complessive: 70** — obbligatorie **57**, condizionate **13**. Verifica: 7 + 70 = 77; 7 + 57 = 64.
-- **PR straordinarie fuori numerazione** (non contano nelle 77): #75 (riconciliazione documentale), #79, #84 (AGENTS.md §13), PR di riconciliazione dei follow-up del 21/12/2026.
+- **PR straordinarie fuori numerazione** (non contano nelle 77): #75 (riconciliazione documentale), #79, #84 (AGENTS.md §13), #91 (riconciliazione dei follow-up del 21/12/2026).
 - Storico: 74 (61 / 0 / 13) prima delle schede R; 68 (56 / 0 / 12) prima della disposizione aggiuntiva Next Play; 62 prima del mandato Next Play. Il valore «68 residue» del 21/12/2026 era la baseline prima del merge di RC-H03 e delle schede R.
-- **Prossima PR operativa:** RC-H04 (#23), dopo il merge della PR straordinaria.
-- **Follow-up:** dal 21/12/2026 tutti i follow-up (rilievi di revisione, limiti dichiarati, attività residue) sono censiti con ID permanente, destinazione, priorità e stato nel registro `18-follow-up-register.md` (46 voci al censimento del 21/12/2026, 47 dopo la revisione indipendente della #91: aggiunta FU-G01-F). Il testo libero dei follow-up che era in questa sezione è stato sostituito dal registro; correzioni rispetto al testo precedente:
+- **PR operativa corrente:** RC-H04 (#23). **Successiva:** RC-H05 (#24), poi RC-R01 (#88) e RC-R03 (#90).
+- **Follow-up:** dal 21/12/2026 tutti i follow-up (rilievi di revisione, limiti dichiarati, attività residue) sono censiti con ID permanente, destinazione, priorità e stato nel registro `18-follow-up-register.md` (46 voci al censimento del 21/12/2026, 47 dopo la revisione indipendente della #91: aggiunta FU-G01-F; 53 con FU-H04-A…F della PR di RC-H04). Il testo libero dei follow-up che era in questa sezione è stato sostituito dal registro; correzioni rispetto al testo precedente:
   - o-2…o-5 della #80 erano descritti in modo sfalsato: ora sono FU-N03-A…D;
   - FU-CI-NSIS conta 5 occorrenze su 161 run «Windows packages», non 2 su 40;
   - o-6 della #86 è FU-H02-C (→ RC-C02), non FU-G01-M;

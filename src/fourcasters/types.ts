@@ -123,6 +123,11 @@ export interface FcBetRow {
   cancelled?: boolean
   closed?: boolean
   adminRefund?: boolean
+  /** Documented on unmatched/matched rows (OpenAPI UnmatchedOrder/MatchedBet); absent on graded rows. */
+  userReference?: string
+  type?: string
+  /** Game of the row: id string or object, depending on the endpoint. */
+  game?: string | { id?: string; _id?: string } | null
 }
 
 export interface FcBetsByReference {
@@ -131,7 +136,8 @@ export interface FcBetsByReference {
   graded: FcBetRow[]
 }
 
-export type FcResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string }
+/** `notSent`: the request failed before reaching the network (proof that nothing was sent). */
+export type FcResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; notSent?: boolean }
 
 /**
  * Credenciais da marca. `apiKey` é o modo atual (chave gerada na conta, enviada crua em `Authorization`).

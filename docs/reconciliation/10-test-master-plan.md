@@ -359,17 +359,22 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-B05-FU-02 | Sicurezza | RC-B05 | FU-B01-B | Blocco geolocalizzazione mantenuto | Login utente fallito | Mock del browser Betfair | Login non-utente successivo | Blocco mantenuto | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Epoca non azzerata → blocco rimosso | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-H06-FU-02 | Contract | RC-H06 | FU-H01-D | Lookup Betfair per customerRef conforme allo schema ufficiale | Documentazione ufficiale accessibile (G-02); oggi BLOCKED | Fixture costruite solo dallo schema ufficiale verificato | Lookup read-only dopo esito incerto | Ordine trovato o assente secondo lo schema; mai REJECTED senza evidenza | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza documentazione verificata il test resta BLOCKED, mai PASS | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-H11-FU-01 | Unit | RC-H11 | FU-H03-E | Attesa di take_only calcolata dall'invio | Ordine take_only recuperato dal lookup ancora open | Mock HTTP Magic con orologio simulato | Recupero dopo esito incerto e chiusura | close inviato all'istante invio + durata richiesta (tolleranza documentata) | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Sul codice attuale l'attesa parte dal recupero (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-H12-FU-01 | Integrazione | RC-H12 | FU-H04-A | Riconciliazione REAL al riavvio di un ordine 4casters/Golazo trovato | Riga UNKNOWN con reference gameID/userReference; ordine presente | Engine e storage reali, client 4casters simulato | OrderReconciliationService al riavvio | Riconciliato solo con identità completa (evento, mercato, selezione, lato, stake); identità incompleta → UNKNOWN | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Sul codice di RC-H04 l'esito è «mismatch» (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-H12-FU-02 | Contract | RC-H12 | FU-H04-B | errorType 4casters con garanzia documentata | Fonte ufficiale citata per ogni codice | Fixture costruite dallo schema ufficiale | Risposta con errorType + lookup per userReference vuoto | REJECTED con evidenza solo per codici con garanzia documentata; altrimenti UNKNOWN | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Un codice senza fonte nella tabella fa fallire il test | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-H12-FU-03 | Fault injection | RC-H12 | FU-H04-C | Durata totale dei lookup dopo un esito incerto | Esito incerto del place | GET di lookup bloccate o lente simulate | placeBet con esito incerto | UNKNOWN entro il limite documentato, 1 solo POST | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza limite la placeBet supera la soglia (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-H12-FU-04 | Unit | RC-H12 | FU-H04-E | rejected_order_too_small senza reinvio automatico | Schema ErrorType documentato | Mock del client 4casters | Risposta con errorType rejected_order_too_small | 1 solo POST, nessun reinvio fillAndKill; REJECTED con evidenza solo con fonte documentata e lookup vuoto, altrimenti UNKNOWN | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Sul codice di e51ce5a parte un secondo POST fillAndKill (test rosso) | Log test + run CI sullo SHA finale |
+| T-H12-FU-05 | Unit | RC-H12 | FU-H04-F | 401/403 al place con API key | Fonte ufficiale sull'ordine autenticazione/elaborazione | Mock HTTP del client 4casters (solo fetch simulato) | POST place con risposta 401 o 403 | NOT_SENT SESSION_UNAVAILABLE solo con garanzia documentata; altrimenti UNKNOWN dopo il lookup, 1 solo POST | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Classificazione NOT_SENT senza fonte → test rosso | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
 - Concorrenza: 8
-- Contract: 17
+- Contract: 18
 - Crash/restart: 11
 - Documentale: 4
 - End-to-end: 4
-- Fault injection: 10
+- Fault injection: 11
 - Installazione: 4
-- Integrazione: 12
+- Integrazione: 13
 - LIVE futura (solo pianificata): 1
 - Linux: 2
 - Negativi: 40
@@ -382,10 +387,10 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Sandbox: 4
 - Sicurezza: 26
 - Stabilità: 3
-- Unit: 97
+- Unit: 99
 - Windows: 7
-- Totale test pianificati: 347 (315 nella tabella principale + 32 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 347/347; con soglia PROPOSTA in attesa di decisione: 0/347; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/347. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 13
+- Totale test pianificati: 352 (315 nella tabella principale + 37 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 352/352; con soglia PROPOSTA in attesa di decisione: 0/352; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/352. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 18
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta
