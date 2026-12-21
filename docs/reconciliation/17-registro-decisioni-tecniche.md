@@ -60,3 +60,20 @@ Mandato integrale: #4, commento 7903954209 (14 punti).
 | 12. 17 vincoli permanenti | 13.9 (tutte le voci; "nessuna scommessa reale" e "nessuna operazione finanziaria reale" in una sola riga) |
 | 13. Verifica della PR AGENTS.md (coerenza, revisione, CI, merge, post-merge, #4) | Procedurale: questa PR, revisione indipendente in una nuova sessione, checkpoint nella #4 |
 | 14. Sequenza A–F | Procedurale: checkpoint #4 7903891840; `13-conteggio-pr.md` (prossima scheda RC-H01) |
+
+## DT-003 — RC-H01: quando un endpoint Betfair successivo è ammesso
+
+| Campo | Contenuto |
+|---|---|
+| Data | 21/12/2026 |
+| Issue / PR | #20 / #85 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Base: scheda RC-H01 approvata (§14: "endpoint successivi ammessi solo se l'errore precedente prova il mancato invio"). |
+| Problema | Definire con certezza quali risposte provano che la chiamata non è stata eseguita. La documentazione ufficiale Betfair non è accessibile (HTTP 403, Registro G). |
+| Alternative | (a) nessun fallback: qualsiasi risposta ferma la catena; (b) fallback su HTTP 404/405; (c) fallback solo sugli errori di protocollo JSON-RPC 2.0 −32700/−32600/−32601, con status HTTP ricevuto, su tutte le chiamate del lotto e **solo per gli attempt JSON-RPC**: dopo la revisione #85, M-1, un endpoint REST non è mai provato non eseguito. |
+| Decisione | (c). La specifica pubblica JSON-RPC 2.0 definisce questi codici come chiamata non eseguita. (b) è scartata perché un gateway può rispondere 404 dopo l'elaborazione, quindi non è una prova. Nessuna classificazione si basa sul testo del messaggio. Un unico trasporto per ogni POST mutativa. `customerRef` obbligatorio dal `clientReference`. Successo senza `betId` → PENDING. Dati di posizione usati solo con lo stesso `betId`. |
+| Motivazione | §13.4, principi 1–3: nessun doppio ordine. Preserva il fallback per gli endpoint che non esistono sul sito BR. |
+| Rischi residui | Più esiti UNKNOWN sul sito BR se il primo endpoint risponde con errori diversi dai codici di protocollo. Il lookup per `customerRef` non è disponibile (BLOCKED, documentazione HTTP 403): UNKNOWN permanente fino a FU-G01-M o a una scheda di lookup verificata (RC-P01/RC-P02). |
+| Test | `tests/betfair/betfairSingleSend.test.ts` e `betfairUncertainRestart.test.ts`. Controprova: i test nuovi falliscono sul codice di `main` `1331345`; i test M-1 falliscono su `56e06a3`. Harness in-process `scripts/certification/rc-h01-inprocess.cjs` sul bundle compilato. |
+| Mappatura della scheda (AUT) | T-H01-04 («errore pre-invio provato, sessione assente → fallback consentito e registrato») è **reinterpretato**. La sessione assente è già fermata da `BetfairProvider` con NOT_SENT, prima di qualsiasi endpoint, per cui non esiste un fallback da registrare. L'unico errore provato non eseguito che consente il fallback è l'errore di protocollo JSON-RPC su un endpoint JSON-RPC; il test lo copre e verifica la registrazione nel log. T-H01-05 copre i 4 «primi invii incerti» raggiungibili per ciascuno dei 3 trasporti: endpoint BR 0–2 ed endpoint globale sul sito internazionale. `etx-json-rpc-aping` e l'endpoint globale non sono più raggiungibili sul sito BR dopo una risposta REST. |
+| Evidenze | PR RC-H01, CI e revisione indipendente (da annotare al merge). |
+| Follow-up | Lookup per `customerRef` → RC-P01/RC-P02 (read-only autorizzato) o FU-G01-M. |

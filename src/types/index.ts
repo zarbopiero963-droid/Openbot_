@@ -241,6 +241,7 @@ export type NotSentReason =
   | 'ODDS_OUT_OF_RANGE'
   | 'QUOTE_REFUSED'
   | 'CLIENT_REFERENCE_INVALID'
+  | 'ENDPOINT_NOT_EXECUTED'
 
 export type PlacementRejectionEvidence =
   | { kind: 'NOT_SENT'; reason: NotSentReason }

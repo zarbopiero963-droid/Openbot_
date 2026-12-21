@@ -326,6 +326,8 @@ export class BetfairProvider implements BettingProvider {
 
     if (result.success) {
       logger.info(`${eventPrefix}Betfair: ordem aceita`, 'BetfairProvider')
+    } else if (result.status === 'PENDING' || result.status === 'UNKNOWN') {
+      logger.warning(`${eventPrefix}Betfair: resultado incerto (${result.status}) — ${result.error}`, 'BetfairProvider')
     } else {
       logger.warning(`${eventPrefix}Betfair: ordem rejeitada — ${result.error}`, 'BetfairProvider')
     }

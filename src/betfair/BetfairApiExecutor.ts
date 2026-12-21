@@ -16,6 +16,7 @@ import {
 import { formatEventLogPrefix, logger } from '@logging/index'
 import type { PlaceBetRequest, PlaceBetResult } from '@bolt-types/index'
 import { snapToOddsLadder } from './betfairOddsLadder'
+import { notSentRejection } from '@execution/notSent'
 import { externalChromeSession } from '@browser/externalChrome'
 import {
   parseBalanceFromResponse,
@@ -43,6 +44,53 @@ interface BetfairFetchResult {
 }
 
 export type { BetfairFetchResult }
+
+export type BetfairMutationTransport = 'chrome' | 'page' | 'partition'
+interface BetfairPlacementAttempt {
+  url: string
+  body: unknown
+  label: string
+  /** Only 'json-rpc' attempts may be proven not executed by a JSON-RPC protocol error. */
+  protocol: 'json-rpc' | 'rest'
+}
+
+export interface BetfairMutationResult extends BetfairFetchResult {
+  transport: BetfairMutationTransport
+}
+
+/** Betfair customerRef: up to 32 characters. Derived from the stable client reference (I-05). */
+export function betfairCustomerRef(clientReference: string | undefined): string | undefined {
+  const value = (clientReference ?? '').trim()
+  return /^[A-Za-z0-9_-]{1,32}$/.test(value) ? value : undefined
+}
+
+/** JSON-RPC 2.0 error codes that by specification mean the call was not executed. */
+const JSON_RPC_NOT_EXECUTED = new Set([-32700, -32600, -32601])
+
+function jsonRpcErrorCodes(data: unknown): number[] {
+  const items = Array.isArray(data) ? data : [data]
+  const codes: number[] = []
+  for (const item of items) {
+    if (!item || typeof item !== 'object') return []
+    const error = (item as Record<string, unknown>).error
+    if (!error || typeof error !== 'object') return []
+    const code = (error as Record<string, unknown>).code
+    if (typeof code !== 'number') return []
+    codes.push(code)
+  }
+  return codes
+}
+
+/**
+ * True only when Betfair answered (HTTP status received) with a JSON-RPC 2.0 protocol error for
+ * every call in the response: parse error, invalid request or method not found. Never derived
+ * from message text, HTTP status alone, or a transport error.
+ */
+export function provesBetfairRequestNotExecuted(result: BetfairFetchResult): boolean {
+  if (typeof result.status !== 'number' || result.status <= 0) return false
+  const codes = jsonRpcErrorCodes(result.data)
+  return codes.length > 0 && codes.every((code) => JSON_RPC_NOT_EXECUTED.has(code))
+}
 
 export class BetfairApiExecutor {
   private configuredSiteUrl?: string
@@ -373,7 +421,7 @@ export class BetfairApiExecutor {
     return {
       marketId,
       instructions,
-      customerRef: request.clientReference ?? `${Date.now()}-${request.marketId}`
+      ...(request.clientReference ? { customerRef: request.clientReference } : {})
     }
   }
 
@@ -431,118 +479,184 @@ export class BetfairApiExecutor {
     }
   }
 
+  /**
+   * RC-H01: transport for a MUTATIVE request. Exactly one transport is chosen before sending and
+   * the request is sent once: there is no fallback to another transport after the request may
+   * have reached Betfair (reads keep the fetchWithSession fallback).
+   */
+  private selectMutationTransport(
+    webContents: WebContents | null
+  ): { transport: BetfairMutationTransport; wc: WebContents | null } {
+    if (externalChromeSession.hasOpenPage()) return { transport: 'chrome', wc: null }
+    const wc = this.resolveWebContents(webContents)
+    const pageUrl = wc?.getURL() ?? ''
+    if (wc && isBetfairExchangeUrl(pageUrl) && !pageUrl.toLowerCase().includes('geolocation-required')) {
+      return { transport: 'page', wc }
+    }
+    return { transport: 'partition', wc: null }
+  }
+
+  async sendMutationOnce(
+    url: string,
+    body: unknown,
+    webContents: WebContents | null
+  ): Promise<BetfairMutationResult> {
+    const targetUrl = alignBetfairApiUrl(url, this.configuredSiteUrl)
+    const { transport, wc } = this.selectMutationTransport(webContents)
+    const options = { method: 'POST', body }
+    let result: BetfairFetchResult
+    try {
+      if (transport === 'chrome') result = await externalChromeSession.fetchJson(targetUrl, options)
+      else if (transport === 'page') result = await this.fetchFromPage(wc, targetUrl, options)
+      else result = await this.fetchWithPartition(targetUrl, options)
+    } catch (err) {
+      result = { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+    return { ...result, transport }
+  }
+
   async placeBet(webContents: WebContents | null, request: PlaceBetRequest): Promise<PlaceBetResult> {
-    const payload = this.buildPlaceOrdersPayload(request)
-    const rpcParams = this.buildPlaceRpcParams(request)
-    const rpcId = request.marketId
     const eventPrefix = formatEventLogPrefix(request.eventName, request.eventId)
+    // I-05: one stable customerRef, derived from the client reference, for every attempt.
+    const customerRef = betfairCustomerRef(request.clientReference)
+    if (!customerRef) {
+      return notSentRejection('CLIENT_REFERENCE_INVALID', 'Referência do cliente Betfair ausente ou inválida')
+    }
+    const payload = this.buildPlaceOrdersPayload({ ...request, clientReference: customerRef })
+    const rpcParams = this.buildPlaceRpcParams({ ...request, clientReference: customerRef })
+    const rpcId = request.marketId
 
     await this.implyMarket(webContents, request.marketId)
 
-    const attempts: Array<{ url: string; body: unknown; label: string }> = []
+    const attempts = this.placementAttempts(payload, rpcParams, rpcId)
+    let lastError = 'Falha ao enviar ordem — endpoints BR/internacional rejeitados'
 
+    for (const attempt of attempts) {
+      const result = await this.sendMutationOnce(attempt.url, attempt.body, webContents)
+      const parsed = parsePlaceBetResponse(result.data)
+
+      if (parsed.success) {
+        return this.acceptedPlacement(webContents, request, parsed, attempt.label, eventPrefix)
+      }
+
+      // Without a response body the transport error is the meaningful diagnostic.
+      lastError = (result.data === undefined ? result.error : undefined) ?? parsed.error ?? result.error ?? lastError
+      if (attempt.protocol === 'json-rpc' && provesBetfairRequestNotExecuted(result)) {
+        // JSON-RPC 2.0 protocol error (parse error / invalid request / method not found) on a
+        // JSON-RPC request: the call was not executed, so the next endpoint may be tried with the
+        // same customerRef. Never applied to REST endpoints, where JSON-RPC semantics do not hold.
+        logger.warning(
+          `${eventPrefix}PlaceBet ${attempt.label} (${result.transport}): não executado (${lastError}); tentando o próximo endpoint`,
+          'BetfairApiExecutor'
+        )
+        continue
+      }
+
+      // Any other outcome may follow a server-side acceptance: stop, never send again.
+      logger.warning(
+        `${eventPrefix}PlaceBet ${attempt.label} (${result.transport}): resultado incerto (${lastError}); sem novo envio, customerRef ${customerRef} para reconciliação`,
+        'BetfairApiExecutor'
+      )
+      return {
+        success: false,
+        status: 'UNKNOWN',
+        error: `Resultado incerto da Betfair (${lastError}). Confira em Minhas apostas; o bot não repete esta entrada.`
+      }
+    }
+
+    // Reached only if every attempt was a JSON-RPC call proven not executed (today the REST
+    // global endpoint is always last, so a REST answer always ends the loop above).
+    return notSentRejection('ENDPOINT_NOT_EXECUTED', lastError)
+  }
+
+  private placementAttempts(
+    payload: Record<string, unknown>,
+    rpcParams: Record<string, unknown>,
+    rpcId: string
+  ): BetfairPlacementAttempt[] {
+    const attempts: BetfairPlacementAttempt[] = []
     if (isBetfairBrSite(this.configuredSiteUrl)) {
       const rpcUrl = buildBetfairApiUrl(BETFAIR_BR_ETX_JSON_RPC_URL)
       attempts.push(
         {
           url: rpcUrl,
           body: this.buildEtxJsonRpcBatch('ExchangeTransactional/v1.0/place', rpcParams, rpcId),
-          label: 'etx-json-rpc-place'
+          label: 'etx-json-rpc-place',
+          protocol: 'json-rpc'
         },
         {
           url: rpcUrl,
           body: this.buildEtxJsonRpcBatch('ExchangeTransactional/v1.0/placeOrders', rpcParams, rpcId),
-          label: 'etx-json-rpc-placeOrders'
+          label: 'etx-json-rpc-placeOrders',
+          protocol: 'json-rpc'
         },
         {
           url: buildBetfairApiUrl(BETFAIR_BR_PLACE_ORDERS_URL),
           body: payload,
-          label: 'etx-placeOrders-rest'
+          label: 'etx-placeOrders-rest',
+          protocol: 'rest'
         },
         {
           url: rpcUrl,
-          body: {
-            jsonrpc: '2.0',
-            method: 'SportsAPING/v1.0/placeOrders',
-            params: payload,
-            id: 1
-          },
-          label: 'etx-json-rpc-aping'
+          body: { jsonrpc: '2.0', method: 'SportsAPING/v1.0/placeOrders', params: payload, id: 1 },
+          label: 'etx-json-rpc-aping',
+          protocol: 'json-rpc'
         }
       )
     }
+    attempts.push({ url: BETFAIR_GLOBAL_PLACE_ORDERS_URL, body: payload, label: 'ero-global-placeOrders', protocol: 'rest' })
+    return attempts
+  }
 
-    attempts.push({
-      url: BETFAIR_GLOBAL_PLACE_ORDERS_URL,
-      body: payload,
-      label: 'ero-global-placeOrders'
-    })
-
-    let lastError = 'Falha ao enviar ordem — endpoints BR/internacional rejeitados'
-
-    for (const attempt of attempts) {
-      const result = await this.fetchWithSession(attempt.url, {
-        method: 'POST',
-        body: attempt.body,
-        webContents
-      })
-
-      const parsed = parsePlaceBetResponse(result.data)
-      if (parsed.success) {
-        let betId = parsed.betId
-        let matchedOdds = parsed.matchedOdds
-        let matchedStake = parsed.matchedStake
-        let matched = parsed.matched
-        if (!betId || matchedOdds === undefined || matched === undefined) {
-          const placed = await this.resolvePlacedOrderFromMarket(
-            webContents,
-            request.marketId,
-            request.selectionId
-          )
-          betId = betId ?? placed.betId
-          matchedOdds = matchedOdds ?? placed.matchedOdds
-          matchedStake = matchedStake ?? placed.matchedStake
-          matched = matched ?? placed.matched
-        }
-
-        const unmatched = matched !== true
-        logger.info(
-          unmatched
-            ? `${eventPrefix}Aposta enviada via ${attempt.label} — unmatched, aguardando corresponder`
-            : `${eventPrefix}Aposta enviada via ${attempt.label}`,
-          'BetfairApiExecutor'
-        )
-        return {
-          success: true,
-          status: unmatched ? 'UNMATCHED' : 'ACCEPTED',
-          betId,
-          matchedOdds,
-          matchedStake,
-          matched: !unmatched,
-          message: unmatched
-            ? 'Ordem no livro — aguardando corresponder'
-            : betId
-              ? 'Ordem enviada à Betfair'
-              : 'Ordem enviada — betId pendente'
-        }
-      }
-
-      if (result.ok && parsed.error) {
-        lastError = parsed.error
-        logger.warning(`${eventPrefix}PlaceBet ${attempt.label}: ${parsed.error}`, 'BetfairApiExecutor')
-      } else if (!result.ok) {
-        lastError = parsed.error ?? result.error ?? lastError
-        logger.warning(
-          `${eventPrefix}PlaceBet ${attempt.label}: ${lastError}`,
-          'BetfairApiExecutor'
-        )
+  /** D-AMB-6: an acceptance without betId is never ACCEPTED/UNMATCHED. */
+  private async acceptedPlacement(
+    webContents: WebContents | null,
+    request: PlaceBetRequest,
+    parsed: ReturnType<typeof parsePlaceBetResponse>,
+    label: string,
+    eventPrefix: string
+  ): Promise<PlaceBetResult> {
+    const betId = parsed.betId
+    if (!betId) {
+      logger.warning(
+        `${eventPrefix}Aposta enviada via ${label} sem betId — PENDING até a reconciliação`,
+        'BetfairApiExecutor'
+      )
+      return {
+        success: false,
+        status: 'PENDING',
+        error: 'Betfair confirmou o envio sem betId; ordem pendente de reconciliação (sem novo envio)'
       }
     }
 
+    let matchedOdds = parsed.matchedOdds
+    let matchedStake = parsed.matchedStake
+    let matched = parsed.matched
+    if (matchedOdds === undefined || matched === undefined) {
+      const placed = await this.resolvePlacedOrderFromMarket(webContents, request.marketId, request.selectionId)
+      // Only data of this very bet is used: never another order of the same market/selection.
+      if (placed.betId === betId) {
+        matchedOdds = matchedOdds ?? placed.matchedOdds
+        matchedStake = matchedStake ?? placed.matchedStake
+        matched = matched ?? placed.matched
+      }
+    }
+
+    const unmatched = matched !== true
+    logger.info(
+      unmatched
+        ? `${eventPrefix}Aposta enviada via ${label} — unmatched, aguardando corresponder`
+        : `${eventPrefix}Aposta enviada via ${label}`,
+      'BetfairApiExecutor'
+    )
     return {
-      success: false,
-      status: 'REJECTED',
-      error: lastError
+      success: true,
+      status: unmatched ? 'UNMATCHED' : 'ACCEPTED',
+      betId,
+      matchedOdds,
+      matchedStake,
+      matched: !unmatched,
+      message: unmatched ? 'Ordem no livro — aguardando corresponder' : 'Ordem enviada à Betfair'
     }
   }
 
