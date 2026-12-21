@@ -21,7 +21,13 @@ import {
   isMagicEventFinished,
   parseMagicMarketId
 } from './magicSettlement'
-import type { MagicOffer } from './types'
+import type { MagicOffer, MagicOrder } from './types'
+import {
+  MAGIC_DOCUMENTED_ORDER_REFUSALS,
+  magicRequestUuid,
+  type MagicCreateOrderOutcome
+} from './magicOrderReference'
+import { pollReconcileLookup } from '@execution/uncertainOrderReconcile'
 import { formatOddRangeExpected, isOddInRange } from '@strategies/conditionEvaluator'
 import {
   clampOrderDurationSeconds,
@@ -32,12 +38,26 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+/** RC-H03: read-only GET /v2/orders/tracked/{uuid}/ after an uncertain POST (3 × 1.5 s). */
+export const MAGIC_LOOKUP_ATTEMPTS = 3
+export const MAGIC_LOOKUP_DELAY_MS = 1500
+
 export class MagicMarketsProvider implements BettingProvider {
   private connected = false
   private balance = 0
   private balanceFetchedAt = 0
   private readonly balanceCacheMs = 30000
   private offerCache = new Map<string, { at: number; offers: MagicOffer[] }>()
+  private readonly sleep: (ms: number) => Promise<void>
+
+  constructor(options: { sleep?: (ms: number) => Promise<void> } = {}) {
+    this.sleep = options.sleep ?? delay
+  }
+
+  /** The persisted client reference is the request_uuid sent to Magic Markets (RC-H03). */
+  createClientReference(): string {
+    return crypto.randomUUID()
+  }
 
   isConnected(): boolean {
     return this.connected
@@ -193,6 +213,10 @@ export class MagicMarketsProvider implements BettingProvider {
     if (!magicEventId || !betType) {
       return notSentRejection('SELECTION_INCOMPLETE', 'Seleção Magic Markets incompleta')
     }
+    const requestUuid = magicRequestUuid(request.clientReference)
+    if (!requestUuid) {
+      return notSentRejection('CLIENT_REFERENCE_INVALID', 'Referência do cliente Magic Markets ausente ou inválida (request_uuid)')
+    }
 
     const liveScore =
       request.currentScore && request.currentScore.length === 2
@@ -243,16 +267,25 @@ export class MagicMarketsProvider implements BettingProvider {
       duration: clampOrderDurationSeconds(request.orderDurationSeconds),
       exchangeMode,
       keepOpenIr: request.persistenceType === 'PERSIST',
-      requestUuid: crypto.randomUUID(),
+      requestUuid,
       currentScore: request.currentScore
     })
 
-    if (!order.ok || !order.order?.order_id) {
-      return { success: false, status: 'REJECTED', error: order.error ?? 'Ordem recusada' }
+    if (!order.ok && order.notSent === true) {
+      // Proven by MagicApi.request: no fetch was attempted (review #87, o-1).
+      return notSentRejection('SESSION_UNAVAILABLE', order.error ?? 'Chave da API Magic Markets ausente; ordem não enviada')
     }
 
-    const orderId = String(order.order.order_id)
-    let liveOrder = order.order
+    let placedOrder: MagicOrder | undefined =
+      order.ok && order.order?.order_id !== undefined && order.order.order_id !== null ? order.order : undefined
+    if (!placedOrder) {
+      const resolved = await this.resolveUncertainOrder(requestUuid, order)
+      if (resolved.kind === 'result') return resolved.result
+      placedOrder = resolved.order
+    }
+
+    const orderId = String(placedOrder.order_id)
+    let liveOrder = placedOrder
 
     const refreshOrder = async (): Promise<void> => {
       const refreshed = await magicApi.getOrder(orderId)
@@ -323,6 +356,59 @@ export class MagicMarketsProvider implements BettingProvider {
       betId: orderId,
       matchedOdds: matchedPrice,
       matched: !unmatched
+    }
+  }
+
+  /**
+   * Uncertain POST /v2/orders/ (transport error, 5xx, unknown 4xx, `order_already_created` without
+   * a readable order, success without order_id): never REJECTED from the POST alone and never
+   * resent. A read-only tracked lookup by the same request_uuid resolves it: found → the order
+   * (authoritative, provider idempotency key); otherwise UNKNOWN. REJECTED only for a documented
+   * HTTP 400 refusal code confirmed by 404 on every tracked lookup.
+   */
+  private async resolveUncertainOrder(
+    requestUuid: string,
+    outcome: MagicCreateOrderOutcome<MagicOrder>
+  ): Promise<{ kind: 'order'; order: MagicOrder } | { kind: 'result'; result: PlaceBetResult }> {
+    const reason = outcome.ok
+      ? 'resposta sem order_id'
+      : `HTTP ${outcome.status}${outcome.code ? ` ${outcome.code}` : ''}${outcome.error ? `: ${outcome.error}` : ''}`
+    const poll = await pollReconcileLookup<MagicOrder>(
+      async () => {
+        const tracked = await magicApi.getTrackedOrder(requestUuid)
+        if (tracked.kind === 'found') return tracked.order
+        if (tracked.kind === 'not-found') return null
+        return undefined
+      },
+      { attempts: MAGIC_LOOKUP_ATTEMPTS, delayMs: MAGIC_LOOKUP_DELAY_MS, sleep: this.sleep }
+    )
+    if (poll.outcome === 'found') {
+      logger.info(`Magic Markets: ordem ${String(poll.value.order_id)} localizada por request_uuid após resultado incerto (${reason})`, 'MagicMarketsProvider')
+      return { kind: 'order', order: poll.value }
+    }
+    const documentedRefusal =
+      !outcome.ok && outcome.status === 400 && typeof outcome.code === 'string' && MAGIC_DOCUMENTED_ORDER_REFUSALS.has(outcome.code)
+    if (documentedRefusal && poll.outcome === 'not-found') {
+      logger.warning(`Magic Markets recusou a ordem (${reason}); nenhuma ordem com request_uuid ${requestUuid}`, 'MagicMarketsProvider')
+      return {
+        kind: 'result',
+        result: {
+          success: false,
+          status: 'REJECTED',
+          error: outcome.error ?? `Magic Markets ${outcome.code}`,
+          rejectionEvidence: { kind: 'PROVIDER_REJECTED', code: outcome.code as string, httpStatus: 400 }
+        }
+      }
+    }
+    const why = poll.outcome === 'lookup-failed' ? 'consulta por request_uuid indisponível' : 'nenhuma ordem encontrada por request_uuid (404 não prova recusa)'
+    logger.warning(`Magic Markets: resultado incerto (${reason}); ${why}; sem novo envio, request_uuid ${requestUuid} para reconciliação`, 'MagicMarketsProvider')
+    return {
+      kind: 'result',
+      result: {
+        success: false,
+        status: 'UNKNOWN',
+        error: `Resultado incerto da Magic Markets (${reason}). Confira em Minhas apostas; o bot não repete esta entrada (request_uuid ${requestUuid}).`
+      }
     }
   }
 

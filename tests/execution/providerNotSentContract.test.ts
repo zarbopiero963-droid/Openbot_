@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({
   ex96: { isConnected: vi.fn(), requestJson: vi.fn() },
-  magic: { createBetslip: vi.fn(), waitForQuote: vi.fn(), createOrder: vi.fn(), getOrder: vi.fn(), request: vi.fn() },
+  magic: { createBetslip: vi.fn(), waitForQuote: vi.fn(), createOrder: vi.fn(), getOrder: vi.fn(), request: vi.fn(), getTrackedOrder: vi.fn() },
   fc: { placeOrder: vi.fn(), betsByReference: vi.fn() },
   bdx: { createOrder: vi.fn(), prices: vi.fn(), findOrderByReference: vi.fn() },
   bf: { isConnected: vi.fn(), getWebContents: vi.fn(), placeBet: vi.fn() },
@@ -103,8 +103,9 @@ describe('RC-G01 M-2 — 96EX', () => {
 })
 
 describe('RC-G01 M-2 — Magic Markets', () => {
-  const p = () => connect(new MagicMarketsProvider())
-  const sel = { marketId: 'fb|ev1|for,ml,h', selectionId: 'for,ml,h' }
+  const p = () => connect(new MagicMarketsProvider({ sleep: async () => {} }))
+  // RC-H03: the client reference is the request_uuid and is required before any betslip.
+  const sel = { marketId: 'fb|ev1|for,ml,h', selectionId: 'for,ml,h', clientReference: '0f8fad5b-d9cb-469f-a165-70867728950e' }
   const quote = { betslip_id: 'bs1', price_list: [{ effective: { price: 2.1, min: '1', max: '100' } }] }
   function quoted() {
     m.magic.createBetslip.mockResolvedValue({ ok: true, betslip: { betslip_id: 'bs1' } })
@@ -120,6 +121,12 @@ describe('RC-G01 M-2 — Magic Markets', () => {
   })
   it('selection absent → NOT_SENT SELECTION_INCOMPLETE', async () => {
     expectNotSent(await p().placeBet(req({ marketId: 'fb', selectionId: '' })), 'SELECTION_INCOMPLETE', 'magicmarkets', m.magic.createOrder)
+  })
+  it('RC-H03: client reference absent or not a UUID → NOT_SENT CLIENT_REFERENCE_INVALID, no betslip', async () => {
+    for (const clientReference of [undefined, '', 'not-a-uuid', 'z'.repeat(32), '0f8fad5b-d9cb-469f-a165-70867728950']) {
+      expectNotSent(await p().placeBet(req({ ...sel, clientReference })), 'CLIENT_REFERENCE_INVALID', 'magicmarkets', m.magic.createOrder)
+    }
+    expect(m.magic.createBetslip).not.toHaveBeenCalled()
   })
   it('betslip (quote request) refused → NOT_SENT QUOTE_REFUSED; no order call', async () => {
     m.magic.createBetslip.mockResolvedValue({ ok: false, error: 'HTTP 500' })

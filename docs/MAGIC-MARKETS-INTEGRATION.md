@@ -63,6 +63,15 @@ Status relevantes (docs Magic):
 
 Arquivos: `MagicApi.ts`, `MagicMarketsProvider.ts`, `magicOrderStatus.ts`.
 
+### Resultado incerto e `request_uuid` (RC-H03, DT-005)
+
+- O `request_uuid` enviado é a referência do cliente que o bot grava **antes** do `POST /v2/orders/` (UUID). Uma referência inválida bloqueia a ordem antes de qualquer chamada (`NOT_SENT CLIENT_REFERENCE_INVALID`).
+- Idempotência documentada: o mesmo UUID nunca cria uma segunda ordem; a API responde HTTP 400 `order_already_created` com `data.order_id`, e o cliente lê essa ordem.
+- O bot faz **um só** `POST /v2/orders/` por ordem, inclusive no nível HTTP: sem nova tentativa após erro de rede ou 429 (as GET mantêm as novas tentativas). Sem chave da API no momento da ordem → `NOT_SENT` (nada é enviado). Sem `order_id` na resposta (rede, 5xx, 401/403, código desconhecido), faz até 3 consultas somente leitura `GET /v2/orders/tracked/{uuid}/` (1,5 s): ordem encontrada → fluxo normal com essa ordem.
+- REJECTED só com recusa documentada (HTTP 400 `validation_error` ou `no_available_customer_credit`) **e** 404 `not_found` em todas as consultas. Qualquer outro caso → UNKNOWN, com o `request_uuid` na mensagem: confira em *Minhas apostas*; o bot não repete a entrada.
+- Após reinício, a reconciliação automática pelo `tracked/{uuid}` ainda não existe (FU-H03-A): a ordem UNKNOWN fica UNKNOWN e não é reenviada.
+- Evidência: testes unitários/mocks (nível 1). Nenhuma verificação com conta real (ToS 27.1/5.7; LIVE OFF).
+
 ## Event id Magic
 
 O Futodds entrega jogos com `fixtureId`. O link Magic (`event_id` no formato `YYYY-MM-DD,homeId,awayId`) vem do enriquecimento de links (`src/futodds/matchesLinks.ts`). Com a casa Magic ativa, o bot **só avalia jogos que têm** `magicEventId` / link.

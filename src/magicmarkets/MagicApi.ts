@@ -8,6 +8,11 @@ import {
   type MagicStakeTuple
 } from './types'
 import { magicApiKeyStore } from './MagicApiKeyStore'
+import {
+  MAGIC_ORDER_ALREADY_CREATED,
+  type MagicCreateOrderOutcome,
+  type MagicTrackedLookup
+} from './magicOrderReference'
 
 export function parseUsdt(value: unknown): number | null {
   if (Array.isArray(value) && value.length >= 2) {
@@ -86,11 +91,20 @@ export class MagicApi {
   async request<T>(
     method: string,
     path: string,
-    options?: { query?: Record<string, string | string[] | number | undefined>; body?: unknown }
-  ): Promise<{ ok: boolean; status: number; data?: T; error?: string; envelope?: MagicEnvelope<T> }> {
+    options?: {
+      query?: Record<string, string | string[] | number | undefined>
+      body?: unknown
+      /**
+       * RC-H03 (review #87, M-1): exactly one HTTP attempt. No retry after a transport error or a 429:
+       * used for POST /v2/orders/, which must never be sent twice (AGENTS.md §4), idempotency or not.
+       */
+      singleAttempt?: boolean
+    }
+  ): Promise<{ ok: boolean; status: number; data?: T; error?: string; envelope?: MagicEnvelope<T>; notSent?: boolean }> {
     const apiKey = magicApiKeyStore.retrieve()
     if (!apiKey) {
-      return { ok: false, status: 0, error: 'Informe a chave da API Magic Markets em Configurações.' }
+      // Proven by code: no fetch is attempted without a key.
+      return { ok: false, status: 0, notSent: true, error: 'Informe a chave da API Magic Markets em Configurações.' }
     }
 
     const url = new URL(path.replace(/^\//, ''), `${MAGIC_API_BASE}/`)
@@ -106,7 +120,8 @@ export class MagicApi {
     }
 
     let lastError = 'Falha na API Magic Markets'
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    const attempts = options?.singleAttempt ? 1 : 3
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
       try {
         const response = await fetch(url, {
           method,
@@ -125,7 +140,7 @@ export class MagicApi {
           envelope = undefined
         }
 
-        if (status === 429) {
+        if (status === 429 && !options?.singleAttempt) {
           const wait = Number(
             (envelope?.data as { retry_after?: number } | undefined)?.retry_after ??
               response.headers.get('Retry-After') ??
@@ -147,7 +162,7 @@ export class MagicApi {
         return { ok: true, status, envelope, data: envelope?.data }
       } catch (err) {
         lastError = err instanceof Error ? err.message : String(err)
-        if (attempt < 2) await delay(500 * (attempt + 1))
+        if (attempt < attempts - 1) await delay(500 * (attempt + 1))
       }
     }
 
@@ -228,8 +243,12 @@ export class MagicApi {
     keepOpenIr?: boolean
     requestUuid: string
     currentScore?: [number, number]
-  }): Promise<{ ok: boolean; order?: MagicOrder; error?: string }> {
+  }): Promise<MagicCreateOrderOutcome<MagicOrder>> {
+    // Exactly one HTTP attempt (review #87, M-1): after a transport error or any other uncertain answer the
+    // provider performs a read-only lookup by request_uuid, never a second POST. The documented idempotency
+    // on request_uuid ("Idempotency") is a second line of defence, not a licence to resend.
     const result = await this.request<MagicOrder>('POST', 'orders/', {
+      singleAttempt: true,
       body: {
         betslip_id: input.betslipId,
         price: input.price,
@@ -243,15 +262,40 @@ export class MagicApi {
         current_score: input.currentScore
       }
     })
-    if (result.status === 409 && result.envelope?.code === 'order_already_created') {
-      const existingId = (result.envelope.data as { order_id?: number } | undefined)?.order_id
-      if (existingId) {
+    const code = result.envelope?.status === 'error' && typeof result.envelope.code === 'string' ? result.envelope.code : undefined
+    // Documented as HTTP 400; the code is authoritative (409 accepted for compatibility).
+    if (!result.ok && code === MAGIC_ORDER_ALREADY_CREATED) {
+      const existingId = (result.envelope?.data as { order_id?: number | string } | undefined)?.order_id
+      if (existingId !== undefined && existingId !== null && String(existingId).trim()) {
         const existing = await this.getOrder(String(existingId))
-        if (existing) return { ok: true, order: existing }
+        if (existing?.order_id !== undefined) return { ok: true, status: result.status, code, order: existing }
       }
+      return { ok: false, status: result.status, code, error: result.error ?? 'Ordem já criada; order_id não recuperado' }
     }
-    if (!result.ok) return { ok: false, error: result.error ?? 'Ordem recusada' }
-    return { ok: true, order: result.data }
+    if (!result.ok) {
+      return { ok: false, status: result.status, code, notSent: result.notSent === true || undefined, error: result.error ?? 'Ordem recusada' }
+    }
+    return { ok: true, status: result.status, order: result.data }
+  }
+
+  /**
+   * Read-only lookup by the `request_uuid` sent at creation (GET /v2/orders/tracked/{uuid}/).
+   * 404 = no order with this UUID; any other failure is "lookup failed", never "no order".
+   */
+  async getTrackedOrder(requestUuid: string): Promise<MagicTrackedLookup<MagicOrder>> {
+    const result = await this.request<MagicOrder>('GET', `orders/tracked/${encodeURIComponent(requestUuid)}/`)
+    if (result.ok) {
+      const orderId = result.data?.order_id
+      return orderId !== undefined && orderId !== null && String(orderId).trim()
+        ? { kind: 'found', order: result.data as MagicOrder }
+        : { kind: 'error', status: result.status }
+    }
+    // Documented: 404 with code `not_found` (common error codes). A 404 without that envelope (proxy, wrong
+    // path) is not proof of absence (review #87, o-2).
+    if (result.status === 404 && result.envelope?.code === 'not_found') {
+      return { kind: 'not-found' }
+    }
+    return { kind: 'error', status: result.status }
   }
 
   async getOrder(orderId: string): Promise<MagicOrder | undefined> {
