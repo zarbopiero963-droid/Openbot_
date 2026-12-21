@@ -12,7 +12,7 @@ This file is the mandatory operating contract for every AI agent, automation, an
 
 ## 2. One work PR at a time
 
-- There may be only one active implementation/work PR at a time. Do not open parallel PRs or begin implementation on another branch while the current PR is being completed.
+- There may be only one active implementation/work PR at a time. Do not open parallel PRs or begin implementation on another branch while the current PR is being completed. The only exception is a draft PR marked BLOCKED for purely external reasons, handled as specified in 13.6.
 - Select the next already-approved card from the master roadmap. Do not invent new roadmap items or change the approved order.
 - For each PR: inspect the current code and relevant provider documentation; establish a baseline; implement only the approved scope; add focused regression tests; run the full relevant suite; inspect the diff and logs; resolve review comments; verify all required CI jobs; then merge only when every required gate is PASS.
 - If any test, CI job, review, packaging check, installation test, or required certification fails or is incomplete, keep the same PR open, diagnose and correct it within scope, and repeat the relevant checks. Do not move to the next PR.
@@ -142,7 +142,7 @@ Stop the affected operation and report the evidence when:
 
 Do not conceal blockers, retry blindly, or claim success without evidence.
 
-Stopping applies to the affected operation, not to the whole roadmap. Under section 13 the agent diagnoses and corrects technical failures within the same PR. A limited technical scope extension authorised by 13.2 is not a scope change for this section. Work blocked only by external factors is recorded as BLOCKED, and execution continues with independent work (13.6). Matters listed in 13.7 always require the owner.
+Stopping applies to the affected operation, not to the whole roadmap. Under section 13 the agent diagnoses and corrects technical failures within the same PR. A limited technical scope extension authorized by 13.2 is not a scope change for this section. Work blocked only by external factors is recorded as BLOCKED, and execution continues with independent work (13.6). Matters listed in 13.7 always require the owner.
 
 ## 12. Operational efficiency, context, and quota management
 
@@ -190,22 +190,23 @@ Report to the owner only at significant milestones: PR opened, relevant problems
 
 ## 13. Permanent technical decision autonomy and uninterrupted roadmap execution
 
-Owner mandate of 21/12/2026 (recorded in Issue #4). It applies to every AI agent (Claude, Codex, ChatGPT, or any future agent) and to every contributor working in this repository. It refines sections 1, 2, 11 and 12.7 for technical decisions only. It does not relax any safety, financial, credential, review or CI rule in sections 4–6 and 9–12. Where this section and sections 1–12 seem to conflict on a purely technical decision inside the approved roadmap, this section governs. On everything listed in 13.7, sections 1–12 govern and the owner decides.
+Owner mandate of 21/12/2026 (full text recorded in Issue #4, comment 7903954209; point-by-point mapping to this section in DT-002 of `docs/reconciliation/17-registro-decisioni-tecniche.md`). It applies to every AI agent (Claude, Codex, ChatGPT, or any future agent) and to every contributor working in this repository. It refines sections 1, 2, 11 and 12.7 for technical decisions only. It does not relax any safety, financial, credential, review or CI rule in sections 4–6 and 9–12. Where this section and sections 1–12 seem to conflict on a purely technical decision inside the approved roadmap, this section governs. On everything listed in 13.7, sections 1–12 govern and the owner decides.
 
 ### 13.1 Scope of the autonomy
 
-- The agent is authorised to take every technical decision needed to deliver work that is already approved.
+- The agent is authorized to take every technical decision needed to deliver work that is already approved.
 - When several valid technical solutions exist, the agent must:
-  - analyse the alternatives;
+  - analyze the alternatives;
   - check the code and primary sources;
-  - assess risks and consequences, giving priority to safety and financial integrity;
+  - assess risks and consequences;
+  - give priority to safety and financial integrity;
   - preserve compatibility and existing functionality;
   - choose the technically best solution;
   - record the decision with its rationale (13.5);
   - implement it without waiting for the owner.
 - More than one technical alternative is not, by itself, a reason to stop. Do not ask the owner to choose between purely technical alternatives when the evidence for a responsible decision is available.
 
-### 13.2 Technical decisions permanently authorised (within the approved roadmap)
+### 13.2 Technical decisions permanently authorized (within the approved roadmap)
 
 - Fixes for bugs, regressions and review findings.
 - Hardening of protections, including:
@@ -214,17 +215,17 @@ Owner mandate of 21/12/2026 (recorded in Issue #4). It applies to every AI agent
   - timeouts and retries (never a blind retry, §4);
   - reconciliation and crash recovery;
   - accounting and exposure handling.
-- Persistence improvements, and compatible database changes made through safe, reversible migrations with a verified backup (§6).
+- Persistence improvements, and compatible database changes made through safe, reversible migrations with a verified backup (§6). A storage-schema change outside the card's scope (§4) is allowed only as a declared 13.2 scope extension stated in the PR, and never when it is incompatible with existing contracts (13.7).
 - Stronger credential handling.
 - Provider fixes.
 - Additional tests and mutation tests.
 - Diagnosis of CI instability.
-- Technical optimisations, and refactoring that is necessary and narrowly scoped.
+- Technical optimizations, and refactoring that is necessary and narrowly scoped.
 - Documentation updates.
-- Corrections to dependencies between cards.
+- Corrections to dependencies between cards. Any correction that changes the order of cards is recorded in the decision register (13.5) and in Issue #4. A reordering that is not purely technical remains an owner decision (13.7).
 - Limited technical extensions of a PR's scope that are needed to close it correctly, stated and justified in the PR.
 - Technical issues and follow-ups.
-- Splitting a PR when technically necessary, with the reasons documented. The approved card numbering is not changed.
+- Splitting a PR when technically necessary, with the reasons documented. The approved card numbering is not changed: the parts are recorded as sub-PRs of the same card (for example RC-H01a/RC-H01b) in `docs/reconciliation/13-conteggio-pr.md`, and they count as one card.
 
 ### 13.3 Independent reviews
 
@@ -240,7 +241,7 @@ Owner mandate of 21/12/2026 (recorded in Issue #4). It applies to every AI agent
   - accepting a financial risk arbitrarily;
   - removing a requirement;
   - bypassing a mandatory check.
-- A problem that can be corrected technically is corrected without waiting for further authorisation.
+- A problem that can be corrected technically is corrected without waiting for further authorization.
 - A positive independent review on the exact final SHA, in a session separate from the implementer, remains mandatory (§9, §12.3).
 
 ### 13.4 Mandatory decision principles (in priority order)
@@ -271,29 +272,36 @@ Owner mandate of 21/12/2026 (recorded in Issue #4). It applies to every AI agent
   - residual risks;
   - tests run, evidence and follow-ups.
 - Owner decisions remain in Registry A of `docs/reconciliation/04-registri-A-I.md` and in Issue #4.
-- Each entry states whether it is an autonomous decision of the agent or an explicit owner authorisation.
+- Each entry states whether it is an autonomous decision of the agent or an explicit owner authorization.
 - Never attribute to the owner a decision the owner did not personally express.
 
 ### 13.6 Uninterrupted roadmap execution and blocks
 
-- Proceed through all already-authorised PRs in the chronological order and with the dependencies recorded in Issue #4.
-- For each PR:
+- Proceed through all already-authorized PRs in the chronological order and with the dependencies recorded in Issue #4.
+- For each PR (the 16 steps of the mandate, point 8):
   1. Verify `main` and the checkpoints.
-  2. Read the card and check its dependencies.
-  3. Implement and test.
-  4. Correct problems autonomously and complete the preventive verification (§12.2).
-  5. Request an independent review in a separate session and correct the findings.
-  6. Obtain approval on the final SHA and verify the mandatory CI.
-  7. Merge, then verify post-merge CI on `main`.
-  8. Publish the final report (§10) and update issues, registers, the PR count and Issue #4.
-  9. Start the next PR.
-- Do not wait for intermediate confirmations or ask whether to continue: completing a PR starts the next authorised one.
+  2. Read the relevant card.
+  3. Verify its dependencies.
+  4. Implement.
+  5. Run the tests.
+  6. Correct problems autonomously.
+  7. Complete the preventive verification (§12.2).
+  8. Request an independent review in a new session, separate from the implementer.
+  9. Correct any findings.
+  10. Obtain approval on the final SHA.
+  11. Verify the mandatory CI.
+  12. Merge only if every requirement is satisfied.
+  13. Verify post-merge CI on `main`.
+  14. Publish the final report (§10).
+  15. Update issues, registers, the PR count and Issue #4.
+  16. Move automatically to the next PR.
+- Do not wait for intermediate confirmations or ask whether to continue: completing a PR starts the next authorized one.
 - When a block appears:
   - look for its cause;
   - check the permitted alternatives and attempt the relevant corrections;
   - document the evidence;
   - continue with independent work.
-- A card blocked only by credentials, a sandbox, an external authorisation or provider availability is recorded as BLOCKED, and work continues with the first technically executable independent card. Its work is kept on its branch; any open PR for it is converted to draft and marked BLOCKED, and is never merged while blocked. A draft BLOCKED PR no longer counts as the active work PR under §2.
+- A card blocked only by credentials, a sandbox, an external authorization or provider availability is recorded as BLOCKED, and work continues with the first technically executable independent card. Its work is kept on its branch; any open PR for it is converted to draft and marked BLOCKED, and is never merged while blocked. A draft BLOCKED PR no longer counts as the active work PR under §2. When the block is removed, the PR stays in draft until no other work PR is active, that is, until the current PR is merged or itself becomes a draft BLOCKED PR. Before resuming, it is brought up to date with `main`, re-verified, and given a new independent review and CI on its final SHA. There is never more than one active work PR.
 - Never bypass mandatory dependencies, close incomplete work artificially, or merge with unresolved blockers.
 
 ### 13.7 Decisions reserved to the owner
@@ -302,17 +310,17 @@ Ask the owner only for:
 
 - Activating LIVE or REAL.
 - Real financial operations, or changes to the real budget.
-- Access to real accounts not specifically authorised, even read-only.
+- Access to real accounts not specifically authorized, even read-only.
 - Purchases, subscriptions or additional spending.
 - Substantial changes to the approved functional objectives or to the roadmap.
 - Incompatible changes to contracts.
 - Accepting financial or security risks that cannot be removed technically.
 - Legal or licensing questions that need an owner decision.
-- Destructive or irreversible actions not previously authorised.
+- Destructive or irreversible actions not previously authorized.
 - Changes to repository visibility.
 - Changes to governance rules not covered by this mandate.
 
-Do not re-ask decisions that are already authorised.
+Do not re-ask decisions that are already authorized.
 
 ### 13.8 Continuity between sessions
 
@@ -322,7 +330,7 @@ In addition to §12:
 - Use scheduled fallback checks where technically available, and notifications instead of continuous polling.
 - Handle temporary quota limits with a checkpoint and scheduled resumption.
 - Keep the PR count (`docs/reconciliation/13-conteggio-pr.md`) up to date.
-- Avoid re-reading and duplicated operations.
+- Avoid re-reading and duplicated operations. This never overrides §12.1: every file affected by the change and all relevant dependencies are still read.
 - Where the platform cannot resume automatically, leave a persistent checkpoint sufficient for a new session to continue without new decisions.
 
 ### 13.9 Permanent constraints (unchanged)
