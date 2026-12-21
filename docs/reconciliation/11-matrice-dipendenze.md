@@ -78,8 +78,12 @@ Regola di certificazione (decisione del proprietario del 20/12/2026, n-1): nessu
 | RC-NP09 | RC-NP08 | Predisposizione: nessuno. Uso con dati autentici: autorizzazione separata del proprietario alle letture autenticate (tutte le operazioni richiedono la chiave personale). |
 | RC-NP10 | RC-NP09, RC-F01, RC-F02 | Nessuno. |
 | RC-NP11 | RC-NP10 | Disponibilità di una sandbox, demo o conto virtuale ufficiale gratuito (oggi assente). |
+| RC-R01 | RC-H03 | Nessuno per l'implementazione (documentazione ufficiale Magic già acquisita in RC-H03). REAL: ToS 27.1/5.7 (G-04), via RC-P06. |
+| RC-R03 | — | Nessuno: runner Windows di GitHub Actions; nessun retry nei job obbligatori. |
+| RC-R02 | RC-C01, RC-H05, RC-R01 | Nessuno (solo SIM/mock; nessuna lettura reale). |
 
 ## Controllo automatico
-- Schede: 74 (62 originarie + 12 RC-NP); archi di dipendenza: 165
-- Violazioni di ordine o cicli: 0 (ordine verificato con le schede RC-NP inserite nei punti di 08-roadmap.md)
+- Schede: 77 (62 originarie + 12 RC-NP + 3 RC-R); archi di dipendenza: 169 (165 + 4 delle schede R)
+- Violazioni di ordine o cicli: 0 (ordine verificato con le schede RC-NP e RC-R inserite nei punti di 08-roadmap.md)
+- Dal 21/12/2026 la verifica è automatica in CI: `scripts/reconciliation/check-registers.mjs` (esistenza, assenza di cicli, rispetto dell'ordine cronologico, coerenza tra schede e roadmap).
 

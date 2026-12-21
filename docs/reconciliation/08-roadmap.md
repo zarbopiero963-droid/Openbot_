@@ -1,4 +1,4 @@
-# 08 — Roadmap definitiva (fasi A–Q)
+# 08 — Roadmap definitiva (fasi A–R)
 
 Sequenza tecnica approvata condizionatamente dal proprietario il 20/12/2026 (disposizione finale; merge della PR #75 subordinato alla terza revisione indipendente). Una sola PR di lavoro alla volta. Le fasi sono organizzative; l’ordine segue le dipendenze reali e le decisioni approvate (#13 Futodds a fine roadmap; P1/P2/P3 prima di qualsiasi LIVE; R1 opzione A).
 
@@ -90,9 +90,25 @@ La numerazione 1–62 resta invariata. Le schede Next Play hanno identificativi 
 | RC-NP10 | F | P2 | OBBLIGATORIO | Next Play: strategie, hedging, stop loss e take profit in SIM | dopo RC-NP09, prima di RC-M01 (42) | RC-NP09, RC-F01, RC-F02 | #81 |
 | RC-NP11 | P | P3 | CONDIZIONATO | Next Play: simulatore livello 3 (sandbox ufficiale, se disponibile) | dopo RC-NP05, prima di RC-P10 (62) | RC-NP10 | #81 |
 
-Ordine cronologico aggiornato delle prossime PR: RC-NP00 → RC-G01 → RC-H01 … RC-H13 → RC-NP01 → RC-NP02 → RC-NP03 → RC-F01 … RC-L01 → RC-NP04 → RC-NP06 → RC-NP07 → RC-NP08 → RC-NP09 → RC-NP10 → RC-M01 … RC-P09 → RC-NP05 → RC-NP11 → RC-P10. Le schede RC-NP06…NP11 derivano dalla disposizione aggiuntiva del proprietario del 20/12/2026 (`16-nextplay.md` §13).
+Ordine cronologico aggiornato: vedi «Ordine cronologico completo» più sotto (sostituisce la sequenza abbreviata del 20/12/2026). Le schede RC-NP06…NP11 derivano dalla disposizione aggiuntiva del proprietario del 20/12/2026 (`16-nextplay.md` §13).
 
 RC-P10 (piano LIVE, solo documento) non dipende da RC-NP05: la regola n-1 resta valida, quindi nessun provider è dichiarabile LIVE senza la propria certificazione read-only, Next Play compresa.
+
+## Schede R — Follow-up consolidati (PR straordinaria di riconciliazione del 21/12/2026)
+
+Schede create dal censimento dei follow-up su mandato del proprietario del 21/12/2026 («ti autorizzo a creare e inserire autonomamente le nuove schede tecniche necessarie»; decisione tecnica DT-006). La numerazione 1–62 e gli identificativi Next Play restano invariati. Registro dei follow-up: `18-follow-up-register.md`.
+
+| ID | Fase | Priorità | Classe | Titolo | Inserimento nell'ordine | Dipende da | Issue |
+|---|---|---|---|---|---|---|---|
+| RC-R01 | R | P1 | OBBLIGATORIO | Magic Markets: riconciliazione al riavvio degli ordini UNKNOWN tramite tracked/{uuid} (FU-H03-A) | dopo RC-H05 (8), prima di RC-B02 (9) | RC-H03 | #88 |
+| RC-R03 | R | P2 | OBBLIGATORIO | CI Windows: diagnosi del crash dell'installer NSIS 0.1.0 in windows-install-smoke (FU-CI-NSIS) | dopo RC-R01, prima di RC-B02 (9) | — | #90 |
+| RC-R02 | R | P1 | OBBLIGATORIO | Gestione manuale assistita degli ordini incerti con evidenze, conferma e audit (FU-G01-M, FU-G01-B, FU-G01-C, FU-H02-B, FU-H01-D) | dopo RC-C01 (15), prima di RC-C02 (16) | RC-C01, RC-H05, RC-R01 | #89 |
+
+Motivazione della collocazione (DT-006): RC-R01 riusa direttamente il lookup consegnato da RC-H03 e chiude un UNKNOWN permanente di un provider REST; va completata prima del kill switch e del gate SIM/REAL perché questi presuppongono uno stato degli ordini riconciliato. RC-R03 rende affidabile il gate Windows richiesto da ogni PR successiva; non ha dipendenze ed è anticipata per ridurre i tentativi ripetuti. RC-R02 richiede l'audit append-only di RC-C01 per registrare la conferma dell'operatore e precede RC-C02, che modifica le stesse righe REAL.
+
+## Ordine cronologico completo (77 schede; barrate le completate)
+
+~~RC-B01~~ → ~~RC-N03~~ → ~~RC-NP00~~ → ~~RC-G01~~ → ~~RC-H01~~ → ~~RC-H02~~ → ~~RC-H03~~ → RC-H04 → RC-H05 → RC-R01 → RC-R03 → RC-B02 → RC-B03 → RC-B04 → RC-A01 → RC-B05 → RC-B06 → RC-C01 → RC-R02 → RC-C02 → RC-C03 → RC-C04 → RC-G02 → RC-D01 → RC-D02 → RC-D03 → RC-D04 → RC-D05 → RC-G03 → RC-G04 → RC-G05 → RC-G06 → RC-H06 → RC-H07 → RC-H08 → RC-H09 → RC-H10 → RC-H11 → RC-H12 → RC-H13 → RC-NP01 → RC-NP02 → RC-NP03 → RC-F01 → RC-F02 → RC-I01 → RC-I02 → RC-L01 → RC-NP04 → RC-NP06 → RC-NP07 → RC-NP08 → RC-NP09 → RC-NP10 → RC-M01 → RC-N01 → RC-N02 → RC-M02 → RC-O01 → RC-Q01 → RC-Q02 → RC-Q03 → RC-Q04 → RC-E01 → RC-H14 → RC-P01 → RC-P02 → RC-P03 → RC-P04 → RC-P05 → RC-P06 → RC-P07 → RC-P08 → RC-P09 → RC-NP05 → RC-NP11 → RC-P10
 
 ## Per fase
 
@@ -111,5 +127,6 @@ RC-P10 (piano LIVE, solo documento) non dipende da RC-NP05: la regola n-1 resta 
 - **O — Test end-to-end** (1): RC-O01
 - **P — Certificazione operativa** (10): RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-P09, RC-P10; Next Play (2): RC-NP05, RC-NP11
 - **Q — Funzionalità aggiuntive approvate (obbligatorie dal 20/12/2026)** (4): RC-Q01, RC-Q02, RC-Q03, RC-Q04
+- **R — Follow-up consolidati (21/12/2026)** (3): RC-R01, RC-R02, RC-R03
 
 Nota fase A: le rettifiche documentali (D-DOC-1, omissione post-merge E02, discrepanze di conteggio) sono eseguite nella PR documentale di riconciliazione stessa, quindi senza scheda separata.

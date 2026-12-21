@@ -126,3 +126,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 RC-L01.
+
+### Follow-up integrati (registro 18, 21/12/2026)
+
+Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (DT-006). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-H02-C** — Ordine Betional adottato dal lookup e parzialmente abbinato: la riga ACCEPTED deve portare quantità abbinata e residuo aperto separati, con esposizione = abbinato + residuo aperto, coerente dopo il riavvio (o-6 della revisione #86 giro 2). Test: T-C02-FU-01.

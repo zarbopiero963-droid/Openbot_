@@ -1,0 +1,1430 @@
+# 18 — Registro permanente dei follow-up
+
+Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dichiarati e le attività residue di OpenBot. Creato il 21/12/2026 dalla PR straordinaria di riconciliazione su mandato del proprietario («Mandato operativo supplementare — riconciliazione organizzativa, censimento integrale dei follow-up e gestione permanente delle attività residue»). Le regole permanenti sono in AGENTS.md §14.
+
+## 1. Regole del registro
+
+1. **ID permanenti.** Ogni voce ha un ID univoco `FU-<origine>-<lettera>` (origine = scheda o area: G01, H01, N03, CI, GOV, DOC, …). Un ID non si riusa e non si rinumera. Le voci completate non si eliminano: cambiano stato.
+2. **Un significato per ID.** Se un ID è stato usato con due significati, il significato originale resta e l'altro riceve un nuovo ID (esempio: FU-H02-A / FU-H02-B, errata pubblicata sulle issue).
+3. **Stati ammessi:** OPEN, PLANNED, IN_PROGRESS, COVERED_BY_EXISTING_CARD, DEDICATED_PR_REQUIRED, BLOCKED, WAITING_EXTERNAL, OWNER_DECISION_REQUIRED, RESOLVED, VERIFIED, DUPLICATE, SUPERSEDED, NOT_APPLICABLE. DUPLICATE, SUPERSEDED e NOT_APPLICABLE richiedono una motivazione. RESOLVED significa corretto con evidenza; VERIFIED significa corretto e confermato da una revisione indipendente sullo SHA mergiato.
+4. **Destinazione obbligatoria.** Ogni voce non chiusa indica una scheda o un'issue di destinazione esistente, oppure lo stato OWNER_DECISION_REQUIRED / WAITING_EXTERNAL / BLOCKED con la motivazione.
+5. **Priorità.** P0 = rischio di denaro, credenziali o doppio invio; P1 = integrità di ordini ed esposizione o prerequisito del REAL; P2 = correttezza funzionale, CI, tracciabilità rilevante; P3 = qualità, stile, documentazione minore.
+6. **Livelli di evidenza** come AGENTS.md §5: un harness con trasporto simulato eseguito sull'artefatto installato è livello 1 (unit/mock) sull'artefatto, non SIM.
+7. **Chiusura solo con evidenze**: commit finale, test, revisione indipendente e data. Il rinvio a una scheda non è una risoluzione.
+8. **Controllo automatico.** `scripts/reconciliation/check-registers.mjs` (eseguito in CI da `tests/docs/reconciliationRegisters.test.ts`) verifica ID univoci, campi obbligatori, stati ammessi, schede e issue di destinazione esistenti, coerenza con le schede e i conteggi. Una modifica al registro che rompe il controllo fa fallire la CI.
+9. **Campi «Commit finale» con valore «da annotare nella PR successiva»**: le voci chiuse dalla PR straordinaria ricevono lo SHA di merge nella prima PR successiva (AGENTS.md §14.4: nessun push diretto su `main`).
+10. **Fonti del censimento del 21/12/2026:** 65 issue, 22 PR, 208 commenti di issue/PR, 49 revisioni, commenti inline, 12 rapporti §10, checkpoint della #4, registri `docs/reconciliation/*`, schede, TODO/FIXME/stub nel codice, test saltati, 341 run CI (83 tentativi falliti). Fonti non accessibili o non esaminate integralmente: elencate nel rapporto finale della PR straordinaria.
+
+
+## 2. Riepilogo
+
+| ID | Titolo | Priorità | Stato | Scheda | Issue |
+|---|---|---|---|---|---|
+| FU-G01-M | Gestione manuale assistita degli ordini incerti (opzione 3 di M-2) | P1 | PLANNED | RC-R02 | #89 |
+| FU-G01-B | Righe REJECTED legacy senza evidenza non bloccano il reinvio | P2 | PLANNED | RC-R02 | #89 |
+| FU-G01-C | Eccezione in una lettura pre-invio → UNKNOWN permanente | P2 | PLANNED | RC-R02 | #89 |
+| FU-G01-D | Indentazione irregolare in ExecutionEngine | P3 | COVERED_BY_EXISTING_CARD | RC-Q04 | #74 |
+| FU-G01-E | «Rifiuto certo dal provider» non implementato per la maggior parte dei provider | P2 | COVERED_BY_EXISTING_CARD | RC-H04, RC-H05, RC-H06…H13, RC-NP03 | #23, #24, #43–#49, #81 |
+| FU-H01-A | ENDPOINT_NOT_EXECUTED irraggiungibile e senza test | P3 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
+| FU-H01-B | Gli harness in-process non contano esattamente le POST | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
+| FU-H01-C | Harness di certificazione solo Linux | P3 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
+| FU-H01-D | Lookup Betfair per customerRef | P1 | BLOCKED | RC-H06, RC-P01 | #43, #61 |
+| FU-H01-E | Sito BR: un errore non di protocollo sul primo endpoint rende UNKNOWN tutti gli ordini | P2 | WAITING_EXTERNAL | RC-P01 | #61 |
+| FU-H02-A | Istantanea Betional con HTTP 401/403 → NOT_SENT SESSION_UNAVAILABLE prima della POST | P2 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
+| FU-H02-B | Betional: nessuna riconciliazione al riavvio (assenza di riferimento del cliente) | P1 | PLANNED | RC-R02 (principale), RC-H07 | #89, #44 |
+| FU-H02-C | Ordine Betional adottato e parzialmente abbinato → ACCEPTED con residuo non tracciato | P1 | COVERED_BY_EXISTING_CARD | RC-C02, RC-H07 | #15, #44 |
+| FU-H02-D | Ipotesi limit=30 e lista ordini non filtrata | P2 | BLOCKED | RC-P03 | #63 |
+| FU-H02-E | Adozione di un ordine identico altrui tra istantanea e lookup (rischio residuo M-1 #86) | P2 | VERIFIED | RC-H02 | #21 |
+| FU-H02-F | Righe «Test» ed «Evidenze» di DT-004 ferme al giro 1 | P3 | VERIFIED | RC-H03 | #22 |
+| FU-H03-A | Magic Markets: riconciliazione al riavvio degli ordini UNKNOWN via tracked/{uuid} | P1 | PLANNED | RC-R01 | #88 |
+| FU-H03-B | MagicApi ripeteva fino a 3 POST /v2/orders/ dopo errore di trasporto | P0 | VERIFIED | RC-H03 | #22 |
+| FU-H03-C | Chiave API assente tra betslip e ordine → UNKNOWN invece di NOT_SENT | P3 | VERIFIED | RC-H03 | #22 |
+| FU-H03-D | 404 senza envelope trattato come ordine assente | P1 | VERIFIED | RC-H03 | #22 |
+| FU-H03-E | take_only: ordine recuperato chiuso con attesa ricalcolata dal recupero | P2 | VERIFIED | RC-H03 | #22 |
+| FU-H03-F | Titoli di test e frasi oltre il livello di evidenza (Magic) | P3 | VERIFIED | RC-H03 | #22 |
+| FU-N03-A | Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false | P2 | COVERED_BY_EXISTING_CARD | RC-N02 (principale), RC-M01 | #57, #55 |
+| FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
+| FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
+| FU-N03-D | Durate di coda del lock sotto carico non riportate nel corpo della PR | P3 | RESOLVED | RC-N03 | #16 |
+| FU-B01-A | Login utente accodato a un auto-relogin in corso → fail-closed | P3 | COVERED_BY_EXISTING_CARD | RC-B05 | #29 |
+| FU-B01-B | Epoca di beginUserLogin non azzerata (latente) | P2 | COVERED_BY_EXISTING_CARD | RC-B05 | #29 |
+| FU-B01-C | Auto-relogin partito prima del blocco termina senza togliere il blocco | P3 | NOT_APPLICABLE | RC-B01 | #18 |
+| FU-B01-D | Chrome esterno: rimuovere --disable-blink-features=AutomationControlled e l'esclusione di --enable-automation | P2 | COVERED_BY_EXISTING_CARD | RC-B05 | #78, #29 |
+| FU-NP06-A | Validatore Combo per le gambe corsa | P2 | COVERED_BY_EXISTING_CARD | RC-NP06 | #81 |
+| FU-UI-A | Testo Golazo in HousePicker «Usuário e senha» → «API Key» (I-17) | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
+| FU-CI-NSIS | Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke | P2 | PLANNED | RC-R03 | #90 |
+| FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
+| FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | RESOLVED | — | #4 |
+| FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | OWNER_DECISION_REQUIRED | — | #4 |
+| FU-GOV-C | Motivazione del nuovo registro 17 da annotare | P3 | RESOLVED | — | #4 |
+| FU-DOC-A | Evidenze finali di DT-002 non annotate | P3 | RESOLVED | — | #4 |
+| FU-DOC-B | Registri 04 e 07 con stati superati dopo RC-B01, RC-N03, RC-H02, RC-H03 | P2 | RESOLVED | — | #4 |
+| FU-DOC-C | Corpo della Issue #4 fermo all'aggiornamento 4 del 20/12/2026 | P2 | RESOLVED | — | #4 |
+| FU-DOC-D | Livello di evidenza «SIM / livello 2» attribuito all'harness in-process | P2 | RESOLVED | — | #4 |
+| FU-DOC-E | Rapporto §10 della #83 non dichiarava pollReconcileLookup inutilizzato e il «rifiuto certo» NOT IMPLEMENTED | P3 | RESOLVED | — | #4 |
+| FU-DOC-F | Issue #18, #19, #20, #21 aperte dopo i merge | P2 | RESOLVED | — | #4 |
+| FU-DOC-G | FU-H02-A usato con due significati | P3 | RESOLVED | — | #4 |
+| FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | RESOLVED | — | #4 |
+| FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | RESOLVED | — | #4 |
+
+Totale voci: **46**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 16, BLOCKED 2, WAITING_EXTERNAL 1, OWNER_DECISION_REQUIRED 1, RESOLVED 12, VERIFIED 7, NOT_APPLICABLE 1. Per priorità: P0 1, P1 6, P2 20, P3 19.
+
+## 3. Schede delle voci
+
+### FU-G01-M
+
+- **Titolo:** Gestione manuale assistita degli ordini incerti (opzione 3 di M-2)
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Decisione del proprietario su M-2 della PR #83 (opzione 1 attuata, opzione 3 esclusa da RC-G01); revisione #83 giro 1 M-2
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/83#issuecomment-7896573941
+- **Commit di riferimento:** 2598f57
+- **Provider o componente:** Comune: ExecutionEngine, storage, IPC/UI, audit
+- **Descrizione tecnica:** Le righe UNKNOWN/PENDING non risolvibili automaticamente bloccano per sempre il reinvio e restano nell'esposizione; manca un percorso operatore con evidenze, conferma esplicita e audit persistente.
+- **Impatto funzionale:** Bot bloccato da esposizione fantasma
+- **Impatto finanziario potenziale:** Esposizione sottostimata o sovrastimata; nessuna cancellazione arbitraria ammessa
+- **Impatto sulla sicurezza:** Nessuno diretto
+- **Gravità:** ALTA
+- **Priorità:** P1 — integrità dell'esposizione, prerequisito operativo di ogni uso REAL
+- **Stato:** PLANNED
+- **Motivazione dello stato:** Nuova scheda RC-R02 creata (mandato del 21/12/2026, §9)
+- **Dipendenze:** RC-C01, RC-H05, RC-R01
+- **Issue:** #89
+- **Scheda:** RC-R02
+- **PR prevista:** PR di RC-R02
+- **Test richiesti:** T-R02-01…08
+- **Criteri di accettazione:** Sezione 34 di RC-R02
+- **Certificazione richiesta:** Livello 1 (unit/mock) + artefatto installato; nessun REAL
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G01-B
+
+- **Titolo:** Righe REJECTED legacy senza evidenza non bloccano il reinvio
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #83 giro 2, o-3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/83#issuecomment-7903600126
+- **Commit di riferimento:** 2598f57
+- **Provider o componente:** ExecutionEngine (blocksDuplicateResend), storage
+- **Descrizione tecnica:** Righe REJECTED senza id esterno scritte prima di RC-G01, potenzialmente da esiti ambigui, consentono un nuovo invio della stessa identità.
+- **Impatto funzionale:** Nessuno oggi (LIVE OFF)
+- **Impatto finanziario potenziale:** Potenziale secondo ordine reale su database con storico REAL precedente alla #83
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2 — rischio solo con storico REAL legacy, verificabile in sola lettura
+- **Stato:** PLANNED
+- **Motivazione dello stato:** Inventario read-only e marcatura additiva inclusi nella scheda RC-R02 (sezione 14), senza riclassificare dati finanziari
+- **Dipendenze:** RC-C01
+- **Issue:** #89
+- **Scheda:** RC-R02
+- **PR prevista:** PR di RC-R02
+- **Test richiesti:** T-R02-06
+- **Criteri di accettazione:** Nessuna riclassificazione automatica; righe inventariate e marcate; 0 reinvii
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G01-C
+
+- **Titolo:** Eccezione in una lettura pre-invio → UNKNOWN permanente
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #83 giro 1 o-4 e giro 2 o-2
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/83#issuecomment-7903600126
+- **Commit di riferimento:** 2598f57
+- **Provider o componente:** BetDEX prices, 4casters loadBook, Magic createBetslip/waitForQuote, Betfair implyMarket
+- **Descrizione tecnica:** Un'eccezione prima della chiamata di invio produce UNKNOWN anche quando il codice dimostra che nulla è partito.
+- **Impatto funzionale:** Righe fantasma che bloccano il bot
+- **Impatto finanziario potenziale:** Esposizione fantasma
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** PLANNED
+- **Motivazione dello stato:** Classificazione NOT_SENT dimostrabile per i soli passi read-only inclusa in RC-R02 (sezione 14), provider per provider
+- **Dipendenze:** RC-G01, RC-H04, RC-H05
+- **Issue:** #89
+- **Scheda:** RC-R02
+- **PR prevista:** PR di RC-R02
+- **Test richiesti:** T-R02-01, test per provider
+- **Criteri di accettazione:** Eccezione read-only → NOT_SENT con 0 POST; eccezione dopo l'invio → UNKNOWN
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G01-D
+
+- **Titolo:** Indentazione irregolare in ExecutionEngine
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #83 giro 2, o-5
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/83#issuecomment-7903600126
+- **Commit di riferimento:** 2598f57
+- **Provider o componente:** src/execution/ExecutionEngine.ts
+- **Descrizione tecnica:** Solo stile.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Il lint in CI di RC-Q04 rileva e corregge lo stile; nessuna PR dedicata
+- **Dipendenze:** RC-Q04
+- **Issue:** #74
+- **Scheda:** RC-Q04
+- **PR prevista:** PR di RC-Q04
+- **Test richiesti:** T-Q04-*
+- **Criteri di accettazione:** Lint PASS
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G01-E
+
+- **Titolo:** «Rifiuto certo dal provider» non implementato per la maggior parte dei provider
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #83 giro 1, o-3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/83#issuecomment-7896573941
+- **Commit di riferimento:** 2598f57
+- **Provider o componente:** src/execution/placeResultStatus.ts CERTAIN_REJECTION_CODES
+- **Descrizione tecnica:** Senza codici di rifiuto documentati ogni rifiuto reale resta UNKNOWN (fail-closed). Magic Markets: due codici documentati aggiunti da RC-H03.
+- **Impatto funzionale:** Rifiuti reali non distinguibili da esiti incerti
+- **Impatto finanziario potenziale:** Nessuno (fail-closed)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Ogni scheda H del provider aggiunge i codici documentati con conferma del lookup (RC-H03 fatto per Magic)
+- **Dipendenze:** Documentazione ufficiale dei codici
+- **Issue:** #23, #24, #43–#49, #81
+- **Scheda:** RC-H04, RC-H05, RC-H06…H13, RC-NP03
+- **PR prevista:** PR delle schede indicate
+- **Test richiesti:** T-H0x per provider
+- **Criteri di accettazione:** Codice documentato + lookup negativo → REJECTED; resto UNKNOWN
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H01-A
+
+- **Titolo:** ENDPOINT_NOT_EXECUTED irraggiungibile e senza test
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #85 giro 2, r-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/85#issuecomment-7904986020
+- **Commit di riferimento:** 9dc14a8
+- **Provider o componente:** Betfair BetfairApiExecutor
+- **Descrizione tecnica:** Con l'ordine attuale degli endpoint il ramo non è raggiungibile; serve un test se l'ordine cambia.
+- **Impatto funzionale:** Nessuno oggi (fail-closed)
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H06, che modifica l'executor (test di regressione legato all'ordine degli endpoint)
+- **Dipendenze:** RC-G05
+- **Issue:** #43
+- **Scheda:** RC-H06
+- **PR prevista:** PR di RC-H06
+- **Test richiesti:** T-H06-FU-01 (registro 18 §4)
+- **Criteri di accettazione:** Test che fallisce se un endpoint REST precede un JSON-RPC senza ENDPOINT_NOT_EXECUTED
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H01-B
+
+- **Titolo:** Gli harness in-process non contano esattamente le POST
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #85 giro 2, r-2; confermato da M-1 della #87
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/85#issuecomment-7904986020
+- **Commit di riferimento:** 9dc14a8
+- **Provider o componente:** scripts/certification/rc-h0*-inprocess.cjs
+- **Descrizione tecnica:** Gli harness verificavano lo stato ma non il numero esatto di trasmissioni; RC-H03 ha introdotto il conteggio esatto per Magic (harness '=== 1').
+- **Impatto funzionale:** Falso PASS possibile sul requisito «un solo invio»
+- **Impatto finanziario potenziale:** Indiretto
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Harness versionato con conteggio esatto per tutti i provider in RC-G05; Magic già corretto in #87
+- **Dipendenze:** —
+- **Issue:** #42
+- **Scheda:** RC-G05
+- **PR prevista:** PR di RC-G05
+- **Test richiesti:** T-G05-FU-01 (registro 18 §4)
+- **Criteri di accettazione:** Ogni scenario dell'harness asserisce il numero esatto di POST
+- **Certificazione richiesta:** Livello 1 su artefatto
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H01-C
+
+- **Titolo:** Harness di certificazione solo Linux
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #85 giro 2, r-3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/85#issuecomment-7904986020
+- **Commit di riferimento:** 9dc14a8
+- **Provider o componente:** Harness di certificazione
+- **Descrizione tecnica:** Cartella dati fittizia fissa in /tmp.
+- **Impatto funzionale:** Nessuno (uso su Agent37)
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Portabilità dell'harness in RC-G05
+- **Dipendenze:** —
+- **Issue:** #42
+- **Scheda:** RC-G05
+- **PR prevista:** PR di RC-G05
+- **Test richiesti:** T-G05-FU-02
+- **Criteri di accettazione:** Harness eseguito anche su Windows CI
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H01-D
+
+- **Titolo:** Lookup Betfair per customerRef
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Rapporto §10 della #85; DT-003
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/4#issuecomment-7905251449
+- **Commit di riferimento:** 9dc14a8
+- **Provider o componente:** Betfair
+- **Descrizione tecnica:** Documentazione ufficiale inaccessibile (HTTP 403, G-02): nessun lookup verificato; UNKNOWN permanente dopo esito incerto e al riavvio.
+- **Impatto funzionale:** UNKNOWN non risolvibili automaticamente
+- **Impatto finanziario potenziale:** Esposizione bloccata
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P1 per il REAL
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Documentazione ufficiale inaccessibile (G-02); lettura reale non autorizzata. Risoluzione assistita nel frattempo con RC-R02
+- **Dipendenze:** G-02, RC-R02
+- **Issue:** #43, #61
+- **Scheda:** RC-H06, RC-P01
+- **PR prevista:** PR di RC-H06
+- **Test richiesti:** Lookup read-only con schema ufficiale; poi L4 in RC-P01
+- **Criteri di accettazione:** Lookup implementato solo con documentazione verificata
+- **Certificazione richiesta:** Livello 4 condizionato
+- **Autorizzazioni esterne:** Accesso alla documentazione ufficiale; autorizzazione read-only (RC-P01)
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H01-E
+
+- **Titolo:** Sito BR: un errore non di protocollo sul primo endpoint rende UNKNOWN tutti gli ordini
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #85 giro 1, o-4
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/85#issuecomment-7904576063
+- **Commit di riferimento:** 9dc14a8
+- **Provider o componente:** Betfair BR
+- **Descrizione tecnica:** Se il primo endpoint BR risponde con errori diversi dai codici JSON-RPC di protocollo, nessun ordine raggiunge l'endpoint funzionante (comportamento fail-closed documentato).
+- **Impatto funzionale:** Ordini BR sempre UNKNOWN in quello scenario
+- **Impatto finanziario potenziale:** Nessuno (nessun doppio invio)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** WAITING_EXTERNAL
+- **Motivazione dello stato:** Serve evidenza reale autorizzata degli errori BR
+- **Dipendenze:** RC-P01
+- **Issue:** #61
+- **Scheda:** RC-P01
+- **PR prevista:** PR di RC-P01
+- **Test richiesti:** Osservazione read-only reale
+- **Criteri di accettazione:** Classificazione degli errori BR documentata
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione read-only
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H02-A
+
+- **Titolo:** Istantanea Betional con HTTP 401/403 → NOT_SENT SESSION_UNAVAILABLE prima della POST
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #86 giro 1, o-2 (registrazione confermata nel giro 2)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/86#issuecomment-7905490703
+- **Commit di riferimento:** 3936b73
+- **Provider o componente:** Betional BetionalProvider
+- **Descrizione tecnica:** Oggi la POST parte anche se la GET read-only pre-invio risponde 401/403; un esito incerto successivo diventa un UNKNOWN non identificabile. Significato unico di questo ID (vedi FU-H02-B per il riavvio).
+- **Impatto funzionale:** UNKNOWN non riconciliabili evitabili
+- **Impatto finanziario potenziale:** Indiretto
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H07 (sessioni Betional) come estensione dichiarata
+- **Dipendenze:** RC-G01
+- **Issue:** #44
+- **Scheda:** RC-H07
+- **PR prevista:** PR di RC-H07
+- **Test richiesti:** T-H07-FU-01
+- **Criteri di accettazione:** 401/403 sull'istantanea → NOT_SENT, 0 POST; 5xx/timeout → comportamento documentato
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H02-B
+
+- **Titolo:** Betional: nessuna riconciliazione al riavvio (assenza di riferimento del cliente)
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Rapporto §10 della #86 (dove era stato etichettato per errore FU-H02-A); DT-004 rischi
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/86#issuecomment-7906189636
+- **Commit di riferimento:** 3936b73
+- **Provider o componente:** Betional
+- **Descrizione tecnica:** Senza riferimento del cliente l'ordine non è identificabile dopo un riavvio; la riga resta UNKNOWN e va verificata a mano.
+- **Impatto funzionale:** UNKNOWN permanenti dopo riavvio
+- **Impatto finanziario potenziale:** Esposizione bloccata
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P1 per il REAL
+- **Stato:** PLANNED
+- **Motivazione dello stato:** Risoluzione assistita in RC-R02; lookup per attributi valutato in RC-H07; verifica reale in RC-P03
+- **Dipendenze:** RC-R02, RC-H07
+- **Issue:** #89, #44
+- **Scheda:** RC-R02 (principale), RC-H07
+- **PR prevista:** PR di RC-R02
+- **Test richiesti:** T-R02-03; riavvio con riga UNKNOWN → nessun reinvio (già coperto da betionalUncertainRestart)
+- **Criteri di accettazione:** Nessun reinvio; risoluzione solo con evidenza o conferma registrata
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H02-C
+
+- **Titolo:** Ordine Betional adottato e parzialmente abbinato → ACCEPTED con residuo non tracciato
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #86 giro 2, o-6
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/86#issuecomment-7905678862
+- **Commit di riferimento:** 3936b73
+- **Provider o componente:** Betional BetionalProvider (finalizeOffer), betStatusFromBetional; storage
+- **Descrizione tecnica:** La riga persistita ACCEPTED non porta il residuo aperto; il residuo può abbinarsi in seguito senza essere contabilizzato. Semantica preesistente (anche per PERSIST parziale).
+- **Impatto funzionale:** Stato incompleto della posizione
+- **Impatto finanziario potenziale:** Esposizione sottostimata del residuo aperto
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P1 — esposizione
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C02 (quantità abbinata e residua nelle righe REAL), che è la sede del contratto quantità; verifica di cancellazione parziale in RC-H07
+- **Dipendenze:** RC-C01
+- **Issue:** #15, #44
+- **Scheda:** RC-C02, RC-H07
+- **PR prevista:** PR di RC-C02
+- **Test richiesti:** T-C02-FU-01
+- **Criteri di accettazione:** Parziale adottato → quantità abbinata e residua persistite separatamente; esposizione = abbinato + residuo aperto; riavvio coerente
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H02-D
+
+- **Titolo:** Ipotesi limit=30 e lista ordini non filtrata
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #86 giro 1, o-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/86#issuecomment-7905490703
+- **Commit di riferimento:** 3936b73
+- **Provider o componente:** Betional betionalOrders
+- **Descrizione tecnica:** La completezza dell'istantanea presuppone che il server rispetti limit=30 e non filtri per stato.
+- **Impatto funzionale:** Possibile adozione di un ordine preesistente
+- **Impatto finanziario potenziale:** Limitato (nessuna cancellazione automatica)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P2
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Verificabile solo con lettura reale (T&C 7.3, G-03)
+- **Dipendenze:** RC-P03
+- **Issue:** #63
+- **Scheda:** RC-P03
+- **PR prevista:** PR di RC-P03
+- **Test richiesti:** Verifica read-only della lista
+- **Criteri di accettazione:** Ipotesi confermata o codice adattato
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione dell'operatore (G-03)
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H02-E
+
+- **Titolo:** Adozione di un ordine identico altrui tra istantanea e lookup (rischio residuo M-1 #86)
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #86 giro 1, M-1; mitigazione verificata nel giro 2
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/86#issuecomment-7905678862
+- **Commit di riferimento:** 3936b73
+- **Provider o componente:** Betional
+- **Descrizione tecnica:** Senza riferimento del cliente il rischio non è eliminabile; mitigato: nessuna cancellazione automatica di un ordine adottato.
+- **Impatto funzionale:** Attribuzione errata possibile
+- **Impatto finanziario potenziale:** Limitato
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P2
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Mitigazione implementata e verificata dalla revisione indipendente; rischio residuo registrato in DT-004; verifica operatore tramite RC-R02
+- **Dipendenze:** —
+- **Issue:** #21
+- **Scheda:** RC-H02
+- **PR prevista:** #86
+- **Test richiesti:** Harness 10/10, mutazione M-1
+- **Criteri di accettazione:** 0 cancellazioni automatiche di ordini adottati
+- **Certificazione richiesta:** Livello 1 su artefatto
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** PR #86, giro 2 APPROVED
+- **Commit finale:** 3936b73
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/86#issuecomment-7905678862
+- **Data di chiusura:** 21/12/2026
+
+### FU-H02-F
+
+- **Titolo:** Righe «Test» ed «Evidenze» di DT-004 ferme al giro 1
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #86 giro 2, o-5
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/86#issuecomment-7905678862
+- **Commit di riferimento:** 3936b73
+- **Provider o componente:** Documentazione (registro 17)
+- **Descrizione tecnica:** Conteggi 57/70 invece di 58/72; evidenze da annotare.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto nella PR #87 e verificato dal revisore (giro 1 o-5)
+- **Dipendenze:** —
+- **Issue:** #22
+- **Scheda:** RC-H03
+- **PR prevista:** #87
+- **Test richiesti:** —
+- **Criteri di accettazione:** DT-004 coerente
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** DT-004 aggiornato nella PR #87
+- **Commit finale:** 6798f02
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910789315
+- **Data di chiusura:** 21/12/2026
+
+### FU-H03-A
+
+- **Titolo:** Magic Markets: riconciliazione al riavvio degli ordini UNKNOWN via tracked/{uuid}
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #87 giro 1, o-4; DT-005
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910789315
+- **Commit di riferimento:** 6798f02
+- **Provider o componente:** Magic Markets: OrderReferenceLookup, scheduler REAL
+- **Descrizione tecnica:** Esiste l'endpoint ufficiale read-only, ma al riavvio la riconciliazione resta unsupported; la riga UNKNOWN non viene reinviata (test magicUncertainRestart).
+- **Impatto funzionale:** UNKNOWN Magic non risolti automaticamente
+- **Impatto finanziario potenziale:** Esposizione bloccata
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P1
+- **Stato:** PLANNED
+- **Motivazione dello stato:** Nuova scheda RC-R01 inserita subito dopo RC-H05
+- **Dipendenze:** RC-H03
+- **Issue:** #88
+- **Scheda:** RC-R01
+- **PR prevista:** PR di RC-R01
+- **Test richiesti:** T-R01-01…06
+- **Criteri di accettazione:** Sezione 34 di RC-R01
+- **Certificazione richiesta:** Livello 1 su artefatto; REAL in RC-P06
+- **Autorizzazioni esterne:** G-04 per il REAL
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H03-B
+
+- **Titolo:** MagicApi ripeteva fino a 3 POST /v2/orders/ dopo errore di trasporto
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #87 giro 1, M-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910789315
+- **Commit di riferimento:** 553d96a
+- **Provider o componente:** Magic Markets (MagicApi, MagicMarketsProvider, test, documentazione)
+- **Descrizione tecnica:** Retry interno di request() sulla POST dell'ordine; poteva generare un REJECTED errato su un ordine reale.
+- **Impatto funzionale:** Vedi descrizione
+- **Impatto finanziario potenziale:** Doppio invio o REJECTED errato
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** ALTA
+- **Priorità:** P0
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto in 3cb4e64, revisione indipendente giro 2 APPROVED, CI 6/6, Agent37 37/0, merge 6798f02
+- **Dipendenze:** —
+- **Issue:** #22
+- **Scheda:** RC-H03
+- **PR prevista:** #87
+- **Test richiesti:** tests/magicmarkets/*
+- **Criteri di accettazione:** Vedi revisione giro 2
+- **Certificazione richiesta:** Livello 1 su artefatto
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** Opzione singleAttempt; test HTTP magicHttpUncertain; harness '=== 1'
+- **Commit finale:** 6798f02
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910994259
+- **Data di chiusura:** 21/12/2026
+
+### FU-H03-C
+
+- **Titolo:** Chiave API assente tra betslip e ordine → UNKNOWN invece di NOT_SENT
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #87 giro 1, o-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910789315
+- **Commit di riferimento:** 553d96a
+- **Provider o componente:** Magic Markets (MagicApi, MagicMarketsProvider, test, documentazione)
+- **Descrizione tecnica:** status 0 senza invio indistinguibile da un errore di trasporto.
+- **Impatto funzionale:** Vedi descrizione
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto in 3cb4e64, revisione indipendente giro 2 APPROVED, CI 6/6, Agent37 37/0, merge 6798f02
+- **Dipendenze:** —
+- **Issue:** #22
+- **Scheda:** RC-H03
+- **PR prevista:** #87
+- **Test richiesti:** tests/magicmarkets/*
+- **Criteri di accettazione:** Vedi revisione giro 2
+- **Certificazione richiesta:** Livello 1 su artefatto
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** notSent → NOT_SENT SESSION_UNAVAILABLE con test
+- **Commit finale:** 6798f02
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910994259
+- **Data di chiusura:** 21/12/2026
+
+### FU-H03-D
+
+- **Titolo:** 404 senza envelope trattato come ordine assente
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #87 giro 1, o-2
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910789315
+- **Commit di riferimento:** 553d96a
+- **Provider o componente:** Magic Markets (MagicApi, MagicMarketsProvider, test, documentazione)
+- **Descrizione tecnica:** Con un rifiuto 400 documentato poteva produrre REJECTED su un 404 di proxy.
+- **Impatto funzionale:** Vedi descrizione
+- **Impatto finanziario potenziale:** Doppio invio o REJECTED errato
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P1
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto in 3cb4e64, revisione indipendente giro 2 APPROVED, CI 6/6, Agent37 37/0, merge 6798f02
+- **Dipendenze:** —
+- **Issue:** #22
+- **Scheda:** RC-H03
+- **PR prevista:** #87
+- **Test richiesti:** tests/magicmarkets/*
+- **Criteri di accettazione:** Vedi revisione giro 2
+- **Certificazione richiesta:** Livello 1 su artefatto
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** Assenza solo con 404 e codice not_found, con test
+- **Commit finale:** 6798f02
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910994259
+- **Data di chiusura:** 21/12/2026
+
+### FU-H03-E
+
+- **Titolo:** take_only: ordine recuperato chiuso con attesa ricalcolata dal recupero
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #87 giro 1, o-3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910789315
+- **Commit di riferimento:** 553d96a
+- **Provider o componente:** Magic Markets (MagicApi, MagicMarketsProvider, test, documentazione)
+- **Descrizione tecnica:** Durata effettiva più lunga al massimo del tempo di polling; chiusura di un ordine provato come nostro.
+- **Impatto funzionale:** Vedi descrizione
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto in 3cb4e64, revisione indipendente giro 2 APPROVED, CI 6/6, Agent37 37/0, merge 6798f02
+- **Dipendenze:** —
+- **Issue:** #22
+- **Scheda:** RC-H03
+- **PR prevista:** #87
+- **Test richiesti:** tests/magicmarkets/*
+- **Criteri di accettazione:** Vedi revisione giro 2
+- **Certificazione richiesta:** Livello 1 su artefatto
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** Rischio residuo documentato in DT-005, accettato dal revisore
+- **Commit finale:** 6798f02
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910994259
+- **Data di chiusura:** 21/12/2026
+
+### FU-H03-F
+
+- **Titolo:** Titoli di test e frasi oltre il livello di evidenza (Magic)
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #87 giro 1, o-5
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910789315
+- **Commit di riferimento:** 553d96a
+- **Provider o componente:** Magic Markets (MagicApi, MagicMarketsProvider, test, documentazione)
+- **Descrizione tecnica:** Affermazioni «no duplicate possible», «um só POST» prima della correzione.
+- **Impatto funzionale:** Vedi descrizione
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto in 3cb4e64, revisione indipendente giro 2 APPROVED, CI 6/6, Agent37 37/0, merge 6798f02
+- **Dipendenze:** —
+- **Issue:** #22
+- **Scheda:** RC-H03
+- **PR prevista:** #87
+- **Test richiesti:** tests/magicmarkets/*
+- **Criteri di accettazione:** Vedi revisione giro 2
+- **Certificazione richiesta:** Livello 1 su artefatto
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** Titoli e documentazione corretti
+- **Commit finale:** 6798f02
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/87#issuecomment-7910994259
+- **Data di chiusura:** 21/12/2026
+
+### FU-N03-A
+
+- **Titolo:** Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false
+- **Data di individuazione:** 20/12/2026
+- **Fonte originale:** Revisione #80, o-2; rapporto §10 della #80
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/80#issuecomment-7891401488
+- **Commit di riferimento:** 221d3d3
+- **Provider o componente:** src/storage/index.ts (openbot.db.order.lock)
+- **Descrizione tecnica:** Fail-closed, nessuna perdita di dati; avvio ritardato o fallito su Windows in condizioni anomale. Un'unica osservazione (13-conteggio la divideva in due voci).
+- **Impatto funzionale:** Avvio ritardato/fallito
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato in RC-N02 (avvio, autostart e aggiornamento senza perdita su Linux/Windows) per la diagnosi e il messaggio all'utente; RC-M01 riceve l'evento di avvio fallito per la notifica. Un cambio del contratto del lock richiede decisione tecnica registrata e, se incompatibile, il proprietario (§13.7)
+- **Dipendenze:** RC-N01
+- **Issue:** #57, #55
+- **Scheda:** RC-N02 (principale), RC-M01
+- **PR prevista:** PR di RC-N02
+- **Test richiesti:** T-N02-FU-02
+- **Criteri di accettazione:** Lock stale con PID riassegnato e EPERM permanente simulato → diagnosi chiara e tempo di avvio documentato; nessuna perdita di dati
+- **Certificazione richiesta:** Livello 1 + CI Windows
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-N03-B
+
+- **Titolo:** Commento e2e impreciso e processi figli non terminati al timeout
+- **Data di individuazione:** 20/12/2026
+- **Fonte originale:** Revisione #80, o-3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/80#issuecomment-7891401488
+- **Commit di riferimento:** 221d3d3
+- **Provider o componente:** tests/execution/OrderExecutionReconciliation.e2e.test.ts
+- **Descrizione tecnica:** Il commento dice «bounded by this test timeout»; i figli sono limitati dal timeout del test figlio.
+- **Impatto funzionale:** Nessuno (solo test)
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato in RC-O01 (end-to-end SIM), che riscrive la suite e2e
+- **Dipendenze:** —
+- **Issue:** #59
+- **Scheda:** RC-O01
+- **PR prevista:** PR di RC-O01
+- **Test richiesti:** T-O01-FU-01
+- **Criteri di accettazione:** afterEach termina i figli; commento corretto
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-N03-C
+
+- **Titolo:** Il test «fresh install» del lock non è una controprova
+- **Data di individuazione:** 20/12/2026
+- **Fonte originale:** Revisione #80, o-4
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/80#issuecomment-7891401488
+- **Commit di riferimento:** 221d3d3
+- **Provider o componente:** tests StorageInitializeLock
+- **Descrizione tecnica:** Il test passa anche sul codice precedente.
+- **Impatto funzionale:** Copertura insufficiente
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato in RC-N02 (aggiornamento e installazione senza perdita)
+- **Dipendenze:** RC-N01
+- **Issue:** #57
+- **Scheda:** RC-N02
+- **PR prevista:** PR di RC-N02
+- **Test richiesti:** T-N02-FU-01
+- **Criteri di accettazione:** Test che fallisce senza l'ordine mkdir → lock
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-N03-D
+
+- **Titolo:** Durate di coda del lock sotto carico non riportate nel corpo della PR
+- **Data di individuazione:** 20/12/2026
+- **Fonte originale:** Revisione #80, o-5
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/80#issuecomment-7891401488
+- **Commit di riferimento:** 221d3d3
+- **Provider o componente:** Documentazione della PR #80
+- **Descrizione tecnica:** Completezza del corpo della PR.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Riportato nel rapporto §10 della #80
+- **Dipendenze:** —
+- **Issue:** #16
+- **Scheda:** RC-N03
+- **PR prevista:** #80
+- **Test richiesti:** —
+- **Criteri di accettazione:** Dato riportato
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** Rapporto §10 #80 (https://github.com/zarbopiero963-droid/Openbot_/issues/4#issuecomment-7895914281)
+- **Commit finale:** 221d3d3
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/80#issuecomment-7891401488
+- **Data di chiusura:** 20/12/2026
+
+### FU-B01-A
+
+- **Titolo:** Login utente accodato a un auto-relogin in corso → fail-closed
+- **Data di individuazione:** 20/12/2026
+- **Fonte originale:** Revisione #77, o-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/77#issuecomment-7890031537
+- **Commit di riferimento:** c236bc8
+- **Provider o componente:** Betfair BetfairLoginService
+- **Descrizione tecnica:** L'utente deve ripetere il login.
+- **Impatto funzionale:** UX
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato in RC-B05 (hardening sessioni browser)
+- **Dipendenze:** RC-B01
+- **Issue:** #29
+- **Scheda:** RC-B05
+- **PR prevista:** PR di RC-B05
+- **Test richiesti:** T-B05-FU-01
+- **Criteri di accettazione:** Login utente durante auto-relogin gestito senza ripetizione o con messaggio chiaro
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B01-B
+
+- **Titolo:** Epoca di beginUserLogin non azzerata (latente)
+- **Data di individuazione:** 20/12/2026
+- **Fonte originale:** Revisione #77, o-2
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/77#issuecomment-7890031537
+- **Commit di riferimento:** c236bc8
+- **Provider o componente:** BrowserManager, BetfairBrowser.loginWithBrowser
+- **Descrizione tecnica:** Oggi irraggiungibile; se diventasse raggiungibile, un login non-utente potrebbe togliere il blocco geolocalizzazione.
+- **Impatto funzionale:** Nessuno oggi
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Latente (D-GEO-1)
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato in RC-B05
+- **Dipendenze:** RC-B01
+- **Issue:** #29
+- **Scheda:** RC-B05
+- **PR prevista:** PR di RC-B05
+- **Test richiesti:** T-B05-FU-02
+- **Criteri di accettazione:** Login utente fallito + login non-utente → blocco mantenuto
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B01-C
+
+- **Titolo:** Auto-relogin partito prima del blocco termina senza togliere il blocco
+- **Data di individuazione:** 20/12/2026
+- **Fonte originale:** Revisione #77, o-3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/77#issuecomment-7890031537
+- **Commit di riferimento:** c236bc8
+- **Provider o componente:** Betfair
+- **Descrizione tecnica:** Osservazione coerente con l'invariante.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** NOT_APPLICABLE
+- **Motivazione dello stato:** Il revisore descrive un comportamento corretto, nessuna azione richiesta (c7890031537 o-3)
+- **Dipendenze:** —
+- **Issue:** #18
+- **Scheda:** RC-B01
+- **PR prevista:** #77
+- **Test richiesti:** —
+- **Criteri di accettazione:** —
+- **Certificazione richiesta:** —
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** 21/12/2026
+
+### FU-B01-D
+
+- **Titolo:** Chrome esterno: rimuovere --disable-blink-features=AutomationControlled e l'esclusione di --enable-automation
+- **Data di individuazione:** 20/12/2026
+- **Fonte originale:** Issue #78
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/78
+- **Commit di riferimento:** 85de300
+- **Provider o componente:** src/browser/externalChrome.ts
+- **Descrizione tecnica:** Impostazioni che nascondono l'automazione (AGENTS.md §3.2).
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Conformità
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Sottoattività registrata di RC-B05 (issue #78); regressione in RC-N01
+- **Dipendenze:** RC-B01
+- **Issue:** #78, #29
+- **Scheda:** RC-B05
+- **PR prevista:** PR di RC-B05
+- **Test richiesti:** T-B05-*
+- **Criteri di accettazione:** Argomenti di avvio senza flag che nascondono l'automazione, con controprova
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-NP06-A
+
+- **Titolo:** Validatore Combo per le gambe corsa
+- **Data di individuazione:** 20/12/2026
+- **Fonte originale:** Revisione #82 giro 3, o-7
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/82#issuecomment-7896220627
+- **Commit di riferimento:** b99b417
+- **Provider o componente:** Next Play Combo
+- **Descrizione tecnica:** Le gambe corsa non hanno side né partita: regola da verificare.
+- **Impatto funzionale:** Validazione Combo
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Scheda RC-NP06
+- **Dipendenze:** RC-NP04
+- **Issue:** #81
+- **Scheda:** RC-NP06
+- **PR prevista:** PR di RC-NP06
+- **Test richiesti:** T-NP06-*
+- **Criteri di accettazione:** Gambe corsa validate
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-UI-A
+
+- **Titolo:** Testo Golazo in HousePicker «Usuário e senha» → «API Key» (I-17)
+- **Data di individuazione:** 20/12/2026
+- **Fonte originale:** Registro I, I-17
+- **URL:** docs/reconciliation/04-registri-A-I.md
+- **Commit di riferimento:** —
+- **Provider o componente:** UI HousePicker
+- **Descrizione tecnica:** Cosmetico, coerente con I-01.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Scheda RC-Q01
+- **Dipendenze:** RC-O01
+- **Issue:** #71
+- **Scheda:** RC-Q01
+- **PR prevista:** PR di RC-Q01
+- **Test richiesti:** T-Q01-*
+- **Criteri di accettazione:** Testo corretto
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-CI-NSIS
+
+- **Titolo:** Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** 13-conteggio; log dei job; rapporti §10 #85
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/4#issuecomment-7905251449
+- **Commit di riferimento:** —
+- **Provider o componente:** CI Windows (passo «Install 0.1.0 and upgrade to 0.1.1»)
+- **Descrizione tecnica:** 5 occorrenze su 161 run «Windows packages»: 49512431077, 49514776216, 49562850662 (15/12), 50746825986 tentativo 1, 50751818084 tentativo 1 (21/12). Avviene prima dell'esecuzione del codice OpenBot.
+- **Impatto funzionale:** Gate Windows non deterministico
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** PLANNED
+- **Motivazione dello stato:** Nuova scheda RC-R03 (diagnosi §13.2, senza retry nel job)
+- **Dipendenze:** —
+- **Issue:** #90
+- **Scheda:** RC-R03
+- **PR prevista:** PR di RC-R03
+- **Test richiesti:** T-R03-01…05
+- **Criteri di accettazione:** Sezione 34 di RC-R03
+- **Certificazione richiesta:** CI Windows
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-A37-A
+
+- **Titolo:** Script Agent37 fuori repository e gestione manuale dello spazio disco
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Run Agent37 della #86 (ENOSPC)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/86#issuecomment-7905615984
+- **Commit di riferimento:** 3936b73
+- **Provider o componente:** Agent37
+- **Descrizione tecnica:** Gli script agent37-rc-h0*.sh non sono versionati; le directory run vanno rimosse a mano (ENOSPC osservato).
+- **Impatto funzionale:** Riproducibilità delle evidenze
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Harness Agent37 versionato in RC-G05; risorse disco in RC-M02
+- **Dipendenze:** —
+- **Issue:** #42, #58
+- **Scheda:** RC-G05, RC-M02
+- **PR prevista:** PR di RC-G05
+- **Test richiesti:** T-G05-FU-03
+- **Criteri di accettazione:** Script versionato con controllo dello spazio libero e pulizia automatica
+- **Certificazione richiesta:** Agent37
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-GOV-A
+
+- **Titolo:** Conferma del proprietario della trascrizione del mandato del 21/12/2026
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #84 giro 2, o-8
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/84#issuecomment-7903989774
+- **Commit di riferimento:** 1331345
+- **Provider o componente:** Governance
+- **Descrizione tecnica:** La trascrizione del mandato (c7903954209) era dell'implementatore.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P2
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Il mandato supplementare del proprietario del 21/12/2026 «integra tutte le disposizioni precedentemente approvate, compresa l'autonomia decisionale permanente prevista da AGENTS.md §13» (trascritto nella #4 da questa PR; la trascrizione resta dell'agente)
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **Test richiesti:** —
+- **Criteri di accettazione:** Conferma registrata
+- **Certificazione richiesta:** —
+- **Autorizzazioni esterne:** —
+- **Evidenze della risoluzione:** Trascrizione del mandato supplementare nella #4
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Data di chiusura:** 21/12/2026
+
+### FU-GOV-B
+
+- **Titolo:** Priorità di ripresa di una PR sbloccata (BLOCKED)
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #84 giro 2, o-9
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/84#issuecomment-7903989774
+- **Commit di riferimento:** 1331345
+- **Provider o componente:** AGENTS.md §13.6
+- **Descrizione tecnica:** §13.6 stabilisce che la PR sbloccata resta in bozza finché nessun'altra PR di lavoro è attiva, ma non dice se riprende subito o secondo l'ordine cronologico.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** OWNER_DECISION_REQUIRED
+- **Motivazione dello stato:** Regola di governance non coperta dai mandati (§13.7); non bloccante. Prassi in uso nel frattempo: ripresa secondo l'ordine cronologico della roadmap
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** —
+- **Test richiesti:** —
+- **Criteri di accettazione:** Decisione del proprietario registrata
+- **Certificazione richiesta:** —
+- **Autorizzazioni esterne:** Proprietario
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-GOV-C
+
+- **Titolo:** Motivazione del nuovo registro 17 da annotare
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione #84 giro 2, o-10
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/84#issuecomment-7903989774
+- **Commit di riferimento:** 1331345
+- **Provider o componente:** 17-registro-decisioni-tecniche.md
+- **Descrizione tecnica:** Da annotare alla prossima modifica del registro.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Annotata in DT-002 da questa PR
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **Test richiesti:** Controllo automatico dei registri
+- **Criteri di accettazione:** DT-002 completo
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** —
+- **Evidenze della risoluzione:** DT-002 aggiornato
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Data di chiusura:** 21/12/2026
+
+### FU-DOC-A
+
+- **Titolo:** Evidenze finali di DT-002 non annotate
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Censimento dei follow-up del 21/12/2026
+- **URL:** docs/reconciliation/18-follow-up-register.md
+- **Commit di riferimento:** 6798f02
+- **Provider o componente:** Documentazione e issue
+- **Descrizione tecnica:** DT-002 chiedeva di annotare esito e CI alla prossima PR che modifica il registro; le #85 e #86 non l'hanno fatto.
+- **Impatto funzionale:** Tracciabilità
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **Test richiesti:** Controllo automatico dei registri (tests/docs)
+- **Criteri di accettazione:** Registri e issue coerenti
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** —
+- **Evidenze della risoluzione:** DT-002: APPROVED c7903989774 su 80dd8cc, merge 1331345
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Data di chiusura:** 21/12/2026
+
+### FU-DOC-B
+
+- **Titolo:** Registri 04 e 07 con stati superati dopo RC-B01, RC-N03, RC-H02, RC-H03
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Censimento dei follow-up del 21/12/2026
+- **URL:** docs/reconciliation/18-follow-up-register.md
+- **Commit di riferimento:** 6798f02
+- **Provider o componente:** Documentazione e issue
+- **Descrizione tecnica:** D-GEO-1, N2, D-WIN-1, D-AMB-2, A-GOV-03, A-N2, A-SEQ, A-GOV-04 non aggiornati.
+- **Impatto funzionale:** Tracciabilità
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **Test richiesti:** Controllo automatico dei registri (tests/docs)
+- **Criteri di accettazione:** Registri e issue coerenti
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** —
+- **Evidenze della risoluzione:** Stati aggiornati con PR e merge
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Data di chiusura:** 21/12/2026
+
+### FU-DOC-C
+
+- **Titolo:** Corpo della Issue #4 fermo all'aggiornamento 4 del 20/12/2026
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Censimento dei follow-up del 21/12/2026
+- **URL:** docs/reconciliation/18-follow-up-register.md
+- **Commit di riferimento:** 6798f02
+- **Provider o componente:** Documentazione e issue
+- **Descrizione tecnica:** Totali, sequenza, PR e follow-up superati.
+- **Impatto funzionale:** Tracciabilità
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **Test richiesti:** Controllo automatico dei registri (tests/docs)
+- **Criteri di accettazione:** Registri e issue coerenti
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** —
+- **Evidenze della risoluzione:** Corpo riscritto dopo il merge con copia del precedente archiviata nel repository
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Data di chiusura:** 21/12/2026
+
+### FU-DOC-D
+
+- **Titolo:** Livello di evidenza «SIM / livello 2» attribuito all'harness in-process
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Censimento dei follow-up del 21/12/2026
+- **URL:** docs/reconciliation/18-follow-up-register.md
+- **Commit di riferimento:** 6798f02
+- **Provider o componente:** Documentazione e issue
+- **Descrizione tecnica:** AGENTS.md §5: l'harness con trasporto simulato è livello 1 eseguito sull'artefatto installato.
+- **Impatto funzionale:** Tracciabilità
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **Test richiesti:** Controllo automatico dei registri (tests/docs)
+- **Criteri di accettazione:** Registri e issue coerenti
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** —
+- **Evidenze della risoluzione:** Errata pubblicate sulla #86 e sulla #87 (c7911271766); regola in AGENTS.md §14 e nel registro
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Data di chiusura:** 21/12/2026
+
+### FU-DOC-E
+
+- **Titolo:** Rapporto §10 della #83 non dichiarava pollReconcileLookup inutilizzato e il «rifiuto certo» NOT IMPLEMENTED
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Censimento dei follow-up del 21/12/2026
+- **URL:** docs/reconciliation/18-follow-up-register.md
+- **Commit di riferimento:** 6798f02
+- **Provider o componente:** Documentazione e issue
+- **Descrizione tecnica:** Richiesta della revisione #83 giro 1 (o-1, o-3).
+- **Impatto funzionale:** Tracciabilità
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **Test richiesti:** Controllo automatico dei registri (tests/docs)
+- **Criteri di accettazione:** Registri e issue coerenti
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** —
+- **Evidenze della risoluzione:** Errata sulla #83 e FU-G01-E registrato
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Data di chiusura:** 21/12/2026
+
+### FU-DOC-F
+
+- **Titolo:** Issue #18, #19, #20, #21 aperte dopo i merge
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Censimento dei follow-up del 21/12/2026
+- **URL:** docs/reconciliation/18-follow-up-register.md
+- **Commit di riferimento:** 6798f02
+- **Provider o componente:** Documentazione e issue
+- **Descrizione tecnica:** Le PR #77, #83, #85, #86 non contenevano Closes; la #18 non aveva rapporto §10.
+- **Impatto funzionale:** Tracciabilità
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P2
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **Test richiesti:** Controllo automatico dei registri (tests/docs)
+- **Criteri di accettazione:** Registri e issue coerenti
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** —
+- **Evidenze della risoluzione:** Rapporto §10 sulla #18 e chiusura motivata delle quattro issue; regola «Closes #n» in AGENTS.md §14
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Data di chiusura:** 21/12/2026
+
+### FU-DOC-G
+
+- **Titolo:** FU-H02-A usato con due significati
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Censimento dei follow-up del 21/12/2026
+- **URL:** docs/reconciliation/18-follow-up-register.md
+- **Commit di riferimento:** 6798f02
+- **Provider o componente:** Documentazione e issue
+- **Descrizione tecnica:** Il §10 della #86 usava FU-H02-A per il riavvio Betional.
+- **Impatto funzionale:** Tracciabilità
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **Test richiesti:** Controllo automatico dei registri (tests/docs)
+- **Criteri di accettazione:** Registri e issue coerenti
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** —
+- **Evidenze della risoluzione:** FU-H02-B assegnato; errata sulla #86, #21 e #4
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Data di chiusura:** 21/12/2026
+
+### FU-DOC-H
+
+- **Titolo:** Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede)
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Censimento dei follow-up del 21/12/2026
+- **URL:** docs/reconciliation/18-follow-up-register.md
+- **Commit di riferimento:** 6798f02
+- **Provider o componente:** Documentazione e issue
+- **Descrizione tecnica:** Valori fotografati a date precedenti senza indicazione; issue #30 non allineata alla scheda RC-B06.
+- **Impatto funzionale:** Tracciabilità
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **Test richiesti:** Controllo automatico dei registri (tests/docs)
+- **Criteri di accettazione:** Registri e issue coerenti
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** —
+- **Evidenze della risoluzione:** Conteggi aggiornati e controllo automatico in CI; issue #30 aggiornata
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Data di chiusura:** 21/12/2026
+
+### FU-DOC-I
+
+- **Titolo:** Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Censimento dei follow-up del 21/12/2026
+- **URL:** docs/reconciliation/18-follow-up-register.md
+- **Commit di riferimento:** 6798f02
+- **Provider o componente:** Documentazione e issue
+- **Descrizione tecnica:** 13-conteggio descriveva o-2…o-5 della #80 in modo sfalsato; «o-1…o-5 della #83» senza giro.
+- **Impatto funzionale:** Tracciabilità
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up
+- **Dipendenze:** —
+- **Issue:** #4
+- **Scheda:** —
+- **PR prevista:** la PR straordinaria di riconciliazione dei follow-up
+- **Test richiesti:** Controllo automatico dei registri (tests/docs)
+- **Criteri di accettazione:** Registri e issue coerenti
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** —
+- **Evidenze della risoluzione:** ID univoci FU-* con PR, giro e commento in questo registro
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Data di chiusura:** 21/12/2026
+
+## 4. Test integrati nelle schede esistenti dai follow-up
+
+Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede di destinazione. Ogni test è responsabilità della PR della scheda indicata.
+
+| Test | Follow-up | Scheda | Obiettivo | Controprova |
+|---|---|---|---|---|
+| T-H06-FU-01 | FU-H01-A | RC-H06 | Un endpoint REST prima di un JSON-RPC senza ENDPOINT_NOT_EXECUTED fa fallire il test | Il test fallisce invertendo l'ordine degli endpoint senza la classificazione |
+| T-G05-FU-01 | FU-H01-B | RC-G05 | Ogni scenario dell'harness asserisce il numero esatto di POST | Un retry iniettato fa fallire lo scenario |
+| T-G05-FU-02 | FU-H01-C | RC-G05 | Harness eseguibile su Windows (cartella dati da `os.tmpdir()`) | Il job Windows fallisce con il percorso fisso |
+| T-G05-FU-03 | FU-A37-A | RC-G05 | Script Agent37 versionato: controllo dello spazio libero e pulizia della cartella run | Spazio insufficiente simulato → BLOCKED, non PASS |
+| T-H07-FU-01 | FU-H02-A | RC-H07 | 401/403 sull'istantanea Betional → NOT_SENT SESSION_UNAVAILABLE con 0 POST | Sul codice attuale la POST parte (test rosso) |
+| T-C02-FU-01 | FU-H02-C | RC-C02 | Ordine adottato parzialmente abbinato: quantità abbinata e residua persistite; esposizione corretta dopo riavvio | Sul codice attuale il residuo non è persistito |
+| T-N02-FU-02 | FU-N03-A | RC-N02 | Lock stale con PID riassegnato / EPERM permanente simulato: diagnosi e tempo di avvio documentati, nessuna perdita di dati | Senza diagnosi l'utente vede solo initialized false |
+| T-O01-FU-01 | FU-N03-B | RC-O01 | I processi figli e2e vengono terminati in afterEach | Un figlio appeso resta vivo senza la correzione |
+| T-N02-FU-01 | FU-N03-C | RC-N02 | Il test «fresh install» fallisce se il lock precede mkdir | Ordine invertito → test rosso |
+| T-B05-FU-01 | FU-B01-A | RC-B05 | Login utente durante auto-relogin: esito chiaro senza ripetizione silenziosa | Comportamento attuale: fail-closed muto |
+| T-B05-FU-02 | FU-B01-B | RC-B05 | Login utente fallito seguito da login non-utente: blocco geolocalizzazione mantenuto | Epoca non azzerata → blocco rimosso |
+
+## 5. Manutenzione
+
+- Ogni PR aggiorna questo registro prima del merge per i follow-up che genera o chiude (AGENTS.md §14).
+- I follow-up emersi dopo il merge si registrano al primo checkpoint e nella PR successiva.
+- La tabella di riepilogo (§2) e le schede (§3) devono coincidere: lo verifica il controllo automatico.

@@ -129,3 +129,11 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Tutte le certificazioni RC-P*.
+
+### Follow-up integrati (registro 18, 21/12/2026)
+
+Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (DT-006). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-H01-B** — Ogni scenario dell'harness di certificazione asserisce il numero esatto di POST (r-2 della revisione #85; Magic già corretto nella #87). Test: T-G05-FU-01.
+- **FU-H01-C** — Harness portabile su Windows: cartella dati da os.tmpdir() (r-3 della revisione #85). Test: T-G05-FU-02.
+- **FU-A37-A** — Script Agent37 versionato nel repository, con controllo dello spazio libero e pulizia automatica della cartella run. Test: T-G05-FU-03.
