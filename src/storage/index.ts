@@ -25,6 +25,14 @@ import {
 } from '@strategies/orderExecutionOptions'
 import { isTipPastRetention } from '@tips/tipRetention'
 import {
+  isKillSwitchReason,
+  killSwitch,
+  type KillSwitchReason,
+  type KillSwitchRecord,
+  type KillSwitchState
+} from '../execution/killSwitch'
+import { logger } from '@logging/index'
+import {
   initDatabase,
   queryAll,
   queryGet,
@@ -210,6 +218,12 @@ async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promis
   )
 }
 
+/** SQLite messages for a damaged database file (as opposed to a lock, permission or schema error). */
+function isDatabaseIntegrityError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return /file is not a database|malformed|integrity_check|disk image/i.test(message)
+}
+
 export class StorageManager {
   private initialized = false
   private dbPath?: string
@@ -230,9 +244,13 @@ export class StorageManager {
       // order lock. On Windows an unlocked read in a second process makes the owner's
       // atomic rename in persist() fail with EPERM (evidence: Issue #16, T-N03-05).
       await mkdir(userDataPath, { recursive: true })
+      killSwitch.configure(`${this.dbPath}.kill-switch.json`)
       const release = await acquireOrderExecutionLock(`${this.dbPath}.order.lock`)
       try {
         await initDatabase(this.dbPath)
+        const verdict = queryGet<{ integrity_check: string }>('PRAGMA integrity_check')?.integrity_check
+        if (verdict !== 'ok') killSwitch.trip('DB_INTEGRITY', `integrity_check: ${String(verdict)}`)
+        this.syncKillSwitch()
       } finally {
         await release()
       }
@@ -240,6 +258,7 @@ export class StorageManager {
       return { initialized: true, path: this.dbPath }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
+      if (isDatabaseIntegrityError(err)) killSwitch.trip('DB_INTEGRITY', message)
       return { initialized: false, error: message }
     }
   }
@@ -254,10 +273,101 @@ export class StorageManager {
     try {
       // sql.js keeps a process-local in-memory copy. Reload only after owning the
       // inter-process lock, otherwise a second app instance could overwrite newer rows.
-      await reloadDatabase(this.dbPath)
-      return await operation()
+      try {
+        await reloadDatabase(this.dbPath)
+      } catch (error) {
+        if (isDatabaseIntegrityError(error)) {
+          killSwitch.trip('DB_INTEGRITY', error instanceof Error ? error.message : String(error))
+        }
+        throw error
+      }
+      this.syncKillSwitch()
+      try {
+        return await operation()
+      } finally {
+        // Records an activation that happened during the operation, while the lock is still owned.
+        this.syncKillSwitch()
+      }
     } finally {
       await release()
+    }
+  }
+
+  /**
+   * RC-B02: aligns the flag file and the `kill_switch` row; ON wins. Call only while owning the
+   * order lock. A failure never masks the caller's outcome: the flag file keeps the switch ON, and
+   * an unreadable row turns it ON.
+   */
+  private syncKillSwitch(): void {
+    try {
+      const row = queryGet<Record<string, unknown>>('SELECT * FROM kill_switch WHERE id = 1')
+      if (!row) throw new Error('estado do kill switch ausente no banco de dados')
+      const state = killSwitch.getState()
+      if (state.active && state.record) {
+        if (!row.active || row.activation_id !== state.record.id) this.writeKillSwitchActivation(state.record)
+      } else if (row.active) {
+        killSwitch.restore({
+          id: String(row.activation_id || randomUUID()),
+          reason: isKillSwitchReason(row.reason) ? row.reason : 'STATE_UNREADABLE',
+          detail: String(row.detail ?? ''),
+          activatedAt: String(row.activated_at ?? '')
+        })
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      killSwitch.trip('DB_INTEGRITY', `Estado do kill switch não sincronizado: ${message}`)
+      logger.error(`Kill switch não sincronizado com o banco de dados: ${message}`, 'StorageManager')
+    }
+  }
+
+  private writeKillSwitchActivation(record: KillSwitchRecord): void {
+    runSql(
+      `UPDATE kill_switch SET active = 1, activation_id = ?, reason = ?, detail = ?, activated_at = ?,
+        deactivated_at = NULL WHERE id = 1`,
+      [record.id, record.reason, record.detail, record.activatedAt]
+    )
+  }
+
+  /** Effective at once in every process; the promise resolves when the database copy is written too. */
+  async activateKillSwitch(reason: KillSwitchReason, detail: string): Promise<KillSwitchState> {
+    const state = killSwitch.activate(reason, detail)
+    try {
+      await this.withOrderExecutionLock(async () => undefined)
+    } catch (error) {
+      // The flag file already keeps the switch ON; the row is aligned at the next locked operation.
+      logger.error(`Kill switch ativo, cópia no banco pendente: ${error instanceof Error ? error.message : String(error)}`, 'StorageManager')
+    }
+    return state
+  }
+
+  /**
+   * Explicit operator action only. Turns off exactly the activation `expectedId`; a different one
+   * (activated meanwhile, here or in another process) stays ON. The row is written first: a crash
+   * in between leaves the flag file, hence the switch, ON.
+   */
+  async deactivateKillSwitch(expectedId: string): Promise<KillSwitchState> {
+    return this.withOrderExecutionLock(async () => {
+      if (killSwitch.getState().record?.id !== expectedId) return killSwitch.getState()
+      const uncertain = queryAll<{ id: string }>(
+        "SELECT id FROM bets WHERE mode = 'REAL' AND status IN ('PENDING', 'UNKNOWN')"
+      ).map((row) => row.id)
+      runSql(
+        `UPDATE kill_switch SET active = 0, deactivated_at = ?, acknowledged_bet_ids = ? WHERE id = 1`,
+        [new Date().toISOString(), JSON.stringify(uncertain)]
+      )
+      killSwitch.clear(expectedId)
+      return killSwitch.getState()
+    })
+  }
+
+  /** Uncertain REAL orders already acknowledged by the operator when turning the switch off. */
+  getKillSwitchAcknowledgedBetIds(): ReadonlySet<string> {
+    const row = queryGet<{ acknowledged_bet_ids: string }>('SELECT acknowledged_bet_ids FROM kill_switch WHERE id = 1')
+    try {
+      const ids: unknown = JSON.parse(row?.acknowledged_bet_ids ?? '[]')
+      return new Set(Array.isArray(ids) ? ids.map(String) : [])
+    } catch {
+      return new Set()
     }
   }
 

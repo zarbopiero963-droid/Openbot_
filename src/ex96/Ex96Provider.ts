@@ -1,4 +1,5 @@
 import { notSentRejection } from '@execution/notSent'
+import { killSwitch } from '@execution/killSwitch'
 import type {
   BetRecord,
   BettingProvider,
@@ -450,12 +451,15 @@ export class Ex96Provider implements BettingProvider {
       size: request.stake
     }
 
+    const blocked = killSwitch.blockMutation('96EX placeBets')
+    if (blocked) return notSentRejection('KILL_SWITCH', blocked)
     let placed: Awaited<ReturnType<typeof ex96Session.requestJson>>
     try {
       placed = await ex96Session.requestJson('/customer/api/placeBets', { method: 'POST', body })
     } catch (err) {
       placed = { ok: false, error: err instanceof Error ? err.message : String(err) }
     }
+    killSwitch.tripOnAuthFailure('96EX', placed.status)
     if (!placed.ok) {
       if (placed.notSent) {
         // The exchange frame was never obtained: the request was not handed to the page.
@@ -742,8 +746,11 @@ export class Ex96Provider implements BettingProvider {
   }
 
   private async cancelOffer(bet: Ex96CurrentBet): Promise<{ ok: boolean; error?: string }> {
+    const blocked = killSwitch.blockMutation('96EX cancelBets')
+    if (blocked) return { ok: false, error: blocked }
     const body = buildCancelBetsBody(bet)
     const result = await ex96Session.requestJson('/customer/api/cancelBets', { method: 'POST', body })
+    killSwitch.tripOnAuthFailure('96EX', result.status)
     if (!result.ok) {
       return {
         ok: false,

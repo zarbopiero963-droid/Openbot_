@@ -484,3 +484,23 @@ ALTER TABLE bets ADD COLUMN recovered_at TEXT;
 UPDATE bets SET recovered_at = datetime('now')
 WHERE recovered_at IS NULL AND status_message = 'Reconciled by stable client reference';
 `
+
+/**
+ * RC-B02: persistent state of the execution kill switch (a single row, for every bookmaker). Mirrors
+ * the flag file read by the mutation gate; `acknowledged_bet_ids` lists the uncertain REAL orders the
+ * operator had in front of them when turning it off, so that they do not activate it again.
+ */
+export const MIGRATION_021 = `
+CREATE TABLE IF NOT EXISTS kill_switch (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  active INTEGER NOT NULL DEFAULT 0,
+  activation_id TEXT,
+  reason TEXT,
+  detail TEXT,
+  activated_at TEXT,
+  deactivated_at TEXT,
+  acknowledged_bet_ids TEXT NOT NULL DEFAULT '[]'
+);
+
+INSERT OR IGNORE INTO kill_switch (id, active) VALUES (1, 0);
+`

@@ -1,4 +1,5 @@
 import { notSentRejection } from '@execution/notSent'
+import { killSwitch } from '@execution/killSwitch'
 import type {
   BetRecord,
   BettingProvider,
@@ -252,7 +253,10 @@ export class BetionalProvider implements BettingProvider {
       'BetionalProvider'
     )
 
+    const blocked = killSwitch.blockMutation('Betional POST /api/orders')
+    if (blocked) return notSentRejection('KILL_SWITCH', blocked)
     const placed = await betionalSession.fetchJson('/api/orders', { method: 'POST', body })
+    killSwitch.tripOnAuthFailure('Betional', placed.status)
     if (!placed.ok) {
       // No documented Betional error proves that the order was not created (RC-G01 M-2):
       // any failure after the POST is uncertain, never REJECTED, never resent.
@@ -379,7 +383,20 @@ export class BetionalProvider implements BettingProvider {
       }
     }
     if (unmatchedLeft && !keepInPlay && state.id) {
-      await this.cancelBet(state.id)
+      if (!(await this.cancelBet(state.id))) {
+        // RC-B02: a cancellation that was blocked or not confirmed never becomes CANCELLED: the
+        // order may still be open, so it stays tracked with the state read from Betional.
+        logger.warning(`Betional: cancelamento da ordem ${state.id} não confirmado; a ordem continua acompanhada`, 'BetionalProvider')
+        return {
+          success: true,
+          status: betStatusFromBetional(state),
+          betId: state.id,
+          matched: state.matchedRatio > 0,
+          matchedStake: state.stakeMatched || undefined,
+          matchedOdds: state.matchedRatio > 0 ? state.odds : undefined,
+          message: 'Cancelamento do restante não casado não confirmado. Confira em Minhas apostas.'
+        }
+      }
       if (state.matchedRatio > 0) {
         return {
           success: true,
@@ -423,10 +440,11 @@ export class BetionalProvider implements BettingProvider {
   }
 
   async cancelBet(betId: string): Promise<boolean> {
-    if (!betId) return false
+    if (!betId || killSwitch.blockMutation('Betional DELETE /api/orders')) return false
     const result = await betionalSession.fetchJson(`/api/orders?ids=${encodeURIComponent(betId)}`, {
       method: 'DELETE'
     })
+    killSwitch.tripOnAuthFailure('Betional', result.status)
     return result.ok
   }
 

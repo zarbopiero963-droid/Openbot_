@@ -137,7 +137,7 @@ export interface FcBetsByReference {
 }
 
 /** `notSent`: the request failed before reaching the network (proof that nothing was sent). */
-export type FcResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; notSent?: boolean }
+export type FcResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; notSent?: boolean; killSwitch?: boolean }
 
 /**
  * Credenciais da marca. `apiKey` é o modo atual (chave gerada na conta, enviada crua em `Authorization`).

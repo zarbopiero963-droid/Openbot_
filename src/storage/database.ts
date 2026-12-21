@@ -2,7 +2,7 @@ import initSqlJs, { type Database as SqlJsDatabase, type SqlValue } from 'sql.js
 import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from 'fs'
 import { dirname, join } from 'path'
 import { createRequire } from 'module'
-import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_005, MIGRATION_006, MIGRATION_007, MIGRATION_008, MIGRATION_009, MIGRATION_010, MIGRATION_011, MIGRATION_012, MIGRATION_013, MIGRATION_014, MIGRATION_015, MIGRATION_016, MIGRATION_017, MIGRATION_018, MIGRATION_019, MIGRATION_020 } from './migrations'
+import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_005, MIGRATION_006, MIGRATION_007, MIGRATION_008, MIGRATION_009, MIGRATION_010, MIGRATION_011, MIGRATION_012, MIGRATION_013, MIGRATION_014, MIGRATION_015, MIGRATION_016, MIGRATION_017, MIGRATION_018, MIGRATION_019, MIGRATION_020, MIGRATION_021 } from './migrations'
 
 const require = createRequire(import.meta.url)
 
@@ -224,34 +224,39 @@ export async function initDatabase(path: string): Promise<void> {
     }
   }
 
-  const applied020 = queryGet('SELECT id FROM migrations WHERE id = ?', ['020'])
-  if (!applied020) {
-    // Additive schema change on an existing user database: take a verified backup of the
-    // file as it was before this start-up first, and refuse to migrate if it cannot be made.
-    if (originalBytes && originalBytes.length > 0) {
-      try {
-        backupBeforeMigration(path, originalBytes, '020')
-      } catch (error) {
-        dbNeedsInitializationRetry = true
-        throw error
-      }
-    }
-    const snapshot = db.export()
-    db.run('BEGIN TRANSACTION')
+  applyBackedUpMigration(path, originalBytes, '020', MIGRATION_020)
+  applyBackedUpMigration(path, originalBytes, '021', MIGRATION_021)
+}
+
+/**
+ * Additive schema change on an existing user database: takes a verified backup of the file as it
+ * was before this start-up first, and refuses to migrate if it cannot be made. Atomic on failure.
+ */
+function applyBackedUpMigration(path: string, originalBytes: Buffer | null, id: string, sql: string): void {
+  if (!db || !SQL) throw new Error('Database not initialized')
+  if (queryGet('SELECT id FROM migrations WHERE id = ?', [id])) return
+  if (originalBytes && originalBytes.length > 0) {
     try {
-      db.exec(MIGRATION_020)
-      db.run('INSERT INTO migrations (id) VALUES (?)', ['020'])
-      db.run('COMMIT')
-      persist()
+      backupBeforeMigration(path, originalBytes, id)
     } catch (error) {
-      try { db.run('ROLLBACK') } catch { /* transaction may already have rolled back */ }
-      try { db.close() } catch { /* the handle may already be closed */ }
-      db = new SQL.Database(snapshot)
       dbNeedsInitializationRetry = true
       throw error
     }
   }
-
+  const snapshot = db.export()
+  db.run('BEGIN TRANSACTION')
+  try {
+    db.exec(sql)
+    db.run('INSERT INTO migrations (id) VALUES (?)', [id])
+    db.run('COMMIT')
+    persist()
+  } catch (error) {
+    try { db.run('ROLLBACK') } catch { /* transaction may already have rolled back */ }
+    try { db.close() } catch { /* the handle may already be closed */ }
+    db = new SQL.Database(snapshot)
+    dbNeedsInitializationRetry = true
+    throw error
+  }
 }
 
 /**

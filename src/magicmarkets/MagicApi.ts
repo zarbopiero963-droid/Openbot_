@@ -1,3 +1,4 @@
+import { killSwitch } from '@execution/killSwitch'
 import { logger } from '@logging/index'
 import {
   MAGIC_API_BASE,
@@ -99,8 +100,10 @@ export class MagicApi {
        * used for POST /v2/orders/, which must never be sent twice (AGENTS.md §4), idempotency or not.
        */
       singleAttempt?: boolean
+      /** RC-B02: creates, changes or closes an order; the kill switch is checked before every attempt. */
+      mutation?: boolean
     }
-  ): Promise<{ ok: boolean; status: number; data?: T; error?: string; envelope?: MagicEnvelope<T>; notSent?: boolean }> {
+  ): Promise<{ ok: boolean; status: number; data?: T; error?: string; envelope?: MagicEnvelope<T>; notSent?: boolean; killSwitch?: boolean }> {
     const apiKey = magicApiKeyStore.retrieve()
     if (!apiKey) {
       // Proven by code: no fetch is attempted without a key.
@@ -122,6 +125,8 @@ export class MagicApi {
     let lastError = 'Falha na API Magic Markets'
     const attempts = options?.singleAttempt ? 1 : 3
     for (let attempt = 0; attempt < attempts; attempt += 1) {
+      const blocked = options?.mutation ? killSwitch.blockMutation(`Magic Markets ${method} ${path}`) : null
+      if (blocked) return { ok: false, status: 0, error: blocked, killSwitch: true, notSent: attempt === 0 || undefined }
       try {
         const response = await fetch(url, {
           method,
@@ -133,6 +138,7 @@ export class MagicApi {
           body: options?.body === undefined ? undefined : JSON.stringify(options.body)
         })
         const status = response.status
+        if (options?.mutation) killSwitch.tripOnAuthFailure('Magic Markets', status)
         let envelope: MagicEnvelope<T> | undefined
         try {
           envelope = (await response.json()) as MagicEnvelope<T>
@@ -249,6 +255,7 @@ export class MagicApi {
     // on request_uuid ("Idempotency") is a second line of defence, not a licence to resend.
     const result = await this.request<MagicOrder>('POST', 'orders/', {
       singleAttempt: true,
+      mutation: true,
       body: {
         betslip_id: input.betslipId,
         price: input.price,
@@ -273,7 +280,7 @@ export class MagicApi {
       return { ok: false, status: result.status, code, error: result.error ?? 'Ordem já criada; order_id não recuperado' }
     }
     if (!result.ok) {
-      return { ok: false, status: result.status, code, notSent: result.notSent === true || undefined, error: result.error ?? 'Ordem recusada' }
+      return { ok: false, status: result.status, code, notSent: result.notSent === true || undefined, killSwitch: result.killSwitch, error: result.error ?? 'Ordem recusada' }
     }
     return { ok: true, status: result.status, order: result.data }
   }

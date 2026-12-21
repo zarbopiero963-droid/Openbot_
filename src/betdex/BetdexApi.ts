@@ -1,3 +1,4 @@
+import { killSwitch } from '@execution/killSwitch'
 import { logger } from '@logging/index'
 import { betdexAppIdFromWalletId, betdexCredentialStore } from './BetdexCredentialStore'
 import {
@@ -111,7 +112,8 @@ export class BetdexApi {
   private async request<T>(
     method: 'GET' | 'POST',
     path: string,
-    opts: { query?: Query; body?: unknown; retries?: number } = {}
+    /** RC-B02 `mutation`: creates or cancels an order; the kill switch is checked before every attempt. */
+    opts: { query?: Query; body?: unknown; retries?: number; mutation?: boolean } = {}
   ): Promise<BdxResult<T>> {
     const url = new URL(`${this.baseUrl}/${path.replace(/^\//, '')}`)
     for (const [k, v] of Object.entries(opts.query ?? {})) {
@@ -124,6 +126,10 @@ export class BetdexApi {
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
         await this.ensureSession()
+        // After the session refresh and with no await before fetch. On a retry the previous attempt may
+        // have reached BetDEX, so only a first attempt is reported as blocked before sending.
+        const blocked = opts.mutation ? killSwitch.blockMutation(`BetDEX ${method} ${path}`) : null
+        if (blocked) return attempt === 0 ? { ok: false, status: 0, error: blocked, killSwitch: true } : last
         const res = await fetch(url, {
           method,
           headers: {
@@ -155,6 +161,7 @@ export class BetdexApi {
           await delay(Math.min(wait, 15000))
           continue
         }
+        if (opts.mutation) killSwitch.tripOnAuthFailure('BetDEX', res.status)
         return last
       } catch (err) {
         last = { ok: false, status: 0, error: errorMessage(err) }
@@ -229,7 +236,7 @@ export class BetdexApi {
   }
 
   async createOrder(body: BdxCreateOrder): Promise<BdxResult<BdxOrderDoc>> {
-    const result = await this.request<unknown>('POST', '/orders', { body, retries: 0 })
+    const result = await this.request<unknown>('POST', '/orders', { body, retries: 0, mutation: true })
     if (!result.ok) {
       logger.warning(`BetDEX POST /orders recusado (${result.status}): ${result.error}`, 'BetdexApi')
       return result
@@ -276,7 +283,7 @@ export class BetdexApi {
   }
 
   async cancelOrder(id: string): Promise<BdxResult<unknown>> {
-    return this.request('POST', `/orders/${encodeURIComponent(id)}/cancel`, { retries: 1 })
+    return this.request('POST', `/orders/${encodeURIComponent(id)}/cancel`, { retries: 1, mutation: true })
   }
 }
 

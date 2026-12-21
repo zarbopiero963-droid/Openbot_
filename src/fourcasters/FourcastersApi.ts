@@ -1,3 +1,4 @@
+import { killSwitch } from '@execution/killSwitch'
 import { logger } from '@logging/index'
 import { FOURCASTERS_BRANDS, FOURCASTERS_BRAND_IDS, type FourcastersBrandId } from './brands'
 import { fourcastersCredentialStores } from './FourcastersCredentialStore'
@@ -151,7 +152,8 @@ export class FourcastersApi {
   private async request<T>(
     method: 'GET' | 'POST',
     path: string,
-    opts: { query?: Query; body?: unknown; retries?: number; singleAttempt?: boolean } = {}
+    /** RC-B02 `mutation`: creates or cancels an order; the kill switch is checked before every attempt. */
+    opts: { query?: Query; body?: unknown; retries?: number; singleAttempt?: boolean; mutation?: boolean } = {}
   ): Promise<FcResult<T>> {
     const url = new URL(`${this.baseUrl}/${path.replace(/^\//, '')}`)
     for (const [k, v] of Object.entries(opts.query ?? {})) {
@@ -161,13 +163,17 @@ export class FourcastersApi {
     const retries = opts.singleAttempt ? 0 : opts.retries ?? 2
     let last: FcResult<T> = { ok: false, status: 0, error: 'sem resposta' }
     let relogged = false
+    let anySent = false
 
     for (let attempt = 0; attempt <= retries; attempt++) {
       let sent = false
       try {
         const apiKey = this.credentials()?.apiKey?.trim()
         const token = apiKey ? undefined : await this.ensureToken()
+        const blocked = opts.mutation ? killSwitch.blockMutation(`${this.label} ${method} ${path}`) : null
+        if (blocked) return anySent ? last : { ok: false, status: 0, error: blocked, notSent: true, killSwitch: true }
         sent = true
+        anySent = true
         const res = await fetch(url, {
           method,
           headers: {
@@ -195,6 +201,7 @@ export class FourcastersApi {
 
         const detail = apiError(json, res.status)
         if (apiKey && (res.status === 401 || res.status === 403)) {
+          if (opts.mutation) killSwitch.tripOnAuthFailure(this.label, res.status)
           // Chave recusada: não há login a refazer; repetir só gastaria limite.
           return { ok: false, status: res.status, error: apiKeyErrorMessage(this.label, res.status, detail) }
         }
@@ -212,6 +219,7 @@ export class FourcastersApi {
           await delay(Math.min(wait, 15000))
           continue
         }
+        if (opts.mutation) killSwitch.tripOnAuthFailure(this.label, res.status)
         return last
       } catch (err) {
         // notSent: the failure happened before fetch was called (credentials/login), so nothing left the app.
@@ -267,7 +275,8 @@ export class FourcastersApi {
   async placeOrder(order: FcPlaceOrder): Promise<FcResult<FcPlaceResult>> {
     const result = await this.request<{ data?: { createdSessions?: FcPlaceResult[] } }>('POST', '/session/v3/place', {
       body: { orders: [order] },
-      singleAttempt: true
+      singleAttempt: true,
+      mutation: true
     })
     if (!result.ok) {
       logger.warning(`${this.label} place recusado (${result.status}): ${result.error}`, 'FourcastersApi')
@@ -294,7 +303,8 @@ export class FourcastersApi {
   async cancelByReference(gameID: string, userReference: string): Promise<FcResult<unknown>> {
     return this.request('POST', '/session/cancelByReference', {
       body: { gameID, userReferences: [userReference] },
-      retries: 1
+      retries: 1,
+      mutation: true
     })
   }
 }

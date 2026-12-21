@@ -14,8 +14,14 @@ import { getActiveBookmaker } from '@api/activeProvider'
 import { telegramNotifier } from '@telegram/index'
 import { buildLegacyOrderIdempotencyKey, buildOrderIdempotencyKey, persistedOrderStatus } from './orderLifecycle'
 import { blocksDuplicateResend, resolvePlacementStatus } from './placeResultStatus'
+import { killSwitch } from './killSwitch'
+import { REAL_RECONCILIATION_BOOKMAKERS } from '@api/realOrderReconciliationTarget'
+import { notSentRejection } from './notSent'
 import { StorageBackedSimulationProvider, type SimulationExecutionAdapter } from './SimulationOrderAdapter'
 import { OrderReconciliationService, type OrderReferenceLookup, type ReconciliationReport } from './OrderReconciliationService'
+
+/** REAL order still uncertain after this time despite the read-only lookups: not reconcilable (RC-B02). */
+export const AMBIGUOUS_ORDER_GRACE_MS = 15 * 60 * 1000
 
 export class ExecutionEngine {
   private mode: OperationMode = 'SIMULATION'
@@ -46,13 +52,36 @@ export class ExecutionEngine {
   ): Promise<ReconciliationReport> {
     if (this.mode !== 'REAL') throw new Error('REAL order reconciliation requires explicit REAL mode')
     if (!provider?.accountKey?.trim()) throw new Error('Connected provider account identity is required for REAL reconciliation')
-    return storage.withOrderExecutionLock(() =>
-      new OrderReconciliationService().reconcile(storage, provider, 'REAL', provider.accountKey)
+    return storage.withOrderExecutionLock(async () => {
+      const report = await new OrderReconciliationService().reconcile(storage, provider, 'REAL', provider.accountKey)
+      await this.tripOnUnreconcilableOrders(storage, report)
+      return report
+    })
+  }
+
+  /**
+   * RC-B02: a REAL order whose lookup is contradictory (`ambiguous`, `mismatch`), or that is still
+   * uncertain after AMBIGUOUS_ORDER_GRACE_MS, cannot be reconciled automatically: stop every new
+   * mutation. Orders the operator acknowledged when turning the switch off do not count again.
+   */
+  private async tripOnUnreconcilableOrders(storage: StorageManager, report: ReconciliationReport): Promise<void> {
+    if (report.unresolved === 0 || killSwitch.isActive()) return
+    const contradictory = new Set(
+      report.outcomes.filter((item) => item.outcome === 'ambiguous' || item.outcome === 'mismatch').map((item) => item.betId)
     )
+    const acknowledged = storage.getKillSwitchAcknowledgedBetIds()
+    const bet = (await storage.getOrdersAwaitingReconciliation('REAL')).find((item) => {
+      if (acknowledged.has(item.id)) return false
+      const ageMs = Date.now() - new Date(item.placedAt).getTime()
+      return contradictory.has(item.id) || !(ageMs < AMBIGUOUS_ORDER_GRACE_MS)
+    })
+    if (bet) killSwitch.trip('AMBIGUOUS_UNRESOLVED', `Ordem REAL ${bet.id} (${bet.eventName}) sem reconciliação possível`)
   }
 
   async cancelSimulationOrder(externalBetId: string, storage: StorageManager): Promise<boolean> {
-    return storage.withOrderExecutionLock(() => storage.cancelSimulatedProviderOrder(externalBetId))
+    return storage.withOrderExecutionLock(async () =>
+      killSwitch.blockMutation('cancelamento SIM') ? false : storage.cancelSimulatedProviderOrder(externalBetId)
+    )
   }
 
   private async notifyTelegram(bet: BetRecord, storage: StorageManager): Promise<void> {
@@ -65,9 +94,18 @@ export class ExecutionEngine {
     }
   }
 
-  setMode(mode: OperationMode): void {
+  /**
+   * RC-B02: with the kill switch ON, switching to REAL is refused (returns false). `restore` is only
+   * for reloading a mode the user had already saved (start-up, bookmaker selection): the switch still
+   * blocks every mutation, and the read-only reconciliation of orders in flight needs REAL mode.
+   */
+  setMode(mode: OperationMode, options: { restore?: boolean } = {}): boolean {
+    if (mode === 'REAL' && this.mode !== 'REAL' && !options.restore && killSwitch.blockMutation('mudança para o modo REAL')) {
+      return false
+    }
     this.mode = mode
     logger.info(`Modo de operação: ${mode}`, 'ExecutionEngine')
+    return true
   }
 
   getMode(): OperationMode {
@@ -102,6 +140,10 @@ export class ExecutionEngine {
     eventName: string,
     marketName: string
   ): Promise<PlaceBetResult> {
+    // RC-B02: checked while owning the order lock, before anything is stored or sent (SIM included).
+    const blocked = killSwitch.blockMutation(`${eventName} — nova ordem`)
+    if (blocked) return notSentRejection('KILL_SWITCH', blocked)
+
     // Freeze the mode for this in-flight placement; UI mode changes affect only later orders.
     const executionMode = this.mode
     const dupKey = this.buildDuplicationKey(signal.strategyId, signal.eventId, signal.marketId, signal.selectionId, signal.side)
@@ -198,6 +240,8 @@ export class ExecutionEngine {
           tipId: signal.tipId
         }
         await storage.saveBet(pendingBet, dupKey)
+        const lateBlock = await this.rejectIfKillSwitchActive(betId, eventName, storage)
+        if (lateBlock) return lateBlock
 
         let result: PlaceBetResult
         try {
@@ -267,6 +311,8 @@ export class ExecutionEngine {
       }
 
       await storage.saveBet(pendingBet, dupKey)
+      const lateBlock = await this.rejectIfKillSwitchActive(betId, eventName, storage)
+      if (lateBlock) return lateBlock
 
       let result: PlaceBetResult
       try {
@@ -277,10 +323,12 @@ export class ExecutionEngine {
         const message = error instanceof Error ? error.message : String(error)
         await storage.updateBetStatus(betId, 'UNKNOWN', undefined, undefined, undefined, message)
         logger.warning(`${eventName} — resultado incerto (exceção no envio); reinvio bloqueado até reconciliação`, 'ExecutionEngine', { strategyId: signal.strategyId })
+        this.tripOnUnreconcilablePlacement(provider, betId, eventName)
         return { success: false, status: 'UNKNOWN', error: message }
       }
 
       const storedStatus = resolvePlacementStatus(result, getActiveBookmaker())
+      if (storedStatus === 'UNKNOWN') this.tripOnUnreconcilablePlacement(provider, betId, eventName)
       // success + REJECTED/SETTLED is contradictory: persisted as UNKNOWN, never as accepted.
       const contradictorySuccess = result.success && storedStatus === 'UNKNOWN' && result.status !== 'UNKNOWN'
       if (result.success && !contradictorySuccess) {
@@ -340,6 +388,25 @@ export class ExecutionEngine {
     } finally {
       this.pendingKeys.delete(dupKey)
     }
+  }
+
+  /** The switch may have been turned on (even by another process) while the row was being stored. */
+  private async rejectIfKillSwitchActive(betId: string, eventName: string, storage: StorageManager): Promise<PlaceBetResult | null> {
+    const blocked = killSwitch.blockMutation(`${eventName} — nova ordem`)
+    if (!blocked) return null
+    await storage.updateBetStatus(betId, 'REJECTED', undefined, undefined, undefined, blocked)
+    return notSentRejection('KILL_SWITCH', blocked)
+  }
+
+  /**
+   * RC-B02: the automatic REAL reconciliation exists only for providers with a reviewed lookup by
+   * client reference; for any other, an uncertain order can only be resolved by the operator.
+   */
+  private tripOnUnreconcilablePlacement(provider: BettingProvider, betId: string, eventName: string): void {
+    const bookmaker = getActiveBookmaker()
+    const lookup = provider as Partial<OrderReferenceLookup>
+    if (bookmaker && REAL_RECONCILIATION_BOOKMAKERS.includes(bookmaker) && lookup.referenceLookupMode === 'REAL') return
+    killSwitch.trip('AMBIGUOUS_UNRESOLVED', `Ordem REAL ${betId} (${eventName}) com resultado incerto, sem reconciliação automática nesta casa`)
   }
 }
 

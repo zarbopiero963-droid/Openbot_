@@ -461,7 +461,7 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
     if (!placed.ok) {
       if (placed.notSent) {
         // Falhou antes de chegar à rede (credenciais/login): prova de que nada foi enviado.
-        return notSentRejection('SESSION_UNAVAILABLE', `${this.label}: ${placed.error}`)
+        return notSentRejection(placed.killSwitch ? 'KILL_SWITCH' : 'SESSION_UNAVAILABLE', `${this.label}: ${placed.error}`)
       }
       // RC-H04 (D-AMB-4): sem resposta conclusiva da 4casters (rede, timeout, 4xx/5xx, resposta sem
       // createdSessions) a ordem pode ter entrado. Nunca REJECTED, nunca reenviada: só consultas por userReference.

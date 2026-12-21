@@ -13,6 +13,7 @@ import type {
   DiagnosticReport,
   Game,
   LogEntry,
+  KillSwitchState,
   OperationMode,
   SessionInfo,
   Strategy,
@@ -51,6 +52,10 @@ export interface BoltAPI {
   getMode: () => Promise<OperationMode>
   setMode: (mode: OperationMode) => Promise<OperationMode>
   onModeChange: (callback: (mode: OperationMode) => void) => () => void
+  getKillSwitch: () => Promise<KillSwitchState>
+  activateKillSwitch: () => Promise<KillSwitchState>
+  deactivateKillSwitch: (activationId: string, confirmed: boolean) => Promise<KillSwitchState>
+  onKillSwitchChange: (callback: (state: KillSwitchState) => void) => () => void
   getDiagnostic: () => Promise<DiagnosticReport>
   validateToken: (token: string) => Promise<AuthValidationResult>
   storeToken: (token: string) => Promise<{ success: boolean }>

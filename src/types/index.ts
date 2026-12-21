@@ -70,6 +70,8 @@ export interface AuthValidationResult {
   authorizedForOpenBot?: boolean
   lastValidatedAt?: string
   error?: string
+  /** The server answered and refused the token (not a network or server failure). */
+  tokenRejected?: boolean
 }
 
 export interface SessionInfo {
@@ -79,6 +81,8 @@ export interface SessionInfo {
   expiresAt?: string
   authorized: boolean
   lastValidatedAt?: string
+  /** Authorization lost because the server refused the token. */
+  tokenRejected?: boolean
 }
 
 export interface MarketLiquidityLevel {
@@ -230,6 +234,21 @@ export interface PlaceBetRequest {
  * Typed reasons for a placement refused before any order transmission. Set only by code paths
  * that return before the provider's order-submission call; never derived from error text.
  */
+/** RC-B02: state of the execution kill switch. */
+export type KillSwitchReason = 'MANUAL' | 'AUTH_INVALID' | 'AMBIGUOUS_UNRESOLVED' | 'DB_INTEGRITY' | 'STATE_UNREADABLE'
+
+export interface KillSwitchRecord {
+  id: string
+  reason: KillSwitchReason
+  detail: string
+  activatedAt: string
+}
+
+export interface KillSwitchState {
+  active: boolean
+  record?: KillSwitchRecord
+}
+
 export type NotSentReason =
   | 'SESSION_UNAVAILABLE'
   | 'INVALID_STAKE'
@@ -242,6 +261,7 @@ export type NotSentReason =
   | 'QUOTE_REFUSED'
   | 'CLIENT_REFERENCE_INVALID'
   | 'ENDPOINT_NOT_EXECUTED'
+  | 'KILL_SWITCH'
 
 export type PlacementRejectionEvidence =
   | { kind: 'NOT_SENT'; reason: NotSentReason }
