@@ -154,6 +154,11 @@ describe('RC-R01 — helpers of the tracked-order recovery (pure)', () => {
     expect(magicRecoveryStatus(trackedOrder({ ...noFill, status: 'failed', close_reason: 'user_cancelled' }))).toBe('REJECTED')
     expect(magicRecoveryStatus(trackedOrder({ ...noFill, status: 'full_void', close_reason: null }))).toBe('VOIDED')
     expect(magicRecoveryStatus(trackedOrder({ ...noFill, status: 'failed', close_reason: null }))).toBe('REJECTED')
+    // A fill always wins over `failed` (review o-2): the matched part is a real exposure, never REJECTED.
+    const filledBets = { price: null, stake: null, bets: [{ event_id: 'mev1', got_stake: ['USDT', 4] as [string, number], got_price: 2.1 }] }
+    expect(magicRecoveryStatus(trackedOrder({ ...filledBets, status: 'failed', close_reason: null }))).toBe('ACCEPTED')
+    expect(magicRecoveryStatus(trackedOrder({ ...filledBets, status: 'failed', close_reason: 'timed_out' }))).toBe('ACCEPTED')
+    expect(magicRecoveryStatus(trackedOrder({ status: 'failed', close_reason: null }))).toBe('ACCEPTED')
     expect(magicRecoveryStatus(trackedOrder({ ...noFill, status: 'mystery', closed: false, close_reason: null }))).toBeUndefined()
     expect(magicRecoveryStatus(trackedOrder({ ...noFill, status: '', close_reason: null }))).toBeUndefined()
   })
@@ -243,7 +248,8 @@ describe('RC-R01 — T-R01-01: UNKNOWN row + tracked 200 → mapped state, betId
     ['open with partial fill', { status: 'open', closed: false, close_reason: null, price: null, stake: null, bets: [{ event_id: 'mev1', got_stake: ['USDT', 4] }] }, 'ACCEPTED'],
     ['timed out without fill', { status: 'failed', close_reason: 'timed_out', price: null, stake: null, bets: [] }, 'LAPSED'],
     ['closed by the user without fill', { status: 'open', closed: true, close_reason: 'user_cancelled', price: null, stake: null, bets: [] }, 'CANCELLED'],
-    ['failed without fill (provider order record)', { status: 'failed', close_reason: null, price: null, stake: null, bets: [] }, 'REJECTED']
+    ['failed without fill (provider order record)', { status: 'failed', close_reason: null, price: null, stake: null, bets: [] }, 'REJECTED'],
+    ['failed with a matched bet (fill wins: real exposure, never REJECTED)', { status: 'failed', close_reason: null, price: null, stake: null, bets: [{ event_id: 'mev1', got_stake: ['USDT', 4], got_price: 2.1 }] }, 'ACCEPTED']
   ]
   it.each(cases)('%s → %s', async (_label, overrides, expected) => {
     const row = await uncertainRow()

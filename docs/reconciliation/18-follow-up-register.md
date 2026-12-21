@@ -58,6 +58,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-R01-A | Magic Markets: ordine purgato upstream (tracked 404 dopo alcuni giorni) → UNKNOWN permanente | P2 | COVERED_BY_EXISTING_CARD | RC-R02 | #89 |
 | FU-R01-B | Magic Markets: nessun identificativo di conto; una riga non porta la chiave con cui è stata inviata | P3 | COVERED_BY_EXISTING_CARD | RC-R02 | #89 |
 | FU-R01-C | Magic Markets: comportamento reale di tracked/{uuid} non verificato (forma, campi, finestra di conservazione) | P2 | BLOCKED | RC-P06 | #66 |
+| FU-R01-D | Magic Markets: ordine partial_void con parte abbinata classificato VOIDED dal refresh (esposizione abbinata persa) | P1 | COVERED_BY_EXISTING_CARD | RC-C02 | #15 |
 | FU-N03-A | Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false | P2 | COVERED_BY_EXISTING_CARD | RC-N02 (principale), RC-M01 | #57, #55 |
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
@@ -83,7 +84,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **62**. Per stato: PLANNED 5, COVERED_BY_EXISTING_CARD 28, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 18, NOT_APPLICABLE 1. Per priorità: P0 1, P1 8, P2 25, P3 28.
+Totale voci: **63**. Per stato: PLANNED 5, COVERED_BY_EXISTING_CARD 29, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 18, NOT_APPLICABLE 1. Per priorità: P0 1, P1 9, P2 25, P3 28.
 
 ## 3. Schede delle voci
 
@@ -1110,7 +1111,7 @@ Totale voci: **62**. Per stato: PLANNED 5, COVERED_BY_EXISTING_CARD 28, BLOCKED 
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/88
 - **Commit di riferimento:** c5cc4b1
 - **Provider o componente:** MagicMarketsProvider.findOrdersByClientReference, OrderReconciliationService
-- **Descrizione tecnica:** La documentazione ufficiale indica che GET /v2/orders/tracked/{uuid}/ è disponibile per «several days» dopo il piazzamento, finché l'ordine non è purgato upstream. Una riga UNKNOWN non riconciliata in quella finestra (app spenta, chiave assente, errori ripetuti) riceve poi 404 per sempre: 404 non prova l'assenza, quindi la riga resta UNKNOWN (fail-closed) e blocca il reinvio della stessa identità.
+- **Descrizione tecnica:** La documentazione ufficiale indica che GET /v2/orders/tracked/{uuid}/ è disponibile per «several days» dopo il piazzamento, finché l'ordine non è purgato upstream. Una riga UNKNOWN non riconciliata in quella finestra (app spenta, chiave assente, errori ripetuti) riceve poi 404 per sempre: 404 non prova l'assenza, quindi la riga resta UNKNOWN (fail-closed) e blocca il reinvio della stessa identità. Inoltre (revisione #94 giro 1, o-4) la riga viene interrogata ogni 15 s senza limite di età, sotto il lock di esecuzione: impatto trascurabile per poche righe (budget ufficiale 1200 richieste/minuto per conto), ma RC-R02 deve prevedere un limite o un backoff per le righe che rispondono sempre 404.
 - **Impatto funzionale:** UNKNOWN Magic permanenti dopo la finestra di conservazione
 - **Impatto finanziario potenziale:** Esposizione bloccata (nessun doppio invio)
 - **Impatto sulla sicurezza:** Nessuno
@@ -1168,7 +1169,7 @@ Totale voci: **62**. Per stato: PLANNED 5, COVERED_BY_EXISTING_CARD 28, BLOCKED 
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/88
 - **Commit di riferimento:** c5cc4b1
 - **Provider o componente:** MagicApi.getTrackedOrder, magicOrderRecovery
-- **Descrizione tecnica:** La mappatura usa lo schema ufficiale (order_type, bet_type, sport, want_stake, event_info.event_id, bets[].event_id, status, close_reason): presenza effettiva dei campi, valori di order_type e status, finestra di conservazione e risposta per un ordine di un altro conto non sono verificati sul servizio reale. Un campo assente o diverso lascia la riga UNKNOWN (fail-closed).
+- **Descrizione tecnica:** La mappatura usa lo schema ufficiale (order_type, bet_type, sport, want_stake, event_info.event_id, bets[].event_id, status, close_reason): presenza effettiva dei campi, valori di order_type e status, finestra di conservazione e risposta per un ordine di un altro conto non sono verificati sul servizio reale. Un campo assente o diverso lascia la riga UNKNOWN (fail-closed). Tolleranze dell'attribuzione da confermare (revisione #94 giro 1, o-3): order_type assente è accettato benché lo schema lo dichiari obbligatorio; want_stake in forma non array (stringa o oggetto con amount) è accettato senza controllo della valuta. Restano richiesti il request_uuid univoco generato dall'app e l'uguaglianza dello stake entro 0,01.
 - **Impatto funzionale:** Riconciliazione reale non certificata
 - **Impatto finanziario potenziale:** Nessuno (fail-closed)
 - **Impatto sulla sicurezza:** Nessuno
@@ -1181,9 +1182,38 @@ Totale voci: **62**. Per stato: PLANNED 5, COVERED_BY_EXISTING_CARD 28, BLOCKED 
 - **Scheda:** RC-P06
 - **PR prevista:** PR di RC-P06
 - **Test richiesti:** T-P06-01…04
-- **Criteri di accettazione:** Schema di tracked/{uuid} confermato in sola lettura o codice adattato; finestra di conservazione documentata
+- **Criteri di accettazione:** Schema di tracked/{uuid} confermato in sola lettura o codice adattato; finestra di conservazione documentata; tolleranze su order_type assente e want_stake non array confermate o rimosse
 - **Certificazione richiesta:** Livello 4
 - **Autorizzazioni esterne:** Autorizzazione del proprietario per la lettura reale (G-04)
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-R01-D
+
+- **Titolo:** Magic Markets: ordine partial_void con parte abbinata classificato VOIDED dal refresh (esposizione abbinata persa)
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione indipendente della PR #94 (RC-R01), giro 1, o-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/94#issuecomment-7922299891
+- **Commit di riferimento:** d5d717e
+- **Provider o componente:** magicOrderStatus.classifyMagicOrder, SettlementService.refreshMagicOrders, magicOrderRecovery.magicRecoveryStatus
+- **Descrizione tecnica:** classifyMagicOrder classifica un ordine partial_void con riempimento come VOIDED, e refreshMagicOrders (ogni 10 s in REAL) lo applica anche alle righe ACCEPTED recuperate da RC-R01: la parte abbinata esce dall'esposizione prima della liquidazione. Il recupero di RC-R01 restituisce ACCEPTED, ma lo stato finale segue classifyMagicOrder al refresh successivo; anche il percorso di piazzamento (RC-H03) persiste VOIDED. Difetto preesistente, non introdotto da RC-R01; corretto nel perimetro delle quantità abbinate.
+- **Impatto funzionale:** Stato VOIDED per un ordine parzialmente abbinato
+- **Impatto finanziario potenziale:** Esposizione reale sottostimata per la parte abbinata di un partial_void (solo REAL; oggi LIVE OFF)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** ALTA
+- **Priorità:** P1
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C02 (quantità abbinata nelle righe REAL), che separa abbinato, residuo e parte annullata; stessa famiglia di FU-H02-C
+- **Dipendenze:** RC-C01, RC-R01
+- **Issue:** #15
+- **Scheda:** RC-C02
+- **PR prevista:** PR di RC-C02
+- **Test richiesti:** T-C02-FU-02
+- **Criteri di accettazione:** Un ordine Magic partial_void con parte abbinata mantiene l'esposizione abbinata fino alla liquidazione, in piazzamento, recupero (RC-R01) e refresh; classificazione coerente tra classifyMagicOrder e magicRecoveryStatus
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
 - **Commit finale:** —
 - **Revisione indipendente:** —

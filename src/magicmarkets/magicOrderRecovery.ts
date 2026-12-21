@@ -72,9 +72,11 @@ export function magicOrderEventId(order: MagicOrder): string | undefined {
 
 /**
  * Recovery status of a tracked order, from the order record itself (never from an absence):
- * - any fill (done, reconciled, matched bets) → ACCEPTED, except `full_void` → VOIDED. A filled
- *   `partial_void` keeps ACCEPTED so the real exposure is not dropped; SETTLED is left to the
- *   settlement refresh (GET /v2/orders/{id}/), which books the P/L;
+ * - any fill (done, reconciled, matched bets, even with status `failed`) → ACCEPTED, except
+ *   `full_void` → VOIDED: a fill always wins, so a matched order is never REJECTED. SETTLED is left
+ *   to the settlement refresh (GET /v2/orders/{id}/), which books the P/L. A filled `partial_void`
+ *   is recovered as ACCEPTED, but the next settlement refresh applies `classifyMagicOrder`, which
+ *   currently maps it to VOIDED (pre-existing; tracked as FU-R01-D, card RC-C02);
  * - no fill: open/pending → UNMATCHED; timed out → LAPSED; user close → CANCELLED; void →
  *   VOIDED; `failed` → REJECTED (the provider's own order record, not an inference);
  * - an unrecognized status → undefined: the row stays UNKNOWN (fail closed).
