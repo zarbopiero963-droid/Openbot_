@@ -132,3 +132,10 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Installazione/aggiornamento senza perdita.
+
+### Follow-up integrati (registro 18, 21/12/2026)
+
+Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (DT-006). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-N03-A** — Lock di avvio openbot.db.order.lock: diagnosi e messaggio all'utente per lock stale con PID riassegnato o EPERM/EACCES/EBUSY permanente (attesa fino a 120 s, poi initialized false); nessuna perdita di dati (o-2 della revisione #80). Test: T-N02-FU-02.
+- **FU-N03-C** — Il test fresh-install del lock deve fallire se il lock precede mkdir (o-4 della revisione #80). Test: T-N02-FU-01.

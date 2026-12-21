@@ -128,3 +128,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Traguardo simulazione realistica end-to-end.
+
+### Follow-up integrati (registro 18, 21/12/2026)
+
+Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (DT-006). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-N03-B** — Processi figli della suite e2e cross-process terminati in afterEach; commento sul timeout corretto (o-3 della revisione #80). Test: T-O01-FU-01.

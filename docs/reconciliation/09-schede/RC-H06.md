@@ -128,3 +128,10 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Uso singolo di Betfair internazionale in SIM e preparazione certificazione.
+
+### Follow-up integrati (registro 18, 21/12/2026)
+
+Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (DT-006). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-H01-A** — Test di regressione sull'ordine degli endpoint di BetfairApiExecutor: ENDPOINT_NOT_EXECUTED obbligatorio se un endpoint REST precede un JSON-RPC (r-1 della revisione #85). Test: T-H06-FU-01.
+- **FU-H01-D** — Lookup per customerRef: da implementare solo con documentazione ufficiale verificata (oggi BLOCKED, G-02); risoluzione assistita nel frattempo in RC-R02. Test: T-H06-FU-02.

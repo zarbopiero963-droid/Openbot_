@@ -49,7 +49,7 @@ LIVE OFF; budget zero.
 Qualsiasi esecuzione.
 
 ### 16. Dipendenze
-RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01 (tutte le schede B incluse tramite queste).
+RC-P01, RC-P02, RC-P03, RC-P04, RC-P05, RC-P06, RC-P07, RC-P08, RC-O01, RC-R02 (tutte le schede B incluse tramite queste).
 
 ### 17. Prerequisiti
 Approvazione esplicita del proprietario e budget (oggi zero).

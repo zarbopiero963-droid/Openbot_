@@ -132,3 +132,11 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 RC-G03.
+
+### Follow-up integrati (registro 18, 21/12/2026)
+
+Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (DT-006). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-B01-A** — Login utente accodato a un auto-relogin in corso: esito chiaro senza ripetizione silenziosa (o-1 della revisione #77). Test: T-B05-FU-01.
+- **FU-B01-B** — Azzeramento dell'epoca di beginUserLogin: un login non-utente non può togliere il blocco di geolocalizzazione (o-2 della revisione #77). Test: T-B05-FU-02.
+- **FU-B01-D** — Issue #78: rimozione dei flag che nascondono l'automazione nel Chrome esterno. Test: T-B05-*.

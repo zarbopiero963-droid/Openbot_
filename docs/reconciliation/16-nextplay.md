@@ -371,6 +371,8 @@ Ogni esito simulato porta un'etichetta: **VERIFICABILE** (riprodotto dai dati do
 
 ### 13.6 Totali aggiornati
 
+Fotografia del 20/12/2026, conservata come storico. Valori correnti (77 schede, 7 completate, 70 residue; 347 test): `13-conteggio-pr.md` e `10-test-master-plan.md`, verificati in CI da `scripts/reconciliation/check-registers.mjs`.
+
 | Voce | Valore |
 |---|---|
 | Schede originarie | 62 (51 obbligatorie + 11 condizionate) |
