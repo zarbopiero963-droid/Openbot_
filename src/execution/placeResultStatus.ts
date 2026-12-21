@@ -1,6 +1,7 @@
 import type { BetStatus, Bookmaker, PlaceBetResult } from '@bolt-types/index'
 import { persistedOrderStatus } from './orderLifecycle'
 import { isTransportUncertainty } from './uncertainOrderReconcile'
+import { NOT_SENT_REASONS } from './notSent'
 
 /**
  * Provider rejection codes that certainly mean "order not placed" (RC-G01, AGENTS.md §4).
@@ -28,7 +29,11 @@ export function hasCertainRejectionEvidence(
 ): boolean {
   const evidence = result.rejectionEvidence
   if (!evidence) return false
-  if (evidence.kind === 'NOT_SENT') return typeof evidence.reason === 'string' && evidence.reason.trim().length > 0
+  if (evidence.kind === 'NOT_SENT') {
+    // An external order id contradicts "never sent".
+    if (typeof result.betId === 'string' && result.betId.trim()) return false
+    return NOT_SENT_REASONS.has(evidence.reason)
+  }
   if (evidence.kind === 'PROVIDER_REJECTED') {
     if (!bookmaker || typeof evidence.code !== 'string' || !evidence.code.trim()) return false
     // A transport-level status contradicts a certain rejection.

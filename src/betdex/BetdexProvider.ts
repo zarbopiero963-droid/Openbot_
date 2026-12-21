@@ -1,3 +1,4 @@
+import { isInvalidStake, notSentRejection } from '@execution/notSent'
 import { randomUUID } from 'crypto'
 import type {
   BetRecord,
@@ -316,34 +317,39 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
 
   async placeBet(request: PlaceBetRequest): Promise<PlaceBetResult> {
     if (!this.connected) {
-      return { success: false, status: 'REJECTED', error: 'BetDEX desconectada' }
+      return notSentRejection('SESSION_UNAVAILABLE', 'BetDEX desconectada')
+    }
+    if (isInvalidStake(request.stake)) {
+      return notSentRejection('INVALID_STAKE', 'Stake inválida para a BetDEX')
     }
     const parsed = parseBetdexMarketId(request.marketId)
     if (!parsed) {
-      return { success: false, status: 'REJECTED', error: 'Seleção BetDEX incompleta' }
+      return notSentRejection('SELECTION_INCOMPLETE', 'Seleção BetDEX incompleta')
     }
 
     const exchangeMode = normalizeExchangeMode(request.exchangeMode)
     const takeOnly = exchangeMode === 'take_only'
     const stake = Math.floor(request.stake * 100) / 100
+    if (!(stake > 0)) {
+      return notSentRejection('STAKE_ROUNDS_TO_ZERO', 'Stake zerada após arredondamento para a BetDEX')
+    }
 
     let orderPrice = request.odds
     if (takeOnly) {
       const levels = takeableLevels(await betdexApi.prices([parsed.marketId]), parsed.outcomeId, request.side)
       const quoted = takeablePriceForStake(levels, stake) ?? bestTakeablePrice(levels)
       if (!quoted) {
-        return { success: false, status: 'REJECTED', error: 'Sem liquidez na BetDEX agora' }
+        return notSentRejection('NO_PRICE_AVAILABLE', 'Sem liquidez na BetDEX agora')
       }
       orderPrice = quoted
     }
     orderPrice = snapBetdexPrice(orderPrice, request.side)
 
     if (!isOddInRange(orderPrice, request.minOdds, request.maxOdds)) {
-      return {
-        success: false,
-        status: 'REJECTED',
-        error: `Odd ${orderPrice.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
-      }
+      return notSentRejection(
+        'ODDS_OUT_OF_RANGE',
+        `Odd ${orderPrice.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
+      )
     }
 
     logger.info(

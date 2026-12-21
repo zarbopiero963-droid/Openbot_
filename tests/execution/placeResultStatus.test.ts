@@ -27,8 +27,12 @@ describe('RC-G01 T-G01-01 — error matrix: ambiguous → UNKNOWN, documented 4x
     ['documented 4xx code', { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'PROVIDER_REJECTED', code: 'DOC_REJECT', httpStatus: 422 } }, 'REJECTED'],
     ['unknown 4xx code', { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'PROVIDER_REJECTED', code: 'SOMETHING_ELSE', httpStatus: 422 } }, 'UNKNOWN'],
     ['4xx without code', { success: false, status: 'REJECTED', error: 'HTTP 400' }, 'UNKNOWN'],
-    ['local refusal never sent', { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'stake below minimum' } }, 'REJECTED'],
-    ['NOT_SENT with empty reason', { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: '  ' } }, 'UNKNOWN']
+    ['local refusal never sent', { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'INVALID_STAKE' } }, 'REJECTED'],
+    ['NOT_SENT with empty reason', { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: '  ' as never } }, 'UNKNOWN'],
+    ['NOT_SENT with free-text reason (message text is never evidence)', { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'stake below minimum' as never } }, 'UNKNOWN'],
+    ['NOT_SENT reason in lowercase is not a typed reason', { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'invalid_stake' as never } }, 'UNKNOWN'],
+    ['NOT_SENT on a result marked PENDING stays PENDING', { success: false, status: 'PENDING', rejectionEvidence: { kind: 'NOT_SENT', reason: 'INVALID_STAKE' } }, 'PENDING'],
+    ['NOT_SENT on a success result is contradictory → UNKNOWN', { success: true, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'INVALID_STAKE' } }, 'UNKNOWN']
   ]
   it.each(cases)('%s', (_name, result, expected) => {
     expect(resolvePlacementStatus(result, 'betfair', table)).toBe(expected)

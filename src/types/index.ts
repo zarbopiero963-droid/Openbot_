@@ -226,8 +226,24 @@ export interface PlaceBetRequest {
  *   (or authorised evidence) defines as "order not placed"; see CERTAIN_REJECTION_CODES.
  * Without this evidence an unsuccessful placement is persisted as UNKNOWN, never REJECTED.
  */
+/**
+ * Typed reasons for a placement refused before any order transmission. Set only by code paths
+ * that return before the provider's order-submission call; never derived from error text.
+ */
+export type NotSentReason =
+  | 'SESSION_UNAVAILABLE'
+  | 'INVALID_STAKE'
+  | 'STAKE_ROUNDS_TO_ZERO'
+  | 'SELECTION_INCOMPLETE'
+  | 'MARKET_UNRESOLVED'
+  | 'NO_PRICE_AVAILABLE'
+  | 'INVALID_ODDS'
+  | 'ODDS_OUT_OF_RANGE'
+  | 'QUOTE_REFUSED'
+  | 'CLIENT_REFERENCE_INVALID'
+
 export type PlacementRejectionEvidence =
-  | { kind: 'NOT_SENT'; reason: string }
+  | { kind: 'NOT_SENT'; reason: NotSentReason }
   | { kind: 'PROVIDER_REJECTED'; code: string; httpStatus?: number }
 
 export interface PlaceBetResult {

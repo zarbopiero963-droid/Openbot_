@@ -77,7 +77,7 @@ describe('RC-G01 — REAL placement outcomes in ExecutionEngine (mock provider; 
 
   it('a rejection with NOT_SENT evidence stays REJECTED and a later intent may be sent', async () => {
     const { engine, provider, placeBet, storage: s } = await setup(async (n) => n === 1
-      ? { success: false, status: 'REJECTED', error: 'stake below minimum', rejectionEvidence: { kind: 'NOT_SENT', reason: 'stake below minimum' } }
+      ? { success: false, status: 'REJECTED', error: 'stake below minimum', rejectionEvidence: { kind: 'NOT_SENT', reason: 'INVALID_STAKE' } }
       : { success: true, status: 'ACCEPTED', betId: 'ext-2' })
     const first = await engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')
     expect(first).toMatchObject({ success: false, status: 'REJECTED' })
@@ -99,5 +99,71 @@ describe('RC-G01 — REAL placement outcomes in ExecutionEngine (mock provider; 
     const result = await engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')
     expect(result).toMatchObject({ success: true, status: 'ACCEPTED' })
     expect((await rows(s))[0]).toMatchObject({ status: 'ACCEPTED', externalBetId: 'ext-4' })
+  })
+})
+
+describe('RC-G01 M-2 — never-sent vs uncertain across restart, concurrency and prior attempts', () => {
+  const notSent: PlaceBetResult = { success: false, status: 'REJECTED', error: 'local', rejectionEvidence: { kind: 'NOT_SENT', reason: 'SESSION_UNAVAILABLE' } }
+
+  it('crash/restart: an UNKNOWN row survives a reopen and still blocks the resend', async () => {
+    const { engine, provider, placeBet, storage: s } = await setup(async () => { throw new Error('ECONNRESET') })
+    await engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')
+    await s.close()
+    storage = new StorageManager()
+    storage.setBookmaker('betfair')
+    expect((await storage.initialize(dir!)).initialized).toBe(true)
+    const restarted = new ExecutionEngine()
+    restarted.setMode('REAL')
+    const again = await restarted.execute(signal, provider, storage, 'Home v Away', 'Match Odds')
+    expect(again.success).toBe(false)
+    expect(placeBet).toHaveBeenCalledTimes(1)
+    const stored = await rows(storage)
+    expect(stored).toHaveLength(1)
+    expect(stored[0].status).toBe('UNKNOWN')
+    expect((await storage.getOrdersAwaitingReconciliation('REAL')).map((b) => b.id)).toContain(stored[0].id)
+  })
+
+  it('crash/restart: a NOT_SENT row is REJECTED after reopen, is not awaiting reconciliation, and does not block', async () => {
+    const { engine, provider, placeBet, storage: s } = await setup(async (n) => n === 1 ? notSent : { success: true, status: 'ACCEPTED', betId: 'ext-r' })
+    await engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')
+    await s.close()
+    storage = new StorageManager()
+    storage.setBookmaker('betfair')
+    expect((await storage.initialize(dir!)).initialized).toBe(true)
+    const first = (await rows(storage))[0]
+    expect(first.status).toBe('REJECTED')
+    expect((await storage.getOrdersAwaitingReconciliation('REAL')).map((b) => b.id)).not.toContain(first.id)
+    const restarted = new ExecutionEngine()
+    restarted.setMode('REAL')
+    expect(await restarted.execute(signal, provider, storage, 'Home v Away', 'Match Odds')).toMatchObject({ success: true })
+    expect(placeBet).toHaveBeenCalledTimes(2)
+  })
+
+  it('concurrency: two simultaneous executions of the same intent reach the provider once', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const { engine, provider, placeBet, storage: s } = await setup(async () => { await gate; throw new Error('timeout') })
+    const a = engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')
+    const b = engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')
+    release()
+    await Promise.all([a, b])
+    expect(placeBet).toHaveBeenCalledTimes(1)
+    expect((await rows(s)).map((r) => r.status)).toEqual(['UNKNOWN'])
+  })
+
+  it('a prior uncertain attempt of the same intent is never overwritten by a later never-sent result', async () => {
+    const { engine, provider, placeBet, storage: s } = await setup(async (n) => n === 1
+      ? { success: false, status: 'REJECTED', error: 'HTTP 502' }
+      : notSent)
+    await engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')
+    await engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')
+    expect(placeBet).toHaveBeenCalledTimes(1)
+    expect((await rows(s)).map((r) => r.status)).toEqual(['UNKNOWN'])
+  })
+
+  it('NOT_SENT evidence with an external bet id is contradictory and stays UNKNOWN', async () => {
+    const { engine, provider, storage: s } = await setup(async () => ({ ...notSent, betId: 'ext-x' }))
+    expect(await engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')).toMatchObject({ status: 'UNKNOWN' })
+    expect((await rows(s))[0]).toMatchObject({ status: 'UNKNOWN', externalBetId: 'ext-x' })
   })
 })

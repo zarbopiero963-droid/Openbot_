@@ -71,7 +71,7 @@ describe('RC-G01 M-1 — BotEngine counts uncertain placements conservatively wi
   })
 
   it('a certain rejection does not consume exposure', async () => {
-    h.results = [{ success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'x' } }]
+    h.results = [{ success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'INVALID_STAKE' } }]
     await runCycle()
     expect(h.execute).toHaveBeenCalledTimes(2)
   })
