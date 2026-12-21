@@ -27,6 +27,7 @@
 | 15 | Revisione indipendente | `15-revisione-indipendente.md` (da compilare a cura del revisore) |
 | 16 | Aggiornamento Issue #4 | commento di riepilogo sulla #4 e checkpoint 1–3 |
 | 17 | Next Play Exchange: upstream S4, audit, matrice di copertura, schede RC-NP00…NP11 (mandato e disposizione aggiuntiva del 20/12/2026), archivio credenziali in RC-B06 | `16-nextplay.md`; `09-schede/RC-NP0*.md`; issue #81 |
+| 18 | Registro permanente delle decisioni tecniche autonome (AGENTS.md §13.5), distinte dalle decisioni del proprietario (Registro A, Issue #4) | `17-registro-decisioni-tecniche.md` |
 
 ## Risultati principali
 

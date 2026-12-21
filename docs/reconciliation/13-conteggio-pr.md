@@ -50,16 +50,18 @@ Fotografia alla data della riconciliazione (prima di qualsiasi merge di roadmap)
 | RC-B01 (#18) | #77 | `c236bc8` (20/12/2026) | COMPLETATA — revisione indipendente 7 APPROVED su `c5f230e`; CI PR 6/6 success; Agent37 31 PASS / 0 FAIL |
 | RC-N03 (#16) | #80 | `221d3d3` (20/12/2026) | COMPLETATA — revisione indipendente APPROVED su `a7979ec`; T-N03-02 0/500; T-N03-03 3/3 run Linux e Windows al primo tentativo |
 | RC-NP00 (#81) | #82 | `b99b417` (20/12/2026) | COMPLETATA — disposizione aggiuntiva confermata dal proprietario (#4, commento 7896277942); revisione indipendente APPROVED su `62360cd` (giro 3); CI PR 6/6 e post-merge Linux/Windows success; documentale |
+| RC-G01 (#19) | #83 | `2598f57` (21/12/2026) | COMPLETATA — M-2 opzione 1 decisa dal proprietario; revisione indipendente giro 2 APPROVED su `e694a26` (commento 7903600126); CI PR 6/6 success |
+| (straordinaria, fuori numerazione) | #84 | in corso | Governance: AGENTS.md §13 autonomia decisionale tecnica permanente (mandato del proprietario del 21/12/2026); non altera numerazione né conteggi delle schede |
 
-- PR di roadmap completate: **3** (obbligatorie 3, condizionate 0): RC-B01, RC-N03, RC-NP00.
-- **Schede originarie residue: 60** — obbligatorie **49**, condizionate **11**, opzionali **0**.
+- PR di roadmap completate: **4** (obbligatorie 4, condizionate 0): RC-B01, RC-N03, RC-NP00, RC-G01.
+- **Schede originarie residue: 59** — obbligatorie **48**, condizionate **11**, opzionali **0**.
 - **Schede Next Play** (mandato e disposizione aggiuntiva del 20/12/2026; `16-nextplay.md` §10 e §13): **12**, di cui obbligatorie **10** (RC-NP00…NP04, RC-NP06…NP10) e condizionate **2** (RC-NP05, RC-NP11). Completate: 1 (RC-NP00, PR #82). Il limite di 68 non è più applicabile (disposizione §11).
 - **Totale complessivo aggiornato: 74** = 62 originarie + 12 Next Play; obbligatorie **61** (51 + 10), condizionate **13** (11 + 2), opzionali 0. Verifica: 61 + 0 + 13 = 74.
-- **PR completate: 3** (RC-B01, RC-N03, RC-NP00). **PR residue complessive: 71** — obbligatorie **58**, condizionate **13**.
+- **PR completate: 4** (RC-B01, RC-N03, RC-NP00, RC-G01). **PR residue complessive: 70** — obbligatorie **57**, condizionate **13**.
 - Storico: 68 (56 / 0 / 12) prima della disposizione aggiuntiva; 62 prima del mandato Next Play.
-- Follow-up registrati (non schede): o-1…o-3 della #77; o-2…o-5 della #80 (lock lasciato da un crash con PID riassegnato, EPERM permanente su Windows, commento e2e, test fresh-install); I-17 (in RC-Q01); o-7 della #82 (validatore Combo per le gambe corsa, in RC-NP06). FU-G01-M (decisione del proprietario su M-2 della #83: l'opzione 3 non è implementata in RC-G01): gestione manuale degli ordini incerti con riconciliazione assistita, evidenze del provider, conferma esplicita dell'operatore e audit persistente. Non deve mai consentire la cancellazione arbitraria di un'esposizione potenzialmente reale. Nessuna scheda equivalente esistente: le schede H prevedono solo «UNKNOWN permanente, procedura operatore». Va collocata dopo RC-C01 (audit) e RC-H01…H05, senza alterare la numerazione.
+- Follow-up registrati (non schede): o-1…o-3 della #77; o-2…o-5 della #80 (lock lasciato da un crash con PID riassegnato, EPERM permanente su Windows, commento e2e, test fresh-install); I-17 (in RC-Q01); o-7 della #82 (validatore Combo per le gambe corsa, in RC-NP06); dalla revisione della #83: o-1 (fallback multi-endpoint di BetfairApiExecutor = reinvio implicito) → RC-H01, o-2 (eccezione in una lettura pre-invio → UNKNOWN prudente) → FU-G01-M, o-3 (righe REJECTED legacy senza evidenza non bloccano il reinvio) → limite noto, valutato insieme a FU-G01-M, o-4 (fonte del modello betslip/ordine Magic) → RC-H03, o-5 (indentazione) → prossima PR che tocca quei file. FU-G01-M (decisione del proprietario su M-2 della #83: l'opzione 3 non è implementata in RC-G01): gestione manuale degli ordini incerti con riconciliazione assistita, evidenze del provider, conferma esplicita dell'operatore e audit persistente. Non deve mai consentire la cancellazione arbitraria di un'esposizione potenzialmente reale. Nessuna scheda equivalente esistente: le schede H prevedono solo «UNKNOWN permanente, procedura operatore». Va collocata dopo RC-C01 (audit) e RC-H01…H05, senza alterare la numerazione.
 - Aggiornamenti upstream futuri: si ripete la procedura I-1 del registro I, con S4 come nuova base.
-- Prossima scheda: RC-G01 (#19), poi RC-H01.
+- Prossima scheda: RC-H01 (#20), dopo il merge della PR straordinaria di governance #84; poi RC-H02.
 - Le PR documentali di governance (es. integrazione della sezione 12 di AGENTS.md) non sono schede di roadmap e sono escluse da questi conteggi.
 
 ## Limiti di determinabilità
