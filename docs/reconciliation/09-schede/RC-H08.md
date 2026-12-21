@@ -128,3 +128,11 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Uso singolo di 96EX in SIM e preparazione certificazione.
+
+### Follow-up integrati (registro 18, 21/12/2026)
+
+Estensione dichiarata dalla PR di RC-H05 (#24, DT-008). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-H05-D** — HTTP 401/403 sull'istantanea read-only pre-invio → NOT_SENT SESSION_UNAVAILABLE senza POST, solo con evidenza che la sessione non avrebbe accettato la POST; altrimenti comportamento di RC-H05 (UNKNOWN). Test: T-H08-FU-01.
+- **FU-H05-E** — Helper legacy dell'esito incerto (`isPlaceEvaluateTimeout`, `matchPlaceTimeoutOffer`, `placeTimeoutLocalFromRequest`) non più usati dal provider: rimozione o allineamento al confronto rigoroso di `ex96Uncertain`. Test: T-H08-FU-02.
+- **FU-H05-F** — Durata totale dell'istantanea e dei lookup dopo un esito incerto limitata e documentata (oggi GET con timeout predefinito di 20 s: fino a circa 2 minuti di lock nel caso peggiore; revisione #93 o-1). Test: T-H08-FU-03.

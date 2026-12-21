@@ -188,10 +188,15 @@ export class Ex96Session {
   async requestJson(
     path: string,
     options?: { method?: string; body?: unknown; openIfMissing?: boolean; timeoutMs?: number }
-  ): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string; rawText?: string }> {
+  ): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string; rawText?: string; notSent?: boolean }> {
+    let frame: Frame
     try {
-      const openIfMissing = options?.openIfMissing ?? true
-      const frame = await this.getExchangeFrame(openIfMissing)
+      frame = await this.getExchangeFrame(options?.openIfMissing ?? true)
+    } catch (err) {
+      // RC-H05: no exchange frame → the request was never handed to the page: provably not sent.
+      return { ok: false, error: err instanceof Error ? err.message : String(err), notSent: true }
+    }
+    try {
       const method = options?.method ?? (options?.body !== undefined ? 'POST' : 'GET')
       const timeoutMs = options?.timeoutMs ?? 20000
       const hasBody = options?.body !== undefined

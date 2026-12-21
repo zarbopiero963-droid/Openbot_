@@ -96,9 +96,15 @@ describe('RC-G01 M-2 — 96EX', () => {
     m.ex96.requestJson.mockResolvedValue({ ok: true, status: 200, data: {} })
     expectUncertain(await p().placeBet(req()), 'ex96', m.ex96.requestJson)
   })
-  it('transmission error (throw) propagates: never converted into NOT_SENT', async () => {
+  it('transmission error (throw) → UNKNOWN (RC-H05: never NOT_SENT, never propagated as REJECTED)', async () => {
     m.ex96.requestJson.mockRejectedValue(new Error('ECONNRESET'))
-    await expect(p().placeBet(req())).rejects.toThrow('ECONNRESET')
+    expectUncertain(await p().placeBet(req()), 'ex96', m.ex96.requestJson)
+  })
+  it('exchange frame unavailable before the POST (notSent from the session) → NOT_SENT SESSION_UNAVAILABLE', async () => {
+    m.ex96.requestJson.mockResolvedValue({ ok: false, error: 'no frame', notSent: true })
+    const result = await p().placeBet(req())
+    expect(result).toMatchObject({ success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'SESSION_UNAVAILABLE' } })
+    expect(resolvePlacementStatus(result, 'ex96')).toBe('REJECTED')
   })
 })
 

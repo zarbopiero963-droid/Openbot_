@@ -12,7 +12,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 6. **Livelli di evidenza** come AGENTS.md §5: un harness con trasporto simulato eseguito sull'artefatto installato è livello 1 (unit/mock) sull'artefatto, non SIM.
 7. **Chiusura solo con evidenze**: commit finale, test, revisione indipendente e data. Il rinvio a una scheda non è una risoluzione.
 8. **Controllo automatico.** `scripts/reconciliation/check-registers.mjs` (eseguito in CI da `tests/docs/reconciliationRegisters.test.ts`) verifica ID univoci, campi obbligatori, stati ammessi, schede e issue di destinazione esistenti, coerenza con le schede e i conteggi. Una modifica al registro che rompe il controllo fa fallire la CI.
-9. **Campi «Commit finale» con valore «da annotare nella PR successiva»**: le voci chiuse dalla PR straordinaria ricevono lo SHA di merge nella prima PR successiva (AGENTS.md §14.4: nessun push diretto su `main`). Le voci chiuse dalla #91 hanno ricevuto lo squash `a592d49` dalla PR di RC-H04.
+9. **Campi «Commit finale» con valore «da annotare nella PR successiva»**: le voci chiuse dalla PR straordinaria ricevono lo SHA di merge nella prima PR successiva (AGENTS.md §14.4: nessun push diretto su `main`). Le voci chiuse dalla #91 hanno ricevuto lo squash `a592d49` dalla PR di RC-H04. FU-GOV-B, chiusa dalla #92, ha ricevuto lo squash `83aa5cd` dalla PR di RC-H05.
 10. **Fonti del censimento del 21/12/2026:** 65 issue, 22 PR, 208 commenti di issue/PR, 49 tra revisioni formali e commenti di revisione censiti (l'API non restituisce revisioni formali sulle PR #77–#87: le revisioni indipendenti sono commenti), commenti inline, 12 rapporti §10, checkpoint della #4, registri `docs/reconciliation/*`, schede, TODO/FIXME/stub nel codice, test saltati, 341 run CI (83 tentativi falliti). Fonti non accessibili o non esaminate integralmente: elencate nel rapporto finale della PR straordinaria.
 
 
@@ -49,6 +49,12 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-H04-D | 4casters/Golazo: presenza di userReference nelle righe di getBetByUserReference non verificata sul servizio reale | P2 | BLOCKED | RC-P07 | #67 |
 | FU-H04-E | 4casters: rejected_order_too_small non compare tra gli errorType documentati | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-H04-F | 4casters: HTTP 401/403 al place con API key trattato come esito incerto | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
+| FU-H05-A | 96EX: nessuna riconciliazione al riavvio degli ordini UNKNOWN | P1 | COVERED_BY_EXISTING_CARD | RC-R02 | #89 |
+| FU-H05-B | 96EX: adozione di un'offerta identica altrui tra istantanea e lookup (rischio residuo) | P2 | BLOCKED | RC-P04, RC-P10 | #64, #70 |
+| FU-H05-C | 96EX: ipotesi sulla lista myBets (pagina di 50, last/totalElements, filtri) non verificate sul servizio reale | P2 | BLOCKED | RC-P04 | #64 |
+| FU-H05-D | 96EX: istantanea pre-invio con HTTP 401/403 non ferma l'invio | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
+| FU-H05-E | 96EX: helper legacy dell'esito incerto non più usati dal provider | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
+| FU-H05-F | 96EX: durata massima dell'istantanea e dei lookup dopo un esito incerto | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
 | FU-N03-A | Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false | P2 | COVERED_BY_EXISTING_CARD | RC-N02 (principale), RC-M01 | #57, #55 |
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
@@ -62,7 +68,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-CI-NSIS | Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke | P2 | PLANNED | RC-R03 | #90 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
-| FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | RESOLVED | — | #4 |
+| FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
 | FU-GOV-C | Motivazione del nuovo registro 17 da annotare | P3 | VERIFIED | — | #4 |
 | FU-DOC-A | Evidenze finali di DT-002 non annotate | P3 | VERIFIED | — | #4 |
 | FU-DOC-B | Registri 04 e 07 con stati superati dopo RC-B01, RC-N03, RC-H02, RC-H03 | P2 | VERIFIED | — | #4 |
@@ -74,7 +80,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **53**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 22, BLOCKED 4, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 17, NOT_APPLICABLE 1. Per priorità: P0 1, P1 7, P2 21, P3 24.
+Totale voci: **59**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 26, BLOCKED 6, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 18, NOT_APPLICABLE 1. Per priorità: P0 1, P1 8, P2 23, P3 27.
 
 ## 3. Schede delle voci
 
@@ -919,6 +925,180 @@ Totale voci: **53**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 22, BLOCKED 
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
 
+### FU-H05-A
+
+- **Titolo:** 96EX: nessuna riconciliazione al riavvio degli ordini UNKNOWN
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Preverifica della PR di RC-H05 (#24); codice di Ex96Provider/Ex96Session su main 83aa5cd; nessuna documentazione pubblica dell'API interna 96EX (famiglia browser autenticato, AGENTS.md §3.2; termini da verificare, RC-H05 §36)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/24
+- **Commit di riferimento:** 83aa5cd
+- **Provider o componente:** Ex96Provider (nessun findOrdersByClientReference), OrderReconciliationService
+- **Descrizione tecnica:** Il corpo di placeBets non porta un riferimento del cliente restituito dalla lista delle offerte (betUuid casuale, non presente nelle righe osservate): dopo un riavvio una riga UNKNOWN 96EX è riportata «unsupported» e resta UNKNOWN (fail-closed, nessun reinvio). L'esito incerto è risolto solo nella stessa esecuzione dal lookup per attributi di RC-H05.
+- **Impatto funzionale:** UNKNOWN 96EX non risolti automaticamente dopo un riavvio
+- **Impatto finanziario potenziale:** Esposizione bloccata (nessun doppio invio)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P1 per il REAL
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-R02 (gestione manuale assistita degli UNKNOWN con evidenza read-only del provider), come FU-H02-B per Betional
+- **Dipendenze:** RC-H05, RC-C01
+- **Issue:** #89
+- **Scheda:** RC-R02
+- **PR prevista:** PR di RC-R02
+- **Test richiesti:** T-R02-03; riavvio con riga UNKNOWN → nessun reinvio (già coperto da ex96UncertainRestart)
+- **Criteri di accettazione:** Riga UNKNOWN 96EX risolta solo con evidenza read-only e conferma dell'operatore; mai reinvio
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H05-B
+
+- **Titolo:** 96EX: adozione di un'offerta identica altrui tra istantanea e lookup (rischio residuo)
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Preverifica della PR di RC-H05 (#24); codice di Ex96Provider/Ex96Session su main 83aa5cd; nessuna documentazione pubblica dell'API interna 96EX (famiglia browser autenticato, AGENTS.md §3.2; termini da verificare, RC-H05 §36)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/24
+- **Commit di riferimento:** 83aa5cd
+- **Provider o componente:** Ex96Provider.resolveUncertainPlacement, ex96Uncertain.findNewEx96Offer
+- **Descrizione tecnica:** Senza riferimento del cliente l'offerta creata da un invio incerto si riconosce solo per attributi (mercato, selezione, lato, quota, stake) e per assenza dall'istantanea pre-invio. Un'offerta identica creata nella finestra di pochi secondi da un'altra fonte (inserimento manuale, altra istanza sullo stesso conto, oppure un'offerta di un invio precedente dello stesso bot rimasto UNKNOWN che compare in lista in ritardo, dopo l'istantanea — revisione #93 o-4) può essere adottata; due candidate → UNKNOWN. Mitigazione implementata: nessuna cancellazione automatica di un'offerta adottata.
+- **Impatto funzionale:** Attribuzione errata possibile
+- **Impatto finanziario potenziale:** Limitato (nessuna operazione mutativa su un'offerta non provata)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P2
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Rischio non eliminabile senza riferimento del cliente; la misura richiede la lettura reale della lista (RC-P04, condizionata, nessun accesso reale autorizzato). Prima di qualsiasi uso REAL l'accettazione è una decisione del proprietario (§13.7) da sottoporre nel piano RC-P10
+- **Dipendenze:** RC-P04, RC-P10
+- **Issue:** #64, #70
+- **Scheda:** RC-P04, RC-P10
+- **PR prevista:** PR di RC-P04
+- **Test richiesti:** T-P04-01; verifica read-only della lista e della finestra di adozione
+- **Criteri di accettazione:** Rischio misurato e accettato o eliminato prima di qualsiasi uso REAL
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione read-only dell'utente (RC-P04); decisione del proprietario sul rischio residuo
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H05-C
+
+- **Titolo:** 96EX: ipotesi sulla lista myBets (pagina di 50, last/totalElements, filtri) non verificate sul servizio reale
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Preverifica della PR di RC-H05 (#24); codice di Ex96Provider/Ex96Session su main 83aa5cd; nessuna documentazione pubblica dell'API interna 96EX (famiglia browser autenticato, AGENTS.md §3.2; termini da verificare, RC-H05 §36)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/24
+- **Commit di riferimento:** 83aa5cd
+- **Provider o componente:** ex96Uncertain.readEx96OfferList / ex96OfferSnapshot
+- **Descrizione tecnica:** L'istantanea è considerata completa solo con forma riconosciuta (array o pagina con content), meno di 50 righe, nessuna pagina successiva dichiarata (last false o totalElements maggiore) e offerId su ogni riga. Si presume che betsType=unmatched e betsType=matched includano ogni offerta aperta o abbinata e che il server rispetti size=50. Se la lista fosse filtrata o ordinata diversamente, un'offerta preesistente esclusa dall'istantanea potrebbe essere adottata (stessa mitigazione: nessuna cancellazione) o una nuova non comparire (UNKNOWN, sicuro).
+- **Impatto funzionale:** Adozione o mancata adozione dipendente da ipotesi non verificate
+- **Impatto finanziario potenziale:** Limitato
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Verificabile solo con lettura reale autorizzata (scheda condizionata RC-P04); nessun accesso reale autorizzato
+- **Dipendenze:** RC-P04
+- **Issue:** #64
+- **Scheda:** RC-P04
+- **PR prevista:** PR di RC-P04
+- **Test richiesti:** T-P04-01, T-P04-02
+- **Criteri di accettazione:** Forma, paginazione e filtri della lista osservati sul servizio reale, o istantanea adattata con evidenza
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione read-only dell'utente (RC-P04)
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H05-D
+
+- **Titolo:** 96EX: istantanea pre-invio con HTTP 401/403 non ferma l'invio
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Preverifica della PR di RC-H05 (#24); codice di Ex96Provider/Ex96Session su main 83aa5cd; nessuna documentazione pubblica dell'API interna 96EX (famiglia browser autenticato, AGENTS.md §3.2; termini da verificare, RC-H05 §36)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/24
+- **Commit di riferimento:** 83aa5cd
+- **Provider o componente:** Ex96Provider.placeBet (snapshotOffers)
+- **Descrizione tecnica:** Se la GET dell'istantanea risponde 401/403 la sessione è probabilmente scaduta, ma RC-H05 invia comunque la POST (l'istantanea è solo marcata incompleta) e un esito incerto resta UNKNOWN senza lookup. Fermare prima come NOT_SENT SESSION_UNAVAILABLE ridurrebbe gli UNKNOWN; serve evidenza che 401/403 sulla lista implichi il rifiuto della POST. Analogo di FU-H02-A per Betional.
+- **Impatto funzionale:** UNKNOWN evitabili con sessione scaduta
+- **Impatto finanziario potenziale:** Nessuno (fail-closed)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H08 (sessione 96EX: 401/403 e sessione scaduta, T-H08-03)
+- **Dipendenze:** RC-H05
+- **Issue:** #45
+- **Scheda:** RC-H08
+- **PR prevista:** PR di RC-H08
+- **Test richiesti:** T-H08-FU-01
+- **Criteri di accettazione:** 401/403 sull'istantanea → NOT_SENT SESSION_UNAVAILABLE con 0 POST, solo con evidenza; altrimenti comportamento attuale
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H05-E
+
+- **Titolo:** 96EX: helper legacy dell'esito incerto non più usati dal provider
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Preverifica della PR di RC-H05 (#24); codice di Ex96Provider/Ex96Session su main 83aa5cd; nessuna documentazione pubblica dell'API interna 96EX (famiglia browser autenticato, AGENTS.md §3.2; termini da verificare, RC-H05 §36)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/24
+- **Commit di riferimento:** 83aa5cd
+- **Provider o componente:** src/ex96/ex96OrderConfirm.ts (isPlaceEvaluateTimeout, matchPlaceTimeoutOffer, placeTimeoutLocalFromRequest), src/ex96/index.ts
+- **Descrizione tecnica:** RC-H05 sostituisce il recupero basato sul testo dell'errore (isPlaceEvaluateTimeout) e sul confronto permissivo matchPlaceTimeoutOffer (lato predefinito, tolleranza 0,05 su quota e stake) con l'istantanea e il confronto rigoroso di ex96Uncertain. Gli helper restano esportati e coperti dai test esistenti, ma nessun percorso del provider li usa: un uso futuro reintrodurrebbe l'adozione permissiva.
+- **Impatto funzionale:** Codice morto con semantica permissiva
+- **Impatto finanziario potenziale:** Nessuno oggi (non usato)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H08 (completamento del contratto 96EX): rimozione o allineamento al confronto rigoroso
+- **Dipendenze:** RC-H05
+- **Issue:** #45
+- **Scheda:** RC-H08
+- **PR prevista:** PR di RC-H08
+- **Test richiesti:** T-H08-FU-02
+- **Criteri di accettazione:** Helper rimossi o allineati a matchesEx96Offer, con test; nessun uso permissivo
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H05-F
+
+- **Titolo:** 96EX: durata massima dell'istantanea e dei lookup dopo un esito incerto
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione indipendente giro 1 della PR #93, o-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/93#issuecomment-7921078262
+- **Commit di riferimento:** da0e93c
+- **Provider o componente:** Ex96Provider.placeBet / resolveUncertainPlacement, Ex96Session.requestJson (timeout predefinito 20 s)
+- **Descrizione tecnica:** L'istantanea pre-invio e i 4 lookup usano requestJson con il timeout predefinito di 20 s: nel caso peggiore (GET bloccate) placeBet resta in attesa per circa 2 minuti tenendo il lock di esecuzione degli ordini prima di restituire UNKNOWN. Nessun rischio di doppio invio. Analogo di FU-H04-C per 4casters.
+- **Impatto funzionale:** Esecuzione delle strategie bloccata più a lungo nel caso peggiore
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H08 (completamento del contratto 96EX: gestione delle risposte e dei tempi della sessione)
+- **Dipendenze:** RC-H05
+- **Issue:** #45
+- **Scheda:** RC-H08
+- **PR prevista:** PR di RC-H08
+- **Test richiesti:** T-H08-FU-03
+- **Criteri di accettazione:** Durata totale di istantanea e lookup limitata e documentata; superato il limite → UNKNOWN, 1 solo POST
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
 ### FU-N03-A
 
 - **Titolo:** Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false
@@ -1310,19 +1490,19 @@ Totale voci: **53**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 22, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Disposizione del proprietario del 21/12/2026 («APPROVAZIONE DEFINITIVA FU-GOV-B»), trascritta nella #4 (c7912414086) con la sua provenienza; integrata in AGENTS.md §13.6, nel Registro A (A-GOV-12) e in DT-006 dalla PR di RC-H04 (estensione documentale dichiarata, autorizzata dalla disposizione stessa). Diventa VERIFIED dopo la revisione indipendente sullo SHA mergiato
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Disposizione del proprietario del 21/12/2026 («APPROVAZIONE DEFINITIVA FU-GOV-B»), trascritta nella #4 (c7912414086) con la sua provenienza; integrata in AGENTS.md §13.6, nel Registro A (A-GOV-12) e in DT-006 dalla PR di RC-H04 (estensione documentale dichiarata, autorizzata dalla disposizione stessa). VERIFIED: revisione indipendente giro 2 APPROVED sullo SHA mergiato della #92 (c7919947223)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** PR di RC-H04 (#23)
+- **PR prevista:** PR #92 (RC-H04, #23)
 - **Test richiesti:** Controllo automatico dei registri
 - **Criteri di accettazione:** Regola in AGENTS.md §13.6, Registro A, DT-006 e #4
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** Proprietario (disposizione del 21/12/2026)
 - **Evidenze della risoluzione:** Disposizione: https://github.com/zarbopiero963-droid/Openbot_/issues/4#issuecomment-7912414086; AGENTS.md §13.6; Registro A A-GOV-12; DT-006
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR di RC-H04
+- **Commit finale:** 83aa5cd (squash della #92, 21/12/2026; annotato dalla PR di RC-H05)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/92#issuecomment-7919947223
 - **Data di chiusura:** 21/12/2026
 
 ### FU-GOV-C
@@ -1639,6 +1819,9 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-H12-FU-03 | FU-H04-C | RC-H12 | Durata totale dei lookup dopo un esito incerto limitata e documentata | GET bloccate simulate: placeBet oltre il limite → test rosso |
 | T-H12-FU-04 | FU-H04-E | RC-H12 | rejected_order_too_small: nessun reinvio automatico; REJECTED con evidenza solo con fonte documentata e lookup vuoto | Sul codice di e51ce5a parte un secondo POST fillAndKill (test rosso) |
 | T-H12-FU-05 | FU-H04-F | RC-H12 | 401/403 al place con API key → NOT_SENT solo con garanzia documentata, altrimenti UNKNOWN con 1 POST | Classificazione NOT_SENT senza fonte → test rosso |
+| T-H08-FU-01 | FU-H05-D | RC-H08 | 401/403 sull'istantanea 96EX → NOT_SENT SESSION_UNAVAILABLE con 0 POST, solo con evidenza | Sul codice di RC-H05 la POST parte (test rosso) |
+| T-H08-FU-02 | FU-H05-E | RC-H08 | Helper legacy dell'esito incerto 96EX rimossi o allineati al confronto rigoroso | Un'adozione con lato mancante o tolleranza 0,05 fa fallire il test |
+| T-H08-FU-03 | FU-H05-F | RC-H08 | Durata totale dell'istantanea e dei lookup 96EX limitata e documentata | GET bloccate simulate: placeBet oltre il limite → test rosso |
 
 ## 5. Manutenzione
 
