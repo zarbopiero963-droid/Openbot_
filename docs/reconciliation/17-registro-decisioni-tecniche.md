@@ -60,3 +60,19 @@ Mandato integrale: #4, commento 7903954209 (14 punti).
 | 12. 17 vincoli permanenti | 13.9 (tutte le voci; "nessuna scommessa reale" e "nessuna operazione finanziaria reale" in una sola riga) |
 | 13. Verifica della PR AGENTS.md (coerenza, revisione, CI, merge, post-merge, #4) | Procedurale: questa PR, revisione indipendente in una nuova sessione, checkpoint nella #4 |
 | 14. Sequenza A–F | Procedurale: checkpoint #4 7903891840; `13-conteggio-pr.md` (prossima scheda RC-H01) |
+
+## DT-003 — RC-H01: quando un endpoint Betfair successivo è ammesso
+
+| Campo | Contenuto |
+|---|---|
+| Data | 21/12/2026 |
+| Issue / PR | #20 / PR RC-H01 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Base: scheda RC-H01 approvata (§14: "endpoint successivi ammessi solo se l'errore precedente prova il mancato invio"). |
+| Problema | Definire con certezza quali risposte provano che la chiamata non è stata eseguita. La documentazione ufficiale Betfair non è accessibile (HTTP 403, Registro G). |
+| Alternative | (a) nessun fallback: qualsiasi risposta ferma la catena; (b) fallback su HTTP 404/405; (c) fallback solo sugli errori di protocollo JSON-RPC 2.0 −32700/−32600/−32601, con status HTTP ricevuto e su tutte le chiamate del lotto. |
+| Decisione | (c). La specifica pubblica JSON-RPC 2.0 definisce questi codici come chiamata non eseguita. (b) è scartata perché un gateway può rispondere 404 dopo l'elaborazione, quindi non è una prova. Nessuna classificazione si basa sul testo del messaggio. Un unico trasporto per ogni POST mutativa. `customerRef` obbligatorio dal `clientReference`. Successo senza `betId` → PENDING. Dati di posizione usati solo con lo stesso `betId`. |
+| Motivazione | §13.4, principi 1–3: nessun doppio ordine. Preserva il fallback per gli endpoint che non esistono sul sito BR. |
+| Rischi residui | Più esiti UNKNOWN sul sito BR se il primo endpoint risponde con errori diversi dai codici di protocollo. Il lookup per `customerRef` non è disponibile (BLOCKED, documentazione HTTP 403): UNKNOWN permanente fino a FU-G01-M o a una scheda di lookup verificata (RC-P01/RC-P02). |
+| Test | `tests/betfair/betfairSingleSend.test.ts` (41) e `betfairUncertainRestart.test.ts` (1). Controprova: 41 falliscono sul codice di `main` `1331345`. |
+| Evidenze | PR RC-H01, CI e revisione indipendente (da annotare al merge). |
+| Follow-up | Lookup per `customerRef` → RC-P01/RC-P02 (read-only autorizzato) o FU-G01-M. |
