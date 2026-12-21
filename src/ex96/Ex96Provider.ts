@@ -1,3 +1,4 @@
+import { notSentRejection } from '@execution/notSent'
 import type {
   BetRecord,
   BettingProvider,
@@ -401,10 +402,10 @@ export class Ex96Provider implements BettingProvider {
 
   async placeBet(request: PlaceBetRequest): Promise<PlaceBetResult> {
     if (!ex96Session.isConnected()) {
-      return { success: false, status: 'REJECTED', error: 'Sessão 96EX não disponível' }
+      return notSentRejection('SESSION_UNAVAILABLE', 'Sessão 96EX não disponível')
     }
     const stakeError = this.stakeError(request.stake)
-    if (stakeError) return { success: false, status: 'REJECTED', error: stakeError }
+    if (stakeError) return notSentRejection('INVALID_STAKE', stakeError)
 
     const odds = snapToOddsLadder(request.odds)
     const persistenceType = request.persistenceType === 'PERSIST' ? 'PERSIST' : 'LAPSE'

@@ -1,3 +1,4 @@
+import { isInvalidStake, notSentRejection } from '@execution/notSent'
 import type {
   BetRecord,
   BettingProvider,
@@ -306,7 +307,10 @@ export class BetfairProvider implements BettingProvider {
 
   async placeBet(request: PlaceBetRequest): Promise<PlaceBetResult> {
     if (!betfairBrowser.isConnected()) {
-      return { success: false, status: 'REJECTED', error: 'Sessão Betfair não disponível' }
+      return notSentRejection('SESSION_UNAVAILABLE', 'Sessão Betfair não disponível')
+    }
+    if (isInvalidStake(request.stake)) {
+      return notSentRejection('INVALID_STAKE', 'Stake inválida para a Betfair')
     }
 
     const webContents = betfairBrowser.getWebContents()

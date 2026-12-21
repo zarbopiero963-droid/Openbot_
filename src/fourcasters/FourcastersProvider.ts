@@ -1,3 +1,4 @@
+import { isInvalidStake, notSentRejection } from '@execution/notSent'
 import { randomUUID } from 'crypto'
 import type {
   BetRecord,
@@ -325,11 +326,18 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
 
   async placeBet(request: PlaceBetRequest): Promise<PlaceBetResult> {
     if (!this.connected) {
-      return { success: false, status: 'REJECTED', error: `${this.label} desconectada` }
+      return notSentRejection('SESSION_UNAVAILABLE', `${this.label} desconectada`)
+    }
+    if (isInvalidStake(request.stake)) {
+      return notSentRejection('INVALID_STAKE', `Stake inválida para a ${this.label}`)
     }
     const order = parseFourcastersSelectionId(request.selectionId)
     if (!order) {
-      return { success: false, status: 'REJECTED', error: `Seleção ${this.label} incompleta` }
+      return notSentRejection('SELECTION_INCOMPLETE', `Seleção ${this.label} incompleta`)
+    }
+    const suppliedReference = parseFourcastersBetId(request.clientReference)
+    if (request.clientReference && (!suppliedReference || suppliedReference.gameID !== order.gameID)) {
+      return notSentRejection('CLIENT_REFERENCE_INVALID', `Client reference ${this.label} non coerente con il gameID`)
     }
 
     const takeOnly = normalizeExchangeMode(request.exchangeMode) === 'take_only'
@@ -339,34 +347,29 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
       const game = (await this.loadBook(order.gameID, true))?.game
       levels = game ? levelsForOrder(game, order) ?? [] : []
       if (levels.length === 0) {
-        return { success: false, status: 'REJECTED', error: `Sem liquidez na ${this.label} agora` }
+        return notSentRejection('NO_PRICE_AVAILABLE', `Sem liquidez na ${this.label} agora`)
       }
     }
 
     const american = this.pickOrderOdds(request, stake, takeOnly, levels)
     if (american === undefined || !Number.isFinite(american)) {
-      return { success: false, status: 'REJECTED', error: `Odd inválida para a ${this.label}` }
+      return notSentRejection('INVALID_ODDS', `Odd inválida para a ${this.label}`)
     }
     const legDecimal = americanToDecimal(american)
     const orderOdds = round2(openBotOdds(legDecimal, request.side))
     if (!isOddInRange(orderOdds, request.minOdds, request.maxOdds)) {
-      return {
-        success: false,
-        status: 'REJECTED',
-        error: `Odd ${orderOdds.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
-      }
+      return notSentRejection(
+        'ODDS_OUT_OF_RANGE',
+        `Odd ${orderOdds.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
+      )
     }
     const risk = riskFor(request.side, stake, legDecimal)
     if (!(risk > 0)) {
-      return { success: false, status: 'REJECTED', error: `Stake zerada após conversão para a ${this.label}` }
+      return notSentRejection('STAKE_ROUNDS_TO_ZERO', `Stake zerada após conversão para a ${this.label}`)
     }
 
     const duration = clampOrderDurationSeconds(request.orderDurationSeconds)
     const send = (fillOnly: boolean) => {
-      const suppliedReference = parseFourcastersBetId(request.clientReference)
-      if (request.clientReference && (!suppliedReference || suppliedReference.gameID !== order.gameID)) {
-        throw new Error('Client reference 4casters non coerente con il gameID')
-      }
       const userReference = suppliedReference?.userReference ?? randomUUID().replace(/-/g, '')
       logger.info(
         `${this.label} ${fillOnly ? 'só tomar' : `tomar e deixar por ${duration}s`} — ${order.type} ${order.side}${

@@ -1,3 +1,4 @@
+import { isInvalidStake, notSentRejection } from '@execution/notSent'
 import type {
   BetRecord,
   BettingProvider,
@@ -179,7 +180,10 @@ export class MagicMarketsProvider implements BettingProvider {
 
   async placeBet(request: PlaceBetRequest): Promise<PlaceBetResult> {
     if (!this.connected) {
-      return { success: false, status: 'REJECTED', error: 'Magic Markets desconectada' }
+      return notSentRejection('SESSION_UNAVAILABLE', 'Magic Markets desconectada')
+    }
+    if (isInvalidStake(request.stake)) {
+      return notSentRejection('INVALID_STAKE', 'Stake inválida para a Magic Markets')
     }
 
     const parts = request.marketId.split('|')
@@ -187,7 +191,7 @@ export class MagicMarketsProvider implements BettingProvider {
     const magicEventId = parts[1]
     const betType = parts.length >= 3 ? parts.slice(2).join('|') : request.selectionId
     if (!magicEventId || !betType) {
-      return { success: false, status: 'REJECTED', error: 'Seleção Magic Markets incompleta' }
+      return notSentRejection('SELECTION_INCOMPLETE', 'Seleção Magic Markets incompleta')
     }
 
     const liveScore =
@@ -202,13 +206,14 @@ export class MagicMarketsProvider implements BettingProvider {
       liveScore
     })
     if (!betslip.ok || !betslip.betslip?.betslip_id) {
-      return { success: false, status: 'REJECTED', error: betslip.error ?? 'Betslip recusado' }
+      // A betslip is a quote request: no order exists until createOrder is called.
+      return notSentRejection('QUOTE_REFUSED', betslip.error ?? 'Betslip recusado')
     }
 
     const quotedSlip = await magicApi.waitForQuote(betslip.betslip.betslip_id)
     const quotedPrice = bestOfferPriceForStake(quotedSlip as MagicOffer, request.stake)
     if (!quotedPrice) {
-      return { success: false, status: 'REJECTED', error: 'Sem cotação na Magic Markets agora' }
+      return notSentRejection('NO_PRICE_AVAILABLE', 'Sem cotação na Magic Markets agora')
     }
 
     const exchangeMode = normalizeExchangeMode(request.exchangeMode)
@@ -216,14 +221,12 @@ export class MagicMarketsProvider implements BettingProvider {
     // make_and_take/dark: envia o limite da sinalização (request.odds).
     const orderPrice = exchangeMode === 'take_only' ? quotedPrice : request.odds
     if (!isOddInRange(orderPrice, request.minOdds, request.maxOdds)) {
-      return {
-        success: false,
-        status: 'REJECTED',
-        error:
+      return notSentRejection(
+        'ODDS_OUT_OF_RANGE',
           exchangeMode === 'take_only'
             ? `Cotação ${quotedPrice.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
             : `Odd de envio ${orderPrice.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
-      }
+      )
     }
 
     logger.info(

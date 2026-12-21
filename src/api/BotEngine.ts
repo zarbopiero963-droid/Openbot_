@@ -262,7 +262,10 @@ export class BotEngine {
           signal.marketName
         )
 
-        if (result.success) {
+        // Uncertain outcomes (PENDING/UNKNOWN) may have been accepted by the provider: count them
+        // conservatively in this cycle's exposure and open-bet limits, like storage does (RC-G01).
+        const mayBeOpen = result.success || result.status === 'PENDING' || result.status === 'UNKNOWN'
+        if (mayBeOpen) {
           const exposureStake = executionEngine.getMode() === 'SIMULATION' && result.matchedStake !== undefined
             ? result.matchedStake : signal.stake
           openExposure += betLiability(signal.side, exposureStake, result.matchedOdds ?? signal.orderOdds ?? signal.odds)
@@ -270,7 +273,7 @@ export class BotEngine {
             signal.strategyId,
             (openBetsByStrategy.get(signal.strategyId) ?? 0) + 1
           )
-          if (signal.tipId) {
+          if (result.success && signal.tipId) {
             await tipsService.disableTipAfterBet(signal.tipId, eventName)
           }
         }

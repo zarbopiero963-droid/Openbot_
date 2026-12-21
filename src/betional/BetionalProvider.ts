@@ -1,3 +1,4 @@
+import { notSentRejection } from '@execution/notSent'
 import type {
   BetRecord,
   BettingProvider,
@@ -207,13 +208,13 @@ export class BetionalProvider implements BettingProvider {
 
   async placeBet(request: PlaceBetRequest): Promise<PlaceBetResult> {
     if (!betionalSession.isConnected()) {
-      return { success: false, status: 'REJECTED', error: 'Sessão Betional não disponível' }
+      return notSentRejection('SESSION_UNAVAILABLE', 'Sessão Betional não disponível')
     }
     const stakeError = betionalStakeError(request.stake)
-    if (stakeError) return { success: false, status: 'REJECTED', error: stakeError }
+    if (stakeError) return notSentRejection('INVALID_STAKE', stakeError)
 
     const ref = parseBetionalMarketRef(request.marketId)
-    if (!ref) return { success: false, status: 'REJECTED', error: 'Mercado Betional inválido' }
+    if (!ref) return notSentRejection('MARKET_UNRESOLVED', 'Mercado Betional inválido')
 
     const keepInPlay = keepInPlayFromPersistence(request.persistenceType)
     const body = buildBetionalOrderBody({

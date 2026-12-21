@@ -219,6 +219,33 @@ export interface PlaceBetRequest {
   clientReference?: string
 }
 
+/**
+ * Evidence that a failed placement was certainly not accepted (RC-G01).
+ * - NOT_SENT: the request was refused locally and never transmitted to the provider.
+ * - PROVIDER_REJECTED: the provider answered with a rejection code that its documentation
+ *   (or authorised evidence) defines as "order not placed"; see CERTAIN_REJECTION_CODES.
+ * Without this evidence an unsuccessful placement is persisted as UNKNOWN, never REJECTED.
+ */
+/**
+ * Typed reasons for a placement refused before any order transmission. Set only by code paths
+ * that return before the provider's order-submission call; never derived from error text.
+ */
+export type NotSentReason =
+  | 'SESSION_UNAVAILABLE'
+  | 'INVALID_STAKE'
+  | 'STAKE_ROUNDS_TO_ZERO'
+  | 'SELECTION_INCOMPLETE'
+  | 'MARKET_UNRESOLVED'
+  | 'NO_PRICE_AVAILABLE'
+  | 'INVALID_ODDS'
+  | 'ODDS_OUT_OF_RANGE'
+  | 'QUOTE_REFUSED'
+  | 'CLIENT_REFERENCE_INVALID'
+
+export type PlacementRejectionEvidence =
+  | { kind: 'NOT_SENT'; reason: NotSentReason }
+  | { kind: 'PROVIDER_REJECTED'; code: string; httpStatus?: number }
+
 export interface PlaceBetResult {
   success: boolean
   betId?: string
@@ -228,6 +255,8 @@ export interface PlaceBetResult {
   matchedOdds?: number
   matchedStake?: number
   matched?: boolean
+  /** Required for a REAL placement to be stored as REJECTED (RC-G01). */
+  rejectionEvidence?: PlacementRejectionEvidence
 }
 
 export interface Signal {
