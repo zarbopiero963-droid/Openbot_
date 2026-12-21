@@ -14,11 +14,6 @@ on:
       extra_cycles:
         description: 'Additional install/upgrade/uninstall cycles on each runner'
         default: '4'
-  # Temporary trigger to collect the evidence before the workflow exists on main (workflow_dispatch
-  # only works from the default branch). Removed before merge (RC-R03).
-  push:
-    branches: ['claude/r03-nsis-diagnostics-*']
-    paths: ['.github/workflows/windows-nsis-diagnostics.yml', 'scripts/ci/nsis-diagnostics.ps1']
 
 permissions:
   contents: read
