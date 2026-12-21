@@ -134,3 +134,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Uso reale read-only di Magic Markets.
+
+### Follow-up integrati (registro 18, 21/12/2026)
+
+Dalla PR di RC-R01 (#88, DT-009). Voce BLOCKED finché la lettura reale non è autorizzata (G-04). Dettagli: `../18-follow-up-register.md`.
+
+- **FU-R01-C** — Forma reale della risposta di `GET /v2/orders/tracked/{uuid}/` (presenza di `order_type`, `want_stake`, `event_info.event_id`, `bets[].event_id`; valori di `status` e `close_reason`), finestra di conservazione prima della purga e risposta per un `request_uuid` di un altro conto. Test: T-P06-01…04.

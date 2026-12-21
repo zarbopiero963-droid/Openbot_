@@ -132,3 +132,4 @@ RC-L01.
 Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (DT-006). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-H02-C** — Ordine Betional adottato dal lookup e parzialmente abbinato: la riga ACCEPTED deve portare quantità abbinata e residuo aperto separati, con esposizione = abbinato + residuo aperto, coerente dopo il riavvio (o-6 della revisione #86 giro 2). Test: T-C02-FU-01.
+- **FU-R01-D** — Ordine Magic Markets `partial_void` con parte abbinata: `classifyMagicOrder` lo classifica VOIDED e il refresh di liquidazione lo applica anche alle righe ACCEPTED recuperate da RC-R01, togliendo la parte abbinata dall'esposizione prima della liquidazione (o-1 della revisione #94 giro 1). Correggere la classificazione nel piazzamento, nel recupero e nel refresh, mantenendo l'esposizione abbinata fino alla liquidazione. Test: T-C02-FU-02.

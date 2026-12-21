@@ -36,10 +36,14 @@ export interface MagicBetslip {
 
 export interface MagicOrder {
   order_id?: number
+  /** Open set (docs): `normal`, `lay`, `parlay` via this API; `brokerage`, `cashout`, `custom` from other channels. */
+  order_type?: string
   status?: string
   bet_type?: string
   sport?: string
   want_price?: number
+  /** Requested stake of the order (docs: StakeTuple, e.g. ["USDT", 10.0]). */
+  want_stake?: MagicStakeTuple | null
   closed?: boolean
   close_reason?: string | null
   price?: number | null

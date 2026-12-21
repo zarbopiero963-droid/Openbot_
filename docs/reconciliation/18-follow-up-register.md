@@ -12,7 +12,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 6. **Livelli di evidenza** come AGENTS.md §5: un harness con trasporto simulato eseguito sull'artefatto installato è livello 1 (unit/mock) sull'artefatto, non SIM.
 7. **Chiusura solo con evidenze**: commit finale, test, revisione indipendente e data. Il rinvio a una scheda non è una risoluzione.
 8. **Controllo automatico.** `scripts/reconciliation/check-registers.mjs` (eseguito in CI da `tests/docs/reconciliationRegisters.test.ts`) verifica ID univoci, campi obbligatori, stati ammessi, schede e issue di destinazione esistenti, coerenza con le schede e i conteggi. Una modifica al registro che rompe il controllo fa fallire la CI.
-9. **Campi «Commit finale» con valore «da annotare nella PR successiva»**: le voci chiuse dalla PR straordinaria ricevono lo SHA di merge nella prima PR successiva (AGENTS.md §14.4: nessun push diretto su `main`). Le voci chiuse dalla #91 hanno ricevuto lo squash `a592d49` dalla PR di RC-H04. FU-GOV-B, chiusa dalla #92, ha ricevuto lo squash `83aa5cd` dalla PR di RC-H05.
+9. **Campi «Commit finale» con valore «da annotare nella PR successiva»**: le voci chiuse dalla PR straordinaria ricevono lo SHA di merge nella prima PR successiva (AGENTS.md §14.4: nessun push diretto su `main`). Le voci chiuse dalla #91 hanno ricevuto lo squash `a592d49` dalla PR di RC-H04. FU-GOV-B, chiusa dalla #92, ha ricevuto lo squash `83aa5cd` dalla PR di RC-H05. FU-H03-A, risolta dalla PR di RC-R01, riceverà lo squash nella PR successiva.
 10. **Fonti del censimento del 21/12/2026:** 65 issue, 22 PR, 208 commenti di issue/PR, 49 tra revisioni formali e commenti di revisione censiti (l'API non restituisce revisioni formali sulle PR #77–#87: le revisioni indipendenti sono commenti), commenti inline, 12 rapporti §10, checkpoint della #4, registri `docs/reconciliation/*`, schede, TODO/FIXME/stub nel codice, test saltati, 341 run CI (83 tentativi falliti). Fonti non accessibili o non esaminate integralmente: elencate nel rapporto finale della PR straordinaria.
 
 
@@ -25,7 +25,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-G01-C | Eccezione in una lettura pre-invio → UNKNOWN permanente | P2 | PLANNED | RC-R02 | #89 |
 | FU-G01-F | Citare la fonte del modello betslip/ordine Magic nella scheda | P3 | VERIFIED | RC-H03 | #22 |
 | FU-G01-D | Indentazione irregolare in ExecutionEngine | P3 | COVERED_BY_EXISTING_CARD | RC-Q04 | #74 |
-| FU-G01-E | «Rifiuto certo dal provider» non implementato per la maggior parte dei provider | P2 | COVERED_BY_EXISTING_CARD | RC-H05, RC-H06…H13, RC-NP03 | #24, #43–#49, #81 |
+| FU-G01-E | «Rifiuto certo dal provider» non implementato per la maggior parte dei provider | P2 | COVERED_BY_EXISTING_CARD | RC-H06…H13, RC-NP03 | #43–#49, #81 |
 | FU-H01-A | ENDPOINT_NOT_EXECUTED irraggiungibile e senza test | P3 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
 | FU-H01-B | Gli harness in-process non contano esattamente le POST | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
 | FU-H01-C | Harness di certificazione solo Linux | P3 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
@@ -37,7 +37,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-H02-D | Ipotesi limit=30 e lista ordini non filtrata | P2 | BLOCKED | RC-P03 | #63 |
 | FU-H02-E | Adozione di un ordine identico altrui tra istantanea e lookup (rischio residuo M-1 #86) | P2 | BLOCKED | RC-P03, RC-P10 | #63, #70 |
 | FU-H02-F | Righe «Test» ed «Evidenze» di DT-004 ferme al giro 1 | P3 | VERIFIED | RC-H03 | #22 |
-| FU-H03-A | Magic Markets: riconciliazione al riavvio degli ordini UNKNOWN via tracked/{uuid} | P1 | PLANNED | RC-R01 | #88 |
+| FU-H03-A | Magic Markets: riconciliazione al riavvio degli ordini UNKNOWN via tracked/{uuid} | P1 | RESOLVED | RC-R01 | #88 |
 | FU-H03-B | MagicApi ripeteva fino a 3 POST /v2/orders/ dopo errore di trasporto | P0 | VERIFIED | RC-H03 | #22 |
 | FU-H03-C | Chiave API assente tra betslip e ordine → UNKNOWN invece di NOT_SENT | P3 | VERIFIED | RC-H03 | #22 |
 | FU-H03-D | 404 senza envelope trattato come ordine assente | P1 | VERIFIED | RC-H03 | #22 |
@@ -55,6 +55,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-H05-D | 96EX: istantanea pre-invio con HTTP 401/403 non ferma l'invio | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
 | FU-H05-E | 96EX: helper legacy dell'esito incerto non più usati dal provider | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
 | FU-H05-F | 96EX: durata massima dell'istantanea e dei lookup dopo un esito incerto | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
+| FU-R01-A | Magic Markets: ordine purgato upstream (tracked 404 dopo alcuni giorni) → UNKNOWN permanente | P2 | COVERED_BY_EXISTING_CARD | RC-R02 | #89 |
+| FU-R01-B | Magic Markets: nessun identificativo di conto; una riga non porta la chiave con cui è stata inviata | P3 | COVERED_BY_EXISTING_CARD | RC-R02 | #89 |
+| FU-R01-C | Magic Markets: comportamento reale di tracked/{uuid} non verificato (forma, campi, finestra di conservazione) | P2 | BLOCKED | RC-P06 | #66 |
+| FU-R01-D | Magic Markets: ordine partial_void con parte abbinata classificato VOIDED dal refresh (esposizione abbinata persa) | P1 | COVERED_BY_EXISTING_CARD | RC-C02 | #15 |
 | FU-N03-A | Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false | P2 | COVERED_BY_EXISTING_CARD | RC-N02 (principale), RC-M01 | #57, #55 |
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
@@ -80,7 +84,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **59**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 26, BLOCKED 6, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 18, NOT_APPLICABLE 1. Per priorità: P0 1, P1 8, P2 23, P3 27.
+Totale voci: **63**. Per stato: PLANNED 5, COVERED_BY_EXISTING_CARD 29, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 18, NOT_APPLICABLE 1. Per priorità: P0 1, P1 9, P2 25, P3 28.
 
 ## 3. Schede delle voci
 
@@ -237,17 +241,17 @@ Totale voci: **59**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 26, BLOCKED 
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/83#issuecomment-7896573941
 - **Commit di riferimento:** 2598f57
 - **Provider o componente:** src/execution/placeResultStatus.ts CERTAIN_REJECTION_CODES
-- **Descrizione tecnica:** Senza codici di rifiuto documentati ogni rifiuto reale resta UNKNOWN (fail-closed). Magic Markets: due codici documentati aggiunti da RC-H03. 4casters/Golazo (RC-H04): la documentazione degli errorType non garantisce che l'ordine non sia entrato, quindi nessun codice aggiunto (FU-H04-B → RC-H12).
+- **Descrizione tecnica:** Senza codici di rifiuto documentati ogni rifiuto reale resta UNKNOWN (fail-closed). Magic Markets: due codici documentati aggiunti da RC-H03. 4casters/Golazo (RC-H04): la documentazione degli errorType non garantisce che l'ordine non sia entrato, quindi nessun codice aggiunto (FU-H04-B → RC-H12). 96EX (RC-H05): API interna del sito senza documentazione pubblica degli errori, insieme dei codici certi vuoto (DT-008).
 - **Impatto funzionale:** Rifiuti reali non distinguibili da esiti incerti
 - **Impatto finanziario potenziale:** Nessuno (fail-closed)
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
 - **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Ogni scheda H del provider aggiunge i codici documentati con conferma del lookup (RC-H03 fatto per Magic; RC-H04 verificato per 4casters/Golazo: nessun codice con garanzia documentata, prosegue in RC-H12 con FU-H04-B)
+- **Motivazione dello stato:** Ogni scheda H del provider aggiunge i codici documentati con conferma del lookup (RC-H03 fatto per Magic; RC-H04 verificato per 4casters/Golazo: nessun codice con garanzia documentata, prosegue in RC-H12 con FU-H04-B; RC-H05 verificato per 96EX: nessuna documentazione, insieme vuoto, PR #93)
 - **Dipendenze:** Documentazione ufficiale dei codici
-- **Issue:** #24, #43–#49, #81
-- **Scheda:** RC-H05, RC-H06…H13, RC-NP03
+- **Issue:** #43–#49, #81
+- **Scheda:** RC-H06…H13, RC-NP03
 - **PR prevista:** PR delle schede indicate
 - **Test richiesti:** T-H0x per provider
 - **Criteri di accettazione:** Codice documentato + lookup negativo → REJECTED; resto UNKNOWN
@@ -591,8 +595,8 @@ Totale voci: **59**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 26, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P1
-- **Stato:** PLANNED
-- **Motivazione dello stato:** Nuova scheda RC-R01 inserita subito dopo RC-H05
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto dalla PR di RC-R01 (DT-009): MagicMarketsProvider è un OrderReferenceLookup REAL basato su GET /v2/orders/tracked/{request_uuid}/; lo scheduler REAL read-only di AppOrchestrator lo usa per Magic Markets con lo stesso perimetro di BetDEX; 404, errori e ordini non attribuibili lasciano la riga UNKNOWN; mai un reinvio, una chiusura o un REJECTED dedotto da un'assenza. Diventa VERIFIED dopo la revisione indipendente sullo SHA mergiato
 - **Dipendenze:** RC-H03
 - **Issue:** #88
 - **Scheda:** RC-R01
@@ -601,10 +605,10 @@ Totale voci: **59**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 26, BLOCKED 
 - **Criteri di accettazione:** Sezione 34 di RC-R01
 - **Certificazione richiesta:** Livello 1 su artefatto; REAL in RC-P06
 - **Autorizzazioni esterne:** G-04 per il REAL
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** tests/magicmarkets/magicRestartReconcile.test.ts (T-R01-01, 02, 04, 05, 06), tests/magicmarkets/magicCrashRestart.test.ts (T-R01-03, processo figlio terminato dopo la POST), tests/api/realOrderReconciliationTarget.test.ts; controprova su main e mutazioni 11/11; harness scripts/certification/rc-r01-inprocess.cjs 11/11 (bundle di main 2/11)
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR di RC-R01
+- **Data di chiusura:** 21/12/2026
 
 ### FU-H03-B
 
@@ -1092,6 +1096,122 @@ Totale voci: **59**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 26, BLOCKED 
 - **PR prevista:** PR di RC-H08
 - **Test richiesti:** T-H08-FU-03
 - **Criteri di accettazione:** Durata totale di istantanea e lookup limitata e documentata; superato il limite → UNKNOWN, 1 solo POST
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-R01-A
+
+- **Titolo:** Magic Markets: ordine purgato upstream (tracked 404 dopo alcuni giorni) → UNKNOWN permanente
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** PR di RC-R01 (#88), limiti dichiarati in DT-009
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/88
+- **Commit di riferimento:** c5cc4b1
+- **Provider o componente:** MagicMarketsProvider.findOrdersByClientReference, OrderReconciliationService
+- **Descrizione tecnica:** La documentazione ufficiale indica che GET /v2/orders/tracked/{uuid}/ è disponibile per «several days» dopo il piazzamento, finché l'ordine non è purgato upstream. Una riga UNKNOWN non riconciliata in quella finestra (app spenta, chiave assente, errori ripetuti) riceve poi 404 per sempre: 404 non prova l'assenza, quindi la riga resta UNKNOWN (fail-closed) e blocca il reinvio della stessa identità. Inoltre (revisione #94 giro 1, o-4) la riga viene interrogata ogni 15 s senza limite di età, sotto il lock di esecuzione: impatto trascurabile per poche righe (budget ufficiale 1200 richieste/minuto per conto), ma RC-R02 deve prevedere un limite o un backoff per le righe che rispondono sempre 404.
+- **Impatto funzionale:** UNKNOWN Magic permanenti dopo la finestra di conservazione
+- **Impatto finanziario potenziale:** Esposizione bloccata (nessun doppio invio)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-R02 (risoluzione assistita con evidenza read-only del provider e conferma dell'operatore), come FU-H02-B e FU-H05-A
+- **Dipendenze:** RC-R01, RC-C01
+- **Issue:** #89
+- **Scheda:** RC-R02
+- **PR prevista:** PR di RC-R02
+- **Test richiesti:** T-R02-03
+- **Criteri di accettazione:** Riga UNKNOWN Magic con tracked 404 risolta solo con evidenza read-only (lettura dell'ordine per id o storico) e conferma registrata; mai reinvio
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-R01-B
+
+- **Titolo:** Magic Markets: nessun identificativo di conto; una riga non porta la chiave con cui è stata inviata
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** PR di RC-R01 (#88), limiti dichiarati in DT-009
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/88
+- **Commit di riferimento:** c5cc4b1
+- **Provider o componente:** MagicMarketsProvider.accountKey, storage (bets)
+- **Descrizione tecnica:** L'API ufficiale non espone un id di conto: tracked/{uuid} è limitato alla chiave in uso e l'accountKey di riconciliazione è un'etichetta fissa («magicmarkets:configured-api-key»), mai derivata dalla chiave. La tabella bets non registra il conto per riga. Se l'utente sostituisce la chiave con quella di un altro conto, gli ordini inviati con la chiave precedente rispondono 404 e restano UNKNOWN (fail-closed, nessuna attribuzione errata: un request_uuid casuale non è condiviso tra conti).
+- **Impatto funzionale:** UNKNOWN non risolti dopo un cambio di chiave
+- **Impatto finanziario potenziale:** Esposizione bloccata (nessun doppio invio)
+- **Impatto sulla sicurezza:** Nessuno: nessun materiale della chiave è usato come identità
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Risoluzione assistita in RC-R02; l'isolamento per conto delle righe REAL resta nel perimetro del registro eventi append-only (RC-C01) su cui RC-R02 dipende
+- **Dipendenze:** RC-C01
+- **Issue:** #89
+- **Scheda:** RC-R02
+- **PR prevista:** PR di RC-R02
+- **Test richiesti:** T-R02-03
+- **Criteri di accettazione:** Una riga Magic UNKNOWN di un conto non più configurato è riconoscibile e risolvibile solo con evidenza e conferma; nessuna attribuzione automatica
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-R01-C
+
+- **Titolo:** Magic Markets: comportamento reale di tracked/{uuid} non verificato (forma, campi, finestra di conservazione)
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** PR di RC-R01 (#88), limiti dichiarati in DT-009
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/88
+- **Commit di riferimento:** c5cc4b1
+- **Provider o componente:** MagicApi.getTrackedOrder, magicOrderRecovery
+- **Descrizione tecnica:** La mappatura usa lo schema ufficiale (order_type, bet_type, sport, want_stake, event_info.event_id, bets[].event_id, status, close_reason): presenza effettiva dei campi, valori di order_type e status, finestra di conservazione e risposta per un ordine di un altro conto non sono verificati sul servizio reale. Un campo assente o diverso lascia la riga UNKNOWN (fail-closed). Tolleranze dell'attribuzione da confermare (revisione #94 giro 1, o-3): order_type assente è accettato benché lo schema lo dichiari obbligatorio; want_stake in forma non array (stringa o oggetto con amount) è accettato senza controllo della valuta. Restano richiesti il request_uuid univoco generato dall'app e l'uguaglianza dello stake entro 0,01.
+- **Impatto funzionale:** Riconciliazione reale non certificata
+- **Impatto finanziario potenziale:** Nessuno (fail-closed)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Verificabile solo con lettura reale autorizzata (RC-P06, condizionata a G-04: ToS 27.1/5.7); nessun accesso a conti reali autorizzato
+- **Dipendenze:** RC-P06, G-04
+- **Issue:** #66
+- **Scheda:** RC-P06
+- **PR prevista:** PR di RC-P06
+- **Test richiesti:** T-P06-01…04
+- **Criteri di accettazione:** Schema di tracked/{uuid} confermato in sola lettura o codice adattato; finestra di conservazione documentata; tolleranze su order_type assente e want_stake non array confermate o rimosse
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione del proprietario per la lettura reale (G-04)
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-R01-D
+
+- **Titolo:** Magic Markets: ordine partial_void con parte abbinata classificato VOIDED dal refresh (esposizione abbinata persa)
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione indipendente della PR #94 (RC-R01), giro 1, o-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/94#issuecomment-7922299891
+- **Commit di riferimento:** d5d717e
+- **Provider o componente:** magicOrderStatus.classifyMagicOrder, SettlementService.refreshMagicOrders, magicOrderRecovery.magicRecoveryStatus
+- **Descrizione tecnica:** classifyMagicOrder classifica un ordine partial_void con riempimento come VOIDED, e refreshMagicOrders (ogni 10 s in REAL) lo applica anche alle righe ACCEPTED recuperate da RC-R01: la parte abbinata esce dall'esposizione prima della liquidazione. Il recupero di RC-R01 restituisce ACCEPTED, ma lo stato finale segue classifyMagicOrder al refresh successivo; anche il percorso di piazzamento (RC-H03) persiste VOIDED. Difetto preesistente, non introdotto da RC-R01; corretto nel perimetro delle quantità abbinate.
+- **Impatto funzionale:** Stato VOIDED per un ordine parzialmente abbinato
+- **Impatto finanziario potenziale:** Esposizione reale sottostimata per la parte abbinata di un partial_void (solo REAL; oggi LIVE OFF)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** ALTA
+- **Priorità:** P1
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C02 (quantità abbinata nelle righe REAL), che separa abbinato, residuo e parte annullata; stessa famiglia di FU-H02-C
+- **Dipendenze:** RC-C01, RC-R01
+- **Issue:** #15
+- **Scheda:** RC-C02
+- **PR prevista:** PR di RC-C02
+- **Test richiesti:** T-C02-FU-02
+- **Criteri di accettazione:** Un ordine Magic partial_void con parte abbinata mantiene l'esposizione abbinata fino alla liquidazione, in piazzamento, recupero (RC-R01) e refresh; classificazione coerente tra classifyMagicOrder e magicRecoveryStatus
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
