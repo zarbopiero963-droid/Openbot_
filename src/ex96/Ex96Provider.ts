@@ -31,11 +31,21 @@ import {
   EX96_UNMATCHED_POLL_MS,
   ex96BetDelaySleepMs,
   ex96UnmatchedWaitMs,
-  isPlaceEvaluateTimeout,
-  matchPlaceTimeoutOffer,
-  placeTimeoutLocalFromRequest,
   shouldRestRemainder
 } from './ex96OrderConfirm'
+import {
+  EX96_LOOKUP_ATTEMPTS,
+  EX96_LOOKUP_DELAY_MS,
+  EX96_LOOKUP_INITIAL_DELAY_MS,
+  EX96_ORDER_LIST_PATH,
+  ex96OfferSnapshot,
+  findNewEx96Offer,
+  readEx96OfferList,
+  type Ex96OfferLookup,
+  type Ex96OfferSnapshot,
+  type Ex96SentOffer
+} from './ex96Uncertain'
+import { pollReconcileLookup } from '@execution/uncertainOrderReconcile'
 import { streamScript } from './ex96Stream'
 import {
   buildCancelBetsBody,
@@ -62,6 +72,12 @@ const CATALOGUE_TTL_MS = 60_000
 const PRICE_MAX_AGE_MS = 8_000
 
 export class Ex96Provider implements BettingProvider {
+  private readonly sleep: (ms: number) => Promise<void>
+
+  constructor(options: { sleep?: (ms: number) => Promise<void> } = {}) {
+    this.sleep = options.sleep ?? delay
+  }
+
   private connected = false
   private balance = 0
   private balanceFetchedAt = 0
@@ -423,65 +439,162 @@ export class Ex96Provider implements BettingProvider {
       'Ex96Provider'
     )
 
-    const placed = await ex96Session.requestJson('/customer/api/placeBets', { method: 'POST', body })
+    // RC-H05 (D-AMB-5, DT-008): read-only snapshot of the existing offers, taken before the single
+    // POST, so that an uncertain outcome is resolved only by an offer provably created by this send.
+    const snapshot = await this.snapshotOffers()
+    const sent: Ex96SentOffer = {
+      marketId: String(request.marketId),
+      selectionId: String(request.selectionId),
+      side: request.side,
+      price: odds,
+      size: request.stake
+    }
+
+    let placed: Awaited<ReturnType<typeof ex96Session.requestJson>>
+    try {
+      placed = await ex96Session.requestJson('/customer/api/placeBets', { method: 'POST', body })
+    } catch (err) {
+      placed = { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
     if (!placed.ok) {
+      if (placed.notSent) {
+        // The exchange frame was never obtained: the request was not handed to the page.
+        return notSentRejection('SESSION_UNAVAILABLE', `96EX: ${placed.error ?? 'sessão indisponível'}`)
+      }
+      // No documented 96EX error proves that the offer was not created (RC-G01 M-2): any failure
+      // after the request was handed to the page is uncertain, never REJECTED, never resent.
       const detail =
         typeof placed.data === 'string'
           ? placed.data.slice(0, 180)
-          : placed.error ?? JSON.stringify(placed.data ?? {}).slice(0, 180)
-      const error = `96EX recusou a ordem (HTTP ${placed.status ?? '?'}${detail ? `: ${detail}` : ''})`
-      if (isPlaceEvaluateTimeout(error) || isPlaceEvaluateTimeout(placed.error)) {
-        const recovered = await this.recoverOfferAfterPlaceTimeout(request)
-        if (recovered) {
-          logger.info(
-            `96EX: placeBets timeout; ordem ${recovered.offerId} encontrada nas abertas`,
-            'Ex96Provider'
-          )
-          return this.waitMatchOrCancel(recovered.offerId, 0, request)
-        }
-        logger.warning('96EX: placeBets timeout; ordem por confirmar (sem id)', 'Ex96Provider')
-        return { success: true, status: 'PENDING', matched: false, error }
-      }
-      return { success: false, status: 'REJECTED', error }
+          : placed.error ?? (placed.data !== undefined ? JSON.stringify(placed.data).slice(0, 180) : '')
+      return this.resolveUncertainPlacement(
+        request,
+        sent,
+        snapshot,
+        `${placed.status ? `HTTP ${placed.status}` : 'sem resposta'}${detail ? `: ${detail}` : ''}`
+      )
     }
 
     const parsed = parsePlaceBetsResponse(placed.data, request.marketId)
     if (!parsed.ok || !parsed.offerId) {
-      const error = parsed.error ?? '96EX não devolveu offerId'
-      if (isPlaceEvaluateTimeout(error)) {
-        const recovered = await this.recoverOfferAfterPlaceTimeout(request)
-        if (recovered) {
-          logger.info(
-            `96EX: placeBets timeout; ordem ${recovered.offerId} encontrada nas abertas`,
-            'Ex96Provider'
-          )
-          return this.waitMatchOrCancel(recovered.offerId, 0, request)
-        }
-        return { success: true, status: 'PENDING', matched: false, error }
-      }
-      return { success: false, status: 'REJECTED', error }
+      // A 200 without a confirmed offerId (refusal text, unknown status, unexpected shape) is not an
+      // evidence that nothing was created: same uncertain path.
+      return this.resolveUncertainPlacement(request, sent, snapshot, parsed.error ?? '96EX não devolveu offerId')
     }
 
     this.invalidateBalanceCache()
     return this.waitMatchOrCancel(parsed.offerId, parsed.betDelay ?? 0, request)
   }
 
-  private async recoverOfferAfterPlaceTimeout(request: PlaceBetRequest): Promise<Ex96CurrentBet | null> {
-    const local = placeTimeoutLocalFromRequest({ ...request, odds: snapToOddsLadder(request.odds) })
-    for (let attempt = 0; attempt < 2; attempt++) {
-      await delay(attempt === 0 ? 800 : 1500)
-      try {
-        const remote = await this.fetchCurrentBets(['unmatched', 'matched'])
-        const hit = matchPlaceTimeoutOffer(local, remote)
-        if (hit) return hit
-      } catch (err) {
-        logger.warning(
-          `96EX: abertas após timeout — ${err instanceof Error ? err.message : String(err)}`,
-          'Ex96Provider'
-        )
+  /** Read-only GET of the offer listing; never throws. An unusable listing is an incomplete snapshot. */
+  private async snapshotOffers(): Promise<Ex96OfferSnapshot> {
+    try {
+      const listed = await ex96Session.requestJson(EX96_ORDER_LIST_PATH)
+      if (listed.ok) return ex96OfferSnapshot(listed.data)
+    } catch {
+      // fall through: no snapshot
+    }
+    return { ids: new Set(), complete: false }
+  }
+
+  /**
+   * Uncertain placement: bounded read-only lookup (GET only, never a new POST). The offer is
+   * adopted only when exactly one strictly matching offer is absent from the complete pre-send
+   * snapshot; otherwise the result is UNKNOWN for reconciliation and the entry is never resent.
+   */
+  private async resolveUncertainPlacement(
+    request: PlaceBetRequest,
+    sent: Ex96SentOffer,
+    snapshot: Ex96OfferSnapshot,
+    reason: string
+  ): Promise<PlaceBetResult> {
+    const unknown = (why: string): PlaceBetResult => {
+      logger.warning(`96EX: resultado incerto (${reason}); ${why}; sem novo envio`, 'Ex96Provider')
+      return {
+        success: false,
+        status: 'UNKNOWN',
+        error: `Resultado incerto da 96EX (${reason}). Confira em Minhas apostas; o bot não repete esta entrada.`
       }
     }
-    return null
+    if (!snapshot.complete) return unknown('sem lista de ofertas anterior completa, identificação impossível')
+
+    await this.sleep(EX96_LOOKUP_INITIAL_DELAY_MS)
+    const poll = await pollReconcileLookup<Ex96OfferLookup>(
+      async () => {
+        let listed: Awaited<ReturnType<typeof ex96Session.requestJson>>
+        try {
+          listed = await ex96Session.requestJson(EX96_ORDER_LIST_PATH)
+        } catch {
+          return undefined
+        }
+        if (!listed.ok) return undefined
+        const list = readEx96OfferList(listed.data)
+        if (!list) return undefined
+        const found = findNewEx96Offer(list.rows, sent, snapshot)
+        return found.kind === 'none' ? null : found
+      },
+      { attempts: EX96_LOOKUP_ATTEMPTS, delayMs: EX96_LOOKUP_DELAY_MS, sleep: this.sleep }
+    )
+    if (poll.outcome === 'found' && poll.value.kind === 'found') {
+      logger.info(
+        `96EX: oferta ${poll.value.offer.offerId} localizada após resultado incerto (${reason})`,
+        'Ex96Provider'
+      )
+      return this.adoptedOfferResult(poll.value.offer, request)
+    }
+    if (poll.outcome === 'found') return unknown('mais de uma oferta compatível, identificação ambígua')
+    if (poll.outcome === 'lookup-failed') return unknown('consulta de ofertas indisponível')
+    return unknown('oferta não localizada (lista vazia não prova ausência)')
+  }
+
+  /**
+   * An offer adopted by the attribute lookup is not provably ours (96EX returns no client
+   * reference): it is reported from its listed state and NEVER cancelled automatically, because a
+   * cancelBets could hit an identical offer placed manually or by another instance (RC-H02 M-1).
+   */
+  private adoptedOfferResult(offer: Ex96CurrentBet, request: PlaceBetRequest): PlaceBetResult {
+    const status = mapOfferState(offer)
+    const matchedOdds = offer.averagePrice > 0 ? offer.averagePrice : undefined
+    if (status === 'LAPSED' || status === 'CANCELLED' || status === 'VOIDED') {
+      return { success: false, status, betId: offer.offerId, error: `96EX: ordem ${offer.offerId} ${offer.offerState}` }
+    }
+    if (status === 'UNKNOWN') {
+      return {
+        success: false,
+        status: 'UNKNOWN',
+        betId: offer.offerId,
+        error: `Estado ${offer.offerState} da oferta 96EX ${offer.offerId} não reconhecido. Confira em Minhas apostas.`
+      }
+    }
+    if (offer.sizeRemaining > 0) {
+      logger.warning(
+        `96EX: oferta ${offer.offerId} localizada pela consulta com ${offer.sizeRemaining} por casar; cancelamento automático não executado (identidade sem referência do cliente)`,
+        'Ex96Provider'
+      )
+    }
+    if (status === 'PENDING') {
+      return { success: true, status: 'PENDING', betId: offer.offerId, matched: false }
+    }
+    if (offer.sizeMatched > 0) {
+      return {
+        success: true,
+        status: 'ACCEPTED',
+        betId: offer.offerId,
+        matched: true,
+        matchedStake: offer.sizeMatched,
+        matchedOdds,
+        message: offer.sizeRemaining > 0
+          ? 'Oferta localizada após resultado incerto; o restante não casado não foi cancelado automaticamente. Confira em Minhas apostas.'
+          : undefined
+      }
+    }
+    return {
+      success: true,
+      status: 'UNMATCHED',
+      betId: offer.offerId,
+      matched: false,
+      message: `Oferta localizada após resultado incerto @ ${request.odds}; não foi cancelada automaticamente. Confira em Minhas apostas.`
+    }
   }
 
   private async waitMatchOrCancel(

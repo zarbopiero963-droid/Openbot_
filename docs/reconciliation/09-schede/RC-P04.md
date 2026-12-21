@@ -132,3 +132,10 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Uso reale read-only di 96EX.
+
+### Follow-up integrati (registro 18, 21/12/2026)
+
+Dalla PR di RC-H05 (#24, DT-008). Voci BLOCKED finché la lettura reale non è autorizzata. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-H05-B** — Misura del rischio residuo di adozione di un'offerta identica altrui tra istantanea e lookup (nessun riferimento del cliente su 96EX); accettazione del proprietario nel piano RC-P10 prima di qualsiasi uso REAL. Test: T-P04-01.
+- **FU-H05-C** — Forma, paginazione (`size=50`, `last`, `totalElements`) e filtri (`betsType=unmatched`/`matched`) della lista `myBets` osservati sul servizio reale. Test: T-P04-01, T-P04-02.
