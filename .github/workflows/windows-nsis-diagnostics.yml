@@ -13,7 +13,7 @@ on:
         default: '100'
       extra_cycles:
         description: 'Additional install/upgrade/uninstall cycles on each runner'
-        default: '2'
+        default: '4'
   # Temporary trigger to collect the evidence before the workflow exists on main (workflow_dispatch
   # only works from the default branch). Removed before merge (RC-R03).
   push:
@@ -33,7 +33,7 @@ jobs:
       - id: plan
         env:
           RUNNERS: ${{ inputs.runners || '100' }}
-          EXTRA: ${{ inputs.extra_cycles || '2' }}
+          EXTRA: ${{ inputs.extra_cycles || '4' }}
         run: |
           case "$RUNNERS" in ''|*[!0-9]*) echo "runners must be an integer"; exit 1;; esac
           case "$EXTRA" in ''|*[!0-9]*) echo "extra_cycles must be an integer"; exit 1;; esac
@@ -111,6 +111,8 @@ jobs:
           path: diag
       - name: Aggregate
         run: |
+          # The CSV files are written on Windows (CRLF): normalise before parsing.
+          for f in diag/*/cycles.csv; do sed -i 's/\r$//' "$f"; done
           {
             echo '## NSIS diagnostics'
             echo

@@ -45,7 +45,7 @@ function Invoke-Phase([int]$cycle, [string]$phase, [string]$file, [string[]]$arg
   $p = Start-Process -FilePath $file -ArgumentList $arguments -Wait -PassThru
   $seconds = [math]::Round(((Get-Date) - $start).TotalSeconds, 1)
   $code = $p.ExitCode
-  $hex = '0x{0:X8}' -f ([int64]$code -band 0xFFFFFFFF)
+  $hex = '0x{0:X8}' -f [uint32]([int64]$code -band [int64]4294967295)
   $ok = ($code -eq 0)
   "$RunnerIndex,$cycle,$phase,$code,$hex,$seconds,$($start.ToUniversalTime().ToString('o')),$ok" | Add-Content -Path $csv -Encoding utf8
   Write-Host "runner $RunnerIndex cycle $cycle ${phase}: exit $code ($hex) in ${seconds}s"
