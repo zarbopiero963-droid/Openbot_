@@ -12,7 +12,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 6. **Livelli di evidenza** come AGENTS.md §5: un harness con trasporto simulato eseguito sull'artefatto installato è livello 1 (unit/mock) sull'artefatto, non SIM.
 7. **Chiusura solo con evidenze**: commit finale, test, revisione indipendente e data. Il rinvio a una scheda non è una risoluzione.
 8. **Controllo automatico.** `scripts/reconciliation/check-registers.mjs` (eseguito in CI da `tests/docs/reconciliationRegisters.test.ts`) verifica ID univoci, campi obbligatori, stati ammessi, schede e issue di destinazione esistenti, coerenza con le schede e i conteggi. Una modifica al registro che rompe il controllo fa fallire la CI.
-9. **Campi «Commit finale» con valore «da annotare nella PR successiva»**: le voci chiuse dalla PR straordinaria ricevono lo SHA di merge nella prima PR successiva (AGENTS.md §14.4: nessun push diretto su `main`).
+9. **Campi «Commit finale» con valore «da annotare nella PR successiva»**: le voci chiuse dalla PR straordinaria ricevono lo SHA di merge nella prima PR successiva (AGENTS.md §14.4: nessun push diretto su `main`). Le voci chiuse dalla #91 hanno ricevuto lo squash `a592d49` dalla PR di RC-H04.
 10. **Fonti del censimento del 21/12/2026:** 65 issue, 22 PR, 208 commenti di issue/PR, 49 tra revisioni formali e commenti di revisione censiti (l'API non restituisce revisioni formali sulle PR #77–#87: le revisioni indipendenti sono commenti), commenti inline, 12 rapporti §10, checkpoint della #4, registri `docs/reconciliation/*`, schede, TODO/FIXME/stub nel codice, test saltati, 341 run CI (83 tentativi falliti). Fonti non accessibili o non esaminate integralmente: elencate nel rapporto finale della PR straordinaria.
 
 
@@ -25,7 +25,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-G01-C | Eccezione in una lettura pre-invio → UNKNOWN permanente | P2 | PLANNED | RC-R02 | #89 |
 | FU-G01-F | Citare la fonte del modello betslip/ordine Magic nella scheda | P3 | VERIFIED | RC-H03 | #22 |
 | FU-G01-D | Indentazione irregolare in ExecutionEngine | P3 | COVERED_BY_EXISTING_CARD | RC-Q04 | #74 |
-| FU-G01-E | «Rifiuto certo dal provider» non implementato per la maggior parte dei provider | P2 | COVERED_BY_EXISTING_CARD | RC-H04, RC-H05, RC-H06…H13, RC-NP03 | #23, #24, #43–#49, #81 |
+| FU-G01-E | «Rifiuto certo dal provider» non implementato per la maggior parte dei provider | P2 | COVERED_BY_EXISTING_CARD | RC-H05, RC-H06…H13, RC-NP03 | #24, #43–#49, #81 |
 | FU-H01-A | ENDPOINT_NOT_EXECUTED irraggiungibile e senza test | P3 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
 | FU-H01-B | Gli harness in-process non contano esattamente le POST | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
 | FU-H01-C | Harness di certificazione solo Linux | P3 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
@@ -43,6 +43,11 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-H03-D | 404 senza envelope trattato come ordine assente | P1 | VERIFIED | RC-H03 | #22 |
 | FU-H03-F | Titoli di test e frasi oltre il livello di evidenza (Magic) | P3 | VERIFIED | RC-H03 | #22 |
 | FU-H03-E | take_only: ordine Magic recuperato dal lookup chiuso con attesa ricalcolata dal recupero | P3 | COVERED_BY_EXISTING_CARD | RC-H11 | #47 |
+| FU-H04-A | 4casters/Golazo: la riconciliazione REAL al riavvio non può confermare un ordine trovato | P1 | COVERED_BY_EXISTING_CARD | RC-H12 (principale), RC-R02 | #48, #89 |
+| FU-H04-B | 4casters/Golazo: errorType per ordine senza garanzia documentata di non inserimento | P2 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
+| FU-H04-C | 4casters/Golazo: durata massima dei lookup dopo un esito incerto | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
+| FU-H04-D | 4casters/Golazo: presenza di userReference nelle righe di getBetByUserReference non verificata sul servizio reale | P2 | BLOCKED | RC-P07 | #67 |
+| FU-H04-E | 4casters: rejected_order_too_small non compare tra gli errorType documentati | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-N03-A | Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false | P2 | COVERED_BY_EXISTING_CARD | RC-N02 (principale), RC-M01 | #57, #55 |
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
@@ -55,20 +60,20 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-UI-A | Testo Golazo in HousePicker «Usuário e senha» → «API Key» (I-17) | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-CI-NSIS | Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke | P2 | PLANNED | RC-R03 | #90 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
-| FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | RESOLVED | — | #4 |
-| FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | OWNER_DECISION_REQUIRED | — | #4 |
-| FU-GOV-C | Motivazione del nuovo registro 17 da annotare | P3 | RESOLVED | — | #4 |
-| FU-DOC-A | Evidenze finali di DT-002 non annotate | P3 | RESOLVED | — | #4 |
-| FU-DOC-B | Registri 04 e 07 con stati superati dopo RC-B01, RC-N03, RC-H02, RC-H03 | P2 | RESOLVED | — | #4 |
-| FU-DOC-C | Corpo della Issue #4 fermo all'aggiornamento 4 del 20/12/2026 | P2 | RESOLVED | — | #4 |
-| FU-DOC-D | Livello di evidenza «SIM / livello 2» attribuito all'harness in-process | P2 | RESOLVED | — | #4 |
-| FU-DOC-E | Rapporto §10 della #83 non dichiarava pollReconcileLookup inutilizzato e il «rifiuto certo» NOT IMPLEMENTED | P3 | RESOLVED | — | #4 |
-| FU-DOC-F | Issue #18, #19, #20, #21 aperte dopo i merge | P2 | RESOLVED | — | #4 |
-| FU-DOC-G | FU-H02-A usato con due significati | P3 | RESOLVED | — | #4 |
-| FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | RESOLVED | — | #4 |
-| FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | RESOLVED | — | #4 |
+| FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
+| FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | RESOLVED | — | #4 |
+| FU-GOV-C | Motivazione del nuovo registro 17 da annotare | P3 | VERIFIED | — | #4 |
+| FU-DOC-A | Evidenze finali di DT-002 non annotate | P3 | VERIFIED | — | #4 |
+| FU-DOC-B | Registri 04 e 07 con stati superati dopo RC-B01, RC-N03, RC-H02, RC-H03 | P2 | VERIFIED | — | #4 |
+| FU-DOC-C | Corpo della Issue #4 fermo all'aggiornamento 4 del 20/12/2026 | P2 | VERIFIED | — | #4 |
+| FU-DOC-D | Livello di evidenza «SIM / livello 2» attribuito all'harness in-process | P2 | VERIFIED | — | #4 |
+| FU-DOC-E | Rapporto §10 della #83 non dichiarava pollReconcileLookup inutilizzato e il «rifiuto certo» NOT IMPLEMENTED | P3 | VERIFIED | — | #4 |
+| FU-DOC-F | Issue #18, #19, #20, #21 aperte dopo i merge | P2 | VERIFIED | — | #4 |
+| FU-DOC-G | FU-H02-A usato con due significati | P3 | VERIFIED | — | #4 |
+| FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
+| FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 3, WAITING_EXTERNAL 1, OWNER_DECISION_REQUIRED 1, RESOLVED 12, VERIFIED 6, NOT_APPLICABLE 1. Per priorità: P0 1, P1 6, P2 19, P3 21.
+Totale voci: **52**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 21, BLOCKED 4, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 17, NOT_APPLICABLE 1. Per priorità: P0 1, P1 7, P2 21, P3 23.
 
 ## 3. Schede delle voci
 
@@ -225,17 +230,17 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/83#issuecomment-7896573941
 - **Commit di riferimento:** 2598f57
 - **Provider o componente:** src/execution/placeResultStatus.ts CERTAIN_REJECTION_CODES
-- **Descrizione tecnica:** Senza codici di rifiuto documentati ogni rifiuto reale resta UNKNOWN (fail-closed). Magic Markets: due codici documentati aggiunti da RC-H03.
+- **Descrizione tecnica:** Senza codici di rifiuto documentati ogni rifiuto reale resta UNKNOWN (fail-closed). Magic Markets: due codici documentati aggiunti da RC-H03. 4casters/Golazo (RC-H04): la documentazione degli errorType non garantisce che l'ordine non sia entrato, quindi nessun codice aggiunto (FU-H04-B → RC-H12).
 - **Impatto funzionale:** Rifiuti reali non distinguibili da esiti incerti
 - **Impatto finanziario potenziale:** Nessuno (fail-closed)
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
 - **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Ogni scheda H del provider aggiunge i codici documentati con conferma del lookup (RC-H03 fatto per Magic)
+- **Motivazione dello stato:** Ogni scheda H del provider aggiunge i codici documentati con conferma del lookup (RC-H03 fatto per Magic; RC-H04 verificato per 4casters/Golazo: nessun codice con garanzia documentata, prosegue in RC-H12 con FU-H04-B)
 - **Dipendenze:** Documentazione ufficiale dei codici
-- **Issue:** #23, #24, #43–#49, #81
-- **Scheda:** RC-H04, RC-H05, RC-H06…H13, RC-NP03
+- **Issue:** #24, #43–#49, #81
+- **Scheda:** RC-H05, RC-H06…H13, RC-NP03
 - **PR prevista:** PR delle schede indicate
 - **Test richiesti:** T-H0x per provider
 - **Criteri di accettazione:** Codice documentato + lookup negativo → REJECTED; resto UNKNOWN
@@ -739,6 +744,151 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
 
+### FU-H04-A
+
+- **Titolo:** 4casters/Golazo: la riconciliazione REAL al riavvio non può confermare un ordine trovato
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Preverifica della PR di RC-H04 (#23); documentazione ufficiale docs.4casters.io (place-order, get-bet-by-user-reference, openapi.json, introduzione REST), letta il 21/12/2026
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/23
+- **Commit di riferimento:** a592d49
+- **Provider o componente:** FourcastersProvider.findOrdersByClientReference, OrderReconciliationService
+- **Descrizione tecnica:** findOrdersByClientReference restituisce gameID/userReference, bookmaker, account e stato, ma non eventId, marketId, selectionId, lato e stake richiesta: matchesExactly in modalità REAL li esige, quindi un ordine trovato al riavvio dà sempre «mismatch» e la riga resta UNKNOWN (fail-closed, nessun reinvio). L'esito incerto è comunque risolto nella stessa esecuzione dal lookup di RC-H04.
+- **Impatto funzionale:** UNKNOWN 4casters/Golazo non risolti automaticamente dopo un riavvio
+- **Impatto finanziario potenziale:** Esposizione bloccata (nessun doppio invio)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P1 — integrità dell'esposizione, prerequisito del REAL
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H12 (completamento del contratto 4casters: posizioni e storico forniscono i campi di identità); risoluzione assistita nel frattempo con RC-R02
+- **Dipendenze:** RC-H04, RC-R02
+- **Issue:** #48, #89
+- **Scheda:** RC-H12 (principale), RC-R02
+- **PR prevista:** PR di RC-H12
+- **Test richiesti:** T-H12-FU-01
+- **Criteri di accettazione:** Ordine trovato al riavvio con identità completa (evento, mercato, selezione, lato, stake) → riconciliato; identità incompleta → UNKNOWN
+- **Certificazione richiesta:** Livello 1; REAL read-only in RC-P07
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H04-B
+
+- **Titolo:** 4casters/Golazo: errorType per ordine senza garanzia documentata di non inserimento
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Preverifica della PR di RC-H04 (#23); documentazione ufficiale docs.4casters.io (place-order, get-bet-by-user-reference, openapi.json, introduzione REST), letta il 21/12/2026
+- **URL:** https://docs.4casters.io/pages/rest/orders/place-order.md
+- **Commit di riferimento:** a592d49
+- **Provider o componente:** FourcastersProvider.placeBet, CERTAIN_REJECTION_CODES
+- **Descrizione tecnica:** Gli errorType documentati (validation_error, rejected_liability, rejected_order_type_rules, system_error) non dichiarano che l'ordine non è entrato; system_error è «transient/internal». RC-H04 non aggiunge codici certi: un errore per ordine resta REJECTED senza evidenza e l'engine lo persiste UNKNOWN (esposizione trattenuta).
+- **Impatto funzionale:** Rifiuti reali trattenuti come UNKNOWN
+- **Impatto finanziario potenziale:** Nessuno (fail-closed); esposizione sovrastimata
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H12: un codice entra in CERTAIN_REJECTION_CODES solo con garanzia documentata e lookup negativo, come per Magic (RC-H03)
+- **Dipendenze:** RC-H04
+- **Issue:** #48
+- **Scheda:** RC-H12
+- **PR prevista:** PR di RC-H12
+- **Test richiesti:** T-H12-FU-02
+- **Criteri di accettazione:** Codice documentato con garanzia + lookup per userReference vuoto → REJECTED con evidenza; altrimenti UNKNOWN
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H04-C
+
+- **Titolo:** 4casters/Golazo: durata massima dei lookup dopo un esito incerto
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Preverifica della PR di RC-H04 (#23); documentazione ufficiale docs.4casters.io (place-order, get-bet-by-user-reference, openapi.json, introduzione REST), letta il 21/12/2026
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/23
+- **Commit di riferimento:** a592d49
+- **Provider o componente:** FourcastersApi.request (GET con 2 retry e timeout 20 s), FourcastersProvider
+- **Descrizione tecnica:** I 4 lookup temporizzati di RC-H04 (2 s + 3 × 3 s) usano la GET del client, che ripete fino a 2 volte con timeout di 20 s: nel caso peggiore la placeBet resta in attesa per alcuni minuti prima di restituire UNKNOWN. Nessun rischio di doppio invio.
+- **Impatto funzionale:** Esecuzione della strategia bloccata più a lungo nel caso peggiore
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H12 (paginazione e gestione delle risposte del contratto 4casters)
+- **Dipendenze:** RC-H04
+- **Issue:** #48
+- **Scheda:** RC-H12
+- **PR prevista:** PR di RC-H12
+- **Test richiesti:** T-H12-FU-03
+- **Criteri di accettazione:** Durata totale dei lookup limitata e documentata; superato il limite → UNKNOWN
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H04-D
+
+- **Titolo:** 4casters/Golazo: presenza di userReference nelle righe di getBetByUserReference non verificata sul servizio reale
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Preverifica della PR di RC-H04 (#23); documentazione ufficiale docs.4casters.io (place-order, get-bet-by-user-reference, openapi.json, introduzione REST), letta il 21/12/2026
+- **URL:** https://docs.4casters.io/pages/rest/user/get-bet-by-user-reference.md
+- **Commit di riferimento:** a592d49
+- **Provider o componente:** FourcastersProvider (verifica d'identità delle righe)
+- **Descrizione tecnica:** La verifica d'identità di RC-H04 esige userReference sulle righe unmatched/matched (documentato nell'OpenAPI: UnmatchedOrder, MatchedBet) e accetta righe graded senza userReference purché non contraddicano tipo e partita. Se il servizio reale non lo restituisse, ogni ordine trovato resterebbe UNKNOWN (fail-closed).
+- **Impatto funzionale:** Ordini trovati non adottati
+- **Impatto finanziario potenziale:** Nessuno (fail-closed)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Verificabile solo con lettura reale autorizzata (scheda condizionata RC-P07); nessun accesso reale autorizzato
+- **Dipendenze:** RC-P07
+- **Issue:** #67
+- **Scheda:** RC-P07
+- **PR prevista:** PR di RC-P07
+- **Test richiesti:** T-P07-02
+- **Criteri di accettazione:** Campo userReference osservato sulle righe reali, o verifica d'identità adattata con evidenza
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione read-only dell'utente (RC-P07)
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H04-E
+
+- **Titolo:** 4casters: rejected_order_too_small non compare tra gli errorType documentati
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Preverifica della PR di RC-H04 (#23); documentazione ufficiale docs.4casters.io (place-order, get-bet-by-user-reference, openapi.json, introduzione REST), letta il 21/12/2026
+- **URL:** https://docs.4casters.io/pages/rest/orders/place-order.md
+- **Commit di riferimento:** a592d49
+- **Provider o componente:** FourcastersProvider.placeBet (ripiego «só tomar»)
+- **Descrizione tecnica:** Il ripiego che reinvia come fillAndKill dopo rejected_order_too_small usa un valore non elencato nello schema ErrorType attuale; il controllo preventivo FOURCASTERS_MIN_BOOK_COUNTERPART copre lo stesso caso. RC-H04 condiziona il reinvio a un lookup read-only che risponde e non mostra righe; il ramo potrebbe essere irraggiungibile.
+- **Impatto funzionale:** Ramo forse inattivo
+- **Impatto finanziario potenziale:** Nessuno (reinvio solo dopo lookup vuoto riuscito)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H12: confermare o rimuovere il ramo secondo la documentazione
+- **Dipendenze:** RC-H04
+- **Issue:** #48
+- **Scheda:** RC-H12
+- **PR prevista:** PR di RC-H12
+- **Test richiesti:** T-H12-FU-04
+- **Criteri di accettazione:** Ramo allineato allo schema ErrorType documentato, con test
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
 ### FU-N03-A
 
 - **Titolo:** Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false
@@ -1101,8 +1251,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P2
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Il mandato supplementare del proprietario del 21/12/2026, trascritto integralmente nella #4 (c7911910123), «integra tutte le disposizioni precedentemente approvate, compresa l'autonomia decisionale permanente prevista da AGENTS.md §13». Limite: proprietario e agente pubblicano con lo stesso account, quindi anche questa è una trascrizione dell'agente del messaggio ricevuto in sessione
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Il mandato supplementare del proprietario del 21/12/2026, trascritto integralmente nella #4 (c7911910123), «integra tutte le disposizioni precedentemente approvate, compresa l'autonomia decisionale permanente prevista da AGENTS.md §13». Limite: proprietario e agente pubblicano con lo stesso account, quindi anche questa è una trascrizione dell'agente del messaggio ricevuto in sessione. Verificato dalla revisione indipendente della #91 (giro 3 APPROVED su b7fa0a9, albero identico allo squash)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
@@ -1112,8 +1262,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Certificazione richiesta:** —
 - **Autorizzazioni esterne:** —
 - **Evidenze della risoluzione:** Trascrizione integrale del mandato supplementare: https://github.com/zarbopiero963-droid/Openbot_/issues/4#issuecomment-7911910123
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Commit finale:** a592d49 (squash della #91, 21/12/2026; annotato dalla PR di RC-H04)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/91#issuecomment-7912077494
 - **Data di chiusura:** 21/12/2026
 
 ### FU-GOV-B
@@ -1130,20 +1280,20 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** OWNER_DECISION_REQUIRED
-- **Motivazione dello stato:** Regola di governance non coperta dai mandati (§13.7); non bloccante. Prassi in uso nel frattempo: ripresa secondo l'ordine cronologico della roadmap
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Disposizione del proprietario del 21/12/2026 («APPROVAZIONE DEFINITIVA FU-GOV-B»), trascritta nella #4 (c7912414086) con la sua provenienza; integrata in AGENTS.md §13.6, nel Registro A (A-GOV-12) e in DT-006 dalla PR di RC-H04 (estensione documentale dichiarata, autorizzata dalla disposizione stessa). Diventa VERIFIED dopo la revisione indipendente sullo SHA mergiato
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
-- **PR prevista:** —
-- **Test richiesti:** —
-- **Criteri di accettazione:** Decisione del proprietario registrata
-- **Certificazione richiesta:** —
-- **Autorizzazioni esterne:** Proprietario
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **PR prevista:** PR di RC-H04 (#23)
+- **Test richiesti:** Controllo automatico dei registri
+- **Criteri di accettazione:** Regola in AGENTS.md §13.6, Registro A, DT-006 e #4
+- **Certificazione richiesta:** Documentale
+- **Autorizzazioni esterne:** Proprietario (disposizione del 21/12/2026)
+- **Evidenze della risoluzione:** Disposizione: https://github.com/zarbopiero963-droid/Openbot_/issues/4#issuecomment-7912414086; AGENTS.md §13.6; Registro A A-GOV-12; DT-006
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** Revisione indipendente della PR di RC-H04
+- **Data di chiusura:** 21/12/2026
 
 ### FU-GOV-C
 
@@ -1159,8 +1309,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Annotata in DT-002 da questa PR
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Annotata in DT-002 dalla #91; verificata dalla revisione indipendente della #91 (giro 3 APPROVED su b7fa0a9, albero identico allo squash)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
@@ -1170,8 +1320,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** —
 - **Evidenze della risoluzione:** DT-002 aggiornato
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Commit finale:** a592d49 (squash della #91, 21/12/2026; annotato dalla PR di RC-H04)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/91#issuecomment-7912077494
 - **Data di chiusura:** 21/12/2026
 
 ### FU-DOC-A
@@ -1188,8 +1338,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91); verificato dalla revisione indipendente della #91 (giro 3 APPROVED su b7fa0a9, albero identico allo squash)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
@@ -1199,8 +1349,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** —
 - **Evidenze della risoluzione:** DT-002: APPROVED c7903989774 su 80dd8cc, merge 1331345
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Commit finale:** a592d49 (squash della #91, 21/12/2026; annotato dalla PR di RC-H04)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/91#issuecomment-7912077494
 - **Data di chiusura:** 21/12/2026
 
 ### FU-DOC-B
@@ -1217,8 +1367,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91); verificato dalla revisione indipendente della #91 (giro 3 APPROVED su b7fa0a9, albero identico allo squash)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
@@ -1228,8 +1378,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** —
 - **Evidenze della risoluzione:** Stati aggiornati con PR e merge
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Commit finale:** a592d49 (squash della #91, 21/12/2026; annotato dalla PR di RC-H04)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/91#issuecomment-7912077494
 - **Data di chiusura:** 21/12/2026
 
 ### FU-DOC-C
@@ -1246,8 +1396,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91); verificato dalla revisione indipendente della #91 (giro 3 APPROVED su b7fa0a9, albero identico allo squash)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
@@ -1257,8 +1407,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** —
 - **Evidenze della risoluzione:** Corpo riscritto dopo il merge con copia del precedente archiviata nel repository
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Commit finale:** a592d49 (squash della #91, 21/12/2026; annotato dalla PR di RC-H04)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/91#issuecomment-7912077494
 - **Data di chiusura:** 21/12/2026
 
 ### FU-DOC-D
@@ -1275,8 +1425,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91); verificato dalla revisione indipendente della #91 (giro 3 APPROVED su b7fa0a9, albero identico allo squash)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
@@ -1286,8 +1436,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** —
 - **Evidenze della risoluzione:** Errata pubblicate sulla #86 e sulla #87 (c7911271766); regola in AGENTS.md §14 e nel registro
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Commit finale:** a592d49 (squash della #91, 21/12/2026; annotato dalla PR di RC-H04)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/91#issuecomment-7912077494
 - **Data di chiusura:** 21/12/2026
 
 ### FU-DOC-E
@@ -1304,8 +1454,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91); verificato dalla revisione indipendente della #91 (giro 3 APPROVED su b7fa0a9, albero identico allo squash)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
@@ -1315,8 +1465,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** —
 - **Evidenze della risoluzione:** Precisazione pubblicata sulla #19 (c7911652989) nel commento di chiusura, e FU-G01-E registrato
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Commit finale:** a592d49 (squash della #91, 21/12/2026; annotato dalla PR di RC-H04)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/91#issuecomment-7912077494
 - **Data di chiusura:** 21/12/2026
 
 ### FU-DOC-F
@@ -1333,8 +1483,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P2
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91); verificato dalla revisione indipendente della #91 (giro 3 APPROVED su b7fa0a9, albero identico allo squash)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
@@ -1344,8 +1494,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** —
 - **Evidenze della risoluzione:** Rapporto §10 sulla #18 e chiusura motivata delle quattro issue; regola «Closes #n» in AGENTS.md §14
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Commit finale:** a592d49 (squash della #91, 21/12/2026; annotato dalla PR di RC-H04)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/91#issuecomment-7912077494
 - **Data di chiusura:** 21/12/2026
 
 ### FU-DOC-G
@@ -1362,8 +1512,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91); verificato dalla revisione indipendente della #91 (giro 3 APPROVED su b7fa0a9, albero identico allo squash)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
@@ -1373,8 +1523,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** —
 - **Evidenze della risoluzione:** FU-H02-B assegnato; errata sulla #86, #21 e #4
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Commit finale:** a592d49 (squash della #91, 21/12/2026; annotato dalla PR di RC-H04)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/91#issuecomment-7912077494
 - **Data di chiusura:** 21/12/2026
 
 ### FU-DOC-H
@@ -1391,8 +1541,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91); verificato dalla revisione indipendente della #91 (giro 3 APPROVED su b7fa0a9, albero identico allo squash)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
@@ -1402,8 +1552,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** —
 - **Evidenze della risoluzione:** Conteggi aggiornati e controllo automatico in CI; issue #30 aggiornata
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Commit finale:** a592d49 (squash della #91, 21/12/2026; annotato dalla PR di RC-H04)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/91#issuecomment-7912077494
 - **Data di chiusura:** 21/12/2026
 
 ### FU-DOC-I
@@ -1420,8 +1570,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da la PR straordinaria di riconciliazione dei follow-up (#91); verificato dalla revisione indipendente della #91 (giro 3 APPROVED su b7fa0a9, albero identico allo squash)
 - **Dipendenze:** —
 - **Issue:** #4
 - **Scheda:** —
@@ -1431,8 +1581,8 @@ Totale voci: **47**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 17, BLOCKED 
 - **Certificazione richiesta:** Documentale
 - **Autorizzazioni esterne:** —
 - **Evidenze della risoluzione:** ID univoci FU-* con PR, giro e commento in questo registro
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR straordinaria
+- **Commit finale:** a592d49 (squash della #91, 21/12/2026; annotato dalla PR di RC-H04)
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/91#issuecomment-7912077494
 - **Data di chiusura:** 21/12/2026
 
 ## 4. Test integrati nelle schede esistenti dai follow-up
@@ -1454,6 +1604,10 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-N02-FU-01 | FU-N03-C | RC-N02 | Il test «fresh install» fallisce se il lock precede mkdir | Ordine invertito → test rosso |
 | T-B05-FU-01 | FU-B01-A | RC-B05 | Login utente durante auto-relogin: esito chiaro senza ripetizione silenziosa | Comportamento attuale: fail-closed muto |
 | T-B05-FU-02 | FU-B01-B | RC-B05 | Login utente fallito seguito da login non-utente: blocco geolocalizzazione mantenuto | Epoca non azzerata → blocco rimosso |
+| T-H12-FU-01 | FU-H04-A | RC-H12 | Riconciliazione REAL al riavvio di un ordine 4casters/Golazo trovato, con identità completa (evento, mercato, selezione, lato, stake) | Sul codice di RC-H04 l'esito è «mismatch» |
+| T-H12-FU-02 | FU-H04-B | RC-H12 | errorType 4casters → REJECTED con evidenza solo con garanzia documentata e lookup vuoto | Senza garanzia documentata il test esige UNKNOWN |
+| T-H12-FU-03 | FU-H04-C | RC-H12 | Durata totale dei lookup dopo un esito incerto limitata e documentata | GET bloccate simulate: placeBet oltre il limite → test rosso |
+| T-H12-FU-04 | FU-H04-E | RC-H12 | Ripiego «só tomar» allineato allo schema ErrorType documentato | Valore non documentato → ramo rimosso o giustificato con fonte |
 
 ## 5. Manutenzione
 

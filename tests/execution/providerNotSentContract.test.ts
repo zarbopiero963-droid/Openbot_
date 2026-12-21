@@ -159,7 +159,8 @@ describe('RC-G01 M-2 — Magic Markets', () => {
 })
 
 describe.each(['fourcasters', 'golazo'] as const)('RC-G01 M-2 — %s', (brand) => {
-  const p = () => connect(new FourcastersProvider(brand))
+  // RC-H04: the lookups after an uncertain send are timed (2 s + 3 × 3 s); the tests skip the waits.
+  const p = () => connect(new FourcastersProvider(brand, { sleep: async () => {} }))
   const sel = { selectionId: `${GAME}|moneyline|home||` }
 
   it('disconnected → NOT_SENT SESSION_UNAVAILABLE', async () => {
@@ -198,23 +199,19 @@ describe.each(['fourcasters', 'golazo'] as const)('RC-G01 M-2 — %s', (brand) =
     expectUncertain(await p().placeBet(req(sel)), brand, m.fc.placeOrder)
   })
   it('lost response + lookup unavailable → UNKNOWN with stable betId', async () => {
-    vi.useFakeTimers()
-    try {
-      m.fc.placeOrder.mockResolvedValue({ ok: false, status: 0, error: 'timeout' })
-      m.fc.betsByReference.mockResolvedValue(undefined)
-      const pending = p().placeBet(req(sel))
-      await vi.advanceTimersByTimeAsync(2500)
-      const result = await pending
-      expectUncertain(result, brand, m.fc.placeOrder)
-      expect(result.status).toBe('UNKNOWN')
-      expect(result.betId).toMatch(new RegExp(`^${GAME}/`))
-    } finally {
-      vi.useRealTimers()
-    }
+    m.fc.placeOrder.mockResolvedValue({ ok: false, status: 0, error: 'timeout' })
+    m.fc.betsByReference.mockResolvedValue(undefined)
+    const result = await p().placeBet(req(sel))
+    expectUncertain(result, brand, m.fc.placeOrder)
+    expect(result.status).toBe('UNKNOWN')
+    expect(result.betId).toMatch(new RegExp(`^${GAME}/`))
   })
-  it('placeOrder throw propagates', async () => {
+  it('placeOrder throw → UNKNOWN after the read-only lookup (RC-H04; before: the throw propagated, also UNKNOWN in the engine)', async () => {
     m.fc.placeOrder.mockRejectedValue(new Error('ETIMEDOUT'))
-    await expect(p().placeBet(req(sel))).rejects.toThrow('ETIMEDOUT')
+    m.fc.betsByReference.mockResolvedValue({ unmatched: [], matched: [], graded: [] })
+    const result = await p().placeBet(req(sel))
+    expectUncertain(result, brand, m.fc.placeOrder)
+    expect(result.status).toBe('UNKNOWN')
   })
 })
 
