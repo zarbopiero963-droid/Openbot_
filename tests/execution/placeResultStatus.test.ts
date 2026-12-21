@@ -44,10 +44,18 @@ describe('RC-G01 T-G01-01 — error matrix: ambiguous → UNKNOWN, documented 4x
     expect(resolvePlacementStatus(result, null, table)).toBe('UNKNOWN')
   })
 
-  it('the shipped table trusts no provider code yet (fail-closed until sourced in RC-H01…H05)', () => {
-    for (const bookmaker of BOOKMAKERS) expect(CERTAIN_REJECTION_CODES[bookmaker].size).toBe(0)
+  it('the shipped table trusts only codes sourced in a provider card (RC-H03: Magic Markets 400 refusals)', () => {
+    for (const bookmaker of BOOKMAKERS) {
+      if (bookmaker === 'magicmarkets') continue
+      expect(CERTAIN_REJECTION_CODES[bookmaker].size).toBe(0)
+    }
+    expect([...CERTAIN_REJECTION_CODES.magicmarkets].sort()).toEqual(['no_available_customer_credit', 'validation_error'])
     const result: PlaceBetResult = { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'PROVIDER_REJECTED', code: 'INSUFFICIENT_FUNDS', httpStatus: 400 } }
     for (const bookmaker of BOOKMAKERS) expect(resolvePlacementStatus(result, bookmaker)).toBe('UNKNOWN')
+    const magic: PlaceBetResult = { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'PROVIDER_REJECTED', code: 'validation_error', httpStatus: 400 } }
+    expect(resolvePlacementStatus(magic, 'magicmarkets')).toBe('REJECTED')
+    expect(resolvePlacementStatus({ ...magic, rejectionEvidence: { ...magic.rejectionEvidence!, httpStatus: 503 } as never }, 'magicmarkets')).toBe('UNKNOWN')
+    for (const bookmaker of BOOKMAKERS) if (bookmaker !== 'magicmarkets') expect(resolvePlacementStatus(magic, bookmaker)).toBe('UNKNOWN')
   })
 })
 

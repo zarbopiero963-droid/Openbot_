@@ -8,6 +8,11 @@ import {
   type MagicStakeTuple
 } from './types'
 import { magicApiKeyStore } from './MagicApiKeyStore'
+import {
+  MAGIC_ORDER_ALREADY_CREATED,
+  type MagicCreateOrderOutcome,
+  type MagicTrackedLookup
+} from './magicOrderReference'
 
 export function parseUsdt(value: unknown): number | null {
   if (Array.isArray(value) && value.length >= 2) {
@@ -228,7 +233,9 @@ export class MagicApi {
     keepOpenIr?: boolean
     requestUuid: string
     currentScore?: [number, number]
-  }): Promise<{ ok: boolean; order?: MagicOrder; error?: string }> {
+  }): Promise<MagicCreateOrderOutcome<MagicOrder>> {
+    // The request is idempotent on request_uuid (official docs, "Idempotency"): a repeated POST
+    // with the same UUID never creates a second order, it answers `order_already_created`.
     const result = await this.request<MagicOrder>('POST', 'orders/', {
       body: {
         betslip_id: input.betslipId,
@@ -243,15 +250,36 @@ export class MagicApi {
         current_score: input.currentScore
       }
     })
-    if (result.status === 409 && result.envelope?.code === 'order_already_created') {
-      const existingId = (result.envelope.data as { order_id?: number } | undefined)?.order_id
-      if (existingId) {
+    const code = result.envelope?.status === 'error' && typeof result.envelope.code === 'string' ? result.envelope.code : undefined
+    // Documented as HTTP 400; the code is authoritative (409 accepted for compatibility).
+    if (!result.ok && code === MAGIC_ORDER_ALREADY_CREATED) {
+      const existingId = (result.envelope?.data as { order_id?: number | string } | undefined)?.order_id
+      if (existingId !== undefined && existingId !== null && String(existingId).trim()) {
         const existing = await this.getOrder(String(existingId))
-        if (existing) return { ok: true, order: existing }
+        if (existing?.order_id !== undefined) return { ok: true, status: result.status, code, order: existing }
       }
+      return { ok: false, status: result.status, code, error: result.error ?? 'Ordem já criada; order_id não recuperado' }
     }
-    if (!result.ok) return { ok: false, error: result.error ?? 'Ordem recusada' }
-    return { ok: true, order: result.data }
+    if (!result.ok) return { ok: false, status: result.status, code, error: result.error ?? 'Ordem recusada' }
+    return { ok: true, status: result.status, order: result.data }
+  }
+
+  /**
+   * Read-only lookup by the `request_uuid` sent at creation (GET /v2/orders/tracked/{uuid}/).
+   * 404 = no order with this UUID; any other failure is "lookup failed", never "no order".
+   */
+  async getTrackedOrder(requestUuid: string): Promise<MagicTrackedLookup<MagicOrder>> {
+    const result = await this.request<MagicOrder>('GET', `orders/tracked/${encodeURIComponent(requestUuid)}/`)
+    if (result.ok) {
+      const orderId = result.data?.order_id
+      return orderId !== undefined && orderId !== null && String(orderId).trim()
+        ? { kind: 'found', order: result.data as MagicOrder }
+        : { kind: 'error', status: result.status }
+    }
+    if (result.status === 404 && (result.envelope?.code === undefined || result.envelope.code === 'not_found')) {
+      return { kind: 'not-found' }
+    }
+    return { kind: 'error', status: result.status }
   }
 
   async getOrder(orderId: string): Promise<MagicOrder | undefined> {

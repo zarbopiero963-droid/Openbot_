@@ -13,7 +13,8 @@ export type CertainRejectionTable = Readonly<Record<Bookmaker, ReadonlySet<strin
 
 export const CERTAIN_REJECTION_CODES: CertainRejectionTable = Object.freeze({
   betfair: new Set<string>(),
-  magicmarkets: new Set<string>(),
+  // RC-H03: official docs (POST /v2/orders/ 400) — used only with a tracked 404 for the same request_uuid.
+  magicmarkets: new Set<string>(['validation_error', 'no_available_customer_credit']),
   betdex: new Set<string>(),
   fourcasters: new Set<string>(),
   golazo: new Set<string>(),
