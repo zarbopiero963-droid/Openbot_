@@ -71,6 +71,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-UI-A | Testo Golazo in HousePicker «Usuário e senha» → «API Key» (I-17) | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-CI-NSIS | Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke | P2 | RESOLVED | RC-R03 | #90 |
 | FU-R03-A | Versioni di electron-builder diverse tra packaging Linux (26.0.12) e Windows (26.12.1) | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
+| FU-R03-B | npx electron-builder senza lockfile: dipendenze transitive risolte a ogni build | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -85,7 +86,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **64**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 30, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 19, NOT_APPLICABLE 1. Per priorità: P0 1, P1 9, P2 25, P3 29.
+Totale voci: **65**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 31, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 19, NOT_APPLICABLE 1. Per priorità: P0 1, P1 9, P2 26, P3 29.
 
 ## 3. Schede delle voci
 
@@ -1534,7 +1535,7 @@ Totale voci: **64**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 30, BLOCKED 
 - **Criteri di accettazione:** Sezione 34 di RC-R03
 - **Certificazione richiesta:** CI Windows
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** Run diagnostici 50876426736 (26.0.12: 4/300 crash, System.dll+0x1581) e 50882230016 (26.12.1: 0/500 installazioni, 0/500 upgrade, 0/500 disinstallazioni); tests/ci/windowsPackaging.test.ts (T-R03-03, T-R03-04, versione); T-R03-05 nel run diagnostico sul commit della PR
+- **Evidenze della risoluzione:** Run diagnostici 50876426736 (26.0.12: 4/300 crash, System.dll+0x1581) e 50882230016 (26.12.1: 0/500 installazioni, 0/500 upgrade, 0/500 disinstallazioni); tests/ci/windowsPackaging.test.ts (T-R03-03, T-R03-04, versione); T-R03-05: run 50906183516 (26.12.1), dati utente intatti 1000/1000 e 0/500 anomalie; cumulativo 0/1000 installazioni da zero; T-R03-03: CI della PR e due run workflow_dispatch sullo SHA finale (run ID nella PR #95)
 - **Commit finale:** da annotare nella PR successiva
 - **Revisione indipendente:** Revisione indipendente della PR di RC-R03
 - **Data di chiusura:** 21/12/2026
@@ -1561,6 +1562,35 @@ Totale voci: **64**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 30, BLOCKED 
 - **PR prevista:** PR di RC-N02
 - **Test richiesti:** T-N02-FU-03
 - **Criteri di accettazione:** Una sola versione fissata di electron-builder per Linux e Windows, oppure motivazione registrata; deb e AppImage verificati in CI e su Agent37 con la versione scelta
+- **Certificazione richiesta:** CI Linux e Windows, Agent37
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-R03-B
+
+- **Titolo:** npx electron-builder senza lockfile: dipendenze transitive risolte a ogni build
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** PR #95 (RC-R03), run workflow_dispatch 50912600690 e 50912614312
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/95
+- **Commit di riferimento:** 1e37439
+- **Provider o componente:** package.json (package:linux, package:windows), CI di packaging
+- **Descrizione tecnica:** I comandi di packaging usano npx --yes electron-builder@X: la versione di electron-builder è fissata, ma le sue dipendenze transitive no e vengono risolte all'ultima versione pubblicata a ogni build. Il 21/12/2026 due run sono falliti con 404 sul tarball di ip-address@10.7.8, pubblicato pochi minuti prima e non ancora propagato. Oltre all'instabilità, un pacchetto transitivo appena pubblicato (anche malevolo) entrerebbe subito negli artefatti di rilascio.
+- **Impatto funzionale:** Fallimenti transitori del packaging
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Rischio di filiera sugli artefatti di installazione (nessuna credenziale coinvolta)
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N02 insieme a FU-R03-A: electron-builder come dipendenza di sviluppo bloccata in package-lock.json (npm ci) invece di npx, per Linux e Windows
+- **Dipendenze:** RC-N01
+- **Issue:** #57
+- **Scheda:** RC-N02
+- **PR prevista:** PR di RC-N02
+- **Test richiesti:** T-N02-FU-04
+- **Criteri di accettazione:** Il packaging usa electron-builder e le sue dipendenze dal lockfile (npm ci), senza risoluzioni a runtime; un test statico rifiuta npx con risoluzione delle dipendenze nei comandi di packaging
 - **Certificazione richiesta:** CI Linux e Windows, Agent37
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —

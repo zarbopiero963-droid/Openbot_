@@ -54,7 +54,7 @@ describe('RC-R03 — Windows packaging uses an electron-builder with the NSIS pe
   })
 })
 
-describe('RC-R03 — T-R04: no automatic retry in the required workflows', () => {
+describe('RC-R03 — T-R03-04: no automatic retry in the required workflows', () => {
   for (const file of ['.github/workflows/windows-packages.yml', '.github/workflows/linux-packages.yml']) {
     it(`${file}: no continue-on-error, no retry action, no re-run loop`, () => {
       const wf = read(file)

@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       runners:
-        description: 'Fresh runners (each reproduces the first install of windows-install-smoke)'
+        description: 'Fresh runners (each reproduces windows-install-smoke, then repeats fresh install/upgrade/uninstall cycles)'
         default: '100'
       extra_cycles:
         description: 'Additional install/upgrade/uninstall cycles on each runner'
