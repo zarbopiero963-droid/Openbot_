@@ -135,3 +135,11 @@ jobs:
             grep -rhoE "Faulting module name: [^,]+, version: [^,]+|Exception code: 0x[0-9a-fA-F]+|Fault offset: 0x[0-9a-fA-F]+" diag/*/crash-*/application-events.txt 2>/dev/null | sort | uniq -c
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verdict (fails on any abnormal exit, lost user data or missing runner result)
+        env:
+          EXPECTED: ${{ inputs.runners || '100' }}
+        run: |
+          runners=$(ls -d diag/nsis-diag-* 2>/dev/null | wc -l)
+          bad=$(cat diag/*/cycles.csv 2>/dev/null | grep -v '^runner,' | awk -F, '$8 != "True"' | wc -l)
+          echo "runners=$runners expected=$EXPECTED abnormal=$bad"
+          [ "$runners" -eq "$EXPECTED" ] && [ "$bad" -eq 0 ]

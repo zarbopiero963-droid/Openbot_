@@ -56,10 +56,24 @@ function Invoke-Phase([int]$cycle, [string]$phase, [string]$file, [string[]]$arg
   return $ok
 }
 
+# T-R03-05: user data in the application data folder (userData = %APPDATA%\openbot, see src/main/index.ts)
+# must survive uninstall and reinstall (nsis.deleteAppDataOnUninstall = false).
+$userData = Join-Path $env:APPDATA 'openbot'
+$marker = Join-Path $userData 'rc-r03-user-data-marker.txt'
+New-Item -ItemType Directory -Force -Path $userData | Out-Null
+"rc-r03 runner $RunnerIndex $([guid]::NewGuid())" | Set-Content -Path $marker -Encoding utf8
+$markerHash = (Get-FileHash $marker -Algorithm SHA256).Hash
+function Test-UserData([int]$cycle, [string]$when) {
+  $kept = (Test-Path $marker) -and ((Get-FileHash $marker -Algorithm SHA256).Hash -eq $markerHash)
+  "$RunnerIndex,$cycle,userdata-$when,$(if ($kept) { 0 } else { 1 }),-,0,$((Get-Date).ToUniversalTime().ToString('o')),$kept" | Add-Content -Path $csv -Encoding utf8
+  if (-not $kept) { Write-Host "cycle ${cycle}: user data marker lost $when"; $script:failures++ }
+}
+
 for ($cycle = 0; $cycle -le $ExtraCycles; $cycle++) {
   $installDir = Join-Path $Smoke "installed-$cycle"
   if (Invoke-Phase $cycle 'install-0.1.0' $oldInstaller @('/S', "/D=$installDir")) {
     if (-not (Test-Path (Join-Path $installDir 'OpenBot.exe'))) { Write-Host "cycle ${cycle}: OpenBot.exe missing after 0.1.0 install"; $failures++ }
+    Test-UserData $cycle 'after-install'
     if (Invoke-Phase $cycle 'upgrade-0.1.1' $newInstaller @('/S', "/D=$installDir")) {
       if (-not (Test-Path (Join-Path $installDir 'OpenBot.exe'))) { Write-Host "cycle ${cycle}: OpenBot.exe missing after upgrade"; $failures++ }
     }
@@ -68,6 +82,7 @@ for ($cycle = 0; $cycle -le $ExtraCycles; $cycle++) {
   if (Test-Path $uninstaller) {
     [void](Invoke-Phase $cycle 'uninstall' $uninstaller @('/S'))
     if (Test-Path (Join-Path $installDir 'OpenBot.exe')) { Write-Host "cycle ${cycle}: OpenBot.exe remains after uninstall"; $failures++ }
+    Test-UserData $cycle 'after-uninstall'
   }
 }
 Get-ChildItem -Path (Join-Path $env:RUNNER_TEMP 'wer-dumps') -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName -Destination $OutDir }
