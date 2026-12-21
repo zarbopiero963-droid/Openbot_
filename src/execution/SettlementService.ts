@@ -5,6 +5,7 @@ import { betfairApiExecutor } from '@betfair/BetfairApiExecutor'
 import type { ParsedBetOrderSnapshot } from '@betfair/responseParser'
 import type { StorageManager } from '@storage/index'
 import { getActiveBookmaker } from '@api/activeProvider'
+import { killSwitch } from './killSwitch'
 import { magicApi, magicMarketsProvider } from '@magicmarkets/index'
 import { describeMagicCloseReason, mapMagicOrderStatus } from '@magicmarkets/magicOrderStatus'
 import { betdexProvider } from '@betdex/index'
@@ -673,6 +674,10 @@ export class SettlementService {
    * `blockUncertain`, rows still PENDING/UNKNOWN are left to the read-only recovery too.
    */
   private mayAutoMutateOrder(bet: BetRecord, storage: StorageManager, blockUncertain: boolean): boolean {
+    if (killSwitch.isActive()) {
+      logger.debug(`Kill switch ativo: cancelamento automático não executado para a aposta ${bet.id}`, 'SettlementService')
+      return false
+    }
     const guard = storage.getAutoMutationGuard(bet.id)
     const blocked = !guard.exists || guard.recovered || (blockUncertain && guard.uncertain)
     if (blocked) {

@@ -79,7 +79,8 @@ export class AuthManager {
     if (!result.ok || !result.response) {
       const errorMsg = result.error ?? 'Falha na comunicação com Futodds'
       logger.warning(`Validação Futodds falhou: ${errorMsg}`, 'AuthManager')
-      return { valid: false, error: errorMsg }
+      const refused = result.statusCode === 401 || result.statusCode === 403
+      return { valid: false, error: errorMsg, ...(refused ? { tokenRejected: true } : {}) }
     }
 
     if (!result.response.success) {
@@ -174,7 +175,8 @@ export class AuthManager {
       this.session = {
         ...this.session,
         authorized: false,
-        lastValidatedAt: new Date().toISOString()
+        lastValidatedAt: new Date().toISOString(),
+        tokenRejected: result.tokenRejected === true
       }
       this.notifyListeners()
       logger.warning(

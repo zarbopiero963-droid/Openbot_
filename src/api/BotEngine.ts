@@ -10,6 +10,7 @@ import { futoddsClient } from '@futodds/index'
 import { strategyEngine } from '@strategies/index'
 import { executionEngine, riskManager, settlementService } from '@execution/index'
 import { buildBetScopeKey } from '@execution/betScope'
+import { killSwitch } from '@execution/killSwitch'
 import { storageManager } from '@storage/index'
 import { tipsService } from '@tips/index'
 import { logger } from '@logging/index'
@@ -96,8 +97,19 @@ export class BotEngine {
     logger.info('Bot parado', 'BotEngine')
   }
 
+  /** RC-B02: no new cycle or order while the kill switch is on; the bot must be started again. */
+  private stopOnKillSwitch(): boolean {
+    if (!killSwitch.isActive()) return false
+    if (this.running) {
+      logger.warning('Kill switch ativo — bot parado', 'BotEngine')
+      this.stop()
+    }
+    return true
+  }
+
   async runCycle(games: import('@bolt-types/index').Game[]): Promise<void> {
     if (!this.running || !this.settings) return
+    if (this.stopOnKillSwitch()) return
     if (this.cycleInFlight) {
       logger.debug('Ciclo anterior ainda em execução — ignorando poll sobreposto', 'BotEngine')
       return
@@ -214,6 +226,7 @@ export class BotEngine {
       const openBetsByStrategy = new Map<string, number>()
 
       for (const signal of signals) {
+        if (this.stopOnKillSwitch()) break
         const game =
           evalLive.find((item) => String(item.id) === String(signal.gameId)) ??
           evalUpcoming.find((item) => String(item.id) === String(signal.gameId))

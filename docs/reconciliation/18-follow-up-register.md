@@ -69,9 +69,11 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B01-D | Chrome esterno: rimuovere --disable-blink-features=AutomationControlled e l'esclusione di --enable-automation | P2 | COVERED_BY_EXISTING_CARD | RC-B05 | #78, #29 |
 | FU-NP06-A | Validatore Combo per le gambe corsa | P2 | COVERED_BY_EXISTING_CARD | RC-NP06 | #81 |
 | FU-UI-A | Testo Golazo in HousePicker «Usuário e senha» → «API Key» (I-17) | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
-| FU-CI-NSIS | Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke | P2 | RESOLVED | RC-R03 | #90 |
+| FU-CI-NSIS | Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke | P2 | VERIFIED | RC-R03 | #90 |
 | FU-R03-A | Versioni di electron-builder diverse tra packaging Linux (26.0.12) e Windows (26.12.1) | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-R03-B | npx electron-builder senza lockfile: dipendenze transitive risolte a ogni build | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
+| FU-B02-A | Notifica Telegram dell'attivazione del kill switch | P2 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
+| FU-B02-B | Sessione 4casters/Golazo legacy scaduta: il 401 al place o al cancel attiva il kill switch | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -86,7 +88,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **65**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 31, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 19, NOT_APPLICABLE 1. Per priorità: P0 1, P1 9, P2 26, P3 29.
+Totale voci: **67**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 33, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 9, P2 27, P3 30.
 
 ## 3. Schede delle voci
 
@@ -1525,19 +1527,19 @@ Totale voci: **65**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 31, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Causa individuata con dump WER (DT-010): template multiUser.nsh di electron-builder < 26.12.0 legge 16 KiB dalla stringa di SHGetKnownFolderPath; packaging Windows su electron-builder 26.12.1. Diventa VERIFIED dopo la revisione indipendente sullo SHA mergiato
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Causa individuata con dump WER (DT-010): template multiUser.nsh di electron-builder < 26.12.0 legge 16 KiB dalla stringa di SHGetKnownFolderPath; packaging Windows su electron-builder 26.12.1. Verificato dalla revisione indipendente della #95 (giro 2 APPROVED su 1c83244, squash 76d9dc0)
 - **Dipendenze:** —
 - **Issue:** #90
 - **Scheda:** RC-R03
-- **PR prevista:** PR di RC-R03
+- **PR prevista:** #95
 - **Test richiesti:** T-R03-01…05
 - **Criteri di accettazione:** Sezione 34 di RC-R03
 - **Certificazione richiesta:** CI Windows
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** Run diagnostici 50876426736 (26.0.12: 4/300 crash, System.dll+0x1581) e 50882230016 (26.12.1: 0/500 installazioni, 0/500 upgrade, 0/500 disinstallazioni); tests/ci/windowsPackaging.test.ts (T-R03-03, T-R03-04, versione); T-R03-05: run 50906183516 (26.12.1), dati utente intatti 1000/1000 e 0/500 anomalie; cumulativo 0/1000 installazioni da zero; T-R03-03: CI della PR e due run workflow_dispatch sullo SHA finale (run ID nella PR #95)
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** Revisione indipendente della PR di RC-R03
+- **Evidenze della risoluzione:** Run diagnostici 50876426736 (26.0.12: 4/300 crash, System.dll+0x1581) e 50882230016 (26.12.1: 0/500 installazioni, 0/500 upgrade, 0/500 disinstallazioni); tests/ci/windowsPackaging.test.ts (T-R03-03, T-R03-04, versione); T-R03-05: run 50906183516 (26.12.1), dati utente intatti 1000/1000 e 0/500 anomalie; cumulativo 0/1000 installazioni da zero; T-R03-03: run Windows 50915070031 (CI della PR), 50915086404 e 50915099729 (workflow_dispatch) su 1c83244, tutti success al primo tentativo; post-merge 50917569038 success
+- **Commit finale:** 76d9dc0
+- **Revisione indipendente:** https://github.com/zarbopiero963-droid/Openbot_/issues/95#issuecomment-7929095792
 - **Data di chiusura:** 21/12/2026
 
 ### FU-R03-A
@@ -1592,6 +1594,64 @@ Totale voci: **65**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 31, BLOCKED 
 - **Test richiesti:** T-N02-FU-04
 - **Criteri di accettazione:** Il packaging usa electron-builder e le sue dipendenze dal lockfile (npm ci), senza risoluzioni a runtime; un test statico rifiuta npx con risoluzione delle dipendenze nei comandi di packaging
 - **Certificazione richiesta:** CI Linux e Windows, Agent37
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B02-A
+
+- **Titolo:** Notifica Telegram dell'attivazione del kill switch
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** PR di RC-B02 (#25), DT-011
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/25
+- **Commit di riferimento:** 76d9dc0
+- **Provider o componente:** src/execution/killSwitch.ts, src/telegram
+- **Descrizione tecnica:** L'attivazione (manuale, automatica o da un altro processo) ferma il bot ed è mostrata nella UI, nei log e nello stato persistito, ma non viene notificata fuori dall'applicazione: in uso non presidiato l'operatore può accorgersene tardi e gli ordini aperti restano sulla casa.
+- **Impatto funzionale:** Arresto non notificato fuori dall'app
+- **Impatto finanziario potenziale:** Indiretto: ordini aperti non seguiti dall'operatore
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-M01, che introduce la supervisione e le notifiche degli eventi operativi
+- **Dipendenze:** —
+- **Issue:** #55
+- **Scheda:** RC-M01
+- **PR prevista:** PR di RC-M01
+- **Test richiesti:** T-M01-FU-01
+- **Criteri di accettazione:** Una notifica per attivazione, con il motivo e senza segreti; un errore di Telegram non ritarda né impedisce il blocco
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B02-B
+
+- **Titolo:** Sessione 4casters/Golazo legacy scaduta: il 401 al place o al cancel attiva il kill switch
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** PR di RC-B02 (#25), DT-011
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/25
+- **Commit di riferimento:** 76d9dc0
+- **Provider o componente:** src/fourcasters/FourcastersApi.ts (login utente e password)
+- **Descrizione tecnica:** Con il login legacy il token può scadere tra due operazioni. La POST place è inviata una sola volta (RC-H04), quindi un 401 per token scaduto attiva il kill switch (AUTH_INVALID) e richiede lo sblocco manuale. È fail closed ma riduce la disponibilità. Con la API Key il problema non esiste.
+- **Impatto funzionale:** Arresto del bot per sessione scaduta
+- **Impatto finanziario potenziale:** Nessuno (nessun ordine inviato in più)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H12 (uso singolo di 4casters e autenticazione), dopo la verifica della durata documentata del token
+- **Dipendenze:** RC-H04
+- **Issue:** #48
+- **Scheda:** RC-H12
+- **PR prevista:** PR di RC-H12
+- **Test richiesti:** T-H12-FU-06
+- **Criteri di accettazione:** Sessione rinnovata prima dell'invio, 1 solo POST; attivazione solo se il rifiuto riguarda un token appena rinnovato
+- **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
 - **Commit finale:** —

@@ -39,6 +39,8 @@ export interface MagicCreateOrderOutcome<T> {
   ok: boolean
   /** HTTP status; 0 = no response (transport error). */
   status: number
+  /** RC-B02: stopped by the kill switch. */
+  killSwitch?: boolean
   /** Envelope `code` of an error response, when present. */
   code?: string
   order?: T

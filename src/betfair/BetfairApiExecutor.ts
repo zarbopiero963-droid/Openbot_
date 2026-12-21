@@ -17,6 +17,7 @@ import { formatEventLogPrefix, logger } from '@logging/index'
 import type { PlaceBetRequest, PlaceBetResult } from '@bolt-types/index'
 import { snapToOddsLadder } from './betfairOddsLadder'
 import { notSentRejection } from '@execution/notSent'
+import { killSwitch } from '@execution/killSwitch'
 import { externalChromeSession } from '@browser/externalChrome'
 import {
   parseBalanceFromResponse,
@@ -532,7 +533,11 @@ export class BetfairApiExecutor {
     let lastError = 'Falha ao enviar ordem — endpoints BR/internacional rejeitados'
 
     for (const attempt of attempts) {
+      // Nothing was executed so far (see below), so stopping here is a certain "not sent".
+      const blocked = killSwitch.blockMutation(`Betfair ${attempt.label}`)
+      if (blocked) return notSentRejection('KILL_SWITCH', blocked)
       const result = await this.sendMutationOnce(attempt.url, attempt.body, webContents)
+      killSwitch.tripOnAuthFailure('Betfair', result.status)
       const parsed = parsePlaceBetResponse(result.data)
 
       if (parsed.success) {

@@ -1,4 +1,4 @@
-import type { Bookmaker, OperationMode } from '@bolt-types/index'
+import type { Bookmaker, KillSwitchState, OperationMode } from '@bolt-types/index'
 import { bookmakerLabel } from '@bolt-types/houses'
 import { BetfairSessionPanel } from './BetfairSessionPanel'
 import { BetionalSessionPanel } from './BetionalSessionPanel'
@@ -15,6 +15,8 @@ interface LayoutProps {
   botRunning: boolean
   onModeChange: (mode: OperationMode) => void
   onBotToggle: () => void
+  killSwitch: KillSwitchState
+  onKillSwitchToggle: () => void
   children: React.ReactNode
 }
 
@@ -35,6 +37,8 @@ export function Layout({
   botRunning,
   onModeChange,
   onBotToggle,
+  killSwitch,
+  onKillSwitchToggle,
   children
 }: LayoutProps) {
   return (
@@ -68,9 +72,19 @@ export function Layout({
             type="button"
             className={`bolt-topbar__bot ${botRunning ? 'bolt-topbar__bot--running' : ''}`}
             onClick={onBotToggle}
-            title={botRunning ? 'Parar bot' : 'Iniciar bot'}
+            disabled={killSwitch.active && !botRunning}
+            title={killSwitch.active ? 'Kill switch ativo' : botRunning ? 'Parar bot' : 'Iniciar bot'}
           >
             {botRunning ? 'Parar bot' : 'Iniciar bot'}
+          </button>
+          <button
+            type="button"
+            className={`bolt-topbar__kill ${killSwitch.active ? 'bolt-topbar__kill--active' : ''}`}
+            onClick={onKillSwitchToggle}
+            aria-pressed={killSwitch.active}
+            title="Bloqueia todas as ordens e cancelamentos"
+          >
+            {killSwitch.active ? 'Desativar kill switch' : 'Kill switch'}
           </button>
           <div className="bolt-topbar__modes" role="group" aria-label="Modo de operação">
             <button
@@ -84,12 +98,20 @@ export function Layout({
               type="button"
               className={`bolt-topbar__mode ${mode === 'REAL' ? 'bolt-topbar__mode--real' : ''}`}
               onClick={() => onModeChange('REAL')}
+              disabled={killSwitch.active && mode !== 'REAL'}
             >
               Real
             </button>
           </div>
         </div>
       </header>
+
+      {killSwitch.active && (
+        <div className="bolt-kill-banner" role="alert">
+          <strong>Kill switch ativo</strong> — nenhuma ordem ou cancelamento é enviado.{' '}
+          {killSwitch.record?.detail || killSwitch.record?.reason}
+        </div>
+      )}
 
       <main className="bolt-content">{children}</main>
     </div>

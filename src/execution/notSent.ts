@@ -12,7 +12,8 @@ export const NOT_SENT_REASONS: ReadonlySet<NotSentReason> = new Set<NotSentReaso
   'ODDS_OUT_OF_RANGE',
   'QUOTE_REFUSED',
   'CLIENT_REFERENCE_INVALID',
-  'ENDPOINT_NOT_EXECUTED'
+  'ENDPOINT_NOT_EXECUTED',
+  'KILL_SWITCH'
 ])
 
 /** True when the stake cannot be a valid order amount (not finite, zero or negative). */

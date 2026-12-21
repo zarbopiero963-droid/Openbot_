@@ -3,6 +3,8 @@ import type { BetRecord, BettingProvider, Bookmaker, PlaceBetRequest, PlaceBetRe
 import type { StorageManager } from '@storage/index'
 import type { OrderReferenceLookup, ProviderOrderMatch } from './OrderReconciliationService'
 import { matchSimulationLimitOrder } from './SimulationMatchingEngine'
+import { killSwitch } from './killSwitch'
+import { notSentRejection } from './notSent'
 import { clampOrderDurationSeconds } from '@strategies/orderExecutionOptions'
 
 const MARKET_SNAPSHOT_TIMEOUT_MS = 3000
@@ -92,6 +94,9 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
     if (this.storage.getBookmaker() !== this.bookmaker) {
       return { success: false, status: 'REJECTED', error: 'SIM bookmaker scope changed during market snapshot' }
     }
+    // RC-B02: the snapshot may take seconds; nothing below waits before the order is stored.
+    const blocked = killSwitch.blockMutation('ordem SIM')
+    if (blocked) return notSentRejection('KILL_SWITCH', blocked)
     if (!/^(OPEN|ACTIVE|TRADING)$/i.test(market.status)) {
       return { success: false, status: 'REJECTED', error: `SIM matching unsupported for ${this.bookmaker}: no certified tradable executable-size snapshot` }
     }

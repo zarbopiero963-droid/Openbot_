@@ -14,6 +14,7 @@ import { buildBetfairFootballEventUrl, exchangeUrlForBetfairSite } from '@betfai
 import { futoddsClient } from '@futodds/index'
 import { strategyEngine } from '@strategies/index'
 import { executionEngine, settlementService, MAGIC_UNMATCHED_REFRESH_MS } from '@execution/index'
+import { killSwitch, type KillSwitchState } from '@execution/killSwitch'
 import { shouldRunSimulationReconciliation } from '../execution/simulationReconciliation'
 import { SimulationReconciliationScheduler } from '../execution/SimulationReconciliationScheduler'
 import { selectRealReconciliationLookup, type RealReconciliationCandidate } from './realOrderReconciliationTarget'
@@ -68,6 +69,9 @@ import type {
 } from '@bolt-types/index'
 import { app, BrowserWindow, shell } from 'electron'
 
+/** How often an activation made by another process is noticed while idle (every mutation checks it anyway). */
+const KILL_SWITCH_POLL_MS = 2000
+
 export class AppOrchestrator {
   private config = loadConfig()
   private settings: AppSettings | null = null
@@ -75,6 +79,7 @@ export class AppOrchestrator {
   private initialized = false
   private unmatchedRefreshTimer: ReturnType<typeof setTimeout> | null = null
   private unmatchedRefreshStarted = false
+  private killSwitchTimer: ReturnType<typeof setInterval> | null = null
   private readonly simulationReconciliation = new SimulationReconciliationScheduler(
     () => shouldRunSimulationReconciliation(this.bookmaker),
     async () => {
@@ -116,7 +121,16 @@ export class AppOrchestrator {
     telegramCredentialStore.initialize(userDataPath)
     betfairApiExecutor.setSiteUrl(this.config.betfairUrl)
 
+    killSwitch.subscribe((state) => {
+      if (state.active && botEngine.isRunning()) this.stopBot()
+      this.broadcastKillSwitch(state)
+    })
     const dbStatus = await storageManager.initialize(userDataPath)
+    this.killSwitchTimer = setInterval(() => { killSwitch.getState() }, KILL_SWITCH_POLL_MS)
+    const persisted = killSwitch.getState()
+    if (persisted.active) {
+      logger.warning(`Kill switch ativo ao iniciar (${persisted.record?.reason}): nenhuma ordem será enviada`, 'AppOrchestrator')
+    }
     if (!dbStatus.initialized) {
       logger.error(
         `SQLite indisponível: ${dbStatus.error ?? 'erro desconhecido'}. Usando modo degradado (sem persistência).`,
@@ -127,12 +141,15 @@ export class AppOrchestrator {
       this.settings = await storageManager.getSettings()
     }
 
-    executionEngine.setMode(this.settings.defaultMode)
+    executionEngine.setMode(this.settings.defaultMode, { restore: true })
     logger.setMinLevel(this.settings.logLevel)
     strategyEngine.loadStrategies([])
 
     authManager.subscribe((session) => {
       if (!session.authorized) {
+        if (session.tokenRejected && botEngine.isRunning()) {
+          killSwitch.trip('AUTH_INVALID', 'Token Futodds recusado pelo servidor com o bot em execução')
+        }
         this.broadcastAuthWarning()
         botEngine.stop()
         betfairBrowser.setAutoReloginEnabled(false)
@@ -187,6 +204,36 @@ export class AppOrchestrator {
     })
 
     logger.info('BetfairBrowser configurado', 'AppOrchestrator')
+  }
+
+  getKillSwitch(): KillSwitchState {
+    return killSwitch.getState()
+  }
+
+  /** Uncertain REAL orders the operator must check before turning the switch off; null = unknown. */
+  getUncertainRealOrderCount(): number | null {
+    return storageManager.countUncertainRealOrders()
+  }
+
+  /** Operator action: effective before returning, the bot is stopped by the kill switch listener. */
+  async activateKillSwitch(): Promise<KillSwitchState> {
+    return storageManager.activateKillSwitch('MANUAL', 'Ativado pelo operador')
+  }
+
+  /** Operator action, explicitly confirmed, for the exact activation shown. The bot stays stopped. */
+  async deactivateKillSwitch(activationId: string, confirmed: boolean): Promise<KillSwitchState> {
+    if (confirmed !== true) throw new Error('A desativação do kill switch exige confirmação explícita.')
+    const state = await storageManager.deactivateKillSwitch(activationId)
+    if (state.active) {
+      throw new Error('O kill switch continua ativo: houve uma nova ativação ou o estado não pôde ser alterado.')
+    }
+    return state
+  }
+
+  private broadcastKillSwitch(state: KillSwitchState): void {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.webContents.send('app:kill-switch-changed', state)
+    }
   }
 
   private broadcastBetsUpdated(): void {
@@ -280,7 +327,7 @@ export class AppOrchestrator {
 
       const settings = await storageManager.getSettings()
       this.settings = settings
-      executionEngine.setMode(settings.defaultMode)
+      executionEngine.setMode(settings.defaultMode, { restore: true })
       this.realOrderReconciliation.stop()
       if (shouldRunSimulationReconciliation(this.bookmaker)) this.startSimulationReconciliation()
       else this.stopSimulationReconciliation()
@@ -291,6 +338,12 @@ export class AppOrchestrator {
     const selectedSettings = storageManager.isInitialized()
       ? await storageManager.withOrderExecutionLock(updateBookmakerScope)
       : await updateBookmakerScope()
+    if (storageManager.isInitialized()) {
+      // Takes the order lock itself. Repeated before every REAL order: a failure only delays the warning.
+      await executionEngine.checkOrphanedOrders(storageManager).catch((error: unknown) =>
+        logger.warning(`Verificação das ordens REAL incertas não concluída: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator')
+      )
+    }
     tipsService.stop()
     tipsService.start()
 
@@ -577,6 +630,9 @@ export class AppOrchestrator {
   }
 
   async saveSettings(partial: Partial<AppSettings>): Promise<AppSettings> {
+    if (partial.defaultMode === 'REAL' && this.settings?.defaultMode !== 'REAL' && killSwitch.isActive()) {
+      throw new Error('Kill switch ativo: o modo REAL não pode ser definido como padrão.')
+    }
     const previousSite = this.settings?.betfairSite
     const toSave: Partial<AppSettings> = { ...partial }
     if (partial.betfairToMagicMarketMap !== undefined) {
@@ -722,7 +778,7 @@ export class AppOrchestrator {
       logger.warning('Modo não alterado — autorização Futodds inválida', 'AppOrchestrator')
       return
     }
-    executionEngine.setMode(mode)
+    if (executionEngine.setMode(mode) === false) return
     if (shouldRunSimulationReconciliation(this.bookmaker)) this.startSimulationReconciliation()
     else this.stopSimulationReconciliation()
     this.refreshRealOrderReconciliation()
@@ -740,6 +796,9 @@ export class AppOrchestrator {
   async startBot(): Promise<void> {
     if (!this.bookmaker) {
       throw new Error('Escolha a casa de apostas antes de iniciar o bot.')
+    }
+    if (killSwitch.isActive()) {
+      throw new Error('Kill switch ativo: desative-o antes de iniciar o bot.')
     }
     if (!authManager.isAuthorized()) {
       throw new Error('Informe o token Futodds em Configurações.')
@@ -1010,6 +1069,8 @@ export class AppOrchestrator {
   }
 
   async shutdown(): Promise<void> {
+    if (this.killSwitchTimer) clearInterval(this.killSwitchTimer)
+    this.killSwitchTimer = null
     this.stopSimulationReconciliation()
     this.realOrderReconciliation.stop()
     botEngine.stop()

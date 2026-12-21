@@ -7,7 +7,7 @@ import { TipsPage } from './pages/TipsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { HousePicker } from './pages/HousePicker'
 import { Layout, type NavPage } from './components/Layout'
-import type { Bookmaker, OperationMode } from '@bolt-types/index'
+import type { Bookmaker, KillSwitchState, OperationMode } from '@bolt-types/index'
 import { bookmakerLabel, isApiExchange } from '@bolt-types/houses'
 
 export default function App() {
@@ -16,15 +16,18 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<NavPage>('dashboard')
   const [mode, setMode] = useState<OperationMode>('SIMULATION')
   const [botRunning, setBotRunning] = useState(false)
+  const [killSwitch, setKillSwitch] = useState<KillSwitchState>({ active: false })
 
   useEffect(() => {
     async function checkSession() {
       try {
-        const [currentMode, running] = await Promise.all([
+        const [currentMode, running, currentKillSwitch] = await Promise.all([
           window.boltAPI.getMode(),
-          window.boltAPI.getBotStatus()
+          window.boltAPI.getBotStatus(),
+          window.boltAPI.getKillSwitch()
         ])
         setMode(currentMode)
+        setKillSwitch(currentKillSwitch)
         setBotRunning(running)
       } finally {
         setChecking(false)
@@ -36,8 +39,14 @@ export default function App() {
       setMode(nextMode)
     })
 
+    const unsubKillSwitch = window.boltAPI.onKillSwitchChange((state) => {
+      setKillSwitch(state)
+      if (state.active) setBotRunning(false)
+    })
+
     return () => {
       unsubMode()
+      unsubKillSwitch()
     }
   }, [])
 
@@ -68,6 +77,28 @@ export default function App() {
       const message = err instanceof Error ? err.message : String(err)
       window.alert(message || 'Não foi possível alterar o bot')
       setBotRunning(await window.boltAPI.getBotStatus())
+    }
+  }
+
+  const handleKillSwitchToggle = async () => {
+    try {
+      if (!killSwitch.active) {
+        const confirmed = window.confirm(
+          'Ativar o kill switch? O bot para agora e nenhuma ordem nova ou cancelamento será enviado, nem em simulação. As ordens já abertas na casa continuam abertas: confira no site.'
+        )
+        if (confirmed) setKillSwitch(await window.boltAPI.activateKillSwitch())
+        return
+      }
+      const uncertain = await window.boltAPI.getUncertainRealOrderCount()
+      const confirmed = window.confirm(
+        `Desativar o kill switch?\n\nMotivo da ativação: ${killSwitch.record?.detail || killSwitch.record?.reason || 'desconhecido'}\nOrdens REAL com resultado incerto: ${uncertain ?? 'não disponível'}\n\nConfira antes, no site da casa, as ordens abertas ou incertas. O bot continua parado até você iniciá-lo.`
+      )
+      if (confirmed) {
+        setKillSwitch(await window.boltAPI.deactivateKillSwitch(killSwitch.record?.id ?? '', true))
+      }
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : String(err))
+      setKillSwitch(await window.boltAPI.getKillSwitch())
     }
   }
 
@@ -123,6 +154,8 @@ export default function App() {
       botRunning={botRunning}
       onModeChange={handleModeChange}
       onBotToggle={handleBotToggle}
+      killSwitch={killSwitch}
+      onKillSwitchToggle={() => void handleKillSwitchToggle()}
     >
       {renderPage()}
     </Layout>

@@ -20,6 +20,16 @@ const boltAPI = {
     ipcRenderer.on('app:mode-changed', handler)
     return () => ipcRenderer.removeListener('app:mode-changed', handler)
   },
+  getKillSwitch: () => ipcRenderer.invoke('app:get-kill-switch'),
+  getUncertainRealOrderCount: () => ipcRenderer.invoke('app:get-uncertain-real-orders'),
+  activateKillSwitch: () => ipcRenderer.invoke('app:activate-kill-switch'),
+  deactivateKillSwitch: (activationId: string, confirmed: boolean) =>
+    ipcRenderer.invoke('app:deactivate-kill-switch', activationId, confirmed),
+  onKillSwitchChange: (callback: (state: import('@bolt-types/index').KillSwitchState) => void) => {
+    const handler = (_e: IpcRendererEvent, state: import('@bolt-types/index').KillSwitchState) => callback(state)
+    ipcRenderer.on('app:kill-switch-changed', handler)
+    return () => ipcRenderer.removeListener('app:kill-switch-changed', handler)
+  },
   getDiagnostic: () => ipcRenderer.invoke('app:get-diagnostic'),
   validateToken: (token: string) => ipcRenderer.invoke('auth:validate', token),
   storeToken: (token: string) => ipcRenderer.invoke('auth:store-token', token),

@@ -1,0 +1,262 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// RC-B02, T-B02-01: every mutative provider path, with the REAL providers and API clients; only the
+// browser sessions, `fetch`, credentials and logging are mocked (evidence level 1, no network, LIVE OFF).
+// Each path is exercised with the kill switch OFF (the request IS sent: counter-proof of the harness)
+// and ON (0 mutative requests).
+
+const h = vi.hoisted(() => ({
+  mutations: [] as string[],
+  authStatus: 0,
+  onRequest: null as null | ((path: string) => void)
+}))
+
+vi.mock('@logging/index', () => ({
+  logger: { info: vi.fn(), warning: vi.fn(), debug: vi.fn(), error: vi.fn() },
+  formatEventLogPrefix: () => ''
+}))
+vi.mock('@auth/index', () => ({ authManager: {} }))
+vi.mock('@futodds/index', () => ({ futoddsClient: { getKnownGames: () => [] } }))
+vi.mock('electron', () => ({
+  session: {
+    fromPartition: () => ({
+      fetch: async (url: string, init: { method?: string }) => {
+        const mutative = (init.method ?? 'GET') === 'POST' && !url.includes('/imply')
+        h.onRequest?.(url)
+        if (mutative) h.mutations.push(`betfair ${new URL(url).pathname}`)
+        const status = mutative && h.authStatus ? h.authStatus : 200
+        return { ok: status === 200, status, text: async () => '{}' }
+      }
+    })
+  }
+}))
+vi.mock('@browser/BrowserManager', () => ({ BETFAIR_PARTITION: 'persist:test', browserManager: { getWebContents: () => null } }))
+vi.mock('@browser/externalChrome', () => ({ externalChromeSession: { hasOpenPage: () => false, fetchJson: vi.fn() } }))
+vi.mock('@browser/index', () => ({ betfairBrowser: { isConnected: () => true, getWebContents: () => null } }))
+vi.mock('../../src/ex96/Ex96Session', () => ({
+  ex96Session: {
+    isConnected: () => true,
+    requestJson: async (path: string, options?: { method?: string }) => {
+      h.onRequest?.(path)
+      if (options?.method === 'POST') {
+        h.mutations.push(`ex96 ${path}`)
+        if (h.authStatus) return { ok: false, status: h.authStatus }
+        if (path.endsWith('placeBets')) return { ok: false, status: 0, error: 'lost' }
+        return { ok: true, status: 200, data: {} }
+      }
+      return {
+        ok: true, status: 200,
+        data: { content: [{ offerId: 'of1', marketId: '1.2', selectionId: '3', side: 'BACK', price: 2, averagePrice: 0, offerState: 'PLACED', sizePlaced: 10, sizeMatched: 0, sizeRemaining: 10 }], last: true, totalElements: 1 }
+      }
+    }
+  }
+}))
+vi.mock('../../src/betional/BetionalSession', () => ({
+  betionalSession: {
+    isConnected: () => true,
+    fetchJson: async (path: string, options?: { method?: string }) => {
+      const method = options?.method ?? 'GET'
+      h.onRequest?.(`${method} ${path}`)
+      if (method === 'GET') return { ok: true, status: 200, data: [] }
+      h.mutations.push(`betional ${method}`)
+      if (h.authStatus) return { ok: false, status: h.authStatus }
+      return method === 'POST'
+        ? { ok: true, status: 200, data: [{ id: 'o1', eventId: 'ev1', marketId: 'mk1', runnerId: 'r1', side: 'back', odds: 2, stake: 10, stakeMatched: 0, status: 'open' }] }
+        : { ok: true, status: 200 }
+    }
+  }
+}))
+vi.mock('../../src/magicmarkets/MagicApiKeyStore', () => ({ magicApiKeyStore: { retrieve: () => 'test-key-not-real' } }))
+vi.mock('../../src/betdex/BetdexCredentialStore', async (original) => ({
+  ...(await original<object>()),
+  betdexCredentialStore: { retrieve: () => ({ walletId: 'app_wallet', apiKey: 'test-not-real' }), hasStoredCredentials: () => true }
+}))
+vi.mock('../../src/fourcasters/FourcastersCredentialStore', () => {
+  const store = { retrieve: () => ({ apiKey: '4ck_TESTKEY1_synthetic-not-real' }), saveToken: () => {}, hasStoredCredentials: () => true }
+  return { fourcastersCredentialStores: { fourcasters: store, golazo: store } }
+})
+
+import { readdirSync, readFileSync } from 'fs'
+import { join, relative } from 'path'
+import type { PlaceBetRequest } from '@bolt-types/index'
+import { killSwitch } from '../../src/execution/killSwitch'
+import { resolvePlacementStatus } from '../../src/execution/placeResultStatus'
+import { BetfairProvider } from '../../src/betfair/BetfairProvider'
+import { Ex96Provider } from '../../src/ex96/Ex96Provider'
+import { BetionalProvider } from '../../src/betional/BetionalProvider'
+import { MagicMarketsProvider } from '../../src/magicmarkets/MagicMarketsProvider'
+import { BetdexProvider } from '../../src/betdex/BetdexProvider'
+import { betdexApi } from '../../src/betdex/BetdexApi'
+import { FourcastersProvider } from '../../src/fourcasters/FourcastersProvider'
+
+const GAME = 'a'.repeat(24)
+const UREF = 'c'.repeat(32)
+const UUID = '0f8fad5b-d9cb-469f-a165-70867728950e'
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const BDX_ORDER = { id: 'bo1', reference: 'r', walletId: 'app_wallet', stake: 10, remainingStake: 10, price: 2, status: 'Unmatched', side: 'For' }
+
+beforeEach(() => {
+  h.mutations = []
+  h.authStatus = 0
+  h.onRequest = null
+  vi.stubGlobal('fetch', vi.fn(async (input: URL | string, init: { method: string }) => {
+    const url = new URL(String(input))
+    const path = url.pathname
+    h.onRequest?.(path)
+    const mutative = init.method === 'POST' && !/\/(sessions|betslips\/|user\/login)$/.test(path)
+    if (mutative) {
+      h.mutations.push(`${url.hostname} ${path}`)
+      if (h.authStatus) return json(h.authStatus, { title: 'denied' })
+    }
+    if (path.endsWith('/sessions')) return json(200, { sessions: [{ accessToken: 't', accessExpiresAt: '2099-01-01T00:00:00Z' }] })
+    if (path.endsWith('/betslips/')) return json(200, { status: 'ok', data: { betslip_id: 'bs1' } })
+    if (path.includes('/betslips/')) return json(200, { status: 'ok', data: { betslip_id: 'bs1', price_list: [{ effective: { price: 2, min: '1', max: '100' } }] } })
+    if (path.endsWith('/v2/orders/') || path.includes('/v2/orders/')) return json(200, { status: 'ok', data: { order_id: 7, status: 'open' } })
+    if (path.includes('getBetByUserReference')) {
+      return json(200, { data: { unmatched: [{ userReference: UREF, gameID: GAME, bet: 10, odds: 100 }], matched: [], graded: [] } })
+    }
+    if (path.includes('/orders')) return json(200, { orders: [BDX_ORDER], trades: [], markets: [] })
+    return json(200, {})
+  }))
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+const sleep = async () => {}
+const connected = <T extends object>(provider: T): T => Object.assign(provider, { connected: true })
+const order = (over: Partial<PlaceBetRequest>): PlaceBetRequest =>
+  ({ marketId: '1.2', selectionId: '3', eventId: 'e', side: 'BACK', odds: 2, stake: 10, orderType: 'LIMIT', ...over }) as PlaceBetRequest
+
+const fc = () => connected(new FourcastersProvider('fourcasters', { sleep }))
+const placements: Array<[string, () => Promise<unknown>]> = [
+  ['Betfair placeBet', () => new BetfairProvider().placeBet(order({ clientReference: 'a'.repeat(32) }))],
+  ['96EX placeBet', () => new Ex96Provider({ sleep }).placeBet(order({}))],
+  ['Betional placeBet', () => new BetionalProvider({ sleep }).placeBet(order({ marketId: 'ev1|mk1', selectionId: 'r1', persistenceType: 'PERSIST' }))],
+  ['Magic Markets placeBet', () => connected(new MagicMarketsProvider({ sleep })).placeBet(order({ marketId: 'fb|ev1|for,ml,h', selectionId: 'for,ml,h', clientReference: UUID }))],
+  ['BetDEX placeBet', () => connected(new BetdexProvider()).placeBet(order({ marketId: 'betdex|ev|mk|oc', selectionId: 'oc', clientReference: 'ref' }))],
+  ['4casters placeBet', () => fc().placeBet(order({ selectionId: `${GAME}|moneyline|home`, clientReference: `${GAME}/${UREF}` }))]
+]
+const cancellations: Array<[string, () => Promise<unknown>]> = [
+  ['96EX cancelBet', () => new Ex96Provider({ sleep }).cancelBet('of1')],
+  ['Betional cancelBet', () => new BetionalProvider({ sleep }).cancelBet('o1')],
+  ['Magic Markets cancelBet', () => connected(new MagicMarketsProvider({ sleep })).cancelBet('7')],
+  ['BetDEX cancelBet', () => connected(new BetdexProvider()).cancelBet('bo1')],
+  ['BetDEX cancelIfOpen', () => connected(new BetdexProvider()).cancelIfOpen('bo1', 'test')],
+  ['4casters cancelBet', () => fc().cancelBet(`${GAME}/${UREF}`)],
+  ['4casters cancelIfOpen', () => fc().cancelIfOpen(`${GAME}/${UREF}`, 'test')]
+]
+
+describe('T-B02-01 — provider mutations with the kill switch', () => {
+  it.each([...placements, ...cancellations])('%s: sent when OFF (counter-proof), 0 mutative requests when ON', async (_name, run) => {
+    await run()
+    expect(h.mutations.length).toBeGreaterThan(0)
+    h.mutations = []
+    killSwitch.activate('MANUAL', 'test')
+    await run()
+    expect(h.mutations).toEqual([])
+  })
+
+  it.each(placements)('%s: blocked placement is a certain "not sent" rejection', async (_name, run) => {
+    killSwitch.activate('MANUAL', 'test')
+    const result = (await run()) as Awaited<ReturnType<BetfairProvider['placeBet']>>
+    expect(result).toMatchObject({ success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'KILL_SWITCH' } })
+    expect(resolvePlacementStatus(result, 'betfair')).toBe('REJECTED')
+  })
+
+  it.each(cancellations)('%s: a blocked cancellation is reported as not done', async (_name, run) => {
+    killSwitch.activate('MANUAL', 'test')
+    expect(await run()).toBe(false)
+  })
+
+  it('Betfair cancelBet sends nothing (not implemented)', async () => {
+    expect(await new BetfairProvider().cancelBet('1')).toBe(false)
+    expect(h.mutations).toEqual([])
+  })
+
+  it('an activation during the preliminary reads of a placement still prevents the request', async () => {
+    h.onRequest = (path) => { if (path.startsWith('/customer/api/myBets')) killSwitch.activate('MANUAL', 'mid-flight') }
+    const result = await new Ex96Provider({ sleep }).placeBet(order({}))
+    expect(result.rejectionEvidence).toEqual({ kind: 'NOT_SENT', reason: 'KILL_SWITCH' })
+    expect(h.mutations).toEqual([])
+  })
+
+  it('BetDEX: an activation while the session token is being obtained prevents the request', async () => {
+    ;(betdexApi as unknown as { session?: unknown }).session = undefined
+    h.onRequest = (path) => { if (path.endsWith('/sessions')) killSwitch.activate('MANUAL', 'mid-flight') }
+    const result = await connected(new BetdexProvider()).placeBet(order({ marketId: 'betdex|ev|mk|oc', selectionId: 'oc', clientReference: 'ref' }))
+    expect(result.rejectionEvidence).toEqual({ kind: 'NOT_SENT', reason: 'KILL_SWITCH' })
+    expect(h.mutations).toEqual([])
+  })
+
+  it('the expiry timer of a provider does not cancel while the switch is ON', async () => {
+    vi.useFakeTimers()
+    const provider = connected(new BetdexProvider())
+    ;(provider as unknown as { scheduleExpiry(id: string, seconds: number): void }).scheduleExpiry('bo1', 5)
+    killSwitch.activate('MANUAL', 'test')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(h.mutations).toEqual([])
+  })
+
+  it('Betional: a remainder whose cancellation is blocked stays tracked, never CANCELLED', async () => {
+    h.onRequest = (path) => { if (path === 'POST /api/orders') killSwitch.activate('MANUAL', 'after send') }
+    const result = await new BetionalProvider({ sleep }).placeBet(order({ marketId: 'ev1|mk1', selectionId: 'r1' }))
+    expect(h.mutations).toEqual(['betional POST'])
+    expect(result).toMatchObject({ success: true, status: 'UNMATCHED', betId: 'o1' })
+  })
+})
+
+describe('RC-B02 — automatic activation on refused authentication', () => {
+  it.each([...placements, ...cancellations].flatMap(([name, run]) => [401, 403].map((status) => [name, status, run] as const)))(
+    '%s refused with HTTP %i → kill switch ON (AUTH_INVALID)',
+    async (_name, status, run) => {
+      h.authStatus = status
+      await run()
+      expect(killSwitch.getState()).toMatchObject({ active: true, record: { reason: 'AUTH_INVALID' } })
+    }
+  )
+
+  it.each(placements)('%s: other outcomes do not activate it', async (_name, run) => {
+    await run()
+    expect(killSwitch.isActive()).toBe(false)
+  })
+})
+
+describe('RC-B02 — census of the HTTP write calls in src/ (a new one must be classified here)', () => {
+  // file → number of POST/PUT/PATCH/DELETE literals and what they are. "gated": order mutations.
+  const CENSUS: Record<string, { count: number; gates: number; note: string }> = {
+    'betfair/BetfairApiExecutor.ts': { count: 6, gates: 1, note: 'sendMutationOnce (place, gated); balance, search, imply, 2 method defaults' },
+    'betdex/BetdexApi.ts': { count: 4, gates: 1, note: 'orders + cancel (gated in request); session; signature' },
+    'betional/BetionalProvider.ts': { count: 2, gates: 2, note: 'place POST, cancel DELETE' },
+    'betional/BetionalSession.ts': { count: 2, gates: 1, note: 'gate on every write but sessionOnly; logout; method default' },
+    'browser/betfairDomAutomation.ts': { count: 1, gates: 0, note: 'cookie consent' },
+    'browser/externalChrome.ts': { count: 1, gates: 0, note: 'method default' },
+    'ex96/Ex96Provider.ts': { count: 2, gates: 2, note: 'placeBets, cancelBets' },
+    'ex96/Ex96Session.ts': { count: 1, gates: 1, note: 'gate on every write; method default' },
+    'fourcasters/FourcastersApi.ts': { count: 4, gates: 1, note: 'place + cancel (gated in request); login; signature' },
+    'magicmarkets/MagicApi.ts': { count: 2, gates: 1, note: 'orders (gated in request); betslip = quote, no order' },
+    'magicmarkets/MagicMarketsProvider.ts': { count: 2, gates: 0, note: 'close ×2, passed as mutation to MagicApi.request' },
+    'telegram/TelegramApi.ts': { count: 1, gates: 0, note: 'notification' }
+  }
+  const root = join(__dirname, '../../src')
+  const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((name) => /\.tsx?$/.test(name))
+
+  it('matches the source tree', () => {
+    const found: Record<string, { count: number; gates: number }> = {}
+    for (const name of files) {
+      const text = readFileSync(join(root, name), 'utf8')
+      const count = text.match(/'(?:POST|PUT|PATCH|DELETE)'/g)?.length ?? 0
+      if (count) found[relative('.', name).replaceAll('\\', '/')] = { count, gates: text.match(/killSwitch\.blockMutation\(/g)?.length ?? 0 }
+    }
+    expect(found).toEqual(Object.fromEntries(Object.entries(CENSUS).map(([file, { count, gates }]) => [file, { count, gates }])))
+  })
+
+  it('every order endpoint of the API clients is declared as a mutation', () => {
+    const read = (name: string) => readFileSync(join(root, name), 'utf8')
+    expect(read('magicmarkets/MagicMarketsProvider.ts').match(/\/close\/`, \{ mutation: true \}\)/g)).toHaveLength(2)
+    expect(read('magicmarkets/MagicApi.ts').match(/mutation: true/g)).toHaveLength(1)
+    expect(read('betdex/BetdexApi.ts').match(/mutation: true/g)).toHaveLength(2)
+    expect(read('fourcasters/FourcastersApi.ts').match(/mutation: true/g)).toHaveLength(2)
+  })
+})

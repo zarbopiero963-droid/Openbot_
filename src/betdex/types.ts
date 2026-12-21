@@ -129,7 +129,7 @@ export interface BdxCreateOrder {
   reference: string
 }
 
-export type BdxResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string }
+export type BdxResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; killSwitch?: boolean }
 
 export interface BetdexCredentials {
   walletId: string
