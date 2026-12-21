@@ -43,6 +43,15 @@ Preços vêm de `GET /api/events/{eventId}?marketIds={marketId}&priceDepth=10`.
 - Depois do envio, a ordem fica casada, parcial ou não casada. O id externo é guardado.
 - Se a estratégia pede para cancelar ao vivo e ainda há valor não casado, o bot cancela com `DELETE /api/orders?ids={id}`.
 - Ordens não casadas são atualizadas no mesmo ciclo das outras casas.
+
+### Resultado incerto (RC-H02)
+
+- Antes do envio único, o bot lê a lista de ordens (`GET /api/orders?limit=30`) e guarda os ids existentes. Só leitura.
+- Se o `POST /api/orders` falhar de qualquer forma (rede, tempo esgotado, HTTP 4xx ou 5xx) ou voltar sem a ordem, o resultado é **incerto**: nunca é tratado como recusa e a ordem **não é reenviada**.
+- O bot consulta a lista de novo (até 3 vezes, 1,2 s entre elas, só GET). Adota a ordem apenas se houver **exatamente uma** com o mesmo evento, mercado, runner, lado, stake e odd enviados, e que não existia antes do envio.
+- Lista anterior indisponível ou cheia (30 itens), duas ordens compatíveis, ordem sem id ou nenhuma ordem encontrada: o resultado fica **UNKNOWN**. Confira em Minhas apostas; o bot não repete a entrada.
+- Lista vazia não prova que a ordem não existe. A Betional não aceita uma referência do cliente, então depois de reiniciar o bot não reconcilia sozinho: a aposta continua UNKNOWN.
+- Testado só com mocks (nível unitário). A leitura real da lista não foi verificada (certificação RC-P03, bloqueada pelos termos da casa).
 - Ao vivo, o mercado pode atrasar a ordem (`inPlayDelayMs`, visto 5000).
 
 ## Liquidação

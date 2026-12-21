@@ -19,18 +19,29 @@ import {
   type BetionalEvent
 } from './betionalMarkets'
 import {
+  BETIONAL_ORDER_LIST_PATH,
+  betionalOrderSnapshot,
   betionalStakeError,
   betStatusFromBetional,
   buildBetionalOrderBody,
   classifyBetionalOrder,
+  findNewBetionalOrder,
   keepInPlayFromPersistence,
   parseBetionalMarketRef,
-  readBetionalOffers
+  readBetionalOffers,
+  readBetionalOrderList,
+  type BetionalOffer,
+  type BetionalOrderLookup,
+  type BetionalOrderSnapshot
 } from './betionalOrders'
+import { pollReconcileLookup } from '@execution/uncertainOrderReconcile'
 import { snapToBetionalLadder } from './betionalOdds'
 
 const EXCHANGE_API = 'https://exchange-api.betional.com/api'
 const MARKETS_CACHE_MS = 8000
+/** RC-H02: read-only lookups after an uncertain placement (I-03 adapted: 3 × 1.2 s). */
+export const BETIONAL_LOOKUP_ATTEMPTS = 3
+export const BETIONAL_LOOKUP_DELAY_MS = 1200
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -43,6 +54,11 @@ export class BetionalProvider implements BettingProvider {
   private readonly balanceCacheMs = 15000
   private marketCache = new Map<string, Market[]>()
   private eventCache = new Map<string, { at: number; event: BetionalEvent }>()
+  private readonly sleep: (ms: number) => Promise<void>
+
+  constructor(options: { sleep?: (ms: number) => Promise<void> } = {}) {
+    this.sleep = options.sleep ?? delay
+  }
 
   isConnected(): boolean {
     return this.connected && betionalSession.isConnected()
@@ -227,6 +243,10 @@ export class BetionalProvider implements BettingProvider {
       keepInPlay
     })
 
+    // RC-H02: read-only snapshot of existing orders, taken before the single POST, so that an
+    // uncertain outcome can be resolved only by an order provably created by this placement.
+    const snapshot = await this.snapshotOrders()
+
     logger.info(
       `Betional: enviando ordem ${request.side} @ ${body.offers[0].odds} stake ${body.offers[0].stake}`,
       'BetionalProvider'
@@ -234,21 +254,87 @@ export class BetionalProvider implements BettingProvider {
 
     const placed = await betionalSession.fetchJson('/api/orders', { method: 'POST', body })
     if (!placed.ok) {
+      // No documented Betional error proves that the order was not created (RC-G01 M-2):
+      // any failure after the POST is uncertain, never REJECTED, never resent.
       const detail = typeof placed.data === 'string' ? placed.data.slice(0, 180) : placed.error
-      return {
-        success: false,
-        status: 'REJECTED',
-        error: `Betional recusou a ordem (HTTP ${placed.status ?? '?'}${detail ? `: ${detail}` : ''})`
-      }
+      return this.resolveUncertainPlacement(
+        request,
+        body.offers[0],
+        snapshot,
+        keepInPlay,
+        `HTTP ${placed.status ?? '?'}${detail ? `: ${detail}` : ''}`
+      )
     }
 
-    let offer = readBetionalOffers(placed.data)[0]
+    const offer = readBetionalOffers(placed.data)[0]
     if (!offer) {
-      return { success: false, status: 'UNKNOWN', error: 'Betional não devolveu a ordem enviada' }
+      return this.resolveUncertainPlacement(request, body.offers[0], snapshot, keepInPlay, 'resposta sem a ordem enviada')
     }
+    return this.finalizeOffer(offer, request, keepInPlay)
+  }
+
+  /** Read-only GET of the order listing; never throws. An unusable listing is an incomplete snapshot. */
+  private async snapshotOrders(): Promise<BetionalOrderSnapshot> {
+    try {
+      const listed = await betionalSession.fetchJson(BETIONAL_ORDER_LIST_PATH)
+      if (listed.ok) return betionalOrderSnapshot(listed.data)
+    } catch {
+      // fall through: no snapshot
+    }
+    return { ids: new Set(), complete: false }
+  }
+
+  /**
+   * Uncertain placement: bounded read-only lookup (GET only, never a new POST). The order is
+   * adopted only when exactly one strictly matching order is absent from the complete pre-send
+   * snapshot; otherwise the result stays UNKNOWN for the operator and is never resent.
+   */
+  private async resolveUncertainPlacement(
+    request: PlaceBetRequest,
+    sent: BetionalOffer,
+    snapshot: BetionalOrderSnapshot,
+    keepInPlay: boolean,
+    reason: string
+  ): Promise<PlaceBetResult> {
+    const unknown = (why: string): PlaceBetResult => {
+      logger.warning(`Betional: resultado incerto (${reason}); ${why}; sem novo envio`, 'BetionalProvider')
+      return {
+        success: false,
+        status: 'UNKNOWN',
+        error: `Resultado incerto da Betional (${reason}). Confira em Minhas apostas; o bot não repete esta entrada.`
+      }
+    }
+    if (!snapshot.complete) return unknown('sem lista de ordens anterior completa, identificação impossível')
+
+    const poll = await pollReconcileLookup<BetionalOrderLookup>(
+      async () => {
+        const listed = await betionalSession.fetchJson(BETIONAL_ORDER_LIST_PATH)
+        if (!listed.ok) return undefined
+        const rows = readBetionalOrderList(listed.data)
+        if (!rows) return undefined
+        const found = findNewBetionalOrder(rows, sent, snapshot)
+        return found.kind === 'none' ? null : found
+      },
+      { attempts: BETIONAL_LOOKUP_ATTEMPTS, delayMs: BETIONAL_LOOKUP_DELAY_MS, sleep: this.sleep }
+    )
+    if (poll.outcome === 'found' && poll.value.kind === 'found') {
+      logger.info(`Betional: ordem localizada após resultado incerto (${reason})`, 'BetionalProvider')
+      return this.finalizeOffer(poll.value.offer, request, keepInPlay)
+    }
+    if (poll.outcome === 'found') return unknown('mais de uma ordem compatível na lista, identificação ambígua')
+    if (poll.outcome === 'lookup-failed') return unknown('consulta de ordens indisponível')
+    return unknown('ordem não localizada (lista vazia não prova ausência)')
+  }
+
+  private async finalizeOffer(
+    initial: Record<string, unknown>,
+    request: PlaceBetRequest,
+    keepInPlay: boolean
+  ): Promise<PlaceBetResult> {
+    let offer = initial
     let state = classifyBetionalOrder(offer)
     if (state.delaySeconds && state.delaySeconds > 0) {
-      await delay(Math.min(15000, Math.round(state.delaySeconds * 1000) + 400))
+      await this.sleep(Math.min(15000, Math.round(state.delaySeconds * 1000) + 400))
       if (state.id) {
         const refreshed = await this.readOrder(state.id)
         if (refreshed) {
@@ -257,7 +343,7 @@ export class BetionalProvider implements BettingProvider {
         }
       }
     } else if (state.status === 'sending' && state.id) {
-      await delay(600)
+      await this.sleep(600)
       const refreshed = await this.readOrder(state.id)
       if (refreshed) state = classifyBetionalOrder(refreshed)
     }
