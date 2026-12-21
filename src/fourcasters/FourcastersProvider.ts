@@ -450,23 +450,10 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
       )
       fillOnly = true
     }
-    let { placed, userReference } = await send(fillOnly)
-    if (!fillOnly && placed.ok && 'errorType' in placed.data && placed.data.errorType === 'rejected_order_too_small') {
-      // A 4casters recusa a ordem inteira (nada entra) se o restante no livro deixar o outro lado com menos de US$ 10.
-      // RC-H04: a recusa não é garantia documentada de que nada entrou; só reenvia como "só tomar" se a consulta
-      // somente leitura pelo mesmo userReference responder e não mostrar nenhuma linha.
-      const before = await this.lookupOwnBets(userReference, order)
-      if (before.kind !== 'empty') {
-        return this.resolveUncertainPlacement(betId(), before, request, fillOnly, duration, orderOdds,
-          'recusa rejected_order_too_small sem confirmação de ausência')
-      }
-      logger.warning(
-        `${this.label}: stake pequena demais para deixar no livro (outro lado < US$ 10) — enviando como só tomar`,
-        'FourcastersProvider'
-      )
-      fillOnly = true
-      ;({ placed, userReference } = await send(fillOnly))
-    }
+    // RC-H04 (M-1, DT-007): `rejected_order_too_small` não está no enum documentado de errorType e a recusa
+    // não garante que nada entrou. Nunca se reenvia automaticamente (nem como "só tomar"): o erro por ordem
+    // segue o ramo comum abaixo (REJECTED sem evidência certa → UNKNOWN no engine, sem retry).
+    const { placed, userReference } = await send(fillOnly)
     function betId(): string {
       return buildFourcastersBetId(order!.gameID, userReference)
     }

@@ -82,6 +82,8 @@ const check = (name, cond) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`
   check('compiled: Golazo, 500 and lookup failing -> UNKNOWN, 1 POST', r.status === 'UNKNOWN' && allPosts().length === 1)
   r = await run([[200, { data: { createdSessions: [{ matched: [{ amount: 20, odds: 100 }], unmatched: {} }] } }]], [[200, EMPTY]])
   check('compiled: confirmed response -> ACCEPTED unchanged, 1 POST, 0 lookups', r.success === true && r.status === 'ACCEPTED' && allPosts().length === 1 && gets().length === 0)
+  r = await run([[200, { data: { createdSessions: [{ error: 'other side less than 10', errorType: 'rejected_order_too_small' }] } }], [200, { data: { createdSessions: [{ matched: [{ amount: 20, odds: 100 }], unmatched: {} }] } }]], [[200, EMPTY]])
+  check('compiled: rejected_order_too_small -> no fill-and-kill resend, exactly 1 POST, 0 lookups, REJECTED without evidence (engine: UNKNOWN)', r.status === 'REJECTED' && !r.rejectionEvidence && allPosts().length === 1 && posts()[0].body.orders[0].orderType === 'limit' && gets().length === 0)
   creds = null
   r = await run([[200, {}]], [[200, EMPTY]])
   check('compiled: no credentials -> NOT_SENT SESSION_UNAVAILABLE, 0 requests', r.status === 'REJECTED' && r.rejectionEvidence && r.rejectionEvidence.reason === 'SESSION_UNAVAILABLE' && calls.length === 0)

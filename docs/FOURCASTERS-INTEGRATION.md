@@ -49,7 +49,7 @@ Regras testadas com dinheiro real em 25/10/2026. Os valores ficam em `src/fourca
 |-------|-----------------------------------|
 | **Saldo livre** | O site mostra o saldo sem descontar as apostas em aberto (`displayBalance`). O OpenBot usa `displayBalance + liability + creditLimit`, ou seja, o que realmente sobra para apostar. Ordem ainda não casada não reserva saldo. |
 | **Mínimo para deixar no livro: US$ 10 do outro lado** | Quem for tomar a sua ordem precisa arriscar pelo menos US$ 10. A favor: `stake × (odd − 1) ≥ 10`. Contra: `stake ≥ 10`. |
-| **Abaixo do mínimo** | No modo "tomar e deixar", o bot envia como "só tomar" na mesma odd: casa o que existir na hora e o restante não fica anunciado. Sem isso a 4casters recusaria a ordem inteira (`rejected_order_too_small`). |
+| **Abaixo do mínimo** | No modo "tomar e deixar", o bot envia como "só tomar" na mesma odd: casa o que existir na hora e o restante não fica anunciado. Sem isso a 4casters recusaria a ordem inteira (`rejected_order_too_small`). Se mesmo assim chegar essa recusa, o bot **não reenvia**: a ordem fica UNKNOWN até a reconciliação (RC-H04). |
 | **Só tomar** | Aceita valores pequenos (US$ 0,50 testado). |
 | **Comissão de 1%** | Paga por quem toma liquidez. No place, `risk` vem um pouco acima do `bet` e `win` já vem descontado (`winWithoutCommission` é o bruto). O resultado no histórico já vem líquido. |
 
@@ -141,7 +141,7 @@ Modos de ordem (na estratégia):
 | Tomar e deixar no livro | `limit`; o restante fica aberto até acabar a **duração** e então o bot cancela por `userReference` (há também `expirationMinutes` como rede de segurança) |
 | Só tomar liquidez | `fillAndKill` na odd que cobre a stake inteira; o restante é cancelado na hora |
 
-Antes de enviar "tomar e deixar", o provider calcula quanto o outro lado arriscaria (`risk × (odd enviada − 1)`). Abaixo de US$ 10 já envia como "só tomar". Se mesmo assim a 4casters recusar com `rejected_order_too_small` (nada entra), reenvia uma vez como "só tomar".
+Antes de enviar "tomar e deixar", o provider calcula quanto o outro lado arriscaria (`risk × (odd enviada − 1)`). Abaixo de US$ 10 já envia como "só tomar". Se mesmo assim a 4casters recusar com `rejected_order_too_small`, o bot não reenvia: o valor não está entre os `errorType` documentados e a recusa não garante que nada entrou, então a ordem fica UNKNOWN para reconciliação (RC-H04, DT-007; follow-up FU-H04-E).
 
 Ordens no jogo principal são canceladas pela 4casters no apito inicial; ao vivo é outro jogo. Por isso a opção "Manter / Cancelar ao vivo" não aparece nesta casa. O modo "Oculta" da Magic não existe na 4casters.
 

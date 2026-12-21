@@ -182,39 +182,27 @@ describe('RC-H04 — confirmed responses unchanged (T-H04-02)', () => {
   })
 })
 
-describe('RC-H04 — rejected_order_too_small fallback is guarded by a read-only lookup', () => {
+describe('RC-H04 (M-1) — rejected_order_too_small is never resent', () => {
   const tooSmall = { ok: true, data: { error: 'other side less than 10', errorType: 'rejected_order_too_small' } }
 
-  it('lookup answers empty → one fill-and-kill resend with the same userReference (documented refusal)', async () => {
+  it('one POST only, no fill-and-kill resend, no lookup; outcome persisted UNKNOWN (no certain evidence)', async () => {
     m.placeOrder.mockResolvedValueOnce(tooSmall).mockResolvedValueOnce({ ok: true, data: { matched: [{ amount: 20, odds: 100 }], unmatched: {} } })
+    m.betsByReference.mockResolvedValue({ unmatched: [], matched: [], graded: [] })
     const result = await provider().placeBet(req())
-    expect(result).toMatchObject({ success: true, status: 'ACCEPTED', betId: REF })
-    expect(m.betsByReference).toHaveBeenCalledTimes(1)
-    expect(m.placeOrder).toHaveBeenCalledTimes(2)
-    expect(m.placeOrder.mock.calls.map((c) => [c[0].orderType, c[0].userReference])).toEqual([['limit', UREF], ['fillAndKill', UREF]])
+    expect(result).toMatchObject({ success: false, status: 'REJECTED' })
+    expect(resolvePlacementStatus(result, 'fourcasters')).toBe('UNKNOWN')
+    expect(m.placeOrder).toHaveBeenCalledTimes(1)
+    expect(m.placeOrder.mock.calls.map((c) => [c[0].orderType, c[0].userReference])).toEqual([['limit', UREF]])
+    expect(m.betsByReference).not.toHaveBeenCalled()
+    expect(m.cancelByReference).not.toHaveBeenCalled()
   })
 
-  it('lookup unavailable → UNKNOWN, no resend', async () => {
+  it('even if a lookup would find nothing or fail, still one POST and UNKNOWN', async () => {
     m.placeOrder.mockResolvedValue(tooSmall)
     m.betsByReference.mockResolvedValue(undefined)
-    expectUnknownNoResend(await provider().placeBet(req()))
-  })
-
-  it('lookup finds our order → adopted, no resend', async () => {
-    m.placeOrder.mockResolvedValue(tooSmall)
-    m.betsByReference.mockResolvedValue({ unmatched: [], matched: [matchedRow()], graded: [] })
     const result = await provider().placeBet(req())
-    expect(result).toMatchObject({ success: true, status: 'ACCEPTED', betId: REF })
-    expect(m.placeOrder).toHaveBeenCalledTimes(1)
-  })
-
-  it('the fill-and-kill resend itself uncertain → UNKNOWN, no third send', async () => {
-    m.placeOrder.mockResolvedValueOnce(tooSmall).mockResolvedValue({ ok: false, status: 0, error: 'fetch failed' })
-    const result = await provider().placeBet(req())
-    expect(result).toMatchObject({ success: false, status: 'UNKNOWN' })
     expect(resolvePlacementStatus(result, 'fourcasters')).toBe('UNKNOWN')
-    expect(m.placeOrder).toHaveBeenCalledTimes(2)
-    expect(m.betsByReference).toHaveBeenCalledTimes(1 + lookups())
+    expect(m.placeOrder).toHaveBeenCalledTimes(1)
   })
 })
 

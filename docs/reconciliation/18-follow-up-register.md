@@ -48,6 +48,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-H04-C | 4casters/Golazo: durata massima dei lookup dopo un esito incerto | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-H04-D | 4casters/Golazo: presenza di userReference nelle righe di getBetByUserReference non verificata sul servizio reale | P2 | BLOCKED | RC-P07 | #67 |
 | FU-H04-E | 4casters: rejected_order_too_small non compare tra gli errorType documentati | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
+| FU-H04-F | 4casters: HTTP 401/403 al place con API key trattato come esito incerto | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-N03-A | Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false | P2 | COVERED_BY_EXISTING_CARD | RC-N02 (principale), RC-M01 | #57, #55 |
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
@@ -73,7 +74,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **52**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 21, BLOCKED 4, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 17, NOT_APPLICABLE 1. Per priorità: P0 1, P1 7, P2 21, P3 23.
+Totale voci: **53**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 22, BLOCKED 4, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 17, NOT_APPLICABLE 1. Per priorità: P0 1, P1 7, P2 21, P3 24.
 
 ## 3. Schede delle voci
 
@@ -864,24 +865,53 @@ Totale voci: **52**. Per stato: PLANNED 6, COVERED_BY_EXISTING_CARD 21, BLOCKED 
 
 - **Titolo:** 4casters: rejected_order_too_small non compare tra gli errorType documentati
 - **Data di individuazione:** 21/12/2026
-- **Fonte originale:** Preverifica della PR di RC-H04 (#23); documentazione ufficiale docs.4casters.io (place-order, get-bet-by-user-reference, openapi.json, introduzione REST), letta il 21/12/2026
+- **Fonte originale:** Preverifica della PR di RC-H04 (#23); documentazione ufficiale docs.4casters.io (place-order, get-bet-by-user-reference, openapi.json, introduzione REST), letta il 21/12/2026; revisione indipendente giro 1 della PR #92, M-1
 - **URL:** https://docs.4casters.io/pages/rest/orders/place-order.md
-- **Commit di riferimento:** a592d49
-- **Provider o componente:** FourcastersProvider.placeBet (ripiego «só tomar»)
-- **Descrizione tecnica:** Il ripiego che reinvia come fillAndKill dopo rejected_order_too_small usa un valore non elencato nello schema ErrorType attuale; il controllo preventivo FOURCASTERS_MIN_BOOK_COUNTERPART copre lo stesso caso. RC-H04 condiziona il reinvio a un lookup read-only che risponde e non mostra righe; il ramo potrebbe essere irraggiungibile.
-- **Impatto funzionale:** Ramo forse inattivo
-- **Impatto finanziario potenziale:** Nessuno (reinvio solo dopo lookup vuoto riuscito)
+- **Commit di riferimento:** e51ce5a
+- **Provider o componente:** FourcastersProvider.placeBet (rifiuto rejected_order_too_small)
+- **Descrizione tecnica:** Fino a e51ce5a il provider, dopo rejected_order_too_small, reinviava come fillAndKill con lo stesso userReference dopo un solo lookup vuoto (revisione #92 giro 1, M-1). Il valore non è nello schema ErrorType documentato e la recusa non garantisce che nulla sia entrato: RC-H04 rimuove il reinvio. L'errore segue il ramo comune degli errori per ordine (REJECTED senza evidenza → persistito UNKNOWN dall'engine, 1 solo POST). Il controllo preventivo FOURCASTERS_MIN_BOOK_COUNTERPART invia già come «só tomar» sotto il minimo, quindi il caso è raro. Resta da stabilire con fonte documentata se il valore esiste e se è un rifiuto certo.
+- **Impatto funzionale:** Ordine sotto il minimo eventualmente rifiutato trattenuto UNKNOWN invece del ripiego automatico; un nuovo invio solo dall'utente dopo la riconciliazione
+- **Impatto finanziario potenziale:** Nessuno (nessun reinvio automatico; esposizione trattenuta)
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
 - **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-H12: confermare o rimuovere il ramo secondo la documentazione
-- **Dipendenze:** RC-H04
+- **Motivazione dello stato:** Reinvio rimosso in RC-H04 (DT-007); la classificazione del valore con fonte documentata è integrata nella scheda RC-H12 insieme a FU-H04-B
+- **Dipendenze:** RC-H04, FU-H04-B
 - **Issue:** #48
 - **Scheda:** RC-H12
 - **PR prevista:** PR di RC-H12
 - **Test richiesti:** T-H12-FU-04
-- **Criteri di accettazione:** Ramo allineato allo schema ErrorType documentato, con test
+- **Criteri di accettazione:** Nessun reinvio automatico dopo rejected_order_too_small; REJECTED con evidenza solo se il valore è documentato con garanzia di non inserimento e il lookup è vuoto, altrimenti UNKNOWN
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-H04-F
+
+- **Titolo:** 4casters: HTTP 401/403 al place con API key trattato come esito incerto
+- **Data di individuazione:** 21/12/2026
+- **Fonte originale:** Revisione indipendente giro 1 della PR #92, o-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/92#issuecomment-7919724005
+- **Commit di riferimento:** e51ce5a
+- **Provider o componente:** FourcastersProvider.placeBet, FourcastersApi.request
+- **Descrizione tecnica:** Con autenticazione per API key un 401/403 sulla POST /session/v3/place arriva dopo l'invio: la documentazione non garantisce che la richiesta non sia stata elaborata, quindi RC-H04 lo tratta come gli altri esiti non ok (lookup per userReference, poi UNKNOWN se non risolto), mai NOT_SENT. Con chiave non valida anche i lookup falliscono e l'ordine resta UNKNOWN (fail-closed, nessun reinvio).
+- **Impatto funzionale:** Ordini con chiave scaduta o revocata trattenuti UNKNOWN invece di NOT_SENT SESSION_UNAVAILABLE
+- **Impatto finanziario potenziale:** Nessuno (fail-closed); esposizione sovrastimata fino alla riconciliazione
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H12: NOT_SENT dopo 401/403 solo con garanzia documentata che l'autenticazione precede l'elaborazione
+- **Dipendenze:** RC-H04
+- **Issue:** #48
+- **Scheda:** RC-H12
+- **PR prevista:** PR di RC-H12
+- **Test richiesti:** T-H12-FU-05
+- **Criteri di accettazione:** 401/403 al place con API key → NOT_SENT solo con fonte documentata; altrimenti UNKNOWN dopo il lookup, 1 solo POST
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -1607,7 +1637,8 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-H12-FU-01 | FU-H04-A | RC-H12 | Riconciliazione REAL al riavvio di un ordine 4casters/Golazo trovato, con identità completa (evento, mercato, selezione, lato, stake) | Sul codice di RC-H04 l'esito è «mismatch» |
 | T-H12-FU-02 | FU-H04-B | RC-H12 | errorType 4casters → REJECTED con evidenza solo con garanzia documentata e lookup vuoto | Senza garanzia documentata il test esige UNKNOWN |
 | T-H12-FU-03 | FU-H04-C | RC-H12 | Durata totale dei lookup dopo un esito incerto limitata e documentata | GET bloccate simulate: placeBet oltre il limite → test rosso |
-| T-H12-FU-04 | FU-H04-E | RC-H12 | Ripiego «só tomar» allineato allo schema ErrorType documentato | Valore non documentato → ramo rimosso o giustificato con fonte |
+| T-H12-FU-04 | FU-H04-E | RC-H12 | rejected_order_too_small: nessun reinvio automatico; REJECTED con evidenza solo con fonte documentata e lookup vuoto | Sul codice di e51ce5a parte un secondo POST fillAndKill (test rosso) |
+| T-H12-FU-05 | FU-H04-F | RC-H12 | 401/403 al place con API key → NOT_SENT solo con garanzia documentata, altrimenti UNKNOWN con 1 POST | Classificazione NOT_SENT senza fonte → test rosso |
 
 ## 5. Manutenzione
 
