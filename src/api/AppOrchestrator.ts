@@ -127,6 +127,10 @@ export class AppOrchestrator {
     })
     const dbStatus = await storageManager.initialize(userDataPath)
     this.killSwitchTimer = setInterval(() => { killSwitch.getState() }, KILL_SWITCH_POLL_MS)
+    const persisted = killSwitch.getState()
+    if (persisted.active) {
+      logger.warning(`Kill switch ativo ao iniciar (${persisted.record?.reason}): nenhuma ordem será enviada`, 'AppOrchestrator')
+    }
     if (!dbStatus.initialized) {
       logger.error(
         `SQLite indisponível: ${dbStatus.error ?? 'erro desconhecido'}. Usando modo degradado (sem persistência).`,
