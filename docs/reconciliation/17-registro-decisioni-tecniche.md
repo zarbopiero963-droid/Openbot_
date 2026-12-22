@@ -343,3 +343,4 @@ DT-016 appartiene a RC-B06 (PR #101, in bozza).
 | Test | `tests/contract/providerContract.test.ts` (T-G02-01, T-G02-02): una prova per ogni funzione dichiarata SUPPORTED di ogni casa; la suite fallisce se dichiarazioni, prove o matrice non coincidono. `scripts/certification/rc-g02-inprocess.cjs` ripete i controlli sul codice compilato: 18/18, 1/18 su `790080e`. |
 | Follow-up | FU-G02-A (P2 → RC-H06), FU-G02-B (P3 → RC-H07), FU-G02-C (P2 → RC-G05). |
 | Revisione 1 | CHANGES_REQUESTED su `b98ad01` (PR #102, commento 7939319884): B-1…B-3 e o-1, o-4 corretti; o-2 corretto per le letture e dichiarato per il browser; o-3 registrato (FU-G02-C). |
+| Revisione 2 | APPROVED su `3bf37e8` (commento 7939537652); osservazione n-1 aggiunta a FU-G02-A. |

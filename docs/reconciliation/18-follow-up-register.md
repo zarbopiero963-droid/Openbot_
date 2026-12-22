@@ -1969,7 +1969,7 @@ Totale voci: **80**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 43, BLOCKED 
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/34
 - **Commit di riferimento:** 790080e
 - **Provider o componente:** getBalance e getMarkets di tutti gli adapter
-- **Descrizione tecnica:** `getBalance` restituisce l'ultimo valore letto, o 0, anche se la lettura fallisce o la sessione manca; `getMarkets` restituisce `[]` se l'evento non è collegato o la lettura fallisce. L'errore finisce solo nel log.
+- **Descrizione tecnica:** `getBalance` restituisce l'ultimo valore letto, o 0, anche se la lettura fallisce o la sessione manca; `getMarkets` restituisce `[]` se l'evento non è collegato o la lettura fallisce. L'errore finisce solo nel log. Dalla PR di RC-G02 un catalogo 96EX non letto non resta più in memoria: con la casa in errore ogni nuova risoluzione ripete le due letture; valutare un'attesa breve (revisione #102, giro 2, n-1).
 - **Impatto funzionale:** Saldo mostrato e usato per lo stake in percentuale non aggiornato o a zero
 - **Impatto finanziario potenziale:** Medio: uno stake in percentuale del saldo usa il valore vecchio; con saldo 0 non parte nulla. I limiti operativi di RC-B04 restano attivi
 - **Impatto sulla sicurezza:** Nessuno
