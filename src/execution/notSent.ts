@@ -17,7 +17,8 @@ export const NOT_SENT_REASONS: ReadonlySet<NotSentReason> = new Set<NotSentReaso
   'KILL_SWITCH',
   'REAL_DISABLED',
   'RISK_LIMIT',
-  'NOT_AUTHORIZED'
+  'NOT_AUTHORIZED',
+  'PRE_SEND_ERROR'
 ])
 
 /**

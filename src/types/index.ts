@@ -310,6 +310,7 @@ export type NotSentReason =
   | 'REAL_DISABLED'
   | 'RISK_LIMIT'
   | 'NOT_AUTHORIZED'
+  | 'PRE_SEND_ERROR'
 
 export type PlacementRejectionEvidence =
   | { kind: 'NOT_SENT'; reason: NotSentReason }
@@ -373,8 +374,48 @@ export interface OrderEvent {
   payload?: string
 }
 
+/** RC-R02: what the operator declares about an uncertain order; EVIDENCE takes the status read from the bookmaker. */
+export type OrderDecision = 'EVIDENCE' | 'NOT_PLACED' | 'CLOSED_UNMATCHED' | 'UNMATCHED' | 'ACCEPTED' | 'SETTLED' | 'REOPEN'
+
+export interface OrderResolutionRequest {
+  betId: string
+  decision: OrderDecision
+  /** Mandatory: why the operator decides this. */
+  reason: string
+  /** Number of the order at the bookmaker, when known. */
+  externalBetId?: string
+  /** Final profit or loss, only for SETTLED. */
+  result?: number
+}
+
+/** First step: nothing has changed yet. `token` confirms exactly this proposal, once, for a few minutes. */
+export type OrderResolutionProposal =
+  | { ok: true; token: string; betId: string; decision: OrderDecision; fromStatus: BetStatus; toStatus: BetStatus; externalBetId?: string; result?: number; evidence: string }
+  | { ok: false; error: string }
+
+export type OrderResolutionResult = { ok: true; status: BetStatus } | { ok: false; error: string }
+
+/** An order the operator may have to check: uncertain, legacy rejection without evidence, or resolved by hand. */
+export interface OrderToReview {
+  bet: BetRecord
+  /** UNCERTAIN: PENDING/UNKNOWN. LEGACY_REJECTED: rejected before the evidence rule. RESOLVED: by the operator, can be reopened. */
+  kind: 'UNCERTAIN' | 'LEGACY_REJECTED' | 'RESOLVED'
+  accountKey?: string
+  /** The account in use now is, or may be, another one. */
+  otherAccount: boolean
+  lastLookup?: { outcome: string; at: string }
+  lastProviderResult?: { outcome: string; at: string }
+  resolution?: { decision: OrderDecision; author: string; reason: string; at: string }
+  /** How the bookmaker can be asked: by our reference, only by its order number, or not at all. */
+  evidence: 'REFERENCE' | 'ORDER_ID' | 'NONE'
+  /** Why it cannot be resolved now (other mode), when so. */
+  blocked?: string
+}
+
 export interface BetRecord {
   id: string
+  /** LEGACY_REJECTED: rejection without evidence, still to be checked; REVIEWED: checked. Both block a resend. */
+  reviewMark?: 'LEGACY_REJECTED' | 'REVIEWED'
   strategyId: string
   strategyName: string
   eventId: string
@@ -617,6 +658,11 @@ export interface BettingProvider {
   /** Optional pure local reference generator for providers with native reference lookup. */
   createClientReference?(request: PlaceBetRequest): string
   placeBet(request: PlaceBetRequest): Promise<PlaceBetResult>
+  /**
+   * RC-R02 (FU-G01-C): declared only by adapters reviewed to ask realGate for a `create` immediately before
+   * every request that can make an order. Without it an exception from placeBet is always uncertain.
+   */
+  readonly gatesEveryCreate?: true
   /** These three throw UnsupportedCapability when not available: never false or [] in its place. */
   cancelBet(betId: string): Promise<boolean>
   getOpenBets(): Promise<BetRecord[]>

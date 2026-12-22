@@ -6,6 +6,7 @@ import {
   type DateRangePreset,
   resolveBetDateFilter
 } from '../../utils/betDateFilter'
+import { OrdersToReviewPanel } from '../components/OrdersToReviewPanel'
 import './HistoryPage.css'
 
 function formatMoney(v: number, bookmaker?: string): string {
@@ -201,8 +202,8 @@ export function HistoryPage({ bookmaker }: { bookmaker: Bookmaker }) {
     if (ids.length === 0) return
     const confirmed = window.confirm(
       label
-        ? `Apagar as ${ids.length} aposta(s) visíveis de "${label}"? Os limites de entrada dessa estratégia podem ser reduzidos. Apostas abertas, incertas ou de hoje (UTC) são mantidas, porque contam nos limites operacionais.`
-        : `Apagar as ${ids.length} aposta(s) visíveis? Os limites de entrada das estratégias podem ser reduzidos. Apostas abertas, incertas ou de hoje (UTC) são mantidas, porque contam nos limites operacionais.`
+        ? `Apagar as ${ids.length} aposta(s) visíveis de "${label}"? Os limites de entrada dessa estratégia podem ser reduzidos. Apostas abertas, incertas, verificadas à mão ou de hoje (UTC) são mantidas, porque contam nos limites operacionais.`
+        : `Apagar as ${ids.length} aposta(s) visíveis? Os limites de entrada das estratégias podem ser reduzidos. Apostas abertas, incertas, verificadas à mão ou de hoje (UTC) são mantidas, porque contam nos limites operacionais.`
     )
     if (!confirmed) return
 
@@ -210,7 +211,7 @@ export function HistoryPage({ bookmaker }: { bookmaker: Bookmaker }) {
     try {
       const kept = ids.length - (await window.boltAPI.clearBets(ids))
       await load()
-      if (kept > 0) window.alert(`${kept} aposta(s) mantida(s): abertas, incertas ou de hoje (UTC).`)
+      if (kept > 0) window.alert(`${kept} aposta(s) mantida(s): abertas, incertas, verificadas à mão ou de hoje (UTC).`)
     } finally {
       setClearing(false)
     }
@@ -280,6 +281,7 @@ export function HistoryPage({ bookmaker }: { bookmaker: Bookmaker }) {
 
   return (
     <div className="bolt-history">
+      <OrdersToReviewPanel bookmaker={bookmaker} />
       <div className="bolt-history__filters">
         <div className="bolt-history__filters-row">
           <select value={filterStrategy} onChange={(e) => setFilterStrategy(e.target.value)}>

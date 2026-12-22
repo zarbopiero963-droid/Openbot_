@@ -1,3 +1,4 @@
+import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
@@ -22,6 +23,7 @@ import {
   type BetionalEvent
 } from './betionalMarkets'
 import {
+  describeBetionalOffer,
   BETIONAL_ORDER_LIST_PATH,
   betionalOrderSnapshot,
   betionalStakeError,
@@ -58,7 +60,9 @@ const CAPABILITIES = declareCapabilities({
   referenceLookup: { status: 'UNSUPPORTED', note: 'a ordem é enviada sem referência própria' }
 })
 
-export class BetionalProvider implements BettingProvider {
+export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
+  readonly gatesEveryCreate = true as const
+  readonly evidenceBy = 'ORDER_ID' as const
   private connected = false
   private balance = 0
   private balanceFetchedAt = 0
@@ -458,6 +462,32 @@ export class BetionalProvider implements BettingProvider {
     const result = await betionalSession.fetchJson(`/api/orders?ids=${encodeURIComponent(orderId)}`)
     if (!result.ok) return null
     return readBetionalOffers(result.data)[0] ?? null
+  }
+
+  /** Betional carries no reference of ours: the order is attributed by its own event, market, runner, side and stake. */
+  async readOrderEvidence(bet: Readonly<BetRecord>, externalBetId?: string): Promise<OrderEvidence | null | undefined> {
+    if (!externalBetId || !betionalSession.isConnected()) return undefined
+    const offer = await this.readOrder(externalBetId)
+    const described = offer && describeBetionalOffer(offer)
+    if (!offer || !described || described.id !== externalBetId) return undefined
+    const status = betStatusFromBetional(classifyBetionalOrder(offer))
+    if (status === 'UNKNOWN' || status === 'PENDING' || status === 'SETTLED') return undefined
+    const state = classifyBetionalOrder(offer)
+    // Refused and matched contradict each other.
+    if (status === 'REJECTED' && state.matchedRatio > 0) return undefined
+    const ours = parseBetionalMarketRef(bet.marketId)
+    return {
+      externalBetId,
+      bookmaker: 'betional',
+      status: status === 'CANCELLED' && state.matchedRatio > 0 ? 'ACCEPTED' : status,
+      marketId: ours && ours.eventId === described.eventId && ours.marketId === described.marketId ? bet.marketId : `${described.eventId}|${described.marketId}`,
+      selectionId: described.runnerId,
+      side: described.side,
+      requestedStake: described.stake,
+      requestedOdds: state.odds,
+      matchedStake: state.stakeMatched,
+      matchedOdds: state.matchedRatio > 0 ? state.odds : undefined
+    }
   }
 
   async readOrderState(orderId: string): Promise<ReturnType<typeof classifyBetionalOrder> | null> {

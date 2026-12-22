@@ -1,3 +1,4 @@
+import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import type {
@@ -53,8 +54,10 @@ const CAPABILITIES = declareCapabilities({
   orderHistory: { status: 'UNSUPPORTED', note: 'histórico não implementado' }
 })
 
-export class MagicMarketsProvider implements BettingProvider, OrderReferenceLookup {
+export class MagicMarketsProvider implements BettingProvider, OrderReferenceLookup, OrderEvidenceSource {
   readonly bookmaker = 'magicmarkets' as const
+  readonly gatesEveryCreate = true as const
+  readonly evidenceBy = 'REFERENCE' as const
   /** RC-R01: restart recovery is read-only and only for REAL rows (SIM rows stay local). */
   readonly referenceLookupMode = 'REAL' as const
   private connected = false
@@ -102,6 +105,20 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
     }
     logger.info(`Magic Markets: ordem ${match.externalBetId} lida por request_uuid ${requestUuid} na reconciliação (${match.status}); identidade a validar antes de atualizar a aposta`, 'MagicMarketsProvider')
     return [match]
+  }
+
+  /** By our request_uuid while the order is tracked; by its number (GET /v2/orders/{id}/) after it was purged from there. */
+  async readOrderEvidence(bet: Readonly<BetRecord>, externalBetId?: string): Promise<OrderEvidence | null | undefined> {
+    if (!this.connected || !bet.clientReference) return undefined
+    if (!externalBetId) {
+      const matches = await this.findOrdersByClientReference(bet.clientReference, bet)
+      return matches ? matches[0] : matches
+    }
+    if (!/^\d+$/.test(externalBetId)) return undefined
+    const order = await magicApi.getOrder(externalBetId)
+    const match = order && String(order.order_id) === externalBetId ? magicRecoveryMatch(order, bet, this.accountKey) : undefined
+    // This answer does not carry our reference: the order is attributed by its own data only.
+    return match && { ...match, clientReference: undefined, requestedOdds: order?.want_price }
   }
 
   capabilities(): ProviderCapabilities {

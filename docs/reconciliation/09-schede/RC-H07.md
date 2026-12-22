@@ -134,7 +134,7 @@ Uso singolo di Betional in SIM e preparazione certificazione.
 Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (DT-006). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-H02-A** — HTTP 401/403 sull'istantanea read-only pre-invio → NOT_SENT SESSION_UNAVAILABLE senza POST; 5xx e timeout mantengono il comportamento documentato (o-2 della revisione #86 giro 1). Test: T-H07-FU-01.
-- **FU-H02-B** — Valutare un lookup per attributi dopo il riavvio; senza evidenza la riga resta UNKNOWN e la risoluzione passa per RC-R02. Test: T-R02-03 (in RC-R02).
+- **FU-H02-B** — Valutare un lookup per attributi dopo il riavvio; senza evidenza la riga resta UNKNOWN e la risoluzione passa per RC-R02. La risoluzione assistita è fatta (RC-R02, DT-019). Test: T-R02-03 (in RC-R02).
 - **FU-H02-C** — Verifica della cancellazione del residuo di un ordine adottato parzialmente abbinato (contratto quantità in RC-C02). Test: T-C02-FU-01 (in RC-C02).
 
 Voce aggiunta dalla PR di RC-G02; fa parte dell'ambito e dei criteri di accettazione di questa scheda.

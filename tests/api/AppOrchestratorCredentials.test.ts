@@ -130,6 +130,18 @@ describe('RC-B06 — credentials seen by the interface', () => {
     expect(magicApiKeyStore.retrieve()).toBe(S)
   })
 
+  it('FU-R01-B: only a different Magic key, accepted by the service, is a possible change of account', async () => {
+    const changed = vi.spyOn(storageManager, 'recordAccountChange').mockResolvedValue(undefined)
+    const connect = vi.spyOn(magicMarketsProvider, 'connect').mockResolvedValue(undefined as never)
+    magicApiKeyStore.store(OLD)
+    await call('magic:store-key', OLD)
+    connect.mockRejectedValueOnce(new Error('refused'))
+    await call('magic:store-key', S)
+    expect(changed).not.toHaveBeenCalled()
+    await call('magic:store-key', S)
+    expect(changed.mock.calls).toEqual([['magicmarkets']])
+  })
+
   it('the history shows no credential, even in a message written before this version', async () => {
     magicApiKeyStore.store(S)
     vi.spyOn(storageManager, 'getBets').mockResolvedValue([{ id: 'b', statusMessage: `received ${S}` }] as never)

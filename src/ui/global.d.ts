@@ -20,6 +20,10 @@ import type {
   RealGateState,
   OperationMode,
   OrderEvent,
+  OrderResolutionProposal,
+  OrderResolutionRequest,
+  OrderResolutionResult,
+  OrderToReview,
   SessionInfo,
   Strategy,
   Tip,
@@ -146,6 +150,9 @@ export interface BoltAPI {
     toDate?: string
   }) => Promise<BetRecord[]>
   listOrderEvents: (betId: string) => Promise<OrderEvent[]>
+  listOrdersToReview: () => Promise<OrderToReview[]>
+  prepareOrderResolution: (request: OrderResolutionRequest) => Promise<OrderResolutionProposal>
+  confirmOrderResolution: (token: string) => Promise<OrderResolutionResult>
   clearBets: (ids: string[]) => Promise<number>
   onBetsUpdated: (callback: () => void) => () => void
   subscribeLogs: (callback: (entry: LogEntry) => void) => () => void

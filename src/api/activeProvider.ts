@@ -1,4 +1,5 @@
 import type { BettingProvider, Bookmaker } from '@bolt-types/index'
+import type { OrderEvidenceSource } from '@execution/orderEvidence'
 import { betfairProvider } from '@betfair/index'
 import { magicMarketsProvider } from '@magicmarkets/index'
 import { betdexProvider } from '@betdex/index'
@@ -9,7 +10,7 @@ import { ex96Provider } from '../ex96/index'
 let activeProvider: BettingProvider = betfairProvider
 let activeBookmaker: Bookmaker | null = null
 
-export const PROVIDERS: Record<Bookmaker, BettingProvider & { getCachedBalance(): number }> = {
+export const PROVIDERS: Record<Bookmaker, BettingProvider & OrderEvidenceSource & { getCachedBalance(): number }> = {
   betfair: betfairProvider,
   magicmarkets: magicMarketsProvider,
   betdex: betdexProvider,

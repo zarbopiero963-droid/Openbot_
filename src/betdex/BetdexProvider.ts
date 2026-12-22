@@ -1,3 +1,4 @@
+import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { randomUUID } from 'crypto'
@@ -81,8 +82,10 @@ const CAPABILITIES = declareCapabilities({
   orderHistory: { status: 'UNSUPPORTED', note: 'histórico não implementado' }
 })
 
-export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
+export class BetdexProvider implements BettingProvider, OrderReferenceLookup, OrderEvidenceSource {
   readonly bookmaker = 'betdex' as const
+  readonly gatesEveryCreate = true as const
+  readonly evidenceBy = 'REFERENCE' as const
   readonly referenceLookupMode = 'REAL' as const
 
   get accountKey(): string {
@@ -488,6 +491,40 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
 
   async getBetHistory(): Promise<BetRecord[]> {
     return unsupported('betdex', 'orderHistory', this.capabilities())
+  }
+
+  async readOrderEvidence(bet: Readonly<BetRecord>, externalBetId?: string): Promise<OrderEvidence | null | undefined> {
+    if (!this.connected || !this.accountKey) return undefined
+    if (!externalBetId) {
+      if (!bet.clientReference) return undefined
+      const matches = await this.findOrdersByClientReference(bet.clientReference)
+      if (!matches) return matches
+      return matches.length === 1 ? matches[0] : undefined
+    }
+    const doc = await betdexApi.getOrder(externalBetId)
+    const order = doc?.orders.find((item) => item.id === externalBetId)
+    if (!doc || !order) return undefined
+    const trades = tradesOfOrder(order.id, doc.trades)
+    const status = betdexRecoveryStatus(order, trades)
+    if (!status || !order.walletId || !['For', 'Against'].includes(String(order.side))) return undefined
+    const ours = parseBetdexMarketId(bet.marketId)
+    const marketId = order.market?._ids?.length === 1 ? order.market._ids[0] : undefined
+    const created = Date.parse(order.createdAt ?? '')
+    return {
+      clientReference: order.reference || undefined,
+      externalBetId: order.id,
+      bookmaker: this.bookmaker,
+      accountKey: order.walletId,
+      status,
+      marketId: ours && marketId === ours.marketId && order.outcomeId === ours.outcomeId ? bet.marketId : marketId ?? '',
+      selectionId: order.outcomeId ?? '',
+      side: order.side === 'Against' ? 'LAY' : 'BACK',
+      requestedStake: order.stake,
+      requestedOdds: order.price,
+      matchedStake: betdexMatchedStake(order, trades),
+      matchedOdds: betdexAveragePrice(order, trades),
+      ...(Number.isFinite(created) ? { createdAt: created } : {})
+    }
   }
 
   async readOrder(orderId: string, side: BetSide): Promise<BetdexOrderSnapshot | null> {

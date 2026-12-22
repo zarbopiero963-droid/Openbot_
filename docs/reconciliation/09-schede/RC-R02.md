@@ -137,3 +137,12 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Uscita sicura dagli UNKNOWN permanenti; prerequisito operativo di qualsiasi uso REAL futuro.
+
+## Attuazione (22/12/2026, DT-019)
+
+- Le risoluzioni stanno in una tabella propria, `order_resolutions`, append-only come `order_events` ma senza scadenza. Ogni risoluzione e ogni rifiuto lasciano anche un evento nello storico dell'ordine.
+- Nessuno stato nuovo. Un ordine dichiarato inesistente diventa VOIDED con risultato 0, non REJECTED: non consente mai un reinvio.
+- Le righe REAL REJECTED senza evidenza sono marcate dalla migrazione 024 nella colonna `review_mark`; la marca blocca anche il reinvio.
+- La casa si interroga con la nostra referenza (Magic Markets, BetDEX, 4casters, Golazo) o con il numero dell'ordine scritto dall'operatore (Betfair, Betional, 96EX, e Magic Markets dopo la purga).
+- T-R02-09 aggiunto per FU-G01-C.
+- Limiti: FU-R02-A (campi Betfair non osservati su dati reali), FU-R02-B (serve la modalità REAL).

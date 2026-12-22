@@ -98,6 +98,8 @@ Não reescreva migrations já numeradas. Nova coluna ou tabela = nova função d
 
 O histórico das ordens (`order_events`) é gravado por triggers do SQLite e não aceita UPDATE nem DELETE. Uma nova coluna de `bets` que muda o estado de uma ordem deve entrar no trigger `order_events_bet_update`, em uma migration nova. Todo cancelamento automático de um adaptador passa por `orderAudit.cancel`, que grava o pedido antes do envio e depois a resposta; se a gravação falhar, o cancelamento é enviado mesmo assim.
 
+Uma ordem incerta que a reconciliação não resolve é resolvida pelo operador (`OrderResolutionService`), em duas etapas e só com leituras na casa. Cada resolução ou recusa fica em `order_resolutions`, que também não aceita UPDATE nem DELETE. Um novo adaptador precisa de `readOrderEvidence` (somente leitura; um campo que a casa não informou fica ausente, nunca copiado da nossa aposta). Só declare `gatesEveryCreate` se cada pedido que cria uma ordem passa antes por `realGate.blockMutation`: com essa declaração, uma exceção sem nenhum pedido liberado é registrada como «não enviada».
+
 ## Princípios
 
 1. Estratégia avalia. Execução aposta.

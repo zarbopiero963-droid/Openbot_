@@ -20,19 +20,19 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 
 | ID | Titolo | Priorità | Stato | Scheda | Issue |
 |---|---|---|---|---|---|
-| FU-G01-M | Gestione manuale assistita degli ordini incerti (opzione 3 di M-2) | P1 | PLANNED | RC-R02 | #89 |
-| FU-G01-B | Righe REJECTED legacy senza evidenza non bloccano il reinvio | P2 | PLANNED | RC-R02 | #89 |
-| FU-G01-C | Eccezione in una lettura pre-invio → UNKNOWN permanente | P2 | PLANNED | RC-R02 | #89 |
+| FU-G01-M | Gestione manuale assistita degli ordini incerti (opzione 3 di M-2) | P1 | RESOLVED | RC-R02 | #89 |
+| FU-G01-B | Righe REJECTED legacy senza evidenza non bloccano il reinvio | P2 | RESOLVED | RC-R02 | #89 |
+| FU-G01-C | Eccezione in una lettura pre-invio → UNKNOWN permanente | P2 | RESOLVED | RC-R02 | #89 |
 | FU-G01-F | Citare la fonte del modello betslip/ordine Magic nella scheda | P3 | VERIFIED | RC-H03 | #22 |
 | FU-G01-D | Indentazione irregolare in ExecutionEngine | P3 | COVERED_BY_EXISTING_CARD | RC-Q04 | #74 |
 | FU-G01-E | «Rifiuto certo dal provider» non implementato per la maggior parte dei provider | P2 | COVERED_BY_EXISTING_CARD | RC-H06…H13, RC-NP03 | #43–#49, #81 |
 | FU-H01-A | ENDPOINT_NOT_EXECUTED irraggiungibile e senza test | P3 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
 | FU-H01-B | Gli harness in-process non contano esattamente le POST | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
 | FU-H01-C | Harness di certificazione solo Linux | P3 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
-| FU-H01-D | Lookup Betfair per customerRef | P1 | BLOCKED | RC-H06, RC-R02, RC-P01 | #43, #89, #61 |
+| FU-H01-D | Lookup Betfair per customerRef | P1 | BLOCKED | RC-H06, RC-P01 | #43, #61 |
 | FU-H01-E | Sito BR: un errore non di protocollo sul primo endpoint rende UNKNOWN tutti gli ordini | P2 | WAITING_EXTERNAL | RC-P01 | #61 |
 | FU-H02-A | Istantanea Betional con HTTP 401/403 → NOT_SENT SESSION_UNAVAILABLE prima della POST | P2 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
-| FU-H02-B | Betional: nessuna riconciliazione al riavvio (assenza di riferimento del cliente) | P1 | PLANNED | RC-R02 (principale), RC-H07 | #89, #44 |
+| FU-H02-B | Betional: nessuna riconciliazione al riavvio (assenza di riferimento del cliente) | P1 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
 | FU-H02-C | Ordine Betional adottato e parzialmente abbinato → ACCEPTED con residuo non tracciato | P1 | COVERED_BY_EXISTING_CARD | RC-C02, RC-H07 | #15, #44 |
 | FU-H02-D | Ipotesi limit=30 e lista ordini non filtrata | P2 | BLOCKED | RC-P03 | #63 |
 | FU-H02-E | Adozione di un ordine identico altrui tra istantanea e lookup (rischio residuo M-1 #86) | P2 | BLOCKED | RC-P03, RC-P10 | #63, #70 |
@@ -43,20 +43,20 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-H03-D | 404 senza envelope trattato come ordine assente | P1 | VERIFIED | RC-H03 | #22 |
 | FU-H03-F | Titoli di test e frasi oltre il livello di evidenza (Magic) | P3 | VERIFIED | RC-H03 | #22 |
 | FU-H03-E | take_only: ordine Magic recuperato dal lookup chiuso con attesa ricalcolata dal recupero | P3 | COVERED_BY_EXISTING_CARD | RC-H11 | #47 |
-| FU-H04-A | 4casters/Golazo: la riconciliazione REAL al riavvio non può confermare un ordine trovato | P1 | COVERED_BY_EXISTING_CARD | RC-H12 (principale), RC-R02 | #48, #89 |
+| FU-H04-A | 4casters/Golazo: la riconciliazione REAL al riavvio non può confermare un ordine trovato | P1 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-H04-B | 4casters/Golazo: errorType per ordine senza garanzia documentata di non inserimento | P2 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-H04-C | 4casters/Golazo: durata massima dei lookup dopo un esito incerto | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-H04-D | 4casters/Golazo: presenza di userReference nelle righe di getBetByUserReference non verificata sul servizio reale | P2 | BLOCKED | RC-P07 | #67 |
 | FU-H04-E | 4casters: rejected_order_too_small non compare tra gli errorType documentati | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-H04-F | 4casters: HTTP 401/403 al place con API key trattato come esito incerto | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
-| FU-H05-A | 96EX: nessuna riconciliazione al riavvio degli ordini UNKNOWN | P1 | COVERED_BY_EXISTING_CARD | RC-R02 | #89 |
+| FU-H05-A | 96EX: nessuna riconciliazione al riavvio degli ordini UNKNOWN | P1 | RESOLVED | RC-R02 | #89 |
 | FU-H05-B | 96EX: adozione di un'offerta identica altrui tra istantanea e lookup (rischio residuo) | P2 | BLOCKED | RC-P04, RC-P10 | #64, #70 |
 | FU-H05-C | 96EX: ipotesi sulla lista myBets (pagina di 50, last/totalElements, filtri) non verificate sul servizio reale | P2 | BLOCKED | RC-P04 | #64 |
 | FU-H05-D | 96EX: istantanea pre-invio con HTTP 401/403 non ferma l'invio | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
 | FU-H05-E | 96EX: helper legacy dell'esito incerto non più usati dal provider | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
 | FU-H05-F | 96EX: durata massima dell'istantanea e dei lookup dopo un esito incerto | P3 | COVERED_BY_EXISTING_CARD | RC-H08 | #45 |
-| FU-R01-A | Magic Markets: ordine purgato upstream (tracked 404 dopo alcuni giorni) → UNKNOWN permanente | P2 | COVERED_BY_EXISTING_CARD | RC-R02 | #89 |
-| FU-R01-B | Magic Markets: nessun identificativo di conto; una riga non porta la chiave con cui è stata inviata | P3 | COVERED_BY_EXISTING_CARD | RC-R02 | #89 |
+| FU-R01-A | Magic Markets: ordine purgato upstream (tracked 404 dopo alcuni giorni) → UNKNOWN permanente | P2 | RESOLVED | RC-R02 | #89 |
+| FU-R01-B | Magic Markets: nessun identificativo di conto; una riga non porta la chiave con cui è stata inviata | P3 | RESOLVED | RC-R02 | #89 |
 | FU-R01-C | Magic Markets: comportamento reale di tracked/{uuid} non verificato (forma, campi, finestra di conservazione) | P2 | BLOCKED | RC-P06 | #66 |
 | FU-R01-D | Magic Markets: ordine partial_void con parte abbinata classificato VOIDED dal refresh (esposizione abbinata persa) | P1 | COVERED_BY_EXISTING_CARD | RC-C02 | #15 |
 | FU-N03-A | Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false | P2 | COVERED_BY_EXISTING_CARD | RC-N02 (principale), RC-M01 | #57, #55 |
@@ -110,8 +110,11 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-G | FU-H02-A usato con due significati | P3 | VERIFIED | — | #4 |
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
+| FU-C01-D | Margine ridotto del limite di 15 minuti di windows-install-smoke | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
+| FU-R02-A | Betfair: nomi dei campi di lato e stake nella posizione del mercato non verificati su dati reali | P2 | BLOCKED | RC-P01 | #61 |
+| FU-R02-B | Un ordine REAL si risolve solo in modalità REAL, che con LIVE spento non si può scegliere | P2 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 
-Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 39, P3 39.
+Totale voci: **93**. Per stato: COVERED_BY_EXISTING_CARD 53, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 7, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 42, P3 39.
 
 ## 3. Schede delle voci
 
@@ -129,8 +132,8 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno diretto
 - **Gravità:** ALTA
 - **Priorità:** P1 — integrità dell'esposizione, prerequisito operativo di ogni uso REAL
-- **Stato:** PLANNED
-- **Motivazione dello stato:** Nuova scheda RC-R02 creata (mandato del 21/12/2026, §9)
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-R02 (DT-019): pannello «Ordens a verificar», due passaggi, evidenza della casa in sola lettura o dichiarazione motivata, registro append-only `order_resolutions`, riapertura, nessuna cancellazione di righe
 - **Dipendenze:** RC-C01, RC-H05, RC-R01
 - **Issue:** #89
 - **Scheda:** RC-R02
@@ -139,10 +142,10 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Criteri di accettazione:** Sezione 34 di RC-R02
 - **Certificazione richiesta:** Livello 1 (unit/mock) + artefatto installato; nessun REAL
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-R02; tests/execution/orderResolution.test.ts (T-R02-01, 02, 05, 07, 08), tests/api/AppOrchestratorRealGate.test.ts (IPC), harness `rc-r02-inprocess.cjs` 27/27; controprova su main
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-R02 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-G01-B
 
@@ -158,8 +161,8 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2 — rischio solo con storico REAL legacy, verificabile in sola lettura
-- **Stato:** PLANNED
-- **Motivazione dello stato:** Inventario read-only e marcatura additiva inclusi nella scheda RC-R02 (sezione 14), senza riclassificare dati finanziari
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-R02 (DT-019): la migrazione 024, con backup verificato, marca le righe REAL REJECTED senza numero della casa trovate dallo storico iniziale; la marca blocca il reinvio e la rimozione, i dati finanziari non cambiano
 - **Dipendenze:** RC-C01
 - **Issue:** #89
 - **Scheda:** RC-R02
@@ -168,10 +171,10 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Criteri di accettazione:** Nessuna riclassificazione automatica; righe inventariate e marcate; 0 reinvii
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-R02; tests/execution/orderResolution.test.ts (T-R02-06); controprova su main
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-R02 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-G01-C
 
@@ -187,8 +190,8 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** PLANNED
-- **Motivazione dello stato:** Classificazione NOT_SENT dimostrabile per i soli passi read-only inclusa in RC-R02 (sezione 14), provider per provider
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-R02 (DT-019): il gate REAL conta le richieste d'ordine consentite; un'eccezione senza alcuna richiesta è NOT_SENT `PRE_SEND_ERROR`, dopo una richiesta resta UNKNOWN; un ordine tardivo dello stesso piazzamento è bloccato
 - **Dipendenze:** RC-G01, RC-H04, RC-H05
 - **Issue:** #89
 - **Scheda:** RC-R02
@@ -197,10 +200,10 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Criteri di accettazione:** Eccezione read-only → NOT_SENT con 0 POST; eccezione dopo l'invio → UNKNOWN
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-R02; tests/execution/preSendException.test.ts e killSwitchProviders.test.ts (T-R02-09, tutte le case); controprova su main
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-R02 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-G01-F
 
@@ -393,8 +396,8 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Stato:** BLOCKED
 - **Motivazione dello stato:** Documentazione ufficiale inaccessibile (G-02); lettura reale non autorizzata. Risoluzione assistita nel frattempo con RC-R02
 - **Dipendenze:** G-02, RC-R02
-- **Issue:** #43, #89, #61
-- **Scheda:** RC-H06, RC-R02, RC-P01
+- **Issue:** #43, #61
+- **Scheda:** RC-H06, RC-P01
 - **PR prevista:** PR di RC-H06
 - **Test richiesti:** T-H06-FU-02 (BLOCKED fino alla documentazione); T-R02-03 per la risoluzione assistita; poi L4 in RC-P01
 - **Criteri di accettazione:** Lookup implementato solo con documentazione verificata
@@ -477,12 +480,12 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P1 per il REAL
-- **Stato:** PLANNED
-- **Motivazione dello stato:** Risoluzione assistita in RC-R02; lookup per attributi valutato in RC-H07; verifica reale in RC-P03
-- **Dipendenze:** RC-R02, RC-H07
-- **Issue:** #89, #44
-- **Scheda:** RC-R02 (principale), RC-H07
-- **PR prevista:** PR di RC-R02
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** La risoluzione assistita è fatta in RC-R02 (DT-019): lettura per numero dell'ordine con mercato, selezione, lato e stake uguali, oppure dichiarazione motivata. Resta in RC-H07 la valutazione di un lookup per attributi dopo il riavvio; verifica reale in RC-P03
+- **Dipendenze:** RC-H07
+- **Issue:** #44
+- **Scheda:** RC-H07
+- **PR prevista:** PR di RC-H07
 - **Test richiesti:** T-R02-03; riavvio con riga UNKNOWN → nessun reinvio (già coperto da betionalUncertainRestart)
 - **Criteri di accettazione:** Nessun reinvio; risoluzione solo con evidenza o conferma registrata
 - **Certificazione richiesta:** Livello 1
@@ -797,10 +800,10 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Gravità:** MEDIA
 - **Priorità:** P1 — integrità dell'esposizione, prerequisito del REAL
 - **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-H12 (completamento del contratto 4casters: posizioni e storico forniscono i campi di identità); risoluzione assistita nel frattempo con RC-R02
-- **Dipendenze:** RC-H04, RC-R02
-- **Issue:** #48, #89
-- **Scheda:** RC-H12 (principale), RC-R02
+- **Motivazione dello stato:** Integrato nella scheda RC-H12 (completamento del contratto 4casters: posizioni e storico forniscono i campi di identità). Nel frattempo l'operatore può risolverlo dal pannello di RC-R02 (DT-019), con la nostra referenza
+- **Dipendenze:** RC-H04
+- **Issue:** #48
+- **Scheda:** RC-H12
 - **PR prevista:** PR di RC-H12
 - **Test richiesti:** T-H12-FU-01
 - **Criteri di accettazione:** Ordine trovato al riavvio con identità completa (evento, mercato, selezione, lato, stake) → riconciliato; identità incompleta → UNKNOWN
@@ -970,8 +973,8 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P1 per il REAL
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-R02 (gestione manuale assistita degli UNKNOWN con evidenza read-only del provider), come FU-H02-B per Betional
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-R02 (DT-019): l'ordine 96EX si legge con il suo numero nelle offerte aperte e in quelle chiuse degli ultimi 7 giorni e si attribuisce solo se mercato, selezione, lato e stake coincidono; altrimenti dichiarazione motivata
 - **Dipendenze:** RC-H05, RC-C01
 - **Issue:** #89
 - **Scheda:** RC-R02
@@ -980,10 +983,10 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Criteri di accettazione:** Riga UNKNOWN 96EX risolta solo con evidenza read-only e conferma dell'operatore; mai reinvio
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-R02; tests/execution/orderEvidence.test.ts (T-R02-03); controprova su main
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-R02 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-H05-B
 
@@ -1144,8 +1147,8 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-R02 (risoluzione assistita con evidenza read-only del provider e conferma dell'operatore), come FU-H02-B e FU-H05-A
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-R02 (DT-019): dopo 15 minuti l'attesa tra i lookup senza esito cresce da 1 minuto a 1 ora; l'ordine purgato si legge con il suo numero (`GET /v2/orders/{id}/`) o si chiude con una dichiarazione motivata
 - **Dipendenze:** RC-R01, RC-C01
 - **Issue:** #89
 - **Scheda:** RC-R02
@@ -1154,10 +1157,10 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Criteri di accettazione:** Riga UNKNOWN Magic con tracked 404 risolta solo con evidenza read-only (lettura dell'ordine per id o storico) e conferma registrata; mai reinvio
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-R02; tests/execution/preSendException.test.ts (attesa), orderEvidence.test.ts (T-R02-03); controprova su main
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-R02 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-R01-B
 
@@ -1173,8 +1176,8 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno: nessun materiale della chiave è usato come identità
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Risoluzione assistita in RC-R02; l'isolamento per conto delle righe REAL resta nel perimetro del registro eventi append-only (RC-C01) su cui RC-R02 dipende
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-R02 (DT-019): ogni cambio della chiave Magic è registrato (`account_changes`) e gli ordini inviati prima sono segnalati nel pannello; nessuna attribuzione automatica. I cambi avvenuti prima di questa versione non sono noti
 - **Dipendenze:** RC-C01
 - **Issue:** #89
 - **Scheda:** RC-R02
@@ -1183,10 +1186,10 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Criteri di accettazione:** Una riga Magic UNKNOWN di un conto non più configurato è riconoscibile e risolvibile solo con evidenza e conferma; nessuna attribuzione automatica
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-R02; tests/execution/orderResolution.test.ts, tests/api/AppOrchestratorCredentials.test.ts (T-R02-03); controprova su main
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-R02 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-R01-C
 
@@ -2261,6 +2264,93 @@ Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
 
+### FU-C01-D
+
+- **Titolo:** Margine ridotto del limite di 15 minuti di windows-install-smoke
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** CI della PR #103, run 51006058155, primo tentativo
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/actions/runs/51006058155
+- **Commit di riferimento:** 1c471d4
+- **Provider o componente:** .github/workflows/windows-packages.yml (`timeout-minutes: 15`)
+- **Descrizione tecnica:** Il job costruisce due versioni dell'installer e prova installazione, aggiornamento e rimozione. Su un runner lento le due build hanno richiesto 417 e 360 secondi, contro 145–210 nelle 11 esecuzioni precedenti, e il limite ha annullato il job. Il secondo tentativo è riuscito.
+- **Impatto funzionale:** Gate Windows rosso senza un difetto del codice
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N02 (packaging e aggiornamento)
+- **Dipendenze:** RC-N01
+- **Issue:** #57
+- **Scheda:** RC-N02
+- **PR prevista:** PR di RC-N02
+- **Test richiesti:** T-N02-FU-07
+- **Criteri di accettazione:** Dieci esecuzioni consecutive senza annullamenti per tempo, durata massima sotto l'80% del limite; nessuna prova rimossa
+- **Certificazione richiesta:** CI Windows
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-R02-A
+
+- **Titolo:** Betfair: nomi dei campi di lato e stake nella posizione del mercato non verificati su dati reali
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-R02 (#89), DT-019
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/89
+- **Commit di riferimento:** 3bbde81
+- **Provider o componente:** src/betfair/responseParser.ts (findBetfairPositionOrder)
+- **Descrizione tecnica:** L'evidenza Betfair richiede mercato, selezione, lato e stake dell'ordine. Le risposte già note al codice portano numero, stato e quantità abbinate; per lato e stake si leggono `side`, `size`, `sizePlaced` e `priceSize`, nomi non confermati da una risposta reale. Se mancano, l'evidenza è rifiutata.
+- **Impatto funzionale:** L'operatore Betfair potrebbe dover usare la dichiarazione motivata
+- **Impatto finanziario potenziale:** Nessuno: un campo mancante non è mai accettato
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P2
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Verificabile solo con lettura reale autorizzata (scheda condizionata RC-P01)
+- **Dipendenze:** RC-P01
+- **Issue:** #61
+- **Scheda:** RC-P01
+- **PR prevista:** PR di RC-P01
+- **Test richiesti:** T-P01-02
+- **Criteri di accettazione:** Campi osservati su una risposta reale, o lettura adattata con evidenza
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione read-only dell'utente (RC-P01)
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-R02-B
+
+- **Titolo:** Un ordine REAL si risolve solo in modalità REAL, che con LIVE spento non si può scegliere
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-R02 (#89), DT-019
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/89
+- **Commit di riferimento:** 3bbde81
+- **Provider o componente:** src/execution/OrderResolutionService.ts, src/api/AppOrchestrator.ts, pannello operatore
+- **Descrizione tecnica:** T-R02-08 vieta alla procedura in SIMULATION di toccare righe REAL. Con LIVE spento la modalità REAL è possibile solo se era la modalità predefinita salvata (ripristinata all'avvio, senza abilitare ordini). Chi ha spento LIVE e lavora in SIMULATION vede l'ordine REAL incerto ma non può risolverlo.
+- **Impatto funzionale:** Risoluzione rimandata; l'esposizione resta contata
+- **Impatto finanziario potenziale:** Nessuno (prudente)
+- **Impatto sulla sicurezza:** Non deve spingere l'operatore ad attivare LIVE solo per registrare un esito
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-Q01 (interfaccia operatore)
+- **Dipendenze:** RC-R02
+- **Issue:** #71
+- **Scheda:** RC-Q01
+- **PR prevista:** PR di RC-Q01
+- **Test richiesti:** T-Q01-FU-04
+- **Criteri di accettazione:** Con LIVE spento un ordine REAL incerto si risolve con un percorso esplicito, separato dalle righe SIM e senza alcuna operazione mutativa
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
 ### FU-G02-A
 
 - **Titolo:** Saldo e mercati: una lettura fallita non si distingue da «nessun dato»
@@ -2755,6 +2845,8 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-H08-FU-01 | FU-H05-D | RC-H08 | 401/403 sull'istantanea 96EX → NOT_SENT SESSION_UNAVAILABLE con 0 POST, solo con evidenza | Sul codice di RC-H05 la POST parte (test rosso) |
 | T-H08-FU-02 | FU-H05-E | RC-H08 | Helper legacy dell'esito incerto 96EX rimossi o allineati al confronto rigoroso | Un'adozione con lato mancante o tolleranza 0,05 fa fallire il test |
 | T-H08-FU-03 | FU-H05-F | RC-H08 | Durata totale dell'istantanea e dei lookup 96EX limitata e documentata | GET bloccate simulate: placeBet oltre il limite → test rosso |
+| T-N02-FU-07 | FU-C01-D | RC-N02 | windows-install-smoke entro il limite di tempo in dieci esecuzioni consecutive | Con il limite di 15 minuti un runner lento annulla il job |
+| T-Q01-FU-04 | FU-R02-B | RC-Q01 | Ordine REAL incerto risolto con LIVE spento, senza operazioni mutative | Con il codice di RC-R02 la risoluzione chiede la modalità REAL |
 
 ## 5. Manutenzione
 

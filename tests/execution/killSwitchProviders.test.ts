@@ -300,6 +300,38 @@ describe('RC-B03 — provider mutations × REAL gate', () => {
   })
 })
 
+// RC-R02 (FU-G01-C): what lets the engine call a failed placement "not sent".
+describe('RC-R02 — every adapter asks the gate before each request that makes an order', () => {
+  it('declared by every provider', () => {
+    const all = [new BetfairProvider(), new Ex96Provider(), new BetionalProvider(), new MagicMarketsProvider(), new BetdexProvider(), new FourcastersProvider('golazo')]
+    for (const provider of all) expect(provider.gatesEveryCreate).toBe(true)
+  })
+
+  it.each(placements)('%s: no order leaves without being counted first', async (_name, run) => {
+    ;(betdexApi as unknown as { session?: unknown }).session = undefined
+    const before = realGate.createCount()
+    const counted: number[] = []
+    h.mutations.push = function (...items: string[]) {
+      counted.push(realGate.createCount() - before)
+      return Array.prototype.push.apply(this, items)
+    }
+    await run()
+    expect(counted.length).toBeGreaterThan(0)
+    expect(Math.min(...counted)).toBeGreaterThan(0)
+  })
+
+  it.each(placements.filter(([name]) => !name.startsWith('4casters')))('%s: its first read fails → no order left, nothing counted, or a certain answer', async (_name, run) => {
+    ;(betdexApi as unknown as { session?: unknown }).session = undefined
+    const before = realGate.createCount()
+    let first = true
+    h.onRequest = () => { if (first) { first = false; throw new Error('read failed') } }
+    const outcome = await run().then(() => 'returned', () => 'thrown')
+    // An adapter may survive the failure and place the order: then it is counted.
+    expect(realGate.createCount() > before).toBe(h.mutations.length > 0)
+    if (outcome === 'thrown') expect(h.mutations).toEqual([])
+  })
+})
+
 describe('RC-B02 — automatic activation on refused authentication', () => {
   it.each([...placements, ...cancellations].flatMap(([name, run]) => [401, 403].map((status) => [name, status, run] as const)))(
     '%s refused with HTTP %i → kill switch ON (AUTH_INVALID)',

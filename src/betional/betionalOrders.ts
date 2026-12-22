@@ -168,6 +168,20 @@ export function matchesBetionalOffer(row: Record<string, unknown>, sent: Betiona
   )
 }
 
+/** Identity of an order as Betional lists it; null when any part is missing. */
+export function describeBetionalOffer(
+  row: Record<string, unknown>
+): { id: string; eventId: string; marketId: string; runnerId: string; side: BetSide; stake: number } | null {
+  const id = asId(row.id)
+  const eventId = firstText(row, ['eventId', 'event_id'])
+  const marketId = firstText(row, ['marketId', 'market_id'])
+  const runnerId = firstText(row, ['runnerId', 'runner_id'])
+  const side = typeof row.side === 'string' ? row.side.trim().toUpperCase() : ''
+  const stake = asNumber(row.stake)
+  if (!id || !eventId || !marketId || !runnerId || (side !== 'BACK' && side !== 'LAY') || stake === null) return null
+  return { id, eventId, marketId, runnerId, side, stake }
+}
+
 export type BetionalOrderLookup =
   | { kind: 'found'; offer: Record<string, unknown> }
   | { kind: 'none' }

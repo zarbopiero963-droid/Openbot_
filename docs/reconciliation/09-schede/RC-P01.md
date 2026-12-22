@@ -134,3 +134,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Uso reale read-only di Betfair internazionale.
+
+## Follow-up integrati
+
+Voci aggiunte dalla PR di RC-R02; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-R02-A** — Campi di lato e stake di un ordine nella posizione del mercato Betfair, da osservare su una risposta reale. Test: T-P01-02.

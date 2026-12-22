@@ -108,7 +108,7 @@ Motivazione della collocazione (DT-006): RC-R01 riusa direttamente il lookup con
 
 ## Ordine cronologico completo (77 schede; barrate le completate)
 
-~~RC-B01~~ → ~~RC-N03~~ → ~~RC-NP00~~ → ~~RC-G01~~ → ~~RC-H01~~ → ~~RC-H02~~ → ~~RC-H03~~ → ~~RC-H04~~ → ~~RC-H05~~ → ~~RC-R01~~ → ~~RC-R03~~ → ~~RC-B02~~ → ~~RC-B03~~ → ~~RC-B04~~ → ~~RC-A01~~ → ~~RC-B05~~ → ~~RC-B06~~ → RC-C01 → RC-R02 → RC-C02 → RC-C03 → RC-C04 → ~~RC-G02~~ → RC-D01 → RC-D02 → RC-D03 → RC-D04 → RC-D05 → RC-G03 → RC-G04 → RC-G05 → RC-G06 → RC-H06 → RC-H07 → RC-H08 → RC-H09 → RC-H10 → RC-H11 → RC-H12 → RC-H13 → RC-NP01 → RC-NP02 → RC-NP03 → RC-F01 → RC-F02 → RC-I01 → RC-I02 → RC-L01 → RC-NP04 → RC-NP06 → RC-NP07 → RC-NP08 → RC-NP09 → RC-NP10 → RC-M01 → RC-N01 → RC-N02 → RC-M02 → RC-O01 → RC-Q01 → RC-Q02 → RC-Q03 → RC-Q04 → RC-E01 → RC-H14 → RC-P01 → RC-P02 → RC-P03 → RC-P04 → RC-P05 → RC-P06 → RC-P07 → RC-P08 → RC-P09 → RC-NP05 → RC-NP11 → RC-P10
+~~RC-B01~~ → ~~RC-N03~~ → ~~RC-NP00~~ → ~~RC-G01~~ → ~~RC-H01~~ → ~~RC-H02~~ → ~~RC-H03~~ → ~~RC-H04~~ → ~~RC-H05~~ → ~~RC-R01~~ → ~~RC-R03~~ → ~~RC-B02~~ → ~~RC-B03~~ → ~~RC-B04~~ → ~~RC-A01~~ → ~~RC-B05~~ → ~~RC-B06~~ → ~~RC-C01~~ → RC-R02 → RC-C02 → RC-C03 → RC-C04 → ~~RC-G02~~ → RC-D01 → RC-D02 → RC-D03 → RC-D04 → RC-D05 → RC-G03 → RC-G04 → RC-G05 → RC-G06 → RC-H06 → RC-H07 → RC-H08 → RC-H09 → RC-H10 → RC-H11 → RC-H12 → RC-H13 → RC-NP01 → RC-NP02 → RC-NP03 → RC-F01 → RC-F02 → RC-I01 → RC-I02 → RC-L01 → RC-NP04 → RC-NP06 → RC-NP07 → RC-NP08 → RC-NP09 → RC-NP10 → RC-M01 → RC-N01 → RC-N02 → RC-M02 → RC-O01 → RC-Q01 → RC-Q02 → RC-Q03 → RC-Q04 → RC-E01 → RC-H14 → RC-P01 → RC-P02 → RC-P03 → RC-P04 → RC-P05 → RC-P06 → RC-P07 → RC-P08 → RC-P09 → RC-NP05 → RC-NP11 → RC-P10
 
 ## Per fase
 

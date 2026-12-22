@@ -139,3 +139,7 @@ Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accet
 Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-C01-A** — Vista di sola lettura per gli eventi degli ordini rimossi, del kill switch, del LIVE e delle modalità. Test: T-Q01-FU-03.
+
+Voci aggiunte dalla PR di RC-R02; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-R02-B** — Risoluzione di un ordine REAL incerto con LIVE spento. Test: T-Q01-FU-04.

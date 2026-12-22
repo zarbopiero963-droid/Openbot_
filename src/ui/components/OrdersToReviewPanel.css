@@ -1,0 +1,79 @@
+.bolt-review {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-lg);
+  font-size: 13px;
+}
+.bolt-review h3,
+.bolt-review p {
+  margin: 0;
+}
+.bolt-review__hint {
+  color: var(--text-secondary);
+}
+.bolt-review__error {
+  color: var(--danger);
+}
+.bolt-review__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bolt-review__item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bolt-review__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.bolt-review__row > div {
+  flex: 1 1 320px;
+}
+.bolt-review__kind {
+  color: var(--warning);
+}
+.bolt-review__kind--resolved {
+  color: var(--text-secondary);
+}
+.bolt-review__evidence {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.bolt-review__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 640px;
+  overflow-wrap: anywhere;
+}
+.bolt-review__form select,
+.bolt-review__form input,
+.bolt-review__form textarea {
+  padding: 8px 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font: inherit;
+}
+.bolt-review__actions {
+  display: flex;
+  gap: 8px;
+}

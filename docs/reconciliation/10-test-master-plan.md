@@ -341,6 +341,7 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-R02-06 | Persistenza | RC-R02 | FU-G01-B | Righe REJECTED legacy inventariate senza riclassificazione | DB con righe REJECTED senza id esterno | Copia di DB sintetico | Avvio dell'inventario read-only | Righe marcate; stato finanziario invariato; 0 reinvii | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Una riclassificazione automatica fa fallire il test | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-R02-07 | Concorrenza | RC-R02 | FU-G01-M | Una sola risoluzione applicata in caso di concorrenza | Due finestre o due processi | Storage condiviso temporaneo | Due risoluzioni simultanee | Una applicata, l'altra rifiutata con audit | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza controllo di versione si applicano entrambe | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-R02-08 | SIM | RC-R02 | FU-G01-M | Isolamento SIM/REAL della procedura | Modalità SIMULATION | Ledger SIM e righe REAL sintetiche | Risoluzione in SIM | Solo il ledger SIM è modificato; righe REAL invariate | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | — | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-R02-09 | Unit | RC-R02 | FU-G01-C | Eccezione prima e dopo l'invio, per ogni casa | Provider reali con trasporto simulato | Mock HTTP e sessioni simulate | Errore nella prima lettura; errore dopo la richiesta d'ordine; ordine tardivo di un piazzamento finito | Prima: NOT_SENT con 0 ordini inviati; dopo: UNKNOWN; tardivo: bloccato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza il conteggio del gate l'errore dopo l'invio diventa NOT_SENT (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-R03-01 | Windows | RC-R03 | FU-CI-NSIS | Misurare il tasso di crash dell'installer NSIS 0.1.0 | Workflow diagnostico separato (non obbligatorio) | Artefatti 0.1.0 e 0.1.1 di CI | N ≥ 100 cicli install/upgrade | Tasso misurato; log e dump raccolti | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | — | GitHub Actions windows-latest | Log test + run CI sullo SHA finale |
 | T-R03-02 | Windows | RC-R03 | FU-CI-NSIS | Verificare la correzione della causa | Causa individuata e corretta | Come T-R03-01 | N ≥ 100 cicli dopo la correzione | 0 crash | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Sul codice precedente il tasso è > 0 | GitHub Actions windows-latest | Log test + run CI sullo SHA finale |
 | T-R03-03 | Installazione | RC-R03 | FU-CI-NSIS | windows-install-smoke invariato | Correzione applicata | Workflow obbligatorio | 3 run consecutivi | PASS al primo tentativo, stessi passi e asserzioni | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | — | GitHub Actions windows-latest | Log test + run CI sullo SHA finale |
@@ -395,17 +396,19 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-H08-FU-01 | Unit | RC-H08 | FU-H05-D | 401/403 sull'istantanea 96EX prima dell'invio | Evidenza che 401/403 sulla lista implica il rifiuto della POST | Mock della sessione 96EX | Istantanea con 401 o 403 | NOT_SENT SESSION_UNAVAILABLE con 0 POST solo con evidenza; altrimenti UNKNOWN con 1 POST | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Sul codice di RC-H05 la POST parte (test rosso) | 
 | T-H08-FU-02 | Unit | RC-H08 | FU-H05-E | Helper legacy dell'esito incerto 96EX | RC-H05 completata | Fixture di offerte 96EX | Uso degli helper legacy | Rimossi, oppure allineati al confronto rigoroso (lato obbligatorio, quota e stake esatti) | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Un'adozione con lato mancante o tolleranza 0,05 fa fallire il test | 
 | T-H08-FU-03 | Fault injection | RC-H08 | FU-H05-F | Durata totale di istantanea e lookup 96EX dopo un esito incerto | Esito incerto del placeBets | GET della lista bloccate o lente simulate | placeBet con esito incerto | UNKNOWN entro il limite documentato, 1 solo POST | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza limite la placeBet supera la soglia (test rosso) | 
+| T-N02-FU-07 | Windows | RC-N02 | FU-C01-D | Durata di windows-install-smoke entro il limite | Workflow Windows packages | GitHub Actions windows | Dieci esecuzioni consecutive | Nessuna annullata per tempo; durata massima sotto l'80% del limite | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il limite di 15 minuti un runner lento annulla il job (run 51006058155, primo tentativo) | GitHub Actions windows-latest | Run CI |
+| T-Q01-FU-04 | Integrazione | RC-Q01 | FU-R02-B | Risoluzione di un ordine REAL con LIVE spento | Riga REAL incerta, LIVE OFF | App con API e provider simulati | Apertura del pannello e risoluzione | Il percorso è spiegato e possibile senza attivare LIVE; nessuna operazione mutativa; righe SIM e REAL mai confuse | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-R02 la risoluzione chiede la modalità REAL (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
-- Concorrenza: 8
+- Concorrenza: 9
 - Contract: 18
 - Crash/restart: 11
 - Documentale: 4
 - End-to-end: 4
 - Fault injection: 12
 - Installazione: 5
-- Integrazione: 22
+- Integrazione: 23
 - LIVE futura (solo pianificata): 1
 - Linux: 2
 - Negativi: 42
@@ -418,10 +421,10 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Sandbox: 4
 - Sicurezza: 32
 - Stabilità: 3
-- Unit: 104
-- Windows: 7
-- Totale test pianificati: 383 (315 nella tabella principale + 68 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 383/383; con soglia PROPOSTA in attesa di decisione: 0/383; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/382. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 48
+- Unit: 105
+- Windows: 8
+- Totale test pianificati: 386 (315 nella tabella principale + 71 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 386/386; con soglia PROPOSTA in attesa di decisione: 0/386; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/386. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 51
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta
