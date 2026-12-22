@@ -536,7 +536,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #36 / PR di RC-D02 |
+| Issue / PR | #36 / PR #109 (merge `2263594`) |
 | Origine | AUT (AGENTS.md §13.1–13.2). Lo snapshot è il requisito della scheda. |
 | Problema | BetDEX non aveva uno snapshot eseguibile: ogni ordine paper era rifiutato. |
 | Fonti | OpenAPI ufficiale 0.1 (`docs.api.monacoprotocol.xyz`, exchange-openapi-wallet-key: `getMarketsPrices`, `MarketLiquidity`, `Market`), FAQ e Stream API di developers.betdex.com, lette il 22/12/2026. |
@@ -552,3 +552,27 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Test | `tests/betdex/betdexSnapshot.test.ts` (T-D02-01, T-D02-02) e la suite contrattuale. `scripts/certification/rc-d02-inprocess.cjs` sul codice compilato: 17/17, con due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` (`19587f8`) 3 FAIL. Mutazioni: 24 su 24 rilevate; sulle correzioni del giro 1 altre 7 su 7. |
 | Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
 | Follow-up | Nuovi: FU-D02-A (P2 → RC-P09, BLOCKED), FU-D02-B (P2 → RC-D05). |
+| Chiusura | Giro 2 APPROVED su `1a1650c` (commento 7961910669); Agent37 70/70; post-merge PASS (rapporto c7962576588). |
+
+## DT-025 — RC-D03: prezzi eseguibili di 4casters e Golazo nel simulatore
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #37 / PR di RC-D03 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Lo snapshot e l'endpoint v2 sono requisiti della scheda. |
+| Problema | 4casters e Golazo non avevano uno snapshot eseguibile: ogni ordine paper era rifiutato. |
+| Fonti | OpenAPI ufficiale 1.0.0 (`docs.4casters.io/api-reference/openapi.json`: `OrderbookOrder`, `GameOrderbookFlat`, `GameOrderbookNested`), pagine get-orderbook, get-single-orderbook e price-feed, lette il 22/12/2026. |
+| Due letture | L'id del mercato non dice quale gioco lo contiene: dopo il fischio d'inizio è un gioco figlio, e primo tempo e «ambos marcam» sono altri giochi. L'elenco dei figli è solo in `getSingleOrderbook`. I prezzi vengono dal v2, come chiede la scheda: ogni offerta vi dichiara mercato, linea e lato, mentre il formato annidato non documenta la struttura dell'1x2. Alternativa scartata: usare solo il formato annidato. |
+| Quantità | `sumUntaken` è quanto può rischiare chi prende l'offerta: nell'esempio ufficiale +330, 1151,04 × 3,3 = 3798,43, cioè `bet`. È la stessa lettura del codice REAL. |
+| Contro | 4casters non ha un lato contro: un LAY è un ordine sull'esito opposto. La stessa offerta ha quindi quota `D` e rischio per BACK, `D/(D−1)` e vincita per LAY. La formula è quella già usata per gli ordini REAL. |
+| Prezzo non arrotondato | Il segnale arrotonda a due decimali, lo snapshot no. Così un ordine paper si abbina solo quando si abbinerebbe l'ordine limite REAL con lo stesso prezzo. Alternativa scartata: arrotondare anche lo snapshot, che abbinerebbe ordini che in REAL restano nel book (FU-D03-B). |
+| Offerte escluse | Quelle proprie (`createdBy`) e quelle di prova (`mockOrder`), oltre a quelle con dati mancanti o non coerenti con la lista. |
+| Mercato aperto | `ended` deve essere falso nella risposta. `isMarketOpen` non è documentato: se c'è, deve essere vero; se manca, un gioco non dal vivo è aperto solo prima dell'inizio. |
+| Handicap | Solo se entrambe le letture dicono che il gioco non è dal vivo: dal vivo non è confermato se la linea conta i gol già segnati (revisione della #110, B-1). |
+| Golazo | Stesso codice, con la propria chiave. L'host resta da verificare in RC-H13 (G-08); non cambia nulla rispetto a quello già in uso. |
+| Motivazione | §3, §4, §5, §13.4 principi 1 e 6. |
+| Rischi residui | Il formato non è confermato con risposte reali (FU-D03-A). Il ritardo dal vivo e il minimo del book non sono simulati (FU-D03-D). |
+| Test | `tests/fourcasters/fourcastersSnapshot.test.ts` (T-D03-01, T-D03-02) e la suite contrattuale. `scripts/certification/rc-d03-inprocess.cjs` sul codice compilato: 19/19, con due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` (`2263594`) 6 FAIL. Mutazioni: 47, di cui 42 rilevate al primo giro; per le altre 5, due test rafforzati e tre controlli ridondanti tolti; 5 su 5 nella ripetizione. Sulle correzioni della revisione altre 5 su 5. |
+| Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | Nuovi: FU-D03-A (P2 → RC-P07, BLOCKED), FU-D03-B (P2 → RC-H12), FU-D03-C (P3 → RC-H12), FU-D03-D (P2 → RC-D05), FU-D03-E (P2 → RC-H12, dalla revisione). |

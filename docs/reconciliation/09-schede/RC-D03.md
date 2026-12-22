@@ -127,3 +127,11 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 SIM 4casters/Golazo.
+
+## Attuazione (22/12/2026, DT-025)
+
+- `getMarketData` legge ogni volta il gioco principale (`GET /exchange/getSingleOrderbook`), che dice quale gioco ha il mercato, e le sue offerte (`GET /exchange/v2/getOrderbook`). Vale per 4casters e Golazo, ciascuna con la propria chiave.
+- Un'offerta conta solo se indica lo stesso gioco, mercato, linea e lato della lista in cui si trova; le offerte proprie e di prova sono escluse.
+- L'ordine paper è rifiutato se la partita non è una sola, il mercato non è aperto, mancano le offerte, l'handicap è dal vivo o una lettura fallisce.
+- Prerequisito «host API Golazo»: non verificato qui (G-08, RC-H13). Il codice usa l'host che l'app usa già per Golazo; nessuna nuova equivalenza è dichiarata.
+- Non inclusi: ritardo dal vivo e minimo del book (FU-D03-D), arrotondamento del prezzo del segnale (FU-D03-B).

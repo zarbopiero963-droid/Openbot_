@@ -6,6 +6,7 @@ import { fourcastersCredentialStores } from './FourcastersCredentialStore'
 import {
   FOURCASTERS_API_BASE,
   type FcBetsByReference,
+  type FcFlatGame,
   type FcPlaceOrder,
   type FcPlaceResult,
   type FcResult,
@@ -258,15 +259,27 @@ export class FourcastersApi {
   }
 
   /** Livro aninhado do jogo, com ids dos jogos filhos (ao vivo, 1º tempo, props). */
-  async singleOrderbook(gameID: string): Promise<FcSingleOrderbook | undefined> {
+  async singleOrderbook(gameID: string, retries?: number): Promise<FcSingleOrderbook | undefined> {
     const result = await this.request<{ data?: FcSingleOrderbook }>('GET', '/exchange/getSingleOrderbook', {
-      query: { gameID }
+      query: { gameID },
+      retries
     })
     if (!result.ok) {
       logger.warning(`${this.label} livro ${gameID}: ${result.error}`, 'FourcastersApi')
       return undefined
     }
-    return result.data.data
+    return result.data?.data
+  }
+
+  /** Flat book of one game (v2, the endpoint 4casters recommends); undefined unless the answer is that game and no other. */
+  async orderbook(gameID: string, retries?: number): Promise<FcFlatGame | undefined> {
+    const result = await this.request<{ data?: { games?: FcFlatGame[] } }>('GET', '/exchange/v2/getOrderbook', { query: { gameID }, retries })
+    if (!result.ok) {
+      logger.warning(`${this.label} livro v2 ${gameID}: ${result.error}`, 'FourcastersApi')
+      return undefined
+    }
+    const games = result.data?.data?.games
+    return games?.length === 1 && games[0]?.id === gameID ? games[0] : undefined
   }
 
   /**

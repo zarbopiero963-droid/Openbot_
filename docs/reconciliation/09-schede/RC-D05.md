@@ -142,3 +142,7 @@ Voce aggiunta dalla PR di RC-D01; fa parte dell'ambito e dei criteri di accettaz
 Voce aggiunta dalla PR di RC-D02, con le stesse regole.
 
 - **FU-D02-B** — BetDEX: ritardo degli ordini dal vivo (`inPlayDelay`) nella simulazione. Test: T-D05-FU-02.
+
+Voce aggiunta dalla PR di RC-D03, con le stesse regole.
+
+- **FU-D03-D** — 4casters/Golazo: ritardo dal vivo (`liveDelayMs`) e minimo del book nella simulazione. Test: T-D05-FU-03.

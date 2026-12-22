@@ -15,7 +15,7 @@ const m = vi.hoisted(() => ({
   ex: { requestJson: vi.fn(), evaluateInExchange: vi.fn() },
   bdx: { balances: vi.fn(), markets: vi.fn(), market: vi.fn(), createOrder: vi.fn(), getOrder: vi.fn(), orderTrades: vi.fn(), cancelOrder: vi.fn(), findOrderByReference: vi.fn(), prices: vi.fn(), setApiKeys: vi.fn() },
   magic: { getBalance: vi.fn(), getOffers: vi.fn(), createBetslip: vi.fn(), waitForQuote: vi.fn(), createOrder: vi.fn(), getOrder: vi.fn(), getEvent: vi.fn(), getBetTypeWinlossGrid: vi.fn(), request: vi.fn(), getTrackedOrder: vi.fn() },
-  fc: { me: vi.fn(), singleOrderbook: vi.fn(), placeOrder: vi.fn(), betsByReference: vi.fn(), cancelByReference: vi.fn() }
+  fc: { me: vi.fn(), singleOrderbook: vi.fn(), orderbook: vi.fn(), placeOrder: vi.fn(), betsByReference: vi.fn(), cancelByReference: vi.fn() }
 }))
 const GAME = 'a'.repeat(24)
 
@@ -61,7 +61,7 @@ vi.mock('../../src/fourcasters/FourcastersCredentialStore', () => ({ fourcasters
 import type { BetRecord, BettingProvider, Bookmaker, Market, PlaceBetRequest, ProviderCapability } from '@bolt-types/index'
 import { StorageManager } from '@storage/index'
 import { StorageBackedSimulationProvider } from '../../src/execution/SimulationOrderAdapter'
-import { PROVIDER_CAPABILITIES, ProviderError, UnsupportedCapability } from '../../src/execution/providerContract'
+import { PROVIDER_CAPABILITIES, ProviderError, UnsupportedCapability, unsupported } from '../../src/execution/providerContract'
 import type { OrderReferenceLookup } from '../../src/execution/OrderReconciliationService'
 import { BetfairProvider } from '../../src/betfair/BetfairProvider'
 import { betfairApiExecutor } from '../../src/betfair/BetfairApiExecutor'
@@ -160,6 +160,11 @@ const fourcasters = (brand: 'fourcasters' | 'golazo'): AdapterCase => {
     proves: {
       balance: balance(create),
       markets: markets(create, GAME),
+      executableSnapshot: async () => {
+        const id = `4c|${GAME}|total:FT:2.5`
+        const market = await create().getMarketData(id)
+        expect(market).toMatchObject({ id, eventId: 'g1', status: 'OPEN', selections: [{ id: `${GAME}|total|over||2.5`, backOffers: [{ odds: 2, available: 4 }], layOffers: [{ odds: 2, available: 4 }] }] })
+      },
       placeOrder: async () => {
         m.fc.placeOrder.mockResolvedValue({ ok: true, data: { matched: [{ amount: 10, odds: 100 }], unmatched: {} } })
         await accepted(create, { selectionId: FC_SELECTION }, expect.stringMatching(new RegExp(`^${GAME}/`)))()
@@ -353,6 +358,7 @@ beforeEach(() => {
 
   m.fc.me.mockResolvedValue({ ok: true, data: { displayBalance: 12.5 } })
   m.fc.singleOrderbook.mockResolvedValue({ game: { id: GAME } })
+  m.fc.orderbook.mockResolvedValue({ id: GAME, ended: false, live: true, over: [{ type: 'total', gameID: GAME, OU: 'over', total: 2.5, odds: 100, sumUntaken: 4 }] })
   m.fc.cancelByReference.mockResolvedValue({ ok: true })
 })
 
@@ -434,7 +440,7 @@ describe('T-G02-01 — the SIM adapter follows the same contract', () => {
       expect(await sim.findOrdersByClientReference('sim-1')).toMatchObject([{ externalBetId: placed.betId }])
 
       // A house without executable prices: a clear refusal, no order.
-      const refused = await sim.placeSimulatedOrder({ ...order, clientReference: 'sim-2' }, { ...bet, clientReference: 'sim-2' }, connect(new FourcastersProvider('fourcasters')))
+      const refused = await sim.placeSimulatedOrder({ ...order, clientReference: 'sim-2' }, { ...bet, clientReference: 'sim-2' }, { getMarketData: async () => unsupported('betfair', 'executableSnapshot', declared) })
       expect(refused).toMatchObject({ success: false, status: 'REJECTED', error: expect.stringContaining('executableSnapshot') })
       expect(await sim.findOrdersByClientReference('sim-2')).toBeNull()
     } finally {
