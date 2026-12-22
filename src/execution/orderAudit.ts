@@ -26,26 +26,30 @@ export class OrderAudit {
     return this.context.run({ betId, source, recorder }, run)
   }
 
-  /** `send` is the cancellation request itself. Nothing is sent, or recorded, if the gate is closed; nothing is sent if the request cannot be recorded. */
+  /**
+   * `send` is the cancellation request itself. Nothing is sent, or recorded, if the gate is closed. Unlike a
+   * placement, a cancellation only reduces the exposure: it is sent even if its request cannot be recorded.
+   */
   async cancel<T extends { ok: boolean; error?: string }>(operation: string, send: () => Promise<T>): Promise<T | { ok: false; error: string }> {
     const order = this.context.getStore()
     if (!order) return send()
     const blocked = realGate.blockMutation(operation, 'cancel')
     if (blocked) return { ok: false, error: blocked.message }
+    let unrecorded = {}
     try {
       await order.recorder.recordProviderRequest(order.betId, 'CANCEL', order.source, { operation })
     } catch (error) {
-      logger.error(`${operation} não enviado: pedido não registrado no histórico (${textOf(error)})`, 'OrderAudit')
-      return { ok: false, error: `cancelamento não enviado: ${textOf(error)}` }
+      unrecorded = { requestNotRecorded: textOf(error) }
+      logger.error(`Aposta ${order.betId}: ${operation} enviado sem registro do pedido no histórico (${textOf(error)})`, 'OrderAudit')
     }
     let result: T
     try {
       result = await send()
     } catch (error) {
-      await this.outcome(order, 'EXCEPTION', { error: textOf(error) })
+      await this.outcome(order, 'EXCEPTION', { ...unrecorded, error: textOf(error) })
       throw error
     }
-    await this.outcome(order, result.ok ? 'CANCEL_CONFIRMED' : 'CANCEL_NOT_CONFIRMED', result.ok ? {} : { error: result.error })
+    await this.outcome(order, result.ok ? 'CANCEL_CONFIRMED' : 'CANCEL_NOT_CONFIRMED', result.ok ? unrecorded : { ...unrecorded, error: result.error })
     return result
   }
 

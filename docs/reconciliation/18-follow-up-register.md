@@ -93,6 +93,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B06-G | Aggiornamento del riquadro «Credenciais neste computador» senza test automatico dell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-C01-A | Storico degli ordini rimossi, del kill switch, del LIVE e delle modalità non mostrato nell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-C01-B | Crescita del database per lo storico append-only: durata delle scritture nel funzionamento H24 | P2 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
+| FU-C01-C | Eventi scritti dai timer di cancellazione fuori dal lock tra processi | P3 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
 | FU-G02-A | Saldo e mercati: una lettura fallita non si distingue da «nessun dato» | P2 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
 | FU-G02-B | Betional: lettura pubblica degli eventi senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
 | FU-G02-C | Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03 | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
@@ -110,7 +111,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **89**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 52, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 39, P3 38.
+Totale voci: **90**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 53, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 39, P3 39.
 
 ## 3. Schede delle voci
 
@@ -2224,6 +2225,35 @@ Totale voci: **89**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 52, BLOCKED 
 - **PR prevista:** PR di RC-M01
 - **Test richiesti:** T-M01-FU-04
 - **Criteri di accettazione:** Durata di una scrittura misurata con lo storico simulato di un anno, soglia dichiarata e avviso o soluzione se superata
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-C01-C
+
+- **Titolo:** Eventi scritti dai timer di cancellazione fuori dal lock tra processi
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #103, giro 2, o-10
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/103#issuecomment-7942275470
+- **Commit di riferimento:** 56e7de4
+- **Provider o componente:** src/execution/orderAudit.ts, src/storage/index.ts
+- **Descrizione tecnica:** I timer di scadenza (BetDEX, 4casters/Golazo) e il settlement scrivono senza il lock degli ordini: riscrivono il file dalla copia in memoria. Con due processi sullo stesso database potrebbero cancellare dal disco un ordine appena salvato dall'altro. Per il settlement il difetto esisteva già.
+- **Impatto funzionale:** Solo con due processi sullo stesso database; l'app ammette una sola istanza
+- **Impatto finanziario potenziale:** Basso: un ordine perso dal disco non sarebbe più riconosciuto come duplicato
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C03, che porta il settlement sotto il lock
+- **Dipendenze:** RC-C01
+- **Issue:** #32
+- **Scheda:** RC-C03
+- **PR prevista:** PR di RC-C03
+- **Test richiesti:** T-C03-FU-01
+- **Criteri di accettazione:** Due processi: la cancellazione di un timer non elimina l'ordine salvato dall'altro processo, e parte senza attendere il lock
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —

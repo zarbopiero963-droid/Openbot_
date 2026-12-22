@@ -438,17 +438,13 @@ describe('RC-C01 — every automatic cancellation is in the history where it is 
     expect(h.mutations).toHaveLength(before + 1)
   })
 
-  it.each(sending)('%s: request not recordable → no cancellation sent', async (_name, before, run) => {
+  it.each(sending)('%s: request not recordable → sent anyway, the outcome says so', async (_name, before, run) => {
     const log = recorder()
     log.recordProviderRequest.mockRejectedValue(new Error('disk full'))
-    const result = await orderAudit.forOrder('b1', 'EXECUTION', log, run)
-    if (typeof result === 'function') {
-      await vi.waitFor(() => expect(result).toHaveBeenCalledTimes(1))
-      expect(await (result as unknown as { mock: { results: Array<{ value: Promise<boolean> }> } }).mock.results[0].value).toBe(false)
-    }
-    expect(log.recordProviderRequest).toHaveBeenCalled()
-    expect(log.recordProviderResult).not.toHaveBeenCalled()
-    expect(h.mutations).toHaveLength(before)
+    await orderAudit.forOrder('b1', 'EXECUTION', log, run)
+    await vi.waitFor(() => expect(log.recordProviderResult).toHaveBeenCalledWith('b1', expect.any(String), 'EXECUTION', expect.objectContaining({ requestNotRecorded: 'disk full' })))
+    expect(log.recordProviderRequest).toHaveBeenCalledTimes(1)
+    expect(h.mutations).toHaveLength(before + 1)
   })
 
   it.each([

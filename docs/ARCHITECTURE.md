@@ -96,7 +96,7 @@ Lista completa em `src/main/ipc.ts`. Grupos:
 
 Não reescreva migrations já numeradas. Nova coluna ou tabela = nova função de migration no mesmo arquivo, no padrão das existentes.
 
-O histórico das ordens (`order_events`) é gravado por triggers do SQLite e não aceita UPDATE nem DELETE. Uma nova coluna de `bets` que muda o estado de uma ordem deve entrar no trigger `order_events_bet_update`, em uma migration nova. Todo cancelamento automático de um adaptador passa por `orderAudit.cancel`, que grava o pedido antes do envio e depois a resposta.
+O histórico das ordens (`order_events`) é gravado por triggers do SQLite e não aceita UPDATE nem DELETE. Uma nova coluna de `bets` que muda o estado de uma ordem deve entrar no trigger `order_events_bet_update`, em uma migration nova. Todo cancelamento automático de um adaptador passa por `orderAudit.cancel`, que grava o pedido antes do envio e depois a resposta; se a gravação falhar, o cancelamento é enviado mesmo assim.
 
 ## Princípios
 

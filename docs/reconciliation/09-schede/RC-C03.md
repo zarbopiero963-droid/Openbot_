@@ -126,3 +126,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 RC-O01.
+
+## Follow-up integrati
+
+Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-C01-C** — Eventi dei timer di cancellazione scritti fuori dal lock. Test: T-C03-FU-01.

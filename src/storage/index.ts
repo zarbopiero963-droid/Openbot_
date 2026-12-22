@@ -372,17 +372,17 @@ export class StorageManager {
   }
 
   /**
-   * Written before the provider is called: its absence proves that nothing was sent. An automatic
-   * cancellation is attempted at every cycle: only the first request and each new outcome are recorded.
+   * Written before the provider is called. Without a PLACE request the order was not sent. A cancellation is
+   * sent even if this fails, and is attempted at every cycle: only its first request and each new outcome are recorded.
    */
   async recordProviderRequest(betId: string, action: 'PLACE' | 'CANCEL', source: OrderEventSource, request: unknown): Promise<void> {
-    if (!this.initialized) return
+    if (!this.initialized) throw new Error('histórico de ordens fechado')
     if (this.lastProviderEvent(betId, "'PROVIDER_REQUEST'")?.outcome === action) return
     runTransaction(() => insertEvent({ type: 'PROVIDER_REQUEST', source, betId, outcome: action }, request))
   }
 
   async recordProviderResult(betId: string, outcome: string, source: OrderEventSource, result: unknown): Promise<void> {
-    if (!this.initialized) return
+    if (!this.initialized) throw new Error('histórico de ordens fechado')
     const last = this.lastProviderEvent(betId, "'PROVIDER_REQUEST', 'PROVIDER_RESULT'")
     if (last?.event_type === 'PROVIDER_RESULT' && last.outcome === outcome) return
     runTransaction(() => insertEvent({ type: 'PROVIDER_RESULT', source, betId, outcome }, result))
@@ -400,9 +400,14 @@ export class StorageManager {
     })
   }
 
+  /** The change is effective at once; its event waits for the order lock, so the time of the change is in its details. */
   async recordModeChange(from: OperationMode, to: OperationMode, source: OrderEventSource): Promise<void> {
     if (!this.initialized || from === to) return
-    runTransaction(() => insertEvent({ type: 'MODE', source, from, to, mode: to, bookmaker: this.bookmaker }))
+    const bookmaker = this.bookmaker
+    const changedAt = new Date().toISOString()
+    await this.withOrderExecutionLock(async () => {
+      runTransaction(() => insertEvent({ type: 'MODE', source, from, to, mode: to, bookmaker }, { changedAt }))
+    })
   }
 
   /** Read-only history of one order of the selected bookmaker, oldest first. */

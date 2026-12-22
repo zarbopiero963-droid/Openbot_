@@ -10,6 +10,7 @@ import initSqlJs from 'sql.js'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import type { BetRecord, BetStatus, BettingProvider, PlaceBetResult, Signal } from '@bolt-types/index'
+import { logger } from '@logging/index'
 import { registerSecret } from '@secrets/index'
 import { StorageManager } from '@storage/index'
 import { queryAll, queryGet, runSql } from '../../src/storage/database'
@@ -146,6 +147,22 @@ describe('T-C01-01 — one event per transition, in the same transaction', () =>
     expect(events()[0].payload).toContain('manual')
   })
 
+  it('a change of mode never overwrites what another process stored meanwhile', async () => {
+    await storage.saveBet(bet('b1'))
+    const file = readFileSync(path())
+    await storage.saveBet(bet('b2', { clientReference: 'ref-b2' }))
+    const newer = readFileSync(path())
+    // This process still holds the older copy in memory; the file on disk is the newer one.
+    writeFileSync(path(), file)
+    await storage.withOrderExecutionLock(async () => undefined)
+    writeFileSync(path(), newer)
+    const before = new Date().toISOString()
+    await storage.recordModeChange('SIMULATION', 'REAL', 'OPERATOR')
+    await storage.withOrderExecutionLock(async () => undefined)
+    expect((await storage.getBets()).map((b) => b.id).sort()).toEqual(['b1', 'b2'])
+    expect(JSON.parse(events().at(-1)!.payload!).changedAt >= before).toBe(true)
+  })
+
   it('reconciliation decisions: one event when the outcome changes, not one per attempt', async () => {
     await storage.saveBet(bet('b1', { status: 'UNKNOWN' }))
     for (const outcome of ['not-found', 'not-found', 'skipped', 'ambiguous', 'not-found']) storage.recordReconciliation([{ betId: 'b1', outcome }], 'acc-1')
@@ -173,6 +190,23 @@ describe('automatic cancellation', () => {
       ['PROVIDER_RESULT', 'EXCEPTION', 'SETTLEMENT', 'acc-1'], ['PROVIDER_RESULT', 'CANCEL_CONFIRMED', 'SETTLEMENT', 'acc-1']
     ])
     expect(events('b1')[2].payload).toContain('busy')
+  })
+
+  it('request not recordable and exception of the house: the outcome keeps both', async () => {
+    vi.spyOn(storage, 'recordProviderRequest').mockRejectedValue(new Error('disk full'))
+    await expect(cancel(async () => { throw new Error('timeout') })).rejects.toThrow('timeout')
+    expect(JSON.parse(events('b1').at(-1)!.payload!)).toEqual({ requestNotRecorded: 'disk full', error: 'timeout' })
+  })
+
+  it('history closed (application closing): the cancellation still leaves, and the missing record is logged', async () => {
+    const logged = vi.spyOn(logger, 'error')
+    await storage.close()
+    const send = vi.fn(async () => ({ ok: true }))
+    expect(await cancel(send)).toEqual({ ok: true })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(logged.mock.calls.filter(([, source]) => source === 'OrderAudit').map(([text]) => text)).toEqual([
+      expect.stringContaining('enviado sem registro do pedido'), expect.stringContaining('resposta CANCEL_CONFIRMED não registrada')
+    ])
   })
 
   it('confirmed, but the outcome cannot be stored: the answer stands and no false outcome is recorded', async () => {
