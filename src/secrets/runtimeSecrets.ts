@@ -12,7 +12,8 @@ export const RUNTIME_SECRET_NAMES = [
   'BETDEX_API_KEY',
   'FOURCASTERS_API_KEY',
   'GOLAZO_API_KEY',
-  'TELEGRAM_BOT_TOKEN'
+  'TELEGRAM_BOT_TOKEN',
+  'TIP_URLS'
 ] as const
 export type RuntimeSecretName = (typeof RUNTIME_SECRET_NAMES)[number]
 

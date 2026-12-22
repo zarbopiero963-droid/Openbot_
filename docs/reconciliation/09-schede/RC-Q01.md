@@ -143,3 +143,8 @@ Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accet
 Voci aggiunte dalla PR di RC-R02; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-R02-B** — Risoluzione di un ordine REAL incerto con LIVE spento. Test: T-Q01-FU-04.
+
+Voci aggiunte dalla PR di RC-C04; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-C04-B** — Token nel percorso di un indirizzo non riconoscibile dalla forma. Test: T-Q01-FU-05.
+- **FU-C04-C** — Annullare una richiesta di ripristino già confermata. Test: T-Q01-FU-06.

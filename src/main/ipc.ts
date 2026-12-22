@@ -82,6 +82,11 @@ export function registerIpcHandlers(): void {
   handle('app:get-session', () => appOrchestrator.getSession())
   handle('app:get-credentials', () => appOrchestrator.getCredentialInventory())
   handle('app:get-logs', () => appOrchestrator.getLogs())
+  handle('app:get-backups', () => appOrchestrator.getBackupStatus())
+  handle('app:create-backup', () => appOrchestrator.createBackup())
+  handle('app:restore-backup', (_e, name: unknown, phrase: unknown) =>
+    appOrchestrator.restoreBackup(String(name ?? ''), String(phrase ?? ''))
+  )
   handle('app:get-mode', () => appOrchestrator.getOperationMode())
   handle('app:set-mode', (_e, mode: OperationMode, confirmed: unknown) => {
     appOrchestrator.setOperationMode(mode, confirmed === true)

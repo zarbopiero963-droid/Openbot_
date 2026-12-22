@@ -72,7 +72,7 @@ Livelli di evidenza (AGENTS.md §5): **L1** unit/mock · **L2** SIM · **L3** sa
 | C-STALE-1 / C-CONFL-1 / C-COOL-1 | Età dei dati, conflitti tra strategie, cooldown non persistente | StrategyEngine.ts:46-210 | RC-F01 |
 | C-DUTCH | Dutching assente | grep | RC-F02 |
 | C-MOD | Modifica ordine e risposte fuori sequenza | contratto senza modify | RC-I01 |
-| C-BKP-1 / C-LOG-1 | Backup operatore assente; log solo in memoria | database.ts; logging/index.ts:40-86 | RC-C04 |
+| C-BKP-1 / C-LOG-1 | Backup operatore assente; log solo in memoria — CORRETTO dalla PR di RC-C04 (22/12/2026, livello 1, DT-022) | database.ts; logging/index.ts:40-86 | RC-C04 |
 | C-AUTO-1 | Autostart assente | grep setLoginItemSettings | RC-N02 |
 | C-BFIT | Betfair Italia non implementata | solo betfair.com e .bet.br | RC-H14 |
 | C-KS / C-LIVE | Kill switch presente (RC-B02, DT-011); gate LIVE presente dalla PR di RC-B03 (DT-012), OFF di default | src/execution/killSwitch.ts, src/execution/realGate.ts | RC-B02, RC-B03 |

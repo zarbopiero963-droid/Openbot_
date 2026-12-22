@@ -1,5 +1,5 @@
 import initSqlJs, { type Database as SqlJsDatabase, type SqlValue } from 'sql.js'
-import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from 'fs'
+import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from 'fs'
 import { dirname, join } from 'path'
 import { createRequire } from 'module'
 import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_005, MIGRATION_006, MIGRATION_007, MIGRATION_008, MIGRATION_009, MIGRATION_010, MIGRATION_011, MIGRATION_012, MIGRATION_013, MIGRATION_014, MIGRATION_015, MIGRATION_016, MIGRATION_017, MIGRATION_018, MIGRATION_019, MIGRATION_020, MIGRATION_021, MIGRATION_022, MIGRATION_023, MIGRATION_024, MIGRATION_025 } from './migrations'
@@ -13,6 +13,8 @@ let inTransaction = false
 let dbNeedsInitializationRetry = false
 /** The last reload failed: this copy may be older than the file. It can be read, never written to the file. */
 let outdated = false
+/** Id of the newest migration; the ids grow in alphabetical order. */
+const LAST_MIGRATION = '026'
 
 /** True after a failed reload, until one succeeds. */
 export function isDatabaseOutdated(): boolean {
@@ -41,7 +43,48 @@ function persist(): void {
   }
 }
 
-export async function initDatabase(path: string): Promise<void> {
+export async function loadEngine(): Promise<void> {
+  const sqlDistDir = dirname(require.resolve('sql.js/dist/sql-wasm.js'))
+  SQL ??= await initSqlJs({
+    locateFile: (file: string) => join(sqlDistDir, file)
+  })
+}
+
+/** RC-C04: a database that OpenBot can open and use, else the reason why not. */
+export function databaseProblem(bytes: Uint8Array): string | null {
+  if (!SQL) throw new Error('SQLite engine not initialised')
+  let probe: SqlJsDatabase | null = null
+  try {
+    // Independent copy: sql.js may change the memory it is given.
+    probe = new SQL.Database(Uint8Array.from(bytes))
+    const verdict = probe.exec('PRAGMA integrity_check')[0]?.values[0]?.[0]
+    if (verdict !== 'ok') return `integrity_check: ${String(verdict)}`
+    const tables = Number(probe.exec("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('migrations', 'bets')")[0]?.values[0]?.[0])
+    if (tables !== 2) return 'não é um banco de dados do OpenBot'
+    const newest = String(probe.exec('SELECT MAX(id) FROM migrations')[0]?.values[0]?.[0] ?? '')
+    if (newest > LAST_MIGRATION) return `criado por uma versão mais nova do OpenBot (${newest})`
+    return null
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  } finally {
+    probe?.close()
+  }
+}
+
+/** The copy in memory, as the bytes of a database file. */
+export function exportDatabase(): Uint8Array {
+  return getDatabase().export()
+}
+
+/** Missing or empty: SQLite would take both for a new database. */
+export function isDatabaseFileMissing(path: string): boolean {
+  return (statSync(path, { throwIfNoEntry: false })?.size ?? 0) === 0
+}
+
+/** Changes of the data that need the code of the application (migration 026). Runs inside the transaction. */
+export type DataMigration = () => void
+
+export async function initDatabase(path: string, hideOldSecrets: DataMigration = () => {}): Promise<void> {
   if (db && !dbNeedsInitializationRetry) return
   if (db && dbNeedsInitializationRetry) {
     try { db.close() } catch { /* failed migration handle may already be closed */ }
@@ -50,13 +93,9 @@ export async function initDatabase(path: string): Promise<void> {
     dbNeedsInitializationRetry = false
   }
 
-  const sqlWasmJs = require.resolve('sql.js/dist/sql-wasm.js')
-  const sqlDistDir = dirname(sqlWasmJs)
-
   // Already loaded: no pause between closing the old copy and opening the new one, so nobody finds the database closed.
-  SQL ??= await initSqlJs({
-    locateFile: (file: string) => join(sqlDistDir, file)
-  })
+  if (!SQL) await loadEngine()
+  if (!SQL) throw new Error('SQLite engine not initialised')
   dbPath = path
 
   let originalBytes: Buffer | null = null
@@ -243,13 +282,15 @@ export async function initDatabase(path: string): Promise<void> {
   applyBackedUpMigration(path, originalBytes, '023', MIGRATION_023)
   applyBackedUpMigration(path, originalBytes, '024', MIGRATION_024)
   applyBackedUpMigration(path, originalBytes, '025', MIGRATION_025)
+  // RC-C04: rewritten as a whole, because a replaced text stays readable in the free space of the file.
+  applyBackedUpMigration(path, originalBytes, LAST_MIGRATION, hideOldSecrets, true)
 }
 
 /**
  * Additive schema change on an existing user database: takes a verified backup of the file as it
  * was before this start-up first, and refuses to migrate if it cannot be made. Atomic on failure.
  */
-function applyBackedUpMigration(path: string, originalBytes: Buffer | null, id: string, sql: string): void {
+function applyBackedUpMigration(path: string, originalBytes: Buffer | null, id: string, change: string | DataMigration, rewrite = false): void {
   if (!db || !SQL) throw new Error('Database not initialized')
   if (queryGet('SELECT id FROM migrations WHERE id = ?', [id])) return
   if (originalBytes && originalBytes.length > 0) {
@@ -263,9 +304,14 @@ function applyBackedUpMigration(path: string, originalBytes: Buffer | null, id: 
   const snapshot = db.export()
   db.run('BEGIN TRANSACTION')
   try {
-    db.exec(sql)
+    if (typeof change === 'string') db.exec(change)
+    else {
+      inTransaction = true
+      change()
+    }
     db.run('INSERT INTO migrations (id) VALUES (?)', [id])
     db.run('COMMIT')
+    if (rewrite) db.run('VACUUM')
     persist()
   } catch (error) {
     try { db.run('ROLLBACK') } catch { /* transaction may already have rolled back */ }
@@ -273,6 +319,8 @@ function applyBackedUpMigration(path: string, originalBytes: Buffer | null, id: 
     db = new SQL.Database(snapshot)
     dbNeedsInitializationRetry = true
     throw error
+  } finally {
+    inTransaction = false
   }
 }
 
@@ -291,7 +339,7 @@ export function backupBeforeMigration(path: string, originalBytes: Buffer, id: s
   }
   if (!existsSync(backupPath)) {
     const temporaryPath = `${backupPath}.${process.pid}.tmp`
-    writeFileSync(temporaryPath, originalBytes)
+    writeFileSync(temporaryPath, originalBytes, { mode: 0o600 })
     renameSync(temporaryPath, backupPath)
   }
   const written = readFileSync(backupPath)
@@ -441,7 +489,7 @@ export function runTransaction(fn: () => void): void {
   }
 }
 
-export async function reloadDatabase(path: string): Promise<void> {
+export async function reloadDatabase(path: string, hideOldSecrets?: DataMigration): Promise<void> {
   const previous = dbNeedsInitializationRetry ? null : db
   const previousPath = dbPath
   if (!previous) closeDatabase(false)
@@ -450,9 +498,9 @@ export async function reloadDatabase(path: string): Promise<void> {
   outdated = false
   try {
     // Not a new installation: an empty database would forget every order and its exposure.
-    if (previous && !existsSync(path)) throw new Error('Arquivo do banco de dados ausente')
+    if (previous && isDatabaseFileMissing(path)) throw new Error('Arquivo do banco de dados ausente')
     // Without a pause when sql.js is loaded: nobody finds the database closed.
-    await initDatabase(path)
+    await initDatabase(path, hideOldSecrets)
   } catch (error) {
     if (previous) {
       try { (db as SqlJsDatabase | null)?.close() } catch { /* never opened */ }

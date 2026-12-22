@@ -407,6 +407,9 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-N02-FU-08 | Concorrenza | RC-N02 | FU-C03-A | Scritture diverse dagli ordini con due processi sullo stesso database | Due processi sulla stessa cartella dati | Storage temporaneo | Un processo salva un ordine, l'altro salva impostazioni, strategie e partite dalla copia precedente | Ordine presente, oppure secondo processo rifiutato all'avvio su ogni piattaforma | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C03 l'ordine sparisce dal file (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-C04-FU-03 | Concorrenza | RC-C04 | FU-C03-B | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | Storage temporaneo | Storage temporaneo | Liquidazione avviata dentro `withOrderExecutionLock` | Una scrittura della liquidazione avviata da dentro il lock termina subito, senza rilasciarlo prima del tempo | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C03 la liquidazione resta in attesa fino alla scadenza (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-C04-FU-04 | Fault injection | RC-C04 | FU-C03-C | File del database perso mentre l'app è aperta: ordini persi alla chiusura | Database con ordini REAL aperti, copie di backup presenti | Storage temporaneo | File rimosso ad app aperta, poi chiusura e riavvio | Con il file perso, l'operatore è avvisato e può salvare o ripristinare gli ordini; un riavvio non parte da un database vuoto senza avviso | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C03 il riavvio parte da un database vuoto senza avviso (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-N02-FU-09 | Sicurezza | RC-N02 | FU-C04-A | Copie fatte prima dell'aggiornamento, con testi non oscurati | Profilo aggiornato, copie `pre-*.bak` presenti | Storage temporaneo | Avvio dopo l'aggiornamento; eliminazione richiesta e confermata; eliminazione rifiutata | Copie eliminate solo dopo la conferma; nessun altro file toccato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C04 l'interfaccia non segnala quelle copie (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-Q01-FU-05 | Sicurezza | RC-Q01 | FU-C04-B | Token nel percorso di un indirizzo non riconoscibile dalla forma | Indirizzo con un token corto nel percorso | Storage temporaneo | Salvataggio, scelta dell'utente, riavvio | Al salvataggio l'utente vede l'indirizzo come sarà scritto e può indicare che contiene un token | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C04 l'utente non vede che cosa resta scritto (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-Q01-FU-06 | Persistenza | RC-Q01 | FU-C04-C | Annullare una richiesta di ripristino già confermata | Richiesta di ripristino presente | Storage temporaneo | Annullamento, riavvio | Finché l'applicazione è aperta, l'utente può annullare la richiesta; al riavvio i dati non cambiano | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C04 la richiesta non si può annullare (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -422,18 +425,18 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Linux: 2
 - Negativi: 42
 - Performance: 3
-- Persistenza: 10
+- Persistenza: 11
 - REAL read-only: 33
 - Regressione: 41
 - Rollback: 2
 - SIM: 12
 - Sandbox: 4
-- Sicurezza: 32
+- Sicurezza: 34
 - Stabilità: 3
 - Unit: 110
 - Windows: 8
-- Totale test pianificati: 395 (315 nella tabella principale + 80 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 395/395; con soglia PROPOSTA in attesa di decisione: 0/395; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/395. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 60
+- Totale test pianificati: 398 (315 nella tabella principale + 83 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 398/398; con soglia PROPOSTA in attesa di decisione: 0/398; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/398. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 63
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

@@ -162,6 +162,8 @@ A escada de odds da Betfair está em `betfairOddsLadder.ts`. Na Magic a odd segu
 
 Em **Gerenciar Dicas** o usuário cola a URL de um CSV. Não há endpoint de dicas fixo no código.
 
+Se a URL tiver um token, ele não vai para o banco: fica criptografado em arquivo separado ou, sem chaveiro no sistema, só em memória ([CREDENCIAIS.md](CREDENCIAIS.md)).
+
 Colunas obrigatórias: `Provider`, `MarketType`, `SelectionName`, `EventId`. `Price` e lado são opcionais. O `MarketType` segue o vocabulário **Betfair**.
 
 Identidade da dica: `provider:eventId:marketType:selectionName`.
@@ -225,6 +227,15 @@ O token fica criptografado (`telegram_bot_token.enc`; regras em [CREDENCIAIS.md]
 SQLite via sql.js. Arquivo: `%APPDATA%/openbot/openbot.db`.
 
 Tabelas principais: `strategies`, `strategy_conditions`, `events`, `bets`, `logs`, `settings`, `tip_sources`, `tips` — várias com coluna `bookmaker`. O schema cresce em `src/storage/migrations.ts`.
+
+## Cópias de segurança e registros
+
+Tudo fica na pasta de dados do OpenBot (`%APPDATA%/openbot` no Windows, `~/.config/openbot` no Linux) e aparece em **Configurações → Cópias de segurança e registros**.
+
+- **Cópias** (`backups/`): uma automática por dia, com o OpenBot aberto, e quando você pedir. Ficam as 7 automáticas mais recentes; as outras nunca são apagadas, e com o kill switch ativo nada é apagado. Elas estão no mesmo disco: para se proteger de uma falha do disco, copie a pasta para outro lugar.
+- **Restaurar:** pare o bot, escolha a cópia e digite `RESTAURAR`. O OpenBot fecha e a troca é feita quando você abrir de novo. Antes dela, os dados atuais são copiados. Depois, o kill switch fica ativo e o LIVE desativado: ordens feitas após a cópia não aparecem mais, mesmo que ainda estejam abertas na casa. Confira na casa antes de desativar o kill switch.
+- **Banco apagado ou danificado:** com o OpenBot aberto, os dados em memória são salvos em `backups/` e o kill switch é ativado. Se o arquivo sumir com o OpenBot fechado, ele abre com um banco vazio, o kill switch ativo e um aviso: restaure uma cópia.
+- **Registros** (`logs/`): no máximo 5 arquivos de 10 MB, sem credenciais. O mais recente é `openbot.log`.
 
 ## Regras que a personalização deve preservar
 

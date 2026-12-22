@@ -3,6 +3,7 @@ import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 
 import { dirname } from 'path'
 import { logger } from '@logging/index'
 import { redact } from '@secrets/redact'
+import { renameWithRetry } from '../storage/renameWithRetry'
 import type { KillSwitchReason, KillSwitchRecord, KillSwitchState } from '@bolt-types/index'
 
 /**
@@ -20,7 +21,7 @@ import type { KillSwitchReason, KillSwitchRecord, KillSwitchState } from '@bolt-
 export type { KillSwitchReason, KillSwitchRecord, KillSwitchState }
 
 const REASONS: ReadonlySet<string> = new Set<KillSwitchReason>([
-  'MANUAL', 'AUTH_INVALID', 'AMBIGUOUS_UNRESOLVED', 'DB_INTEGRITY', 'STATE_UNREADABLE'
+  'MANUAL', 'AUTH_INVALID', 'AMBIGUOUS_UNRESOLVED', 'DB_INTEGRITY', 'DB_RESTORED', 'STATE_UNREADABLE'
 ])
 const MAX_DETAIL = 300
 const OFF: KillSwitchState = Object.freeze({ active: false })
@@ -31,23 +32,6 @@ export function isKillSwitchReason(value: unknown): value is KillSwitchReason {
 
 function isMissing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException).code === 'ENOENT'
-}
-
-/**
- * On Windows the rename fails for a moment while another process (or an antivirus) has the target
- * open. A few short synchronous attempts: an activation must reach every process at once.
- */
-function renameWithRetry(from: string, to: string): void {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      renameSync(from, to)
-      return
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code ?? ''
-      if (attempt >= 4 || !['EPERM', 'EACCES', 'EBUSY'].includes(code)) throw error
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
-    }
-  }
 }
 
 /** Where the flag file waits while a deactivation verifies it. */
@@ -152,11 +136,28 @@ export class KillSwitch {
     else this.activate(reason, detail)
   }
 
+  /** RC-C04: a fact the operator must read before turning the switch off, also when it was already on. */
+  tripAlways(reason: KillSwitchReason, detail: string): void {
+    this.trip(reason, detail)
+    const { record } = this.getState()
+    const text = redact(detail).slice(0, MAX_DETAIL)
+    if (!record || record.reason === 'STATE_UNREADABLE' || record.detail.startsWith(text)) return
+    this.write({ ...record, detail: `${text} — ${record.detail}`.slice(0, MAX_DETAIL) })
+  }
+
   /** The provider refused the credentials of a mutative request: stop every further mutation. */
   tripOnAuthFailure(provider: string, httpStatus: number | undefined): void {
     if (httpStatus === 401 || httpStatus === 403) {
       this.trip('AUTH_INVALID', `${provider}: autenticação recusada em uma operação de ordem (HTTP ${httpStatus})`)
     }
+  }
+
+  /** RC-C04 (FU-B06-D): the text of an activation written by an older version, without its secrets. Same activation. */
+  redactDetail(): void {
+    const { record } = this.getState()
+    if (!record || this.latch || record.reason === 'STATE_UNREADABLE') return
+    const detail = redact(record.detail)
+    if (detail !== record.detail) this.write({ ...record, detail })
   }
 
   /** Recreates the flag file from the database copy (the file was removed or lost). */

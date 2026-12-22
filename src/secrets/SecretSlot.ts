@@ -38,6 +38,13 @@ export interface SaveResult {
   notice?: string
 }
 
+const slots = new Set<SecretSlot>()
+
+/** RC-C04: makes every credential that can be read known to the redaction, before old texts are cleaned. */
+export function registerStoredSecrets(): void {
+  for (const slot of slots) slot.read()
+}
+
 /**
  * RC-B06: one credential. Sources, in order: supplied at start-up by the operator, typed in this session
  * and not storable, encrypted file. There is no fallback to an unprotected file.
@@ -51,7 +58,9 @@ export class SecretSlot {
   constructor(
     readonly label: string,
     private readonly runtime: () => string | null = () => null
-  ) {}
+  ) {
+    slots.add(this)
+  }
 
   initialize(filePath: string): void {
     if (this.filePath === filePath) return

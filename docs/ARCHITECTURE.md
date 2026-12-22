@@ -102,6 +102,8 @@ Uma ordem incerta que a reconciliação não resolve é resolvida pelo operador 
 
 A liquidação só escreve por `storage.applySettlement(lida, mudança)` (RC-C03, DT-021): com o lock das ordens, relê a linha e não aplica nada se ela mudou depois da leitura. Uma ordem REAL só é fechada sem correspondência se a casa informar zero correspondido. Uma ordem REAL aberta além do prazo normal aparece em «Ordens a verificar».
 
+Uma cópia do banco é feita por `storage.createBackup`, com o lock das ordens. A restauração nunca troca o arquivo com o app aberto: `requestRestore` grava o pedido e `initialize` faz a troca no próximo início, ativa o kill switch e desativa o LIVE (RC-C04, DT-022). Os registros em disco são de `FileLog`; a tabela `logs` não é usada. A URL de uma fonte de dicas só entra no banco por `storage.saveTipSource`, que separa o token.
+
 Numa linha REAL, `stake` é o valor pedido; `matched_stake`, `matched_odds` e `remaining_stake` são o que a casa informou, e `limit_odds` é o preço enviado (RC-C02, DT-020). NULL quer dizer «não informado»: conta a stake inteira. Um novo adaptador devolve `matchedStake` e `remainingStake` só como a casa os dá, nunca zero ou a stake pedida por falta de dado, e chama `await refuseAboveMaxLiability(...)` com o preço que vai mesmo enviar, logo antes do envio.
 
 ## Princípios

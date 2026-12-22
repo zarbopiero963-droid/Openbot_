@@ -27,6 +27,9 @@ const ownsSingleInstance = acquireSingleInstanceGuard(
 )
 
 if (ownsSingleInstance) {
+// RC-C04: only the process that owns the instance writes the files.
+logger.writeTo(join(app.getPath('userData'), 'logs'))
+
 app.whenReady().then(async () => {
   await appOrchestrator.initialize()
   registerIpcHandlers()
@@ -81,9 +84,9 @@ app.on('window-all-closed', () => {
 }
 
 process.on('uncaughtException', (error) => {
-  logger.error(`Exceção não tratada: ${error.message}`, 'Main')
+  logger.error(`Exceção não tratada: ${error.stack ?? error.message}`, 'Main')
 })
 
 process.on('unhandledRejection', (reason) => {
-  logger.error(`Promise rejeitada: ${String(reason)}`, 'Main')
+  logger.error(`Promise rejeitada: ${reason instanceof Error ? reason.stack ?? reason.message : String(reason)}`, 'Main')
 })

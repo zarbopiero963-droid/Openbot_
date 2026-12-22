@@ -3,6 +3,8 @@ import type {
   CredentialSaveResult,
   CredentialStatus,
   AppSettings,
+  BackupInfo,
+  BackupStatus,
   AuthValidationResult,
   BetfairBrowserStatus,
   BetfairLoginResult,
@@ -58,6 +60,9 @@ export interface BoltAPI {
   saveSettings: (partial: Partial<AppSettings>) => Promise<AppSettings>
   getSession: () => Promise<SessionInfo>
   getLogs: () => Promise<LogEntry[]>
+  getBackups: () => Promise<BackupStatus>
+  createBackup: () => Promise<BackupInfo>
+  restoreBackup: (name: string, phrase: string) => Promise<void>
   getMode: () => Promise<OperationMode>
   setMode: (mode: OperationMode, confirmed?: boolean) => Promise<OperationMode>
   onModeChange: (callback: (mode: OperationMode) => void) => () => void

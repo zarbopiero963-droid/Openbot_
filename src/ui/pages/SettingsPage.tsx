@@ -20,6 +20,7 @@ import {
   DEFAULT_TELEGRAM_MESSAGE_TEMPLATE,
   TELEGRAM_TEMPLATE_PLACEHOLDERS
 } from '@telegram/telegramTemplate'
+import { BackupSection } from '../components/BackupSection'
 import { BetfairDiagnosticPanel } from '../components/BetfairDiagnosticPanel'
 import { CredentialHelp, credentialText, hasCredential } from '../components/CredentialInfo'
 import './SettingsPage.css'
@@ -1259,6 +1260,8 @@ export function SettingsPage({
           </div>
         </section>
       )}
+
+      <BackupSection />
 
       <TelegramAlertsSection settings={settings} onCredentialChange={loadCredentials} onSettingsChange={setSettings} />
       <CommissionRateSection bookmaker={bookmaker} settings={settings} onSettingsChange={setSettings} />

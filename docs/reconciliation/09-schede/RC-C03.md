@@ -145,3 +145,4 @@ Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accet
 - Latenza misurata sul codice compilato, 1000 iterazioni: la coppia settlement e recovery più lenta ha richiesto da 56 a 99 ms secondo l'esecuzione, con un database quasi vuoto. Ogni scrittura ricarica il file, quindi il tempo cresce con il database (revisione #106: 20 righe su 11,8 MB in 1565 ms, contro 622 ms prima). Per questo una riga senza novità non è più riscritta.
 - Componenti in più rispetto al punto 12, per i follow-up integrati: adattatori Magic Markets, 96EX, 4casters e Betfair, `OrderResolutionService` e il pannello «Ordens a verificar».
 - Fuori ambito: scritture diverse dagli ordini (FU-C03-A → RC-N02).
+- Chiusura: PR #106, merge `cf5dfc9` (22/12/2026), giro 4 APPROVED su `05d47cc`; Agent37 69/69; post-merge PASS (rapporto c7956576056).
