@@ -323,14 +323,33 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Revisione 1 | CHANGES_REQUESTED su `12aa08f` (PR #100, commento 7935746314): B-1…B-4 sul rifiuto della casa e o-1…o-9, tutti corretti nella stessa PR. I nuovi test hanno trovato altri due difetti, corretti: 96EX apriva l'Exchange dopo il rifiuto delle credenziali, nascondendolo; Betfair conservava il messaggio dopo la disconnessione. |
 | Revisione 2 | APPROVED su `2bfcbcc` (commento 7936335342), con due osservazioni non bloccanti registrate: FU-B05-D e FU-B05-E. |
 
-## DT-017 — RC-G02: capability dichiarate e nessun risultato vuoto al posto di «non supportato»
-
-DT-016 appartiene a RC-B06 (PR #101, in bozza).
+## DT-016 — RC-B06: un solo archivio delle credenziali e una sola redazione
 
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #34 / PR di RC-G02 |
+| Issue / PR | #30 / PR di RC-B06 |
+| Origine | AUT per le scelte tecniche (AGENTS.md §13.1–13.2). Il rifiuto di `basic_text`, senza un avviso che lo sostituisca, è una decisione del proprietario del 20/12/2026 (opzione A, `16-nextplay.md` §13.1) |
+| Problema | Cinque archivi separati salvavano con `safeStorage` senza controllare il backend: su una VPS la chiave è una password pubblica. Token Futodds nell'indirizzo. Regole di mascheramento diverse e incomplete. |
+| Alternative | Dati già salvati: (a) decidere solo dal backend attuale; (b) riconoscere anche i file scritti in passato con la password pubblica. Futodds: (a) riprovare da soli con il token nell'indirizzo dopo un rifiuto; (b) solo intestazione, con una scelta esplicita dell'operatore. File dei segreti: (a) accettarlo con un avviso; (b) rifiutarlo. |
+| Decisione | (b) in tutti e tre i casi. |
+| Archivio | Su Linux valgono solo GNOME Keyring/Secret Service e KWallet; ogni altro nome, anche futuro, è rifiutato. Se il sistema restituisce dati col formato della password pubblica, il salvataggio è rifiutato lo stesso. Senza protezione la credenziale resta in memoria fino alla chiusura e l'utente lo legge nell'interfaccia. File 0600, scrittura atomica. |
+| Credenziali esistenti | Bloccate se il backend non è affidabile o se il file fu scritto con la password pubblica. Per riconoscerle si leggono solo i primi 3 byte, che indicano il formato; il contenuto non viene mai decifrato. Se poi l'utente salva una nuova credenziale protetta, i byte cifrati precedenti sono copiati in memoria per poterli ripristinare. Il file non viene modificato né eliminato; lo sostituisce solo un nuovo salvataggio protetto, lo elimina solo l'utente. |
+| Avvio | Variabili `OPENBOT_SECRET_*`, tolte dall'ambiente ereditato da Chrome, oppure un file 0600 dello stesso utente. Prevalgono sui valori salvati e non sono mai scritte su disco. Su Windows il file è rifiutato, perché i suoi permessi non sono verificabili nello stesso modo. |
+| Credenziale rifiutata dal servizio | Torna quella precedente e, se la casa era collegata e l'utente non ne ha scelta un'altra nel frattempo, si ricollega: prima una chiave digitata male eliminava quella valida. Le modifiche alla stessa credenziale sono eseguite una alla volta. |
+| Redazione | Un solo modulo per log, diagnostica, registrazioni di rete, testi verso l'interfaccia (a ogni livello di annidamento, compresi gli invii diretti) e testi scritti su disco: messaggi delle scommesse, errori delle dicas, dettaglio del kill switch. I messaggi già presenti nel database restano com'erano, ma l'interfaccia li mostra oscurati. L'elenco dei valori noti ha un limite e si rinnova a ogni uso. Due livelli: valori noti all'app, poi forme tipiche di un segreto. Ripetizioni limitate nelle espressioni: la prima versione impiegava 42 s su un testo ostile di 200 KB, ora il test impone meno di 3 s per l'intera serie. |
+| Motivazione | §6, §13.4 (protezione delle credenziali, poi conservazione dei dati). Nessuna migrazione del database. |
+| Rischi residui | FU-B06-A (token negli indirizzi delle dicas nel database), FU-B06-B (cookie dei profili Chrome), FU-B06-C (intestazione Futodds non provata con il servizio reale: NOT EXECUTED), FU-B06-D (messaggi già scritti nel database da versioni precedenti), FU-B06-E (log del portable Windows non controllati), FU-B06-F (rimozione in attesa di una verifica Magic senza tempo massimo). Chi ha accesso amministrativo alla macchina può leggere il file dei segreti e la memoria del processo. |
+| Test | `tests/secrets/*` (T-B06-01, 05…10), `tests/futodds/futoddsAuthHeader.test.ts` e `FutoddsNormalizer.test.ts` (T-B06-02), `tests/api/AppOrchestratorCredentials.test.ts`, `tests/secrets/database.test.ts` (byte dei file della cartella dati); T-B06-03 e T-B06-10 con `scripts/security/scan-secrets.mjs` in CI sul log dei test, sulle app installate, sull'AppImage e sul portable Windows; T-B06-04: suite dicas esistente. Mutazioni: 139; 137 rilevate, alcune solo dopo test aggiunti; 2 equivalenti nel comportamento (ordine tra credenziale di avvio e memoria, che non possono coesistere; limite di una ripetizione, protetto dal test di durata nel suo insieme). |
+| Evidenze | Livello 1. `scripts/certification/rc-b06-electron.cjs` sull'app reale con valori fittizi: 16/16 senza portachiavi e 18/18 con un vero GNOME Keyring usa e getta. Il controllo è permanente nei job `linux-install-smoke` e `windows-install-smoke`. Revisione indipendente, giro 1 CHANGES_REQUESTED (c7937668143): M-1 (credenziale ripetuta da un provider scritta in `bets.status_message`) e O-1…O-7 corretti nella stessa PR; giro 2 CHANGES_REQUESTED solo per il registro (c7938075797): registrati FU-B06-D…G, corretti N-1 (avvio dell'harness), N-3 (altre cinque forme) e N-4 (casa cambiata durante la verifica); giro 3 CHANGES_REQUESTED (c7938277929): P-1 (valore preceduto da `Bearer` o `Basic` dopo un nome diverso da `Authorization`) corretto. CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | FU-B06-A (P2 → RC-C04), FU-B06-B (P2 → RC-N01), FU-B06-C (P2 → RC-E01), FU-B06-D (P2 → RC-C04), FU-B06-E (P3 → RC-N02), FU-B06-F (P3 → RC-M01), FU-B06-G (P3 → RC-Q01). |
+
+## DT-017 — RC-G02: capability dichiarate e nessun risultato vuoto al posto di «non supportato»
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #34 / PR #102 (merge `3d7bf51`) |
 | Origine | AUT (AGENTS.md §13.1–13.2). Il requisito «non supportato ≠ lista vuota» è della scheda (A-UNAE-CONTRACT). |
 | Problema | `getOpenBets` e `getBetHistory` rispondevano `[]` in tutti gli adapter e `cancelBet` di Betfair `false`: indistinguibili da «nessun ordine» e «cancellazione rifiutata». BetDEX, Magic e 4casters/Golazo fornivano al SIM un mercato vuoto `CLOSED`. |
 | Alternative | (a) metodi facoltativi: chi chiama può ignorarne l'assenza; (b) risultato con un campo «supportato»: resta facile leggerlo come vuoto; (c) `capabilities()` più un errore dedicato. |
@@ -344,3 +363,4 @@ DT-016 appartiene a RC-B06 (PR #101, in bozza).
 | Follow-up | FU-G02-A (P2 → RC-H06), FU-G02-B (P3 → RC-H07), FU-G02-C (P2 → RC-G05). |
 | Revisione 1 | CHANGES_REQUESTED su `b98ad01` (PR #102, commento 7939319884): B-1…B-3 e o-1, o-4 corretti; o-2 corretto per le letture e dichiarato per il browser; o-3 registrato (FU-G02-C). |
 | Revisione 2 | APPROVED su `3bf37e8` (commento 7939537652); osservazione n-1 aggiunta a FU-G02-A. |
+| Revisione 3 | APPROVED su `58bd92c` (commento 7939593997), nessun rilievo; Agent37 56/56. |

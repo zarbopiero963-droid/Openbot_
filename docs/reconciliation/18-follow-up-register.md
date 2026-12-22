@@ -84,6 +84,13 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B05-C | Fuse Electron non configurati: il pacchetto accetta --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-B05-D | Motivo del login non confermato attribuito a una richiesta non collegata | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-B05-E | Betfair: richieste da una pagina rifiutata se lo stato è ancora connected | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
+| FU-B06-A | Token negli indirizzi CSV delle dicas salvati in chiaro nel database | P2 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
+| FU-B06-B | Cookie delle sessioni di Chrome su Linux senza portachiavi | P2 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
+| FU-B06-C | Token Futodds nell'intestazione: verifica con il servizio reale | P2 | COVERED_BY_EXISTING_CARD | RC-E01 | #13 |
+| FU-B06-D | Messaggi già scritti nel database da versioni precedenti con una credenziale in chiaro | P2 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
+| FU-B06-E | Log dell'app portable Windows non raccolti né controllati per i segreti | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
+| FU-B06-F | La rimozione di una credenziale attende la verifica in corso; richieste Magic senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
+| FU-B06-G | Aggiornamento del riquadro «Credenciais neste computador» senza test automatico dell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-G02-A | Saldo e mercati: una lettura fallita non si distingue da «nessun dato» | P2 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
 | FU-G02-B | Betional: lettura pubblica degli eventi senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
 | FU-G02-C | Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03 | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
@@ -101,7 +108,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **80**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 43, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 34, P3 34.
+Totale voci: **87**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 50, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 38, P3 37.
 
 ## 3. Schede delle voci
 
@@ -1961,6 +1968,209 @@ Totale voci: **80**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 43, BLOCKED 
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
 
+### FU-B06-A
+
+- **Titolo:** Token negli indirizzi CSV delle dicas salvati in chiaro nel database
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B06 (#30), DT-016
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/30
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** src/tips, impostazioni nel database
+- **Descrizione tecnica:** L'indirizzo di una fonte di dicas può contenere un token. È già nascosto nei log, ma resta scritto per intero nelle impostazioni nel database locale e quindi nei suoi backup.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Medio: chi copia il database o un backup ottiene il token della fonte
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C04
+- **Dipendenze:** RC-B06
+- **Issue:** #33
+- **Scheda:** RC-C04
+- **PR prevista:** PR di RC-C04
+- **Test richiesti:** T-C04-FU-01
+- **Criteri di accettazione:** Nessun token in chiaro nel database e nei backup; fonti esistenti ancora utilizzabili
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-B
+
+- **Titolo:** Cookie delle sessioni di Chrome su Linux senza portachiavi
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B06 (#30), DT-016
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/30
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** src/browser/chromeLaunch.ts, profili Chrome delle case
+- **Descrizione tecnica:** Senza portachiavi anche Chrome protegge i cookie dei propri profili con una password pubblica. OpenBot non legge né copia quei cookie, ma i profili delle case restano nella cartella dell'utente.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Indiretto: chi copia il profilo può riusare una sessione della casa
+- **Impatto sulla sicurezza:** Medio, solo con accesso ai file dell'utente
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N01
+- **Dipendenze:** RC-B06
+- **Issue:** #56
+- **Scheda:** RC-N01
+- **PR prevista:** PR di RC-N01
+- **Test richiesti:** T-N01-FU-05
+- **Criteri di accettazione:** Permessi dei profili limitati al loro utente e avviso su Linux senza portachiavi
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-C
+
+- **Titolo:** Token Futodds nell'intestazione: verifica con il servizio reale
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B06 (#30), DT-016
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/30
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** src/futodds/FutoddsApi.ts
+- **Descrizione tecnica:** La documentazione di Futodds mostra `Authorization: Bearer` su un endpoint dello stesso servizio; i tre endpoint usati da OpenBot non hanno una scheda dettagliata. Se uno accettasse solo il parametro nell'indirizzo, il token verrebbe rifiutato finché l'operatore non imposta `FUTODDS_TOKEN_IN_URL=true`.
+- **Impatto funzionale:** Possibile rifiuto del token dopo l'aggiornamento, con soluzione documentata
+- **Impatto finanziario potenziale:** Nessuno: senza autorizzazione Futodds il bot non parte
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-E01
+- **Dipendenze:** RC-B06
+- **Issue:** #13
+- **Scheda:** RC-E01
+- **PR prevista:** PR di RC-E01
+- **Test richiesti:** T-E01-FU-01
+- **Criteri di accettazione:** Esito registrato per ciascun endpoint
+- **Certificazione richiesta:** Livello 4 (sola lettura)
+- **Autorizzazioni esterne:** Autorizzazione del proprietario a usare il token reale
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-D
+
+- **Titolo:** Messaggi già scritti nel database da versioni precedenti con una credenziale in chiaro
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #101, giro 2 (R-1)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/101#issuecomment-7938075797
+- **Commit di riferimento:** 39ee6b6
+- **Provider o componente:** src/storage (bets.status_message, tip_sources.last_error, kill switch)
+- **Descrizione tecnica:** Dalla PR di RC-B06 i testi dei provider sono oscurati prima di essere scritti. Le righe scritte prima restano come erano nel database e nei backup; l'interfaccia le mostra oscurate.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Medio: chi copia il database o un backup può leggere una credenziale ripetuta in un vecchio errore
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C04
+- **Dipendenze:** RC-B06
+- **Issue:** #33
+- **Scheda:** RC-C04
+- **PR prevista:** PR di RC-C04
+- **Test richiesti:** T-C04-FU-02
+- **Criteri di accettazione:** Righe esistenti oscurate con una migrazione reversibile e un backup verificato, senza altre modifiche; nessuna copia in chiaro nei backup nuovi
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-E
+
+- **Titolo:** Log dell'app portable Windows non raccolti né controllati per i segreti
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #101, giro 2 (R-1)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/101#issuecomment-7938075797
+- **Commit di riferimento:** 39ee6b6
+- **Provider o componente:** .github/workflows/windows-packages.yml
+- **Descrizione tecnica:** Il passo che avvia l'app portable non ne conserva i log. La ricerca di segreti di T-B06-03 copre i file del portable e i log dell'app installata, che contiene lo stesso codice, ma non i log del portable.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Basso: il codice che scrive i log è lo stesso dell'app installata, controllata
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N02
+- **Dipendenze:** RC-B06
+- **Issue:** #57
+- **Scheda:** RC-N02
+- **PR prevista:** PR di RC-N02
+- **Test richiesti:** T-N02-FU-06
+- **Criteri di accettazione:** Log del portable raccolti nella CI Windows e controllati, oppure motivo tecnico registrato
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-F
+
+- **Titolo:** La rimozione di una credenziale attende la verifica in corso; richieste Magic senza tempo massimo
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #101, giro 2 (R-1, N-2)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/101#issuecomment-7938075797
+- **Commit di riferimento:** 39ee6b6
+- **Provider o componente:** src/api/AppOrchestrator.ts (changeCredential), src/magicmarkets/MagicApi.ts
+- **Descrizione tecnica:** Le modifiche alla stessa credenziale sono eseguite una alla volta. Le richieste Magic Markets non hanno un tempo massimo esplicito: se il servizio resta bloccato durante una verifica, «Remover» attende la fine.
+- **Impatto funzionale:** La rimozione può tardare se il servizio non risponde
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Basso: ritarda la rimozione di una chiave dal dispositivo
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-M01
+- **Dipendenze:** RC-B06
+- **Issue:** #55
+- **Scheda:** RC-M01
+- **PR prevista:** PR di RC-M01
+- **Test richiesti:** T-M01-FU-03
+- **Criteri di accettazione:** Tempo massimo sulle sole letture Magic; la rimozione termina entro quel tempo; per gli ordini nessun nuovo invio e nessun cambio di esito (AGENTS.md §4)
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-G
+
+- **Titolo:** Aggiornamento del riquadro «Credenciais neste computador» senza test automatico dell'interfaccia
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #101, giro 2 (R-1)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/101#issuecomment-7938075797
+- **Commit di riferimento:** 39ee6b6
+- **Provider o componente:** src/ui/pages/SettingsPage.tsx
+- **Descrizione tecnica:** Il riquadro ricarica lo stato dopo ogni salvataggio o rimozione nei pannelli delle case e di Telegram. Verificato leggendo il codice: il progetto non ha test dei componenti React.
+- **Impatto funzionale:** Uno stato non aggiornato potrebbe tornare senza essere rilevato
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Nessuno: riguarda solo la visualizzazione
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-Q01
+- **Dipendenze:** RC-B06
+- **Issue:** #71
+- **Scheda:** RC-Q01
+- **PR prevista:** PR di RC-Q01
+- **Test richiesti:** T-Q01-FU-02
+- **Criteri di accettazione:** Un test automatico modifica una credenziale e controlla lo stato mostrato nel riquadro, senza segreti nella pagina
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
 ### FU-G02-A
 
 - **Titolo:** Saldo e mercati: una lettura fallita non si distingue da «nessun dato»
@@ -2437,8 +2647,10 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-G05-FU-03 | FU-A37-A | RC-G05 | Script Agent37 versionato: controllo dello spazio libero e pulizia della cartella run | Spazio insufficiente simulato → BLOCKED, non PASS |
 | T-G05-FU-04 | FU-G02-C | RC-G05 | Tutti gli harness versionati eseguiti in CI sul bundle corrente | Con il gate LIVE chiuso gli harness RC-H01…H05 falliscono (test rosso) |
 | T-H06-FU-02 | FU-H01-D | RC-H06 | Lookup Betfair per customerRef implementato solo con lo schema ufficiale verificato | BLOCKED finché la documentazione (G-02) non è accessibile; mai PASS senza documentazione |
+| T-H06-FU-03 | FU-G02-A | RC-H06 | Saldo e mercati: lettura fallita distinta da nessun dato | Con il codice di RC-G02 la lettura fallita restituisce 0 o [] (test rosso) |
 | T-H11-FU-01 | FU-H03-E | RC-H11 | Attesa di take_only calcolata dall'invio anche per un ordine recuperato dal lookup | Sul codice attuale l'attesa parte dal recupero |
 | T-H07-FU-01 | FU-H02-A | RC-H07 | 401/403 sull'istantanea Betional → NOT_SENT SESSION_UNAVAILABLE con 0 POST | Sul codice attuale la POST parte (test rosso) |
+| T-H07-FU-02 | FU-G02-B | RC-H07 | Lettura degli eventi Betional con un tempo massimo | Senza limite la risposta bloccata non termina (test rosso) |
 | T-C02-FU-01 | FU-H02-C | RC-C02 | Ordine adottato parzialmente abbinato: quantità abbinata e residua persistite; esposizione corretta dopo riavvio | Sul codice attuale il residuo non è persistito |
 | T-N02-FU-02 | FU-N03-A | RC-N02 | Lock stale con PID riassegnato / EPERM permanente simulato: diagnosi e tempo di avvio documentati, nessuna perdita di dati | Senza diagnosi l'utente vede solo initialized false |
 | T-O01-FU-01 | FU-N03-B | RC-O01 | I processi figli e2e vengono terminati in afterEach | Un figlio appeso resta vivo senza la correzione |
@@ -2453,8 +2665,6 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-H08-FU-01 | FU-H05-D | RC-H08 | 401/403 sull'istantanea 96EX → NOT_SENT SESSION_UNAVAILABLE con 0 POST, solo con evidenza | Sul codice di RC-H05 la POST parte (test rosso) |
 | T-H08-FU-02 | FU-H05-E | RC-H08 | Helper legacy dell'esito incerto 96EX rimossi o allineati al confronto rigoroso | Un'adozione con lato mancante o tolleranza 0,05 fa fallire il test |
 | T-H08-FU-03 | FU-H05-F | RC-H08 | Durata totale dell'istantanea e dei lookup 96EX limitata e documentata | GET bloccate simulate: placeBet oltre il limite → test rosso |
-| T-H06-FU-03 | FU-G02-A | RC-H06 | Saldo e mercati: lettura fallita distinta da nessun dato | Con il codice di RC-G02 la lettura fallita restituisce 0 o [] (test rosso) |
-| T-H07-FU-02 | FU-G02-B | RC-H07 | Lettura degli eventi Betional con un tempo massimo | Senza limite la risposta bloccata non termina (test rosso) |
 
 ## 5. Manutenzione
 

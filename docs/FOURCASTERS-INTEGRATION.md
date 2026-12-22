@@ -6,7 +6,7 @@ Como o OpenBot opera na 4casters. Visão geral do produto: [GUIA.md](GUIA.md). O
 
 A 4casters é uma **casa separada**, escolhida no `HousePicker` como as outras. Estratégias, histórico, dicas e settings ficam isolados por `bookmaker = 'fourcasters'` no SQLite. Só futebol, nos mercados principais.
 
-Autenticação: **API Key** da conta ([docs.4casters.io/pages/rest/api-keys](https://docs.4casters.io/pages/rest/api-keys.md)). A chave (`4ck_<Key ID>_<segredo>`) é gerada no site em Minha Conta → Segurança → API Keys, aparece uma única vez e vai crua no cabeçalho `Authorization` de cada chamada (sem login, sem token, sem `X-Auth-Token`). A chave fica criptografada com `safeStorage` em `fourcasters_credentials.enc` (`src/fourcasters/FourcastersCredentialStore.ts`), **não** no `.env`; a tela mostra só o Key ID público (`4ck_XXXXXXXX`).
+Autenticação: **API Key** da conta ([docs.4casters.io/pages/rest/api-keys](https://docs.4casters.io/pages/rest/api-keys.md)). A chave (`4ck_<Key ID>_<segredo>`) é gerada no site em Minha Conta → Segurança → API Keys, aparece uma única vez e vai crua no cabeçalho `Authorization` de cada chamada (sem login, sem token, sem `X-Auth-Token`). A chave fica criptografada com `safeStorage` em `fourcasters_credentials.enc` (`src/fourcasters/FourcastersCredentialStore.ts`), **não** no `.env`; a tela mostra só o Key ID público (`4ck_XXXXXXXX`). Armazenamento: [CREDENCIAIS.md](CREDENCIAIS.md).
 
 Chave recusada (401/403) não é repetida nem gera login: o erro é traduzido — `InvalidCredentials` (inválida, malformada ou revogada), `ApiKeyExpired`, `ApiKeyIpNotAllowed`, `AccountFrozen`, `LoginSessionRequired`. A chave pode ter validade (nunca, 30, 90 ou 365 dias) e lista de IPs permitidos, definidas na conta.
 

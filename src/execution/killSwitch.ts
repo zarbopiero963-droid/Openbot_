@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'crypto'
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs'
 import { dirname } from 'path'
 import { logger } from '@logging/index'
+import { redact } from '@secrets/redact'
 import type { KillSwitchReason, KillSwitchRecord, KillSwitchState } from '@bolt-types/index'
 
 /**
@@ -130,7 +131,7 @@ export class KillSwitch {
     const record: KillSwitchRecord = {
       id: randomUUID(),
       reason,
-      detail: detail.slice(0, MAX_DETAIL),
+      detail: redact(detail).slice(0, MAX_DETAIL),
       activatedAt: new Date().toISOString()
     }
     this.write(record)

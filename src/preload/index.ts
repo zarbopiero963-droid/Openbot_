@@ -32,6 +32,7 @@ const boltAPI = {
     ipcRenderer.on('app:kill-switch-changed', handler)
     return () => ipcRenderer.removeListener('app:kill-switch-changed', handler)
   },
+  getCredentials: () => ipcRenderer.invoke('app:get-credentials'),
   getDiagnostic: () => ipcRenderer.invoke('app:get-diagnostic'),
   validateToken: (token: string) => ipcRenderer.invoke('auth:validate', token),
   storeToken: (token: string) => ipcRenderer.invoke('auth:store-token', token),

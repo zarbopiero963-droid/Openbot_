@@ -55,7 +55,7 @@ npm run dev
 | `DEFAULT_OPERATION_MODE` | `SIMULATION` ou `REAL` | `SIMULATION` |
 | `BROWSER_NETWORK_DEBUG` | Log de rede Betfair | `false` |
 
-O token Futodds **não** fica no `.env` — é informado em **Configurações** e armazenado criptografado no sistema.
+O token Futodds **não** fica no `.env` — é informado em **Configurações** e armazenado criptografado no sistema, ou fornecido no início em servidores sem chaveiro ([docs/CREDENCIAIS.md](docs/CREDENCIAIS.md)).
 
 ## Fluxo de uso
 
@@ -89,7 +89,7 @@ Futodds (bot ligado) → StrategyEngine → RiskManager → ExecutionEngine → 
 
 ## Segurança
 
-- Token Futodds criptografado (OS `safeStorage`)
+- Credenciais criptografadas pelo sistema; sem proteção confiável nada é gravado ([docs/CREDENCIAIS.md](docs/CREDENCIAIS.md))
 - Senha Betfair **nunca** é pedida nem salva pelo OpenBot — o login usa o autofill do Google Chrome
 - Login na página oficial da Betfair (Chrome real)
 - Logs mascaram tokens/cookies

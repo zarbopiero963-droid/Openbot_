@@ -76,6 +76,8 @@ describe('RC-R03 — T-R03-03: windows-install-smoke keeps the same steps and as
       'Launch installed app and verify graceful shutdown',
       'Verify single-instance lock for installed app',
       'Launch portable app and verify graceful shutdown',
+      'RC-B06 credentials in the installed app (Windows protection)',
+      'RC-B06 no secret in the installed app, in the portable app and in the logs (T-B06-03, T-B06-10)',
       'Uninstall OpenBot and verify removal'
     ])
   })

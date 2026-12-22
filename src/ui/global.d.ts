@@ -1,4 +1,7 @@
 import type {
+  CredentialInventory,
+  CredentialSaveResult,
+  CredentialStatus,
   AppSettings,
   AuthValidationResult,
   BetfairBrowserStatus,
@@ -62,26 +65,27 @@ export interface BoltAPI {
   onKillSwitchChange: (callback: (state: KillSwitchState) => void) => () => void
   getDiagnostic: () => Promise<DiagnosticReport>
   validateToken: (token: string) => Promise<AuthValidationResult>
-  storeToken: (token: string) => Promise<{ success: boolean }>
+  storeToken: (token: string) => Promise<{ success: boolean; error?: string; notice?: string }>
   clearAuth: () => Promise<{ success: boolean }>
   refreshAuth: () => Promise<AuthValidationResult>
   onAuthUnauthorized: (callback: () => void) => () => void
-  getMagicApiStatus: () => Promise<{ stored: boolean; connected: boolean }>
-  storeMagicApiKey: (apiKey: string) => Promise<{ valid: boolean; error?: string }>
+  getCredentials: () => Promise<CredentialInventory>
+  getMagicApiStatus: () => Promise<{ stored: boolean; connected: boolean; credential: CredentialStatus }>
+  storeMagicApiKey: (apiKey: string) => Promise<CredentialSaveResult>
   clearMagicApiKey: () => Promise<void>
-  getBetdexApiStatus: () => Promise<{ stored: boolean; connected: boolean; walletId: string | null }>
-  storeBetdexCredentials: (walletId: string, apiKey: string) => Promise<{ valid: boolean; error?: string }>
+  getBetdexApiStatus: () => Promise<{ stored: boolean; connected: boolean; walletId: string | null; credential: CredentialStatus }>
+  storeBetdexCredentials: (walletId: string, apiKey: string) => Promise<CredentialSaveResult>
   clearBetdexCredentials: () => Promise<void>
   getFourcastersApiStatus: (
     brand: 'fourcasters' | 'golazo'
-  ) => Promise<{ stored: boolean; connected: boolean; keyId: string | null; username: string | null }>
+  ) => Promise<{ stored: boolean; connected: boolean; keyId: string | null; username: string | null; credential: CredentialStatus }>
   storeFourcastersCredentials: (
     brand: 'fourcasters' | 'golazo',
     apiKey: string
-  ) => Promise<{ valid: boolean; error?: string }>
+  ) => Promise<CredentialSaveResult>
   clearFourcastersCredentials: (brand: 'fourcasters' | 'golazo') => Promise<void>
-  getTelegramStatus: () => Promise<{ stored: boolean; enabled: boolean; chatIdConfigured: boolean }>
-  storeTelegramBotToken: (token: string) => Promise<{ valid: boolean; error?: string }>
+  getTelegramStatus: () => Promise<{ stored: boolean; enabled: boolean; chatIdConfigured: boolean; credential: CredentialStatus }>
+  storeTelegramBotToken: (token: string) => Promise<CredentialSaveResult>
   clearTelegramBotToken: () => Promise<{ success: boolean }>
   sendTelegramTestMessage: () => Promise<{ ok: boolean; error?: string }>
   getBetionalStatus: () => Promise<BetfairBrowserStatus>

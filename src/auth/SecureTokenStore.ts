@@ -1,84 +1,63 @@
-import { existsSync, unlinkSync, writeFileSync, readFileSync } from 'fs'
 import { join } from 'path'
-import { safeStorage } from 'electron'
-import { logger } from '@logging/index'
-import type { Bookmaker } from '@bolt-types/index'
+import { SecretSlot, runtimeSecrets, type SaveResult } from '@secrets/index'
+import type { Bookmaker, CredentialStatus } from '@bolt-types/index'
 
 const TOKEN_FILE_NAME = 'futodds_token.enc'
+const BOOKMAKERS: Bookmaker[] = ['betfair', 'magicmarkets', 'betdex', 'fourcasters', 'golazo', 'betional', 'ex96']
+
+/** Betfair continua no arquivo antigo. As outras casas usam um arquivo próprio. */
+function fileNameFor(bookmaker: Bookmaker): string {
+  return bookmaker === 'betfair' ? TOKEN_FILE_NAME : `futodds_token_${bookmaker}.enc`
+}
 
 export class SecureTokenStore {
-  private userDataPath: string | null = null
-  private filePath: string | null = null
+  private readonly slots = new Map<Bookmaker, SecretSlot>(
+    BOOKMAKERS.map((bookmaker) => [
+      bookmaker,
+      new SecretSlot(`Token Futodds (${bookmaker})`, () => runtimeSecrets.get('FUTODDS_TOKEN'))
+    ])
+  )
+  private bookmaker: Bookmaker = 'betfair'
+  private initialized = false
 
   initialize(userDataPath: string): void {
-    this.userDataPath = userDataPath
-    this.filePath = join(userDataPath, TOKEN_FILE_NAME)
+    for (const [bookmaker, slot] of this.slots) slot.initialize(join(userDataPath, fileNameFor(bookmaker)))
+    this.initialized = true
   }
 
-  /** Betfair continua no arquivo antigo. As outras casas usam um arquivo próprio. */
   setBookmaker(bookmaker: Bookmaker): void {
-    if (!this.userDataPath) {
-      throw new Error('SecureTokenStore não inicializado')
-    }
-    const fileName = bookmaker === 'betfair' ? TOKEN_FILE_NAME : `futodds_token_${bookmaker}.enc`
-    this.filePath = join(this.userDataPath, fileName)
+    if (!this.initialized) throw new Error('SecureTokenStore não inicializado')
+    if (!this.slots.has(bookmaker)) throw new Error('Casa desconhecida')
+    this.bookmaker = bookmaker
   }
 
-  isAvailable(): boolean {
-    return safeStorage.isEncryptionAvailable()
+  private current(): SecretSlot {
+    return this.slots.get(this.bookmaker)!
   }
 
-  store(token: string): void {
-    if (!this.filePath) {
-      throw new Error('SecureTokenStore não inicializado')
-    }
-
-    if (!safeStorage.isEncryptionAvailable()) {
-      logger.warning(
-        'Criptografia do SO indisponível — token não será persistido',
-        'SecureTokenStore'
-      )
-      return
-    }
-
-    const encrypted = safeStorage.encryptString(token)
-    writeFileSync(this.filePath, encrypted)
-    logger.info('Token Futodds armazenado com segurança', 'SecureTokenStore')
+  store(token: string): SaveResult {
+    return this.current().save(token)
   }
 
   retrieve(): string | null {
-    if (!this.filePath || !existsSync(this.filePath)) {
-      return null
-    }
-
-    if (!safeStorage.isEncryptionAvailable()) {
-      return null
-    }
-
-    try {
-      const encrypted = readFileSync(this.filePath)
-      return safeStorage.decryptString(encrypted)
-    } catch {
-      logger.error('Falha ao descriptografar token Futodds', 'SecureTokenStore')
-      return null
-    }
+    return this.current().read()
   }
 
   clear(): void {
-    if (!this.filePath || !existsSync(this.filePath)) {
-      return
-    }
-
-    try {
-      unlinkSync(this.filePath)
-      logger.info('Token Futodds removido', 'SecureTokenStore')
-    } catch {
-      logger.warning('Falha ao remover arquivo de token', 'SecureTokenStore')
-    }
+    this.current().clear()
   }
 
   hasStoredToken(): boolean {
-    return this.filePath !== null && existsSync(this.filePath)
+    return this.current().isAvailable()
+  }
+
+  status(): CredentialStatus {
+    return this.current().status()
+  }
+
+  /** Every house, for the inventory. */
+  allStatuses(): CredentialStatus[] {
+    return [...this.slots.values()].map((slot) => slot.status())
   }
 }
 

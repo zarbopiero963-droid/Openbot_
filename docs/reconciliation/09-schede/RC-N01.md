@@ -138,3 +138,4 @@ Voci aggiunte dalla PR di RC-B05; fanno parte dell'ambito e dei criteri di accet
 - **FU-B05-B** — User agent fisso nelle pagine Betfair: usare quello del browser installato o registrarne il motivo. Test: T-N01-FU-02.
 - **FU-B05-D** — Login non confermato: il motivo mostrato non deve dipendere da una richiesta non collegata rifiutata dalla casa. Test: T-N01-FU-03.
 - **FU-B05-E** — Betfair: nessuna richiesta da una pagina rifiutata, anche se lo stato è ancora `connected`. Test: T-N01-FU-04.
+- **FU-B06-B** — Profili Chrome delle case su Linux senza portachiavi: permessi e avviso. Test: T-N01-FU-05.

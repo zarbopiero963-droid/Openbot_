@@ -3,6 +3,7 @@ import { logger } from '@logging/index'
 import { storageManager } from '@storage/index'
 import { futoddsClient } from '@futodds/index'
 import type { Tip, TipSource } from '@bolt-types/index'
+import { redactError } from '@secrets/redact'
 import { parseValuebetCsv, redactTipUrl, tipIdentity } from './parseValuebetCsv'
 
 export const DEFAULT_TIP_POLL_SECONDS = 60
@@ -273,9 +274,7 @@ export class TipsService {
       const message =
         err instanceof Error && err.name === 'AbortError'
           ? 'Tempo esgotado ao ler o CSV'
-          : err instanceof Error
-            ? err.message
-            : String(err)
+          : redactError(err)
       const updatedAt = new Date().toISOString()
       await storageManager.saveTipSource({
         ...source,

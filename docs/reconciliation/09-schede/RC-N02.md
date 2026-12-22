@@ -142,3 +142,7 @@ Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (D
 - **FU-R03-A** — RC-R03 ha portato il solo packaging Windows a electron-builder 26.12.1 (correzione del template NSIS, DT-010); il packaging Linux resta su 26.0.12. Allineare le versioni, o registrarne il motivo, con verifica completa di deb e AppImage in CI e su Agent37. Test: T-N02-FU-03.
 - **FU-R03-B** — I comandi di packaging usano `npx --yes electron-builder@X`: le dipendenze transitive sono risolte all'ultima versione pubblicata a ogni build (404 transitorio su `ip-address@10.7.8` nei run 50912600690/50912614312; rischio di filiera sugli artefatti). Portare electron-builder in `devDependencies` bloccato da `package-lock.json` (npm ci) per Linux e Windows. Test: T-N02-FU-04.
 - **FU-B05-C** — Fuse Electron nei pacchetti (`--inspect`, `NODE_OPTIONS`, `ELECTRON_RUN_AS_NODE`), con un metodo alternativo per certificare l'artefatto. Test: T-N02-FU-05.
+
+Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-B06-E** — Raccolta e controllo dei log dell'app portable in CI. Test: T-N02-FU-06.

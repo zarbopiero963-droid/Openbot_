@@ -48,24 +48,15 @@ const SAMPLE_MATCH: FutoddsMatch = {
 }
 
 describe('buildFutoddsUrl', () => {
-  it('adiciona api_token ao endpoint base', () => {
-    const url = buildFutoddsUrl(
-      'https://csv.futodds.com/functions/v1/matches-betfair-live',
-      'abc123'
-    )
-    expect(url).toBe(
-      'https://csv.futodds.com/functions/v1/matches-betfair-live?api_token=abc123'
-    )
-  })
+  const base = 'https://csv.futodds.com/functions/v1/matches-betfair-live'
 
-  it('remove api_token existente antes de reconstruir', () => {
-    const url = buildFutoddsUrl(
-      'https://csv.futodds.com/functions/v1/matches-betfair-live?api_token=old',
-      'newtoken'
-    )
-    expect(url).toBe(
-      'https://csv.futodds.com/functions/v1/matches-betfair-live?api_token=newtoken'
-    )
+  it('T-B06-02: o token nunca entra no endereço e um token antigo é removido, sem perder os outros parâmetros', () => {
+    expect(buildFutoddsUrl(base)).toBe(base)
+    expect(buildFutoddsUrl(`${base}?api_token=old`)).toBe(base)
+    expect(buildFutoddsUrl(`${base}?api_token=old&page=2`)).toBe(`${base}?page=2`)
+    expect(buildFutoddsUrl(`${base}?page=2&API_TOKEN=old&limit=5`, { limit: 9 })).toBe(`${base}?page=2&limit=9`)
+    expect(buildFutoddsUrl(`${base}?page=2&api_token=old&limit=5`)).toBe(`${base}?page=2&limit=5`)
+    expect(deriveUpcomingEndpoint(`${base}?api_token=old&x=1`)).toBe(`${base.replace('live', 'upcoming')}?x=1`)
   })
 })
 

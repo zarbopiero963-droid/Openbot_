@@ -17,7 +17,7 @@ vi.mock('electron', () => ({
 }))
 vi.mock('@auth/index', () => ({
   authManager: {
-    initialize: vi.fn(), isAuthorized: () => m.auth.authorized, getSession: () => ({ authorized: m.auth.authorized, suspended: m.auth.suspended }),
+    initialize: vi.fn(), getTokenStatus: () => ({ current: { label: 'x', state: 'none', backend: 'x' }, all: [] }), isAuthorized: () => m.auth.authorized, getSession: () => ({ authorized: m.auth.authorized, suspended: m.auth.suspended }),
     setBookmaker: vi.fn(), restoreSession: vi.fn(async () => { throw new Error('test: selection stops here') }),
     subscribe: (listener: (session: object) => void) => { m.auth.listener = listener }
   }

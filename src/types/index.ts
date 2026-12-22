@@ -78,6 +78,36 @@ export interface AuthValidationResult {
   retryAfterMs?: number
 }
 
+/** stored = encrypted by the system; memory = until OpenBot closes; runtime = supplied at start-up; blocked = on disk without protection. */
+export type CredentialState = 'none' | 'stored' | 'memory' | 'runtime' | 'blocked'
+
+export interface CredentialStatus {
+  label: string
+  state: CredentialState
+  backend: string
+  /** Permissions of the file, when it exists. */
+  fileMode?: string
+  /** Safe procedure, when the credential is blocked. */
+  help?: string
+}
+
+export interface CredentialInventory {
+  backend: string
+  /** False: nothing new is written to disk. */
+  protected: boolean
+  /** Futodds token of the active house. */
+  futodds: CredentialStatus
+  /** Every credential present, for all the providers. */
+  items: CredentialStatus[]
+}
+
+export interface CredentialSaveResult {
+  valid: boolean
+  error?: string
+  /** The credential works but was not written to disk. */
+  notice?: string
+}
+
 export interface SessionInfo {
   tokenStored: boolean
   user?: string

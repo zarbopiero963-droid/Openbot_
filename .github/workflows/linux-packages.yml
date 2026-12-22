@@ -22,7 +22,11 @@ jobs:
       - run: npm ci
       - run: npm audit
       - run: npm run typecheck
-      - run: npm test
+      - name: Tests, then search of the log for secrets (RC-B06, T-B06-03)
+        shell: bash
+        run: |
+          npm test 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          node scripts/security/scan-secrets.mjs "$RUNNER_TEMP/tests.log"
 
   linux-packages:
     runs-on: ubuntu-22.04
@@ -110,6 +114,14 @@ jobs:
         run: |
           timeout --kill-after=5s 120s xvfb-run -a node scripts/certification/rc-b05-electron.cjs /usr/bin/openbot --no-sandbox --disable-gpu
           timeout --kill-after=5s 120s xvfb-run -a node scripts/certification/rc-b05-electron.cjs --diagnostics /usr/bin/openbot --no-sandbox --disable-gpu
+      - name: RC-B06 credentials in the installed .deb, without and with a system keyring
+        run: |
+          timeout --kill-after=5s 120s xvfb-run -a node scripts/certification/rc-b06-electron.cjs /usr/bin/openbot --no-sandbox --disable-gpu
+          sudo apt-get install -y gnome-keyring
+          timeout --kill-after=5s 150s dbus-run-session -- xvfb-run -a bash -c '
+            export HOME=$(mktemp -d) XDG_RUNTIME_DIR=$(mktemp -d) XDG_CURRENT_DESKTOP=GNOME; unset XDG_CONFIG_HOME XDG_DATA_HOME
+            printf disposable | gnome-keyring-daemon --unlock --components=secrets >/dev/null; sleep 1
+            exec node scripts/certification/rc-b06-electron.cjs --expect-protected /usr/bin/openbot --no-sandbox --disable-gpu'
       - name: Verify single-instance lock for installed .deb
         run: |
           set +e
@@ -141,6 +153,12 @@ jobs:
           grep -Fq "OpenBot encerrado" /tmp/openbot-appimage.log || { echo "Missing completed orchestrator shutdown marker"; exit 1; }
           ! grep -Fq "Shutdown fallito" /tmp/openbot-appimage.log
           ! grep -Fq "FATAL:bus.cc" /tmp/openbot-appimage.log
+      - name: RC-B06 no secret in the installed .deb, in the AppImage and in the logs (T-B06-03, T-B06-10)
+        run: |
+          (cd /tmp/openbot-smoke && ./OpenBot-0.1.1.AppImage --appimage-extract >/dev/null)
+          node scripts/security/scan-secrets.mjs /opt/OpenBot
+          node scripts/security/scan-secrets.mjs /tmp/openbot-smoke/squashfs-root
+          node scripts/security/scan-secrets.mjs /tmp/openbot-deb.log /tmp/openbot-single-instance.log /tmp/openbot-appimage.log
       - name: Purge OpenBot and verify removal
         if: always()
         run: |

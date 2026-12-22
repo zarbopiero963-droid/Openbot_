@@ -1,7 +1,7 @@
-import { existsSync, unlinkSync, writeFileSync, readFileSync } from 'fs'
 import { join } from 'path'
-import { safeStorage } from 'electron'
+import { SecretSlot, registerSecret, runtimeSecrets, type SaveResult } from '@secrets/index'
 import { logger } from '@logging/index'
+import type { CredentialStatus } from '@bolt-types/index'
 import type { BetdexCredentials } from './types'
 
 const FILE_NAME = 'betdex_credentials.enc'
@@ -18,36 +18,36 @@ export function betdexAppIdFromWalletId(walletId: string): string {
   return walletId.trim().split('-User-')[0]
 }
 
+/** Both parts or nothing. */
+function runtimeCredentials(): string | null {
+  const walletId = runtimeSecrets.get('BETDEX_WALLET_ID')
+  const apiKey = runtimeSecrets.get('BETDEX_API_KEY')
+  return walletId && apiKey ? JSON.stringify({ walletId, apiKey }) : null
+}
+
 export class BetdexCredentialStore {
-  private filePath: string | null = null
+  private readonly slot = new SecretSlot('Credenciais da API BetDEX', runtimeCredentials)
 
   initialize(userDataPath: string): void {
-    this.filePath = join(userDataPath, FILE_NAME)
+    this.slot.initialize(join(userDataPath, FILE_NAME))
   }
 
-  store(credentials: BetdexCredentials): void {
-    if (!this.filePath) throw new Error('BetdexCredentialStore não inicializado')
-    if (!safeStorage.isEncryptionAvailable()) {
-      logger.warning(
-        'Criptografia do SO indisponível — credenciais BetDEX não serão persistidas',
-        'BetdexCredentialStore'
-      )
-      return
-    }
-    const payload = JSON.stringify({
-      walletId: credentials.walletId.trim(),
-      apiKey: credentials.apiKey.trim()
-    })
-    writeFileSync(this.filePath, safeStorage.encryptString(payload))
-    logger.info('Credenciais da API BetDEX armazenadas', 'BetdexCredentialStore')
+  store(credentials: BetdexCredentials): SaveResult {
+    registerSecret(credentials.apiKey)
+    return this.slot.save(JSON.stringify({ walletId: credentials.walletId.trim(), apiKey: credentials.apiKey.trim() }))
+  }
+
+  undoStore(): void {
+    this.slot.undoSave()
   }
 
   retrieve(): BetdexCredentials | null {
-    if (!this.filePath || !existsSync(this.filePath)) return null
-    if (!safeStorage.isEncryptionAvailable()) return null
+    const payload = this.slot.read()
+    if (payload === null) return null
     try {
-      const parsed = JSON.parse(safeStorage.decryptString(readFileSync(this.filePath))) as Partial<BetdexCredentials>
+      const parsed = JSON.parse(payload) as Partial<BetdexCredentials>
       if (!parsed.walletId || !parsed.apiKey) return null
+      registerSecret(parsed.apiKey)
       return { walletId: parsed.walletId, apiKey: parsed.apiKey }
     } catch {
       logger.error('Falha ao ler as credenciais BetDEX', 'BetdexCredentialStore')
@@ -56,17 +56,15 @@ export class BetdexCredentialStore {
   }
 
   clear(): void {
-    if (!this.filePath || !existsSync(this.filePath)) return
-    try {
-      unlinkSync(this.filePath)
-      logger.info('Credenciais da API BetDEX removidas', 'BetdexCredentialStore')
-    } catch {
-      logger.warning('Falha ao remover as credenciais BetDEX', 'BetdexCredentialStore')
-    }
+    this.slot.clear()
   }
 
   hasStoredCredentials(): boolean {
-    return this.filePath !== null && existsSync(this.filePath)
+    return this.slot.isAvailable()
+  }
+
+  status(): CredentialStatus {
+    return this.slot.status()
   }
 
   /** Wallet ID mascarado para exibir na UI. */

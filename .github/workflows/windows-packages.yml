@@ -22,7 +22,11 @@ jobs:
       - run: npm ci
       - run: npm audit
       - run: npm run typecheck
-      - run: npm test
+      - name: Tests, then search of the log for secrets (RC-B06, T-B06-03)
+        shell: bash
+        run: |
+          npm test 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          node scripts/security/scan-secrets.mjs "$RUNNER_TEMP/tests.log"
 
   windows-packages:
     runs-on: windows-latest
@@ -164,6 +168,22 @@ jobs:
             Where-Object { $_.ProcessId -notin $baseline }
           if ($remaining) { throw 'OpenBot portable process remains after graceful shutdown' }
           Write-Host 'Portable application process started and exited; no OpenBot process remains.'
+      - name: RC-B06 credentials in the installed app (Windows protection)
+        shell: pwsh
+        run: |
+          node scripts/certification/rc-b06-electron.cjs --expect-protected (Join-Path $env:RUNNER_TEMP 'openbot-smoke\installed\OpenBot.exe') --no-sandbox --disable-gpu
+          if ($LASTEXITCODE -ne 0) { throw 'RC-B06 check failed' }
+      - name: RC-B06 no secret in the installed app, in the portable app and in the logs (T-B06-03, T-B06-10)
+        shell: bash
+        run: |
+          smoke="$(cygpath -u "$RUNNER_TEMP")/openbot-smoke"
+          7z x -y -o"$smoke/portable" "$smoke/OpenBot-Portable-0.1.1-win-x64.exe" >/dev/null
+          7z x -y -o"$smoke/portable-app" "$(find "$smoke/portable" -name 'app-64.7z' -print -quit)" >/dev/null
+          test -f "$smoke/portable-app/resources/app.asar"
+          node scripts/security/scan-secrets.mjs "$RUNNER_TEMP/openbot-smoke/installed"
+          node scripts/security/scan-secrets.mjs "$RUNNER_TEMP/openbot-smoke/portable-app"
+          # The portable step keeps no log: only the installed app writes one.
+          node scripts/security/scan-secrets.mjs "$RUNNER_TEMP/openbot-installed.log" "$RUNNER_TEMP/openbot-installed.stdout.log" "$RUNNER_TEMP/openbot-installed.stderr.log"
       - name: Uninstall OpenBot and verify removal
         if: always()
         shell: pwsh

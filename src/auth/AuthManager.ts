@@ -1,4 +1,5 @@
-import type { AuthValidationResult, Bookmaker, SessionInfo } from '@bolt-types/index'
+import type { AuthValidationResult, Bookmaker, CredentialStatus, SessionInfo } from '@bolt-types/index'
+import type { SaveResult } from '@secrets/index'
 import { logger } from '@logging/index'
 import { futoddsApi } from '@futodds/FutoddsApi'
 import { normalizeMatches } from '@futodds/FutoddsNormalizer'
@@ -164,15 +165,21 @@ export class AuthManager {
     }
   }
 
-  async storeTokenSecurely(token: string): Promise<void> {
-    secureTokenStore.store(token)
+  async storeTokenSecurely(token: string): Promise<SaveResult> {
+    const saved = secureTokenStore.store(token.trim())
+    if (!saved.ok) return saved
     this.newGeneration()
     this.session = { ...this.session, tokenStored: true, suspended: undefined }
     this.notifyListeners()
+    return saved
   }
 
   async getStoredToken(): Promise<string | null> {
     return secureTokenStore.retrieve()
+  }
+
+  getTokenStatus(): { current: CredentialStatus; all: CredentialStatus[] } {
+    return { current: secureTokenStore.status(), all: secureTokenStore.allStatuses() }
   }
 
   setBookmaker(bookmaker: Bookmaker): void {
@@ -202,7 +209,7 @@ export class AuthManager {
 
   async restoreSession(endpoint: string): Promise<AuthValidationResult> {
     if (!secureTokenStore.hasStoredToken()) {
-      return { valid: false, error: 'Nenhum token armazenado' }
+      return { valid: false, error: secureTokenStore.status().help ?? 'Nenhum token armazenado' }
     }
 
     const token = secureTokenStore.retrieve()

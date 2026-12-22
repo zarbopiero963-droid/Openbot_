@@ -129,3 +129,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Dati Futodds estesi.
+
+### Follow-up integrati (registro 18)
+
+Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-B06-C** — Verifica reale del token Futodds nell'intestazione sui tre endpoint, con autorizzazione del proprietario. Test: T-E01-FU-01.

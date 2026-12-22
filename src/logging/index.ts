@@ -1,17 +1,9 @@
 import type { LogEntry, LogLevel } from '@bolt-types/index'
+import { redact } from '../secrets/redact'
 
 export interface LogOptions {
   strategyId?: string
 }
-
-const SENSITIVE_PATTERNS = [
-  /token[=:]\s*["']?[\w-]+/gi,
-  /authorization[=:]\s*["']?[\w.-]+/gi,
-  /cookie[=:]\s*["']?[^"'\s]+/gi,
-  /password[=:]\s*["']?[^"'\s]+/gi,
-  /session[=:]\s*["']?[\w-]+/gi,
-  /Bearer\s+[\w.-]+/gi
-]
 
 const LEVEL_PRIORITY: Record<LogLevel, number> = {
   DEBUG: 0,
@@ -20,16 +12,8 @@ const LEVEL_PRIORITY: Record<LogLevel, number> = {
   ERROR: 3
 }
 
-export function maskSensitiveData(message: string): string {
-  let masked = message
-  for (const pattern of SENSITIVE_PATTERNS) {
-    masked = masked.replace(pattern, (match) => {
-      const prefix = match.split(/[=:\s]/)[0]
-      return `${prefix}=***MASKED***`
-    })
-  }
-  return masked
-}
+/** RC-B06: same redaction for logs, diagnostics and reports (src/secrets/redact.ts). */
+export const maskSensitiveData = redact
 
 type LogListener = (entry: LogEntry) => void
 
@@ -60,18 +44,7 @@ export class Logger {
     context?: string,
     options?: LogOptions
   ): LogEntry {
-    if (LEVEL_PRIORITY[level] < LEVEL_PRIORITY[this.minLevel]) {
-      return {
-        id: crypto.randomUUID(),
-        timestamp: new Date().toISOString(),
-        level,
-        message,
-        context,
-        strategyId: options?.strategyId
-      }
-    }
-
-    const safeMessage = maskSensitiveData(message)
+    const safeMessage = redact(message)
     const entry: LogEntry = {
       id: crypto.randomUUID(),
       timestamp: new Date().toISOString(),
@@ -80,6 +53,7 @@ export class Logger {
       context,
       strategyId: options?.strategyId
     }
+    if (LEVEL_PRIORITY[level] < LEVEL_PRIORITY[this.minLevel]) return entry
 
     this.history.push(entry)
     if (this.history.length > this.maxHistory) {

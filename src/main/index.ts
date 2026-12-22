@@ -2,9 +2,13 @@ import { join } from 'path'
 import { app, BrowserWindow } from 'electron'
 import { appOrchestrator } from '@api/index'
 import { logger } from '@logging/index'
+import { runtimeSecrets } from '@secrets/index'
 import { registerIpcHandlers } from './ipc'
 import { createMainWindow } from './window'
 import { acquireSingleInstanceGuard } from './singleInstance'
+
+// RC-B06: before any other program starts, so that none inherits the credentials of the operator.
+runtimeSecrets.load()
 
 let isQuitting = false
 let shutdownStarted = false

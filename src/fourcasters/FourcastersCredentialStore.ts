@@ -1,7 +1,7 @@
-import { existsSync, unlinkSync, writeFileSync, readFileSync } from 'fs'
 import { join } from 'path'
-import { safeStorage } from 'electron'
+import { SecretSlot, registerSecret, runtimeSecrets, type SaveResult } from '@secrets/index'
 import { logger } from '@logging/index'
+import type { CredentialStatus } from '@bolt-types/index'
 import { FOURCASTERS_BRANDS, FOURCASTERS_BRAND_IDS, type FourcastersBrandId } from './brands'
 import type { FourcastersCredentials } from './types'
 
@@ -16,46 +16,51 @@ export function extractFourcastersKeyId(apiKey: string): string | null {
   return match ? match[1] : '****'
 }
 
-/** API Key (ou o login legado já gravado) da marca, criptografados pelo sistema operacional. */
+const RUNTIME_NAMES = { fourcasters: 'FOURCASTERS_API_KEY', golazo: 'GOLAZO_API_KEY' } as const
+
+/** API Key (ou o login legado já gravado) da marca, no armazenamento seguro comum (RC-B06). */
 export class FourcastersCredentialStore {
-  private filePath: string | null = null
+  private readonly slot: SecretSlot
   private readonly label: string
 
   constructor(private readonly brand: FourcastersBrandId = 'fourcasters') {
     this.label = FOURCASTERS_BRANDS[brand].label
+    this.slot = new SecretSlot(`Credenciais ${this.label}`, () => {
+      const apiKey = runtimeSecrets.get(RUNTIME_NAMES[brand])
+      return apiKey ? JSON.stringify({ apiKey }) : null
+    })
   }
 
   initialize(userDataPath: string): void {
-    this.filePath = join(userDataPath, FOURCASTERS_BRANDS[this.brand].credentialFile)
+    this.slot.initialize(join(userDataPath, FOURCASTERS_BRANDS[this.brand].credentialFile))
   }
 
-  store(credentials: FourcastersCredentials): void {
-    if (!this.filePath) throw new Error('FourcastersCredentialStore não inicializado')
-    if (!safeStorage.isEncryptionAvailable()) {
-      logger.warning(
-        `Criptografia do SO indisponível — credenciais ${this.label} não serão persistidas`,
-        'FourcastersCredentialStore'
-      )
-      return
-    }
+  store(credentials: FourcastersCredentials): SaveResult {
     const apiKey = credentials.apiKey?.trim()
-    const payload = apiKey
-      ? JSON.stringify({ apiKey })
-      : JSON.stringify({
-          username: credentials.username?.trim() ?? '',
-          password: credentials.password ?? '',
-          token: credentials.token
-        })
-    writeFileSync(this.filePath, safeStorage.encryptString(payload))
+    this.protect(credentials)
+    return this.slot.save(
+      apiKey
+        ? JSON.stringify({ apiKey })
+        : JSON.stringify({
+            username: credentials.username?.trim() ?? '',
+            password: credentials.password ?? '',
+            token: credentials.token
+          })
+    )
+  }
+
+  private protect(credentials: Partial<FourcastersCredentials>): void {
+    registerSecret(credentials.apiKey)
+    registerSecret(credentials.password)
+    registerSecret(credentials.token)
   }
 
   retrieve(): FourcastersCredentials | null {
-    if (!this.filePath || !existsSync(this.filePath)) return null
-    if (!safeStorage.isEncryptionAvailable()) return null
+    const payload = this.slot.read()
+    if (payload === null) return null
     try {
-      const parsed = JSON.parse(
-        safeStorage.decryptString(readFileSync(this.filePath))
-      ) as Partial<FourcastersCredentials>
+      const parsed = JSON.parse(payload) as Partial<FourcastersCredentials>
+      this.protect(parsed)
       if (typeof parsed.apiKey === 'string' && parsed.apiKey.trim()) return { apiKey: parsed.apiKey.trim() }
       if (!parsed.username || !parsed.password) return null
       return { username: parsed.username, password: parsed.password, token: parsed.token || undefined }
@@ -72,18 +77,20 @@ export class FourcastersCredentialStore {
     this.store({ ...current, token })
   }
 
+  undoStore(): void {
+    this.slot.undoSave()
+  }
+
   clear(): void {
-    if (!this.filePath || !existsSync(this.filePath)) return
-    try {
-      unlinkSync(this.filePath)
-      logger.info(`Credenciais ${this.label} removidas`, 'FourcastersCredentialStore')
-    } catch {
-      logger.warning(`Falha ao remover as credenciais ${this.label}`, 'FourcastersCredentialStore')
-    }
+    this.slot.clear()
   }
 
   hasStoredCredentials(): boolean {
-    return this.filePath !== null && existsSync(this.filePath)
+    return this.slot.isAvailable()
+  }
+
+  status(): CredentialStatus {
+    return this.slot.status()
   }
 
   username(): string | null {
