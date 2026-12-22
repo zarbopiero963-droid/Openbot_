@@ -1,5 +1,6 @@
 import { notSentRejection } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
+import { realGate } from '@execution/realGate'
 import type {
   BetRecord,
   BettingProvider,
@@ -253,13 +254,13 @@ export class BetionalProvider implements BettingProvider {
       'BetionalProvider'
     )
 
-    const blocked = killSwitch.blockMutation('Betional POST /api/orders')
-    if (blocked) return notSentRejection('KILL_SWITCH', blocked)
+    const blocked = realGate.blockMutation('Betional POST /api/orders')
+    if (blocked) return notSentRejection(blocked.reason, blocked.message)
     const placed = await betionalSession.fetchJson('/api/orders', { method: 'POST', body })
     killSwitch.tripOnAuthFailure('Betional', placed.status)
     if (!placed.ok) {
       // Stopped inside the session, before the request was handed to the page.
-      if (placed.killSwitch) return notSentRejection('KILL_SWITCH', placed.error ?? 'Kill switch ativo')
+      if (placed.blockedReason) return notSentRejection(placed.blockedReason, placed.error ?? 'Operação bloqueada')
       // No documented Betional error proves that the order was not created (RC-G01 M-2):
       // any failure after the POST is uncertain, never REJECTED, never resent.
       const detail = typeof placed.data === 'string' ? placed.data.slice(0, 180) : placed.error
@@ -442,9 +443,10 @@ export class BetionalProvider implements BettingProvider {
   }
 
   async cancelBet(betId: string): Promise<boolean> {
-    if (!betId || killSwitch.blockMutation('Betional DELETE /api/orders')) return false
+    if (!betId || realGate.blockMutation('Betional DELETE /api/orders', 'cancel')) return false
     const result = await betionalSession.fetchJson(`/api/orders?ids=${encodeURIComponent(betId)}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      mutation: 'cancel'
     })
     killSwitch.tripOnAuthFailure('Betional', result.status)
     return result.ok

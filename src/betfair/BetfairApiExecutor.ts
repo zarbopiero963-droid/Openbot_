@@ -18,6 +18,7 @@ import type { PlaceBetRequest, PlaceBetResult } from '@bolt-types/index'
 import { snapToOddsLadder } from './betfairOddsLadder'
 import { notSentRejection } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
+import { realGate } from '@execution/realGate'
 import { externalChromeSession } from '@browser/externalChrome'
 import {
   parseBalanceFromResponse,
@@ -534,8 +535,8 @@ export class BetfairApiExecutor {
 
     for (const attempt of attempts) {
       // Nothing was executed so far (see below), so stopping here is a certain "not sent".
-      const blocked = killSwitch.blockMutation(`Betfair ${attempt.label}`)
-      if (blocked) return notSentRejection('KILL_SWITCH', blocked)
+      const blocked = realGate.blockMutation(`Betfair ${attempt.label}`)
+      if (blocked) return notSentRejection(blocked.reason, blocked.message)
       const result = await this.sendMutationOnce(attempt.url, attempt.body, webContents)
       killSwitch.tripOnAuthFailure('Betfair', result.status)
       const parsed = parsePlaceBetResponse(result.data)

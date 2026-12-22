@@ -1,3 +1,4 @@
+import type { NotSentReason } from '@bolt-types/index'
 export const FOURCASTERS_API_BASE = 'https://api.4casters.io'
 export const FOURCASTERS_CURRENCY = 'USD'
 
@@ -137,7 +138,7 @@ export interface FcBetsByReference {
 }
 
 /** `notSent`: the request failed before reaching the network (proof that nothing was sent). */
-export type FcResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; notSent?: boolean; killSwitch?: boolean }
+export type FcResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; notSent?: boolean; blockedReason?: NotSentReason }
 
 /**
  * Credenciais da marca. `apiKey` é o modo atual (chave gerada na conta, enviada crua em `Authorization`).

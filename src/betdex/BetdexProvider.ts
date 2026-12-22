@@ -371,7 +371,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
       matchBehavior: takeOnly ? 'CancelUnmatched' : 'RetainUnmatched',
       reference
     })
-    if (!created.ok && created.killSwitch) return notSentRejection('KILL_SWITCH', created.error)
+    if (!created.ok && created.blockedReason) return notSentRejection(created.blockedReason, created.error)
     if (!created.ok && (created.status === 0 || created.status >= 500)) {
       // Sem resposta a ordem pode ter entrado: procura pelo reference antes de concluir.
       await delay(2000)

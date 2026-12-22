@@ -49,6 +49,7 @@ import { StorageManager } from '@storage/index'
 import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
 import { MagicMarketsProvider } from '../../src/magicmarkets/MagicMarketsProvider'
 import { magicRequestUuid } from '../../src/magicmarkets/magicOrderReference'
+import { openRealGate } from '../helpers/liveGate'
 
 // The child is a separate vitest process; its timeout must exceed the default 5 s test timeout (RC-N03).
 const CHILD_PROCESS_TEST_TIMEOUT_MS = 60_000
@@ -98,6 +99,7 @@ describe('RC-R01 — T-R01-03: process killed after the POST, restart, read-only
     const s = new StorageManager()
     s.setBookmaker('magicmarkets')
     expect((await s.initialize(dir)).initialized).toBe(true)
+    await openRealGate(s)
     await s.close()
 
     const child = await runChild(dir)
@@ -110,6 +112,7 @@ describe('RC-R01 — T-R01-03: process killed after the POST, restart, read-only
     storage = new StorageManager()
     storage.setBookmaker('magicmarkets')
     expect((await storage.initialize(dir)).initialized).toBe(true)
+    await openRealGate(storage)
     const [row] = await storage.getOrdersAwaitingReconciliation('REAL')
     expect(row).toMatchObject({ mode: 'REAL', strategyId: signal.strategyId })
     expect(['PENDING', 'UNKNOWN']).toContain(row.status)

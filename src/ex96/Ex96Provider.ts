@@ -1,5 +1,6 @@
 import { notSentRejection } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
+import { realGate } from '@execution/realGate'
 import type {
   BetRecord,
   BettingProvider,
@@ -451,8 +452,8 @@ export class Ex96Provider implements BettingProvider {
       size: request.stake
     }
 
-    const blocked = killSwitch.blockMutation('96EX placeBets')
-    if (blocked) return notSentRejection('KILL_SWITCH', blocked)
+    const blocked = realGate.blockMutation('96EX placeBets')
+    if (blocked) return notSentRejection(blocked.reason, blocked.message)
     let placed: Awaited<ReturnType<typeof ex96Session.requestJson>>
     try {
       placed = await ex96Session.requestJson('/customer/api/placeBets', { method: 'POST', body })
@@ -463,7 +464,7 @@ export class Ex96Provider implements BettingProvider {
     if (!placed.ok) {
       if (placed.notSent) {
         // The exchange frame was never obtained, or the kill switch: the request was not handed to the page.
-        if (placed.killSwitch) return notSentRejection('KILL_SWITCH', placed.error ?? 'Kill switch ativo')
+        if (placed.blockedReason) return notSentRejection(placed.blockedReason, placed.error ?? 'Operação bloqueada')
         return notSentRejection('SESSION_UNAVAILABLE', `96EX: ${placed.error ?? 'sessão indisponível'}`)
       }
       // No documented 96EX error proves that the offer was not created (RC-G01 M-2): any failure
@@ -759,10 +760,10 @@ export class Ex96Provider implements BettingProvider {
   }
 
   private async cancelOffer(bet: Ex96CurrentBet): Promise<{ ok: boolean; error?: string }> {
-    const blocked = killSwitch.blockMutation('96EX cancelBets')
-    if (blocked) return { ok: false, error: blocked }
+    const blocked = realGate.blockMutation('96EX cancelBets', 'cancel')
+    if (blocked) return { ok: false, error: blocked.message }
     const body = buildCancelBetsBody(bet)
-    const result = await ex96Session.requestJson('/customer/api/cancelBets', { method: 'POST', body })
+    const result = await ex96Session.requestJson('/customer/api/cancelBets', { method: 'POST', body, mutation: 'cancel' })
     killSwitch.tripOnAuthFailure('96EX', result.status)
     if (!result.ok) {
       return {

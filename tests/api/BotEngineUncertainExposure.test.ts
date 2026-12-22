@@ -70,6 +70,14 @@ describe('RC-G01 M-1 — BotEngine counts uncertain placements conservatively wi
     expect(h.execute).toHaveBeenCalledTimes(1)
   })
 
+  // T-B03-02 (D-CR-1): getMode() says REAL throughout; only the result tells how the order was placed.
+  it.each([['SIMULATION', 2], ['REAL', 1]] as const)('exposure follows placementMode %s, not the current mode', async (placementMode, calls) => {
+    h.results = [{ success: true, status: 'PARTIALLY_MATCHED' as never, matchedStake: 1, placementMode }]
+    await runCycle()
+    expect(h.execute).toHaveBeenCalledTimes(calls)
+    expect(h.execute.mock.calls[0][5]).toBe('REAL')
+  })
+
   it('a certain rejection does not consume exposure', async () => {
     h.results = [{ success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'INVALID_STAKE' } }]
     await runCycle()

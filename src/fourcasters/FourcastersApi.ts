@@ -1,4 +1,5 @@
 import { killSwitch } from '@execution/killSwitch'
+import { realGate, type MutationKind } from '@execution/realGate'
 import { logger } from '@logging/index'
 import { FOURCASTERS_BRANDS, FOURCASTERS_BRAND_IDS, type FourcastersBrandId } from './brands'
 import { fourcastersCredentialStores } from './FourcastersCredentialStore'
@@ -153,7 +154,7 @@ export class FourcastersApi {
     method: 'GET' | 'POST',
     path: string,
     /** RC-B02 `mutation`: creates or cancels an order; the kill switch is checked before every attempt. */
-    opts: { query?: Query; body?: unknown; retries?: number; singleAttempt?: boolean; mutation?: boolean } = {}
+    opts: { query?: Query; body?: unknown; retries?: number; singleAttempt?: boolean; mutation?: MutationKind } = {}
   ): Promise<FcResult<T>> {
     const url = new URL(`${this.baseUrl}/${path.replace(/^\//, '')}`)
     for (const [k, v] of Object.entries(opts.query ?? {})) {
@@ -170,8 +171,8 @@ export class FourcastersApi {
       try {
         const apiKey = this.credentials()?.apiKey?.trim()
         const token = apiKey ? undefined : await this.ensureToken()
-        const blocked = opts.mutation ? killSwitch.blockMutation(`${this.label} ${method} ${path}`) : null
-        if (blocked) return anySent ? last : { ok: false, status: 0, error: blocked, notSent: true, killSwitch: true }
+        const blocked = opts.mutation ? realGate.blockMutation(`${this.label} ${method} ${path}`, opts.mutation) : null
+        if (blocked) return anySent ? last : { ok: false, status: 0, error: blocked.message, notSent: true, blockedReason: blocked.reason }
         sent = true
         anySent = true
         const res = await fetch(url, {
@@ -276,7 +277,7 @@ export class FourcastersApi {
     const result = await this.request<{ data?: { createdSessions?: FcPlaceResult[] } }>('POST', '/session/v3/place', {
       body: { orders: [order] },
       singleAttempt: true,
-      mutation: true
+      mutation: 'create'
     })
     if (!result.ok) {
       logger.warning(`${this.label} place recusado (${result.status}): ${result.error}`, 'FourcastersApi')
@@ -304,7 +305,7 @@ export class FourcastersApi {
     return this.request('POST', '/session/cancelByReference', {
       body: { gameID, userReferences: [userReference] },
       retries: 1,
-      mutation: true
+      mutation: 'cancel'
     })
   }
 }

@@ -504,3 +504,17 @@ CREATE TABLE IF NOT EXISTS kill_switch (
 
 INSERT OR IGNORE INTO kill_switch (id, active) VALUES (1, 0);
 `
+
+/**
+ * RC-B03: LIVE, required by every REAL order (a single row, for every bookmaker). OFF by default and
+ * apart from `settings`, which the UI saves without a confirmation.
+ */
+export const MIGRATION_022 = `
+CREATE TABLE IF NOT EXISTS live_gate (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  enabled INTEGER NOT NULL DEFAULT 0,
+  changed_at TEXT
+);
+
+INSERT OR IGNORE INTO live_gate (id, enabled) VALUES (1, 0);
+`

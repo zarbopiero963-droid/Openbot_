@@ -47,6 +47,7 @@ test.skipIf(!dataDirectory)('RC-R01 child: place a REAL Magic order and crash ri
   storage.setBookmaker('magicmarkets')
   const status = await storage.initialize(dataDirectory as string)
   if (!status.initialized) throw new Error(status.error ?? 'Storage initialization failed')
+  await storage.setLiveEnabled(true)
   const signal = JSON.parse(process.env.OPENBOT_MAGIC_CRASH_SIGNAL as string) as Signal
   const provider = new MagicMarketsProvider({ sleep: async () => undefined })
   ;(provider as unknown as { connected: boolean }).connected = true

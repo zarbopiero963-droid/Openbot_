@@ -50,6 +50,7 @@ import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
 import { OrderReconciliationService, type OrderReferenceLookup } from '../../src/execution/OrderReconciliationService'
 import { MAGIC_LOOKUP_ATTEMPTS, MagicMarketsProvider } from '../../src/magicmarkets/MagicMarketsProvider'
 import { magicRequestUuid } from '../../src/magicmarkets/magicOrderReference'
+import { openRealGate } from '../helpers/liveGate'
 
 let storage: StorageManager | undefined
 let dir: string | undefined
@@ -72,6 +73,7 @@ async function open(): Promise<StorageManager> {
   const s = new StorageManager()
   s.setBookmaker('magicmarkets')
   expect((await s.initialize(dir!)).initialized).toBe(true)
+  await openRealGate(s)
   return s
 }
 

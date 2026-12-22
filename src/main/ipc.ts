@@ -31,18 +31,28 @@ export function registerIpcHandlers(): void {
     appOrchestrator.openMonitoredGame(gameId)
   )
   ipcMain.handle('app:get-settings', () => appOrchestrator.getSettings())
-  ipcMain.handle('app:save-settings', (_e, partial) => appOrchestrator.saveSettings(partial))
+  ipcMain.handle('app:save-settings', async (_e, partial, confirmedReal?: unknown) => {
+    // RC-B03: saving REAL as the default mode is a way to reach REAL, so it needs a confirmation too.
+    if (partial?.defaultMode === 'REAL' && confirmedReal !== true && (await appOrchestrator.getSettings()).defaultMode !== 'REAL') {
+      throw new Error('O modo REAL como padrão exige confirmação explícita.')
+    }
+    return appOrchestrator.saveSettings(partial)
+  })
   ipcMain.handle('app:get-session', () => appOrchestrator.getSession())
   ipcMain.handle('app:get-logs', () => appOrchestrator.getLogs())
   ipcMain.handle('app:get-mode', () => appOrchestrator.getOperationMode())
-  ipcMain.handle('app:set-mode', (event, mode: OperationMode) => {
-    appOrchestrator.setOperationMode(mode)
+  ipcMain.handle('app:set-mode', (_e, mode: OperationMode, confirmed: unknown) => {
+    appOrchestrator.setOperationMode(mode, confirmed === true)
     const current = appOrchestrator.getOperationMode()
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send('app:mode-changed', current)
     }
     return current
   })
+  ipcMain.handle('app:get-real-gate', () => appOrchestrator.getRealGate())
+  ipcMain.handle('app:set-live', (_e, enabled: unknown, phrase: unknown) =>
+    appOrchestrator.setLive(enabled === true, String(phrase ?? ''))
+  )
   ipcMain.handle('app:get-kill-switch', () => appOrchestrator.getKillSwitch())
   ipcMain.handle('app:get-uncertain-real-orders', () => appOrchestrator.getUncertainRealOrderCount())
   ipcMain.handle('app:activate-kill-switch', () => appOrchestrator.activateKillSwitch())

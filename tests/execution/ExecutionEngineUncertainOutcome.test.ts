@@ -9,6 +9,7 @@ import { join } from 'path'
 import type { BettingProvider, PlaceBetResult, Signal } from '@bolt-types/index'
 import { StorageManager } from '@storage/index'
 import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
+import { openRealGate } from '../helpers/liveGate'
 
 let storage: StorageManager | undefined
 let dir: string | undefined
@@ -30,6 +31,7 @@ async function setup(place: (n: number) => Promise<PlaceBetResult>) {
   storage = new StorageManager()
   storage.setBookmaker('betfair')
   expect((await storage.initialize(dir)).initialized).toBe(true)
+  await openRealGate(storage)
   const engine = new ExecutionEngine()
   engine.setMode('REAL')
   let calls = 0
@@ -60,7 +62,7 @@ describe('RC-G01 — REAL placement outcomes in ExecutionEngine (mock provider; 
   it('a thrown placement is stored as UNKNOWN (not left PENDING, not REJECTED) and blocks a resend', async () => {
     const { engine, provider, placeBet, storage: s } = await setup(async () => { throw new Error('socket hang up') })
     const first = await engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')
-    expect(first).toEqual({ success: false, status: 'UNKNOWN', error: 'socket hang up' })
+    expect(first).toEqual({ success: false, status: 'UNKNOWN', error: 'socket hang up', placementMode: 'REAL' })
     await engine.execute(signal, provider, s, 'Home v Away', 'Match Odds')
     expect(placeBet).toHaveBeenCalledTimes(1)
     const stored = await rows(s)
@@ -112,6 +114,7 @@ describe('RC-G01 M-2 — never-sent vs uncertain across restart, concurrency and
     storage = new StorageManager()
     storage.setBookmaker('betfair')
     expect((await storage.initialize(dir!)).initialized).toBe(true)
+    await openRealGate(storage)
     const restarted = new ExecutionEngine()
     restarted.setMode('REAL')
     const again = await restarted.execute(signal, provider, storage, 'Home v Away', 'Match Odds')
@@ -130,6 +133,7 @@ describe('RC-G01 M-2 — never-sent vs uncertain across restart, concurrency and
     storage = new StorageManager()
     storage.setBookmaker('betfair')
     expect((await storage.initialize(dir!)).initialized).toBe(true)
+    await openRealGate(storage)
     const first = (await rows(storage))[0]
     expect(first.status).toBe('REJECTED')
     expect((await storage.getOrdersAwaitingReconciliation('REAL')).map((b) => b.id)).not.toContain(first.id)

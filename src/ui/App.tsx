@@ -7,7 +7,7 @@ import { TipsPage } from './pages/TipsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { HousePicker } from './pages/HousePicker'
 import { Layout, type NavPage } from './components/Layout'
-import type { Bookmaker, KillSwitchState, OperationMode } from '@bolt-types/index'
+import type { Bookmaker, KillSwitchState, OperationMode, RealGateState } from '@bolt-types/index'
 import { bookmakerLabel, isApiExchange } from '@bolt-types/houses'
 
 export default function App() {
@@ -16,16 +16,19 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<NavPage>('dashboard')
   const [mode, setMode] = useState<OperationMode>('SIMULATION')
   const [botRunning, setBotRunning] = useState(false)
+  const [realGate, setRealGate] = useState<RealGateState>({ live: false, mode: 'SIMULATION', operative: false })
   const [killSwitch, setKillSwitch] = useState<KillSwitchState>({ active: false })
 
   useEffect(() => {
     async function checkSession() {
       try {
-        const [currentMode, running, currentKillSwitch] = await Promise.all([
+        const [currentMode, running, currentKillSwitch, currentGate] = await Promise.all([
           window.boltAPI.getMode(),
           window.boltAPI.getBotStatus(),
-          window.boltAPI.getKillSwitch()
+          window.boltAPI.getKillSwitch(),
+          window.boltAPI.getRealGate()
         ])
+        setRealGate(currentGate)
         setMode(currentMode)
         setKillSwitch(currentKillSwitch)
         setBotRunning(running)
@@ -51,17 +54,30 @@ export default function App() {
   }, [])
 
   const handleModeChange = async (newMode: OperationMode) => {
-    if (newMode === mode) return
+    const gate = await window.boltAPI.getRealGate()
+    setRealGate(gate)
+    // REAL restored from the settings is not operative: choosing it again asks for the confirmation.
+    if (newMode === mode && (newMode === 'SIMULATION' || gate.operative)) return
     if (newMode === 'REAL') {
+      if (!gate.live) {
+        window.alert('LIVE está desativado: nenhuma ordem real pode ser enviada. A ativação fica em Configurações.')
+        return
+      }
       const confirmed = window.confirm(
         isApiExchange(bookmaker) || bookmaker === 'betional' || bookmaker === 'ex96'
           ? `Você está prestes a ativar o modo REAL na ${bookmakerLabel(bookmaker)}. Confirma?`
           : 'Você está prestes a ativar o modo REAL. Apostas reais serão executadas na Betfair. Confirma?'
       )
       if (!confirmed) return
+    } else if (gate.operative) {
+      const confirmed = window.confirm(
+        'Voltar para a simulação? As ordens reais já abertas continuam na casa e não serão mais canceladas automaticamente ao fim da duração. Confira no site.'
+      )
+      if (!confirmed) return
     }
-    const updated = await window.boltAPI.setMode(newMode)
+    const updated = await window.boltAPI.setMode(newMode, newMode === 'REAL')
     setMode(updated)
+    setRealGate(await window.boltAPI.getRealGate())
   }
 
   const handleBotToggle = async () => {
@@ -105,6 +121,7 @@ export default function App() {
   const handleSelectBookmaker = async (next: Bookmaker) => {
     const nextMode = await window.boltAPI.selectBookmaker(next)
     setMode(nextMode)
+    setRealGate(await window.boltAPI.getRealGate())
     setBookmaker(next)
     setBotRunning(await window.boltAPI.getBotStatus())
     setCurrentPage('dashboard')
@@ -135,7 +152,10 @@ export default function App() {
       case 'logs':
         return <LogsPage />
       case 'settings':
-        return <SettingsPage bookmaker={bookmaker} />
+        return <SettingsPage bookmaker={bookmaker} realGate={realGate} onRealGateChange={(gate) => {
+              setRealGate(gate)
+              void window.boltAPI.getBotStatus().then(setBotRunning)
+            }} />
       default:
         return <DashboardPage bookmaker={bookmaker} />
     }
@@ -154,6 +174,7 @@ export default function App() {
       botRunning={botRunning}
       onModeChange={handleModeChange}
       onBotToggle={handleBotToggle}
+      realGate={realGate}
       killSwitch={killSwitch}
       onKillSwitchToggle={() => void handleKillSwitchToggle()}
     >

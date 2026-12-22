@@ -1,3 +1,4 @@
+import type { NotSentReason } from '@bolt-types/index'
 export const BETDEX_API_BASE = 'https://prod.api.btdx.io'
 export const BETDEX_CURRENCY = 'USDC'
 /** Comissão da BetDEX sobre o lucro líquido por mercado (FAQ da API). */
@@ -129,7 +130,7 @@ export interface BdxCreateOrder {
   reference: string
 }
 
-export type BdxResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; killSwitch?: boolean }
+export type BdxResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; blockedReason?: NotSentReason }
 
 export interface BetdexCredentials {
   walletId: string

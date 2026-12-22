@@ -42,6 +42,7 @@ import { StorageManager } from '@storage/index'
 import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
 import { OrderReconciliationService } from '../../src/execution/OrderReconciliationService'
 import { FOURCASTERS_LOOKUP_ATTEMPTS, FourcastersProvider, parseFourcastersBetId } from '../../src/fourcasters/FourcastersProvider'
+import { openRealGate } from '../helpers/liveGate'
 
 const GAME = 'a'.repeat(24)
 let storage: StorageManager | undefined
@@ -68,6 +69,7 @@ async function open(): Promise<StorageManager> {
   const s = new StorageManager()
   s.setBookmaker('fourcasters')
   expect((await s.initialize(dir!)).initialized).toBe(true)
+  await openRealGate(s)
   return s
 }
 

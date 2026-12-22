@@ -1,4 +1,4 @@
-import type { Bookmaker, KillSwitchState, OperationMode } from '@bolt-types/index'
+import type { Bookmaker, KillSwitchState, OperationMode, RealGateState } from '@bolt-types/index'
 import { bookmakerLabel } from '@bolt-types/houses'
 import { BetfairSessionPanel } from './BetfairSessionPanel'
 import { BetionalSessionPanel } from './BetionalSessionPanel'
@@ -15,6 +15,7 @@ interface LayoutProps {
   botRunning: boolean
   onModeChange: (mode: OperationMode) => void
   onBotToggle: () => void
+  realGate: RealGateState
   killSwitch: KillSwitchState
   onKillSwitchToggle: () => void
   children: React.ReactNode
@@ -37,6 +38,7 @@ export function Layout({
   botRunning,
   onModeChange,
   onBotToggle,
+  realGate,
   killSwitch,
   onKillSwitchToggle,
   children
@@ -98,7 +100,8 @@ export function Layout({
               type="button"
               className={`bolt-topbar__mode ${mode === 'REAL' ? 'bolt-topbar__mode--real' : ''}`}
               onClick={() => onModeChange('REAL')}
-              disabled={killSwitch.active && mode !== 'REAL'}
+              disabled={killSwitch.active && !realGate.operative}
+              title={realGate.live ? undefined : 'LIVE desativado em Configurações'}
             >
               Real
             </button>
@@ -110,6 +113,13 @@ export function Layout({
         <div className="bolt-kill-banner" role="alert">
           <strong>Kill switch ativo</strong> — nenhuma ordem ou cancelamento é enviado.{' '}
           {killSwitch.record?.detail || killSwitch.record?.reason}
+        </div>
+      )}
+
+      {mode === 'REAL' && !realGate.operative && (
+        <div className="bolt-kill-banner" role="status">
+          <strong>REAL não operativo</strong> — nenhuma ordem real é enviada
+          {realGate.live ? ' até você confirmar o modo Real.' : ': o LIVE está desativado.'} As ordens já enviadas são apenas consultadas.
         </div>
       )}
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { AppSettings, BetfairBrowserStatus, BetfairSite, Bookmaker, SessionInfo } from '@bolt-types/index'
+import type { AppSettings, BetfairBrowserStatus, BetfairSite, Bookmaker, RealGateState, SessionInfo } from '@bolt-types/index'
 import { listMarketOptionsForUi } from '@betfair/betfairMarketCatalog'
 import { listMagicMarketOptionsForUi } from '@magicmarkets/magicMarketCatalog'
 import { listBetdexMarketOptionsForUi } from '@betdex/betdexMarketCatalog'
@@ -816,7 +816,72 @@ function CommissionRateSection({
   )
 }
 
-export function SettingsPage({ bookmaker }: { bookmaker: Bookmaker }) {
+const LIVE_PHRASE = 'ATIVAR LIVE'
+
+/** RC-B03: LIVE is OFF by default; the main process checks the typed phrase again. */
+function LiveGateSection({ gate, onChange }: { gate: RealGateState; onChange: (gate: RealGateState) => void }) {
+  const [phrase, setPhrase] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const change = async (enabled: boolean) => {
+    setError(null)
+    try {
+      onChange(await window.boltAPI.setLive(enabled, phrase))
+      setPhrase('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  return (
+    <section className="bolt-settings__section">
+      <h3>LIVE: {gate.live ? 'ativado' : 'desativado'}</h3>
+      <p className="bolt-settings__note">
+        Com o LIVE desativado nenhuma ordem real é enviada. Ativá-lo não muda o modo: o modo Real ainda precisa ser
+        escolhido e confirmado a cada sessão, e o bot nunca inicia sozinho em Real.
+      </p>
+      {gate.live ? (
+        <button type="button" className="bolt-settings__btn" onClick={() => void change(false)}>
+          Desativar LIVE
+        </button>
+      ) : (
+        <>
+          <label className="bolt-settings__label" htmlFor="live-phrase">
+            Para ativar, digite {LIVE_PHRASE}
+          </label>
+          <div className="bolt-settings__token">
+            <input
+              id="live-phrase"
+              className="bolt-settings__token-input"
+              value={phrase}
+              autoComplete="off"
+              onChange={(event) => setPhrase(event.target.value)}
+            />
+            <button
+              type="button"
+              className="bolt-settings__btn"
+              disabled={phrase !== LIVE_PHRASE}
+              onClick={() => void change(true)}
+            >
+              Ativar LIVE (dinheiro real)
+            </button>
+          </div>
+        </>
+      )}
+      {error && <p role="alert" className="bolt-settings__feedback bolt-settings__feedback--error">{error}</p>}
+    </section>
+  )
+}
+
+export function SettingsPage({
+  bookmaker,
+  realGate,
+  onRealGateChange
+}: {
+  bookmaker: Bookmaker
+  realGate: RealGateState
+  onRealGateChange: (gate: RealGateState) => void
+}) {
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [session, setSession] = useState<SessionInfo | null>(null)
   const [betfairStatus, setBetfairStatus] = useState<BetfairBrowserStatus | null>(null)
@@ -1028,6 +1093,8 @@ export function SettingsPage({ bookmaker }: { bookmaker: Bookmaker }) {
           </div>
         </div>
       </section>
+
+      <LiveGateSection gate={realGate} onChange={onRealGateChange} />
 
       <section className="bolt-settings__section">
         <h3>Futodds</h3>

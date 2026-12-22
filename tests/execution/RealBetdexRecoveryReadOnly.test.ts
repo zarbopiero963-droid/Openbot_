@@ -57,6 +57,7 @@ import { betdexApi } from '../../src/betdex/BetdexApi'
 import { betdexProvider, buildBetdexMarketId } from '../../src/betdex/BetdexProvider'
 import { OrderReconciliationService } from '../../src/execution/OrderReconciliationService'
 import { SettlementService } from '../../src/execution/SettlementService'
+import { openRealGate } from '../helpers/liveGate'
 
 const WALLET = 'E03TEST01-User-1'
 
@@ -148,6 +149,7 @@ async function openStorage(): Promise<StorageManager> {
   const manager = new StorageManager()
   manager.setBookmaker('betdex')
   expect((await manager.initialize(dir!)).initialized).toBe(true)
+  await openRealGate(manager)
   return manager
 }
 

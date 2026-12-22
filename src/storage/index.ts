@@ -31,6 +31,7 @@ import {
   type KillSwitchRecord,
   type KillSwitchState
 } from '../execution/killSwitch'
+import { realGate } from '../execution/realGate'
 import { logger } from '@logging/index'
 import {
   initDatabase,
@@ -252,6 +253,7 @@ export class StorageManager {
         const verdict = queryGet<{ integrity_check: string }>('PRAGMA integrity_check')?.integrity_check
         if (verdict !== 'ok') killSwitch.trip('DB_INTEGRITY', `integrity_check: ${String(verdict)}`)
         this.syncKillSwitch()
+        this.loadLive()
       } finally {
         await release()
       }
@@ -283,6 +285,7 @@ export class StorageManager {
         throw error
       }
       this.syncKillSwitch()
+      this.loadLive()
       try {
         return await operation()
       } finally {
@@ -292,6 +295,26 @@ export class StorageManager {
     } finally {
       await release()
     }
+  }
+
+  /** RC-B03: copies the persisted LIVE flag to the gate; anything but an explicit 1 is OFF. */
+  private loadLive(): void {
+    let enabled = false
+    try {
+      enabled = queryGet<{ enabled: number }>('SELECT enabled FROM live_gate WHERE id = 1')?.enabled === 1
+    } catch (error) {
+      logger.error(`Estado LIVE ilegível, tratado como desativado: ${error instanceof Error ? error.message : String(error)}`, 'StorageManager')
+    }
+    realGate.setLive(enabled)
+  }
+
+  /** OFF applies at once in this process; the other processes read it when they take the order lock. */
+  async setLiveEnabled(enabled: boolean): Promise<void> {
+    if (!enabled) realGate.setLive(false)
+    await this.withOrderExecutionLock(async () => {
+      runSql('UPDATE live_gate SET enabled = ?, changed_at = ? WHERE id = 1', [enabled ? 1 : 0, new Date().toISOString()])
+      this.loadLive()
+    })
   }
 
   /**

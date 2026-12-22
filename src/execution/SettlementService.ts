@@ -6,6 +6,7 @@ import type { ParsedBetOrderSnapshot } from '@betfair/responseParser'
 import type { StorageManager } from '@storage/index'
 import { getActiveBookmaker } from '@api/activeProvider'
 import { killSwitch } from './killSwitch'
+import { realGate } from './realGate'
 import { magicApi, magicMarketsProvider } from '@magicmarkets/index'
 import { describeMagicCloseReason, mapMagicOrderStatus } from '@magicmarkets/magicOrderStatus'
 import { betdexProvider } from '@betdex/index'
@@ -676,6 +677,12 @@ export class SettlementService {
   private mayAutoMutateOrder(bet: BetRecord, storage: StorageManager, blockUncertain: boolean): boolean {
     if (killSwitch.isActive()) {
       logger.debug(`Kill switch ativo: cancelamento automático não executado para a aposta ${bet.id}`, 'SettlementService')
+      return false
+    }
+    // RC-B03: no provider mutation in SIMULATION, with LIVE off or before REAL is confirmed.
+    const closed = realGate.closedBecause()
+    if (closed) {
+      logger.debug(`${closed}: cancelamento automático não executado para a aposta ${bet.id}`, 'SettlementService')
       return false
     }
     const guard = storage.getAutoMutationGuard(bet.id)

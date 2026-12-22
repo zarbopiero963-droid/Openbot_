@@ -2,9 +2,9 @@ import { join } from 'path'
 import { app } from 'electron'
 import puppeteer, { type Browser, type Frame, type Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
-import { killSwitch } from '@execution/killSwitch'
+import { realGate, type MutationKind } from '@execution/realGate'
 import { findChromeExecutable } from '../browser/externalChrome'
-import type { BetfairBrowserStatus, BetfairLoginResult } from '@bolt-types/index'
+import type { BetfairBrowserStatus, BetfairLoginResult, NotSentReason } from '@bolt-types/index'
 import { isLoginStatusShell } from './ex96AuthGate'
 import { EX96_EXCHANGE_URL, EX96_HOME_URL, EX96_HOST, EX96_ORIGIN, buildEx96EventUrl } from './ex96Constants'
 
@@ -188,8 +188,8 @@ export class Ex96Session {
 
   async requestJson(
     path: string,
-    options?: { method?: string; body?: unknown; openIfMissing?: boolean; timeoutMs?: number }
-  ): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string; rawText?: string; notSent?: boolean; killSwitch?: boolean }> {
+    options?: { method?: string; body?: unknown; openIfMissing?: boolean; timeoutMs?: number; mutation?: MutationKind }
+  ): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string; rawText?: string; notSent?: boolean; blockedReason?: NotSentReason }> {
     let frame: Frame
     try {
       frame = await this.getExchangeFrame(options?.openIfMissing ?? true)
@@ -203,8 +203,8 @@ export class Ex96Session {
       const hasBody = options?.body !== undefined
       // RC-B02: obtaining the frame above may take over a minute, so the caller's check is not enough.
       // Every write here is an order; no await between this check and evaluate.
-      const blocked = method !== 'GET' ? killSwitch.blockMutation(`96EX ${method} ${path}`) : null
-      if (blocked) return { ok: false, error: blocked, notSent: true, killSwitch: true }
+      const blocked = method !== 'GET' ? realGate.blockMutation(`96EX ${method} ${path}`, options?.mutation) : null
+      if (blocked) return { ok: false, error: blocked.message, notSent: true, blockedReason: blocked.reason }
       const result = (await frame.evaluate(
         async (
           origin: string,

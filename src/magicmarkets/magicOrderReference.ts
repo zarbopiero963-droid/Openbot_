@@ -1,3 +1,4 @@
+import type { NotSentReason } from '@bolt-types/index'
 /**
  * RC-H03 (D-AMB-2, I-04): stable Magic Markets `request_uuid` and the documented outcomes used
  * to resolve an uncertain order placement. Official source: magicmarkets.com/llms-full.txt
@@ -40,7 +41,7 @@ export interface MagicCreateOrderOutcome<T> {
   /** HTTP status; 0 = no response (transport error). */
   status: number
   /** RC-B02: stopped by the kill switch. */
-  killSwitch?: boolean
+  blockedReason?: NotSentReason
   /** Envelope `code` of an error response, when present. */
   code?: string
   order?: T

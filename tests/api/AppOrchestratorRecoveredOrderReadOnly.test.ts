@@ -287,6 +287,12 @@ async function disposeOrchestrator(o: AppOrchestrator) {
   await drive(o.shutdown())
   }
 
+/** RC-B03: the saved REAL is confirmed, so zero mutations is due to the recovery guard and not to the gate. */
+function confirmReal(o: AppOrchestrator) {
+  o.setOperationMode('REAL', true)
+  expect(o.getRealGate()).toEqual({ live: true, mode: 'REAL', operative: true })
+}
+
 async function startedOrchestrator(): Promise<AppOrchestrator> {
   const orchestrator = new AppOrchestrator()
   await drive(orchestrator.initialize())
@@ -333,6 +339,7 @@ async function seedRecoveredScenario(o: AppOrchestrator) {
   // Settings are stored per house: persist REAL as the BetDEX default mode.
   storageManager.setBookmaker('betdex')
   await drive(o.saveSettings({ defaultMode: 'REAL', autoStartBot: false }))
+  await drive(o.setLive(true, 'ATIVAR LIVE'))
   expect((await drive(o.storeBetdexCredentials(WALLET, API_KEY))).valid).toBe(true)
   const e = await crashedRealOrder('E', HOUR, 'UNKNOWN') // Unmatched, expired
   const f = await crashedRealOrder('F', HOUR, 'UNKNOWN') // PartiallyMatched, expired
@@ -381,6 +388,7 @@ describe('AppOrchestrator: recovered BetDEX orders stay read-only on every autom
 
     // 1. Select BetDEX (REAL from persisted settings): REAL read-only scheduler + 10 s unmatched refresh.
     expect(await drive(orchestrator.selectBookmaker('betdex'))).toBe('REAL')
+    confirmReal(orchestrator)
     await elapse(35_000)
     checkpoint('1 select BetDEX REAL: recovery + unmatched refresh scheduler')
     await expectRecoveredOpenAndMarked(false) // recovered (marker asserted at the end)
@@ -395,7 +403,7 @@ describe('AppOrchestrator: recovered BetDEX orders stay read-only on every autom
     await elapse(25_000)
     await openBetsList(orchestrator)
     checkpoint('3a SIMULATION mode with BetDEX connected')
-    orchestrator.setOperationMode('REAL')
+    orchestrator.setOperationMode('REAL', true)
     await elapse(20_000)
     checkpoint('3b back to REAL')
 
@@ -426,6 +434,7 @@ describe('AppOrchestrator: recovered BetDEX orders stay read-only on every autom
     await openBetsList(orchestrator)
     checkpoint('6a switched to another provider')
     expect(await drive(orchestrator.selectBookmaker('betdex'))).toBe('REAL')
+    confirmReal(orchestrator)
     await elapse(35_000)
     await openBetsList(orchestrator)
     checkpoint('6b back to BetDEX')
@@ -438,6 +447,7 @@ describe('AppOrchestrator: recovered BetDEX orders stay read-only on every autom
     await disposeOrchestrator(orchestrator)
     orchestrator = await startedOrchestrator()
     expect(await drive(orchestrator.selectBookmaker('betdex'))).toBe('REAL')
+    confirmReal(orchestrator)
     await elapse(35_000)
     await openBetsList(orchestrator)
     checkpoint('7 restart')
@@ -451,11 +461,13 @@ describe('AppOrchestrator: recovered BetDEX orders stay read-only on every autom
     orchestrator = await startedOrchestrator()
     storageManager.setBookmaker('betdex')
     await drive(orchestrator.saveSettings({ defaultMode: 'REAL', autoStartBot: false }))
+    await drive(orchestrator.setLive(true, 'ATIVAR LIVE'))
     expect((await drive(orchestrator.storeBetdexCredentials(WALLET, API_KEY))).valid).toBe(true)
     const j = await crashedRealOrder('J', HOUR, 'UNMATCHED', 'bdx-J')
     openProviderOrder(j, 'bdx-J', 'Unmatched')
     const spies = attemptSpies()
     expect(await drive(orchestrator.selectBookmaker('betdex'))).toBe('REAL')
+    confirmReal(orchestrator)
     await elapse(15_000)
     await openBetsList(orchestrator)
 
