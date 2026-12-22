@@ -420,6 +420,7 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-H12-FU-07 | Unit | RC-H12 | FU-D03-B | Prezzo dell'ordine 4casters uguale alla migliore offerta | Offerta −179, segnale 1,56 | Mock HTTP 4casters | Ordine limite e «só tomar», REAL e paper | L'ordine può prendere l'offerta da cui nasce il segnale; «só tomar» ha lo stesso limite di prezzo in REAL e in SIM | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D03 l'ordine parte a −178 e non prende l'offerta (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-H12-FU-08 | Unit | RC-H12 | FU-D03-C | Offerte proprie e di prova nel segnale 4casters | Book con `createdBy` e `mockOrder` | Mock HTTP 4casters | Segnale e ordine «só tomar» | Prezzo calcolato senza quelle offerte | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D03 il segnale usa il prezzo della propria offerta (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-D05-FU-03 | Unit | RC-D05 | FU-D03-D | Ritardo dal vivo e minimo del book 4casters nel simulatore | Gioco dal vivo con `liveDelayMs`; resto sotto 10 USD per la controparte | Mock HTTP 4casters con orologio controllato | Ordine paper | Abbinato sui prezzi dopo il ritardo; il resto sotto il minimo non resta nel book | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D03 l'ordine è abbinato subito e il resto rimane (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-H12-FU-09 | Unit | RC-H12 | FU-D03-E | Handicap 4casters dal vivo nel segnale REAL | Gioco del 1° tempo o principale con `live: true` | Mock HTTP 4casters | Segnale di handicap FT e HT | Nessun segnale finché non è confermato se la linea conta i gol già segnati | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D03 il segnale è dato (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -443,10 +444,10 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Sandbox: 5
 - Sicurezza: 34
 - Stabilità: 3
-- Unit: 115
+- Unit: 116
 - Windows: 8
-- Totale test pianificati: 408 (315 nella tabella principale + 93 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 408/408; con soglia PROPOSTA in attesa di decisione: 0/408; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/408. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 73
+- Totale test pianificati: 409 (315 nella tabella principale + 94 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 409/409; con soglia PROPOSTA in attesa di decisione: 0/409; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/409. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 74
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

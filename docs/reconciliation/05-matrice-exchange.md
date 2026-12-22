@@ -48,7 +48,7 @@ La tabella riporta lo stato di ogni capability del contratto rispetto alle 17 co
 | saldo (getBalance) | Impl :71 | — | Impl :73 | Impl :134 | Impl :193 | Impl :69 | Impl :168 | Impl |
 | esposizione da provider | Mancante | — | Mancante | Mancante | Mancante (Uff: ordini) | Mancante (Uff: /orders/position/) | Mancante | Mancante |
 | **MERCATI** — mercati/quote (getMarkets) | Impl :94 | — | Impl :131 | Impl :259 | Impl :221 | Impl :90 | Impl :189 | Impl |
-| profondità / snapshot SIM (getMarketData) | Impl multi-livello :176 · SIM ok | — | top-of-book :143 | top-of-book :273 | **placeholder** :235 → SIM fail-closed | **difettoso** :111 (evento errato, nessuna size) | **placeholder** :206 | come 4casters |
+| profondità / snapshot SIM (getMarketData) | Impl multi-livello :176 · SIM ok | — | top-of-book :143 | top-of-book :273 | Impl multi-livello (RC-D02, #109) | Impl multi-livello (RC-D01, #108) | Impl multi-livello (RC-D03) | come 4casters |
 | aggiornamenti in tempo reale | polling | — | polling | WS parziale | Uff: stream (non impl.) | Uff: WS (non impl.) | Uff: WS (non impl.) | NV |
 | **ORDINI** — BACK/LAY limite (placeBet) | Impl :307 · **D-AMB-3, D-AMB-6** | — | Impl :208 · **D-AMB-1** | Impl :402 · **D-AMB-5** | Impl :317 | Impl :180 · **D-AMB-2** | Impl :326 · **D-AMB-4** | come 4casters |
 | reference stabile e lookup | customerRef inviato, nessun lookup | — | assente | assente | Impl :82/:93 (R3/R5) | Uff: tracked/{uuid}; Impl: assente | Impl :103/:109 | come 4casters |

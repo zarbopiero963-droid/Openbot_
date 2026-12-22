@@ -147,6 +147,28 @@ describe('T-D03-01 — getMarketData reads prices and sizes', () => {
     await expect(provider().getMarketData(`4c|${ROOT}|spread:FT`)).rejects.toMatchObject({ kind: 'NOT_FOUND' })
   })
 
+  it.each<[string, string, string, boolean]>([
+    ['first half', 'spread:HT', HALF, true], ['first half', 'spread:HT', HALF, false], ['full time', 'spread:FT', ROOT, true], ['full time', 'spread:FT', ROOT, false]
+  ])('handicap, %s (%s): refused when either answer does not say that the game is not live', async (_name, scope, id, inRoot) => {
+    const offers = [{ ...spread(HOME, -0.5, 100, 9), gameID: id }]
+    const arrange = (first: unknown, second: unknown) => {
+      h.root = nested({ game: game(ROOT, id === ROOT ? { live: first } : {}), childGames: [game(HALF, { periodName: '1H', live: first })] })
+      h.flat[id] = game(id, { live: second, isMarketOpen: true, homeSpreads: offers })
+    }
+    arrange(false, false)
+    expect((await provider().getMarketData(`4c|${ROOT}|${scope}`)).selections).toHaveLength(1)
+    for (const live of [true, undefined]) {
+      arrange(inRoot ? live : false, inRoot ? false : live)
+      await expect(provider().getMarketData(`4c|${ROOT}|${scope}`)).rejects.toMatchObject({ kind: 'NOT_FOUND' })
+    }
+  })
+
+  it.each(['rootStatus', 'flatStatus'] as const)('an answer that is only "null" (%s) → error', async (which) => {
+    const answer = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input: URL, init: RequestInit) => (input.pathname.includes('v2') === (which === 'flatStatus') ? new Response('null') : answer(input, init))))
+    await expect(provider().getMarketData(FT)).rejects.toMatchObject({ kind: 'DATA_UNAVAILABLE' })
+  })
+
   it('every call reads again, and never from the cache of the orders', async () => {
     const fourcasters = provider()
     await fourcasters.getMarkets('g1')

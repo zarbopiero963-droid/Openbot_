@@ -322,11 +322,13 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
       throw new ProviderError('DATA_UNAVAILABLE', `${this.label}: leitura do jogo ${ref.rootGameID} falhou`)
     }
     const { game: picked, live } = pickGameForRole(root, gameRoleFor(ref.scope, isHomeAwaySwapped(root.game, known)))
-    if (!picked?.id || (live && ref.scope.kind === 'handicap')) {
-      throw new ProviderError('NOT_FOUND', `${this.label}: mercado ${marketId} não operado agora`)
-    }
+    if (!picked?.id) throw new ProviderError('NOT_FOUND', `${this.label}: mercado ${marketId} não listado`)
     const game = await this.api.orderbook(picked.id, SNAPSHOT_RETRIES)
     if (!game) throw new ProviderError('DATA_UNAVAILABLE', `${this.label}: leitura do livro ${picked.id} falhou`)
+    // Live, it is not known whether the line counts the goals already scored: both answers must say "not live".
+    if (ref.scope.kind === 'handicap' && (live || picked.live !== false || game.live !== false)) {
+      throw new ProviderError('NOT_FOUND', `${this.label}: handicap ao vivo ainda não é operado`)
+    }
 
     const offers = (levels: FourcastersLevel[], side: BetSide): MarketLiquidityLevel[] =>
       levels.map(({ odds, risk }) => {

@@ -268,7 +268,7 @@ export class FourcastersApi {
       logger.warning(`${this.label} livro ${gameID}: ${result.error}`, 'FourcastersApi')
       return undefined
     }
-    return result.data.data
+    return result.data?.data
   }
 
   /** Flat book of one game (v2, the endpoint 4casters recommends); undefined unless the answer is that game and no other. */
@@ -278,7 +278,7 @@ export class FourcastersApi {
       logger.warning(`${this.label} livro v2 ${gameID}: ${result.error}`, 'FourcastersApi')
       return undefined
     }
-    const games = result.data.data?.games
+    const games = result.data?.data?.games
     return games?.length === 1 && games[0]?.id === gameID ? games[0] : undefined
   }
 

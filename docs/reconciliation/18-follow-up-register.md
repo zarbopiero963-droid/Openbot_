@@ -135,8 +135,9 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-D03-B | 4casters/Golazo: il prezzo del segnale, arrotondato a due decimali, può non prendere la migliore offerta | P2 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-D03-C | 4casters/Golazo: il segnale conta le offerte proprie e quelle di prova | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-D03-D | 4casters/Golazo: ritardo dal vivo e minimo del book non applicati nella simulazione | P2 | COVERED_BY_EXISTING_CARD | RC-D05 | #39 |
+| FU-D03-E | 4casters/Golazo: l'handicap dal vivo non è sempre bloccato nel segnale | P2 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 
-Totale voci: **115**. Per stato: COVERED_BY_EXISTING_CARD 58, BLOCKED 11, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 43, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 56, P3 46.
+Totale voci: **116**. Per stato: COVERED_BY_EXISTING_CARD 59, BLOCKED 11, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 43, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 57, P3 46.
 
 ## 3. Schede delle voci
 
@@ -2903,7 +2904,7 @@ Totale voci: **115**. Per stato: COVERED_BY_EXISTING_CARD 58, BLOCKED 11, WAITIN
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/37
 - **Commit di riferimento:** 2263594
 - **Provider o componente:** src/fourcasters (getMarketData)
-- **Descrizione tecnica:** Lo snapshot segue l'OpenAPI 1.0.0 e gli esempi ufficiali. Non sono confermati con una risposta della casa: il segno di `spread` nel formato piatto (il codice lo tratta come la linea della squadra puntata, come le chiavi del formato annidato), la presenza costante di `gameID`, `market`, `side`, `OU`, `total` e `participantID`, il significato di `mockOrder`, e `isMarketOpen`, che la documentazione non elenca.
+- **Descrizione tecnica:** Lo snapshot segue l'OpenAPI 1.0.0 e gli esempi ufficiali. Non sono confermati con una risposta della casa: il segno di `spread` nel formato piatto (il codice lo tratta come la linea della squadra puntata, come le chiavi del formato annidato), la presenza costante di `gameID`, `market`, `side`, `OU`, `total` e `participantID`, il significato di `mockOrder`, e `isMarketOpen`, che la documentazione non elenca. Anche `sumUntaken` va confermato con una quota negativa: gli esempi ufficiali con quota positiva (+330, +104, +120) confermano che è il rischio di chi prende l'offerta, ma l'unico con quota negativa (price-feed, −145, `sumUntaken` 250, `bet` 250) non torna con nessuna conversione, e l'OpenAPI lo descrive come «win amount».
 - **Impatto funzionale:** Se un campo manca, la simulazione rifiuta l'ordine; se il segno dello spread è opposto, gli handicap simulati usano la linea sbagliata
 - **Impatto finanziario potenziale:** Nessuno: riguarda la simulazione
 - **Impatto sulla sicurezza:** Nessuno
@@ -3004,6 +3005,35 @@ Totale voci: **115**. Per stato: COVERED_BY_EXISTING_CARD 58, BLOCKED 11, WAITIN
 - **PR prevista:** PR di RC-D05
 - **Test richiesti:** T-D05-FU-03
 - **Criteri di accettazione:** L'ordine paper dal vivo è valutato dopo il ritardo pubblicato e il minimo del book è applicato, oppure i limiti sono dichiarati all'utente
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D03-E
+
+- **Titolo:** 4casters/Golazo: l'handicap dal vivo non è sempre bloccato nel segnale
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente giro 1 della PR #110 (RC-D03), B-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/110#issuecomment-7962858210
+- **Commit di riferimento:** 2263594
+- **Provider o componente:** src/fourcasters/FourcastersProvider.ts (resolveMarketSelection)
+- **Descrizione tecnica:** L'handicap dal vivo è bloccato perché non è confermato se la linea conta i gol già segnati. Il segnale riconosce come dal vivo solo il gioco figlio `*-LIVE`: con `live: true` sul gioco del 1° tempo o su quello principale il segnale è dato. Lo snapshot del simulatore lo rifiuta (corretto in RC-D03). Il difetto del segnale c'era già.
+- **Impatto funzionale:** Possibile segnale su un handicap dichiarato bloccato
+- **Impatto finanziario potenziale:** Una scommessa REAL su una linea dal significato non confermato; REAL è spento
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H12: cambia il segnale e l'invio, esclusi da RC-D03
+- **Dipendenze:** RC-D03
+- **Issue:** #48
+- **Scheda:** RC-H12
+- **PR prevista:** PR di RC-H12
+- **Test richiesti:** T-H12-FU-09
+- **Criteri di accettazione:** Nessun segnale di handicap su un gioco dal vivo, di qualunque tipo
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -3529,6 +3559,7 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-H12-FU-07 | FU-D03-B | RC-H12 | Prezzo dell'ordine 4casters uguale alla migliore offerta | Con il codice di RC-D03 l'ordine parte a −178 e non prende l'offerta a −179 |
 | T-H12-FU-08 | FU-D03-C | RC-H12 | Offerte proprie e di prova nel segnale 4casters | Con il codice di RC-D03 il segnale usa il prezzo della propria offerta |
 | T-D05-FU-03 | FU-D03-D | RC-D05 | Ritardo dal vivo e minimo del book 4casters nel simulatore | Con il codice di RC-D03 l'ordine è abbinato subito e il resto rimane |
+| T-H12-FU-09 | FU-D03-E | RC-H12 | Handicap 4casters dal vivo nel segnale REAL | Con il codice di RC-D03 il segnale è dato |
 
 ## 5. Manutenzione
 
