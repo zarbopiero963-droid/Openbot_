@@ -808,6 +808,12 @@ export class StorageManager {
     if (betIds.length === 0) return 0
 
     let deleted = 0
+    await this.underLock(() => { deleted = this.deleteClosedBets(betIds) })
+    return deleted
+  }
+
+  private deleteClosedBets(betIds: string[]): number {
+    let deleted = 0
     for (let index = 0; index < betIds.length; index += 400) {
       const chunk = betIds.slice(index, index + 400)
       const where = `bookmaker = ? AND id IN (${chunk.map(() => '?').join(', ')})
@@ -1371,10 +1377,10 @@ export class StorageManager {
       const shownSince = new Date(Date.now() - RESOLUTION_SHOWN_DAYS * 86_400_000).toISOString()
       const reopenable = this.canReopen(bet, resolved) && resolved!.created_at >= shownSince
       const kind = uncertain ? 'UNCERTAIN' as const : bet.reviewMark === 'LEGACY_REJECTED' ? 'LEGACY_REJECTED' as const
-        : reopenable ? 'RESOLVED' as const : this.isOverdue(bet) ? 'OVERDUE' as const : null
+        : this.isOverdue(bet) ? 'OVERDUE' as const : reopenable ? 'RESOLVED' as const : null
       if (!kind) return []
       return [{
-        bet, kind, accountChangedAt,
+        bet, kind, reopenable, accountChangedAt,
         accountKey: queryGet<{ account_key: string }>(
           'SELECT account_key FROM order_events WHERE bet_id = ? AND account_key IS NOT NULL ORDER BY id LIMIT 1', [bet.id])?.account_key,
         lastLookup: last(bet.id, "event_type = 'RECONCILIATION' AND source = 'RECONCILIATION'"),

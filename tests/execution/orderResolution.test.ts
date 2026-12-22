@@ -266,7 +266,8 @@ describe('reopening: a new event, never a deletion', () => {
     await storage.saveBet(bet('b1', { statusMessage: 'sem resposta' }))
     const before = row('b1')
     await resolveOrder({ decision, ...request })
-    expect(service.list()).toMatchObject([{ kind: 'RESOLVED', resolution: { decision, reason: REASON } }])
+    // Declared accepted, and placed long ago: to be checked again, and still reopenable.
+    expect(service.list()).toMatchObject([{ kind: decision === 'ACCEPTED' ? 'OVERDUE' : 'RESOLVED', reopenable: true, resolution: { decision, reason: REASON } }])
     expect(await resolveOrder({ decision: 'REOPEN', reason: 'número errado, era outra' })).toEqual({ ok: true, status: 'UNKNOWN' })
     expect(row('b1')).toEqual({ ...before, recovered_at: expect.any(String) })
     expect(await storage.getOpenExposure('REAL')).toBe(10)

@@ -1032,7 +1032,7 @@ Totale voci: **100**. Per stato: COVERED_BY_EXISTING_CARD 50, BLOCKED 8, WAITING
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/24
 - **Commit di riferimento:** 83aa5cd
 - **Provider o componente:** ex96Uncertain.readEx96OfferList / ex96OfferSnapshot
-- **Descrizione tecnica:** L'istantanea è considerata completa solo con forma riconosciuta (array o pagina con content), meno di 50 righe, nessuna pagina successiva dichiarata (last false o totalElements maggiore) e offerId su ogni riga. Si presume che betsType=unmatched e betsType=matched includano ogni offerta aperta o abbinata e che il server rispetti size=50. Se la lista fosse filtrata o ordinata diversamente, un'offerta preesistente esclusa dall'istantanea potrebbe essere adottata (stessa mitigazione: nessuna cancellazione) o una nuova non comparire (UNKNOWN, sicuro).
+- **Descrizione tecnica:** L'istantanea è considerata completa solo con forma riconosciuta (array o pagina con content), meno di 50 righe, nessuna pagina successiva dichiarata (last false o totalElements maggiore) e offerId su ogni riga. Si presume che betsType=unmatched e betsType=matched includano ogni offerta aperta o abbinata e che il server rispetti size=50. Se la lista fosse filtrata o ordinata diversamente, un'offerta preesistente esclusa dall'istantanea potrebbe essere adottata (stessa mitigazione: nessuna cancellazione) o una nuova non comparire (UNKNOWN, sicuro). Dal giro 1 della #106 (c7953175461): non è verificato nemmeno se la lista delle liquidate divida un'offerta in più voci; RC-C03 le somma solo se coerenti. Una lista di 50 righe può nascondere altre voci: in quel caso un ordine non è chiuso a zero, ma un risultato può riguardare solo le voci visibili.
 - **Impatto funzionale:** Adozione o mancata adozione dipendente da ipotesi non verificate
 - **Impatto finanziario potenziale:** Limitato
 - **Impatto sulla sicurezza:** Nessuno
@@ -2540,7 +2540,7 @@ Totale voci: **100**. Per stato: COVERED_BY_EXISTING_CARD 50, BLOCKED 8, WAITING
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/32
 - **Commit di riferimento:** aecae35
 - **Provider o componente:** src/storage/index.ts, src/storage/database.ts
-- **Descrizione tecnica:** RC-C03 porta sotto il lock tutte le scritture sugli ordini. Impostazioni, strategie, partite e valutazioni riscrivono ancora il file dalla copia in memoria, senza lock: con due processi sullo stesso database possono togliere dal disco un ordine appena salvato dall'altro. L'applicazione ammette una sola istanza, quindi serve che quel blocco non funzioni o che la cartella dati sia condivisa.
+- **Descrizione tecnica:** RC-C03 porta sotto il lock le scritture sugli ordini, compresa la pulizia dello storico. Impostazioni, strategie, partite e valutazioni riscrivono ancora il file dalla copia in memoria, senza lock: con due processi sullo stesso database possono togliere dal disco un ordine appena salvato dall'altro. L'applicazione ammette una sola istanza, quindi serve che quel blocco non funzioni o che la cartella dati sia condivisa.
 - **Impatto funzionale:** Solo con due processi sullo stesso database
 - **Impatto finanziario potenziale:** Basso: un ordine perso dal disco non sarebbe più riconosciuto come duplicato
 - **Impatto sulla sicurezza:** Nessuno

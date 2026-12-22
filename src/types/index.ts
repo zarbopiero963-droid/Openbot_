@@ -403,6 +403,8 @@ export interface OrderToReview {
   bet: BetRecord
   /** UNCERTAIN: PENDING/UNKNOWN. OVERDUE: REAL, still open after the normal time. LEGACY_REJECTED: rejected before the evidence rule. RESOLVED: by the operator, can be reopened. */
   kind: 'UNCERTAIN' | 'OVERDUE' | 'LEGACY_REJECTED' | 'RESOLVED'
+  /** The last decision of the operator can still be reopened. */
+  reopenable: boolean
   accountKey?: string
   /** The account in use now is, or may be, another one. */
   otherAccount: boolean

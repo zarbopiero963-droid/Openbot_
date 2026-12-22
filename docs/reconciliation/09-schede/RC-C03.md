@@ -142,6 +142,6 @@ Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accet
 - Il settlement scrive in un solo punto, sotto il lock degli ordini: ricarica la riga e non scrive se è cambiata dopo la sua lettura. Al ciclo successivo decide di nuovo. Risultato e quantità sono una sola scrittura.
 - Anche gli eventi delle richieste ai provider passano dal lock. Una cancellazione attende al massimo 250 ms, poi parte.
 - N3 e N4: limiti accettati, nessuna migrazione.
-- Latenza misurata sul codice compilato, 1000 iterazioni: la coppia settlement e recovery più lenta ha richiesto 63 ms.
+- Latenza misurata sul codice compilato, 1000 iterazioni: la coppia settlement e recovery più lenta ha richiesto da 56 a 99 ms secondo l'esecuzione, con un database quasi vuoto. Ogni scrittura ricarica il file, quindi il tempo cresce con il database (revisione #106: 20 righe su 11,8 MB in 1565 ms, contro 622 ms prima). Per questo una riga senza novità non è più riscritta.
 - Componenti in più rispetto al punto 12, per i follow-up integrati: adattatori Magic Markets, 96EX, 4casters e Betfair, `OrderResolutionService` e il pannello «Ordens a verificar».
 - Fuori ambito: scritture diverse dagli ordini (FU-C03-A → RC-N02).

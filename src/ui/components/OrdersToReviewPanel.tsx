@@ -22,7 +22,7 @@ const KIND_LABELS: Record<OrderToReview['kind'], string> = {
 
 function decisionsFor(item: OrderToReview): OrderDecision[] {
   if (item.kind === 'RESOLVED') return ['REOPEN']
-  const all: OrderDecision[] = item.kind === 'OVERDUE' ? ['EVIDENCE', 'CLOSED_UNMATCHED', 'SETTLED'] : item.bet.mode === 'SIMULATION'
+  const all: OrderDecision[] = item.kind === 'OVERDUE' ? ['EVIDENCE', 'CLOSED_UNMATCHED', 'SETTLED', ...(item.reopenable ? ['REOPEN' as const] : [])] : item.bet.mode === 'SIMULATION'
     ? ['EVIDENCE', 'NOT_PLACED']
     : ['EVIDENCE', 'NOT_PLACED', 'CLOSED_UNMATCHED', 'UNMATCHED', 'ACCEPTED', 'SETTLED']
   return all.filter((decision) => (decision !== 'EVIDENCE' || item.evidence !== 'NONE') && (decision !== 'NOT_PLACED' || !item.bet.externalBetId) &&

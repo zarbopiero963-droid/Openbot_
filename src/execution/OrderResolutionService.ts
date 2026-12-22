@@ -175,6 +175,10 @@ export class OrderResolutionService {
       const mismatch = evidenceMismatch(bet, order, this.source(bet)?.accountKey)
       if (mismatch) throw new Refused(`a ordem lida na casa não corresponde: ${mismatch}`)
       if (this.context.storage.isExternalBetIdUsed(order.externalBetId, bet)) throw new Refused('esse número já pertence a outra aposta')
+      // As for the settlement: a part already read as matched does not become "nothing matched", unless it was voided.
+      if ((bet.matchedStake ?? 0) > 0 && !((order.matchedStake ?? 0) > 0) && order.status !== 'ACCEPTED' && order.status !== 'VOIDED') {
+        throw new Refused(`${bet.matchedStake} já constava como correspondido e a casa agora informa ${describe(order)}: informe o resultado final`)
+      }
       if (overdue && order.status === bet.status) throw new Refused(`a casa confirma o estado atual: ${describe(order)}`)
       return {
         ...base, toStatus: order.status, externalBetId: order.externalBetId, matchedStake: order.matchedStake, matchedOdds: order.matchedOdds, remainingStake: order.remainingStake,
@@ -195,11 +199,12 @@ export class OrderResolutionService {
     if (contradicts) throw new Refused(`a casa responde outra coisa: ${describe(lookup.order)}. Use a evidência da casa`)
     const result = decision === 'SETTLED' ? checkedResult(bet, request.result, lookup.answer === 'found' ? lookup.order.matchedOdds : undefined) : undefined
     const seen = lookup.answer === 'found' ? describe(lookup.order) : LOOKUP_SUMMARY[lookup.answer]
+    const warning = decision === 'CLOSED_UNMATCHED' && bet.status === 'ACCEPTED' ? '; ATENÇÃO: a ordem constava como correspondida, em quantidade não informada, e sairá da exposição' : ''
     return {
       ...base, externalBetId, result,
       // The financial data of a legacy rejection declared "not placed" stays as it is: it is only marked as checked.
       toStatus: legacy && decision === 'NOT_PLACED' ? 'REJECTED' : DECLARED_STATUS[decision] as BetStatus,
-      evidence: { summary: `declaração do operador; ${seen}`, lookup: lookup.answer === 'found' ? lookup.order : lookup.answer }
+      evidence: { summary: `declaração do operador; ${seen}${warning}`, lookup: lookup.answer === 'found' ? lookup.order : lookup.answer }
     }
   }
 

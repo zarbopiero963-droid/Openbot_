@@ -61,6 +61,10 @@ function mapOrderSnapshotToStatus(snapshot: ParsedBetOrderSnapshot): BetStatus {
 }
 
 /** RC-C02: true when the provider gives quantities that are not the ones of the row. */
+/** Nothing new to store: a row that did not change must not take the order lock at every check. */
+function sameOdds(bet: BetRecord, odds: number | undefined): boolean {
+  return !odds || Math.abs(odds - bet.odds) <= 0.0001
+}
 function fillChanged(bet: BetRecord, fill: OrderFill): boolean {
   if (fill.matchedStake === undefined) return false
   // "Matched for zero" contradicts itself: the storage does not use it, so it would differ at every check.
@@ -173,7 +177,8 @@ export class SettlementService {
 
         const statusChanged = nextStatus !== bet.status
         const settledNow = nextStatus === 'SETTLED' && bet.result === undefined && nextResult !== undefined
-        if (!statusChanged && !settledNow && !nextOdds && !fillChanged(bet, snapshot)) continue
+        const idChanged = snapshot.betId !== undefined && snapshot.betId !== bet.externalBetId
+        if (!statusChanged && !settledNow && !idChanged && sameOdds(bet, nextOdds) && !fillChanged(bet, snapshot)) continue
 
         if (!(await this.write(storage, bet, {
           status: nextStatus, result: nextResult, externalBetId: snapshot.betId ?? bet.externalBetId, odds: nextOdds, fill: snapshot
@@ -214,7 +219,7 @@ export class SettlementService {
         if (!state) continue
         const nextStatus = betStatusFromBetional(state)
         const fill = { ...betionalQuantities(state), matchedOdds: state.odds }
-        if (nextStatus === bet.status && !state.odds && !fillChanged(bet, fill)) continue
+        if (nextStatus === bet.status && sameOdds(bet, state.odds) && !fillChanged(bet, fill)) continue
         if (nextStatus === 'UNKNOWN' || erasesMatched(bet, nextStatus, fill, true)) continue
         const result = nextStatus === 'CANCELLED' || nextStatus === 'LAPSED' ? 0 : undefined
         if (await this.write(storage, bet, { status: nextStatus, result, odds: state.odds, fill })) updatedCount += 1
@@ -241,7 +246,7 @@ export class SettlementService {
         const nextStatus = mapOfferState(offer)
         const odds = offer.averagePrice || offer.price || undefined
         const fill = { ...ex96Quantities(offer), matchedOdds: offer.averagePrice || undefined }
-        if (nextStatus === bet.status && !odds && !fillChanged(bet, fill)) continue
+        if (nextStatus === bet.status && sameOdds(bet, odds) && !fillChanged(bet, fill)) continue
         if (nextStatus === 'UNKNOWN' || erasesMatched(bet, nextStatus, fill)) continue
         const result = nextStatus === 'CANCELLED' || nextStatus === 'LAPSED' ? 0 : undefined
         if (await this.write(storage, bet, { status: nextStatus, result, odds: odds, fill })) updatedCount += 1
@@ -423,6 +428,8 @@ export class SettlementService {
       }
     }
     const settled = await ex96Provider.readSettledOffer(bet.externalBetId)
+    // Several parts can add up to more than was asked: then they are not one order, or not read right.
+    if (settled?.matchedStake !== undefined && settled.matchedStake > bet.stake + 0.01) return null
     if (settled?.closedUnmatched) {
       const fill = { matchedStake: 0, remainingStake: 0 }
       if (!erasesMatched(bet, settled.closedUnmatched, fill)) await this.write(storage, bet, { status: settled.closedUnmatched, result: 0, fill })

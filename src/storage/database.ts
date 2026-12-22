@@ -11,9 +11,16 @@ let dbPath: string | null = null
 let SQL: Awaited<ReturnType<typeof initSqlJs>> | null = null
 let inTransaction = false
 let dbNeedsInitializationRetry = false
+/** The last reload failed: this copy may be older than the file. It can be read, never written to the file. */
+let outdated = false
+
+function refuseOutdated(): void {
+  if (outdated) throw new Error('Banco de dados não relido: escrita recusada até a próxima leitura correta do arquivo')
+}
 
 function persist(): void {
   if (!db || !dbPath || !SQL) return
+  refuseOutdated()
   const dir = dirname(dbPath)
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   const data = db.export()
@@ -397,11 +404,13 @@ export function queryGet<T extends Record<string, unknown>>(
 }
 
 export function runSql(sql: string, params: SqlValue[] = []): void {
+  refuseOutdated()
   getDatabase().run(sql, params)
   if (!inTransaction) persist()
 }
 
 export function runTransaction(fn: () => void): void {
+  refuseOutdated()
   const database = getDatabase()
   const snapshot = database.export()
   inTransaction = true
@@ -428,8 +437,28 @@ export function runTransaction(fn: () => void): void {
 }
 
 export async function reloadDatabase(path: string): Promise<void> {
-  closeDatabase(false)
-  await initDatabase(path)
+  const previous = dbNeedsInitializationRetry ? null : db
+  const previousPath = dbPath
+  if (!previous) closeDatabase(false)
+  const wasOutdated = outdated
+  db = null
+  outdated = false
+  try {
+    // Without a pause when sql.js is loaded: nobody finds the database closed.
+    await initDatabase(path)
+  } catch (error) {
+    if (previous) {
+      try { (db as SqlJsDatabase | null)?.close() } catch { /* never opened */ }
+      db = previous
+      dbPath = previousPath
+      dbNeedsInitializationRetry = false
+      outdated = true
+    } else {
+      outdated = wasOutdated
+    }
+    throw error
+  }
+  previous?.close()
 }
 
 export function closeDatabase(persistBeforeClose = false): void {
@@ -439,5 +468,6 @@ export function closeDatabase(persistBeforeClose = false): void {
     db = null
     dbPath = null
     dbNeedsInitializationRetry = false
+    outdated = false
   }
 }
