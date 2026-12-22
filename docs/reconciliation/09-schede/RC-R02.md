@@ -145,6 +145,6 @@ Uscita sicura dagli UNKNOWN permanenti; prerequisito operativo di qualsiasi uso 
 - Le righe REAL REJECTED senza evidenza sono marcate dalla migrazione 024 nella colonna `review_mark`; la marca blocca anche il reinvio.
 - La casa si interroga con la nostra referenza (Magic Markets, BetDEX, 4casters, Golazo) o con il numero dell'ordine scritto dall'operatore (Betfair, Betional, 96EX, e Magic Markets dopo la purga).
 - T-R02-09 aggiunto per FU-G01-C.
-- Dopo la revisione della #104: un ordine chiuso vale come evidenza solo se la casa dice quanto è stato abbinato; una vecchia recusa risolta come ordine esistente si riapre incerta (UNKNOWN), mai rifiutata; le due forme del numero Betfair sono lo stesso ordine; è registrato anche il rifiuto di una proposta sostituita, già usata o di una casa non più selezionata.
+- Dopo la revisione della #104: un ordine chiuso vale come evidenza solo se la risposta della casa esclude un abbinamento, per BetDEX e Magic Markets anche nella riconciliazione automatica; una vecchia recusa risolta come ordine esistente si riapre incerta (UNKNOWN), mai rifiutata; le due forme del numero Betfair sono lo stesso ordine; è registrato anche il rifiuto di una proposta sostituita, già usata o di una casa non più selezionata.
 - Settlement: FU-R02-C → RC-C03.
 - Limiti: FU-R02-A (campi Betfair non osservati su dati reali), FU-R02-B (serve la modalità REAL).

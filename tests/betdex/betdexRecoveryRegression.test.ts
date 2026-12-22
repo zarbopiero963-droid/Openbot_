@@ -56,6 +56,7 @@ describe('BetDEX E03 recovery status is derived from the canonical classifier', 
     { name: 'Cancelled with an incomplete quantity breakdown is treated conservatively as matched', order: { status: 'Cancelled' }, status: 'ACCEPTED', matched: 10 },
     { name: 'Voided stays VOIDED instead of being flattened into REJECTED', order: { status: 'Voided', stakeUnmatched: 0, stakeVoided: 10 }, status: 'VOIDED', matched: 0 },
     { name: 'Settled outcome stays open for the settlement service', order: { status: 'Won', stakeUnmatched: 0, stakeVoided: 0 }, trades: [{ ...partialTrade, stake: 10 }], status: 'ACCEPTED', matched: 10 },
+    { name: 'Failed with a trade keeps the matched exposure as ACCEPTED', order: { status: 'Failed', stakeUnmatched: 6, stakeVoided: 0 }, trades: [partialTrade], status: 'ACCEPTED', matched: 4 },
     { name: 'Failed is REJECTED', order: { status: 'Failed', stakeUnmatched: 10, stakeVoided: 0 }, status: 'REJECTED', matched: 0 },
     { name: 'Unmatched remains UNMATCHED', order: { status: 'Unmatched', stakeUnmatched: 10, stakeVoided: 0 }, status: 'UNMATCHED', matched: 0 }
   ]

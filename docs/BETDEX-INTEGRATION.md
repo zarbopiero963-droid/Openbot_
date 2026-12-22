@@ -83,7 +83,7 @@ Status da ordem → OpenBot (`src/betdex/betdexOrderStatus.ts`):
 | `PartiallyMatched`, `Matched` | ACCEPTED |
 | `Won`, `Lost`, `HalfWon`, `HalfLost`, `Push` | SETTLED |
 | `Voided` | VOIDED |
-| `Failed` | REJECTED |
+| `Failed` | REJECTED só se nada casou (nenhum trade e quantidades que não deixam parte casada); ACCEPTED se há trade; senão continua incerta |
 | `Cancelled` | ACCEPTED se casou algo, senão LAPSED (motivo traduzido de `cancellationReason`) |
 
 ## Liquidação

@@ -161,6 +161,16 @@ describe('RC-R01 — helpers of the tracked-order recovery (pure)', () => {
     expect(magicRecoveryStatus(trackedOrder({ ...filledBets, status: 'failed', close_reason: null }))).toBe('ACCEPTED')
     expect(magicRecoveryStatus(trackedOrder({ ...filledBets, status: 'failed', close_reason: 'timed_out' }))).toBe('ACCEPTED')
     expect(magicRecoveryStatus(trackedOrder({ status: 'failed', close_reason: null }))).toBe('ACCEPTED')
+    // Closed, but the answer does not say how much was matched: still uncertain.
+    const closings = [{ status: 'failed', close_reason: null }, { status: 'closed', close_reason: 'user' }, { status: 'failed', close_reason: 'timed_out' }]
+    for (const closed of closings) {
+      for (const silent of [{ bets: undefined }, { bets: [{ event_id: 'mev1', status: { code: 'done' } }] }, { bets: [{ event_id: 'mev1', got_stake: null }] }, { stake: ['EUR', 0] as [string, number] }]) {
+        expect(magicRecoveryStatus(trackedOrder({ ...noFill, ...closed, ...silent }))).toBeUndefined()
+      }
+      for (const zero of [{ stake: ['USDT', 0] as [string, number], bets: undefined }, { bets: [{ event_id: 'mev1', got_stake: ['USDT', 0] as [string, number] }] }]) {
+        expect(magicRecoveryStatus(trackedOrder({ ...noFill, ...closed, ...zero }))).toMatch(/^(REJECTED|CANCELLED|LAPSED)$/)
+      }
+    }
     expect(magicRecoveryStatus(trackedOrder({ ...noFill, status: 'mystery', closed: false, close_reason: null }))).toBeUndefined()
     expect(magicRecoveryStatus(trackedOrder({ ...noFill, status: '', close_reason: null }))).toBeUndefined()
   })

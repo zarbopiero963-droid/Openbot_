@@ -2359,8 +2359,8 @@ Totale voci: **94**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Fonte originale:** Revisione indipendente della #104, giro 1, B-1 (parte preesistente)
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/104#issuecomment-7945873024
 - **Commit di riferimento:** f18a5b6
-- **Provider o componente:** src/execution/SettlementService.ts (Betfair, Betional, 96EX)
-- **Descrizione tecnica:** Il settlement usa per una quantità abbinata assente gli stessi valori predefiniti (zero) che RC-R02 ha tolto dall'evidenza. In più, per Betfair un ordine CANCELLED o LAPSED diventa tale anche quando la risposta riporta una parte abbinata: esce dall'esposizione. Difetto presente prima di RC-R02.
+- **Provider o componente:** src/execution/SettlementService.ts (Betfair, Betional, 96EX, Magic Markets)
+- **Descrizione tecnica:** Il settlement usa per una quantità abbinata assente gli stessi valori predefiniti (zero) che RC-R02 ha tolto dall'evidenza. In più, per Betfair un ordine CANCELLED o LAPSED diventa tale anche quando la risposta riporta una parte abbinata: esce dall'esposizione. Per Magic Markets il settlement (`classifyMagicOrder`) chiude un ordine aperto anche se la risposta non dice quanto è stato abbinato; riconciliazione ed evidenza sono già corrette in RC-R02. BetDEX è corretto anche nel settlement. Difetto presente prima di RC-R02.
 - **Impatto funzionale:** Un ordine abbinato in parte e poi annullato può risultare chiuso
 - **Impatto finanziario potenziale:** Medio: la parte abbinata non è contata nei limiti
 - **Impatto sulla sicurezza:** Nessuno
@@ -2877,7 +2877,7 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-H08-FU-03 | FU-H05-F | RC-H08 | Durata totale dell'istantanea e dei lookup 96EX limitata e documentata | GET bloccate simulate: placeBet oltre il limite → test rosso |
 | T-N02-FU-07 | FU-C01-D | RC-N02 | windows-install-smoke entro il limite di tempo in dieci esecuzioni consecutive | Con il limite di 15 minuti un runner lento annulla il job |
 | T-Q01-FU-04 | FU-R02-B | RC-Q01 | Ordine REAL incerto risolto con LIVE spento, senza operazioni mutative | Con il codice di RC-R02 la risoluzione chiede la modalità REAL |
-| T-C03-FU-02 | FU-R02-C | RC-C03 | Settlement: ordine annullato con quantità abbinata parziale o assente, per Betfair, Betional e 96EX | Con il codice di RC-R02 l'ordine Betfair abbinato in parte diventa CANCELLED |
+| T-C03-FU-02 | FU-R02-C | RC-C03 | Settlement: ordine annullato con quantità abbinata parziale o assente, per Betfair, Betional, 96EX e Magic Markets | Con il codice di RC-R02 l'ordine Betfair abbinato in parte diventa CANCELLED |
 
 ## 5. Manutenzione
 

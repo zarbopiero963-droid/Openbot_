@@ -99,11 +99,12 @@ const bdxOrder = (order: Record<string, unknown>) => ({
   trades: [], markets: [{ id: 'mk', event: { _ids: ['ev'] } }]
 })
 const magicStatuses: Case['statuses'] = [
-  [{}, 'UNMATCHED'], [{ status: 'done', stake: ['USDT', 10], price: 2 }, 'ACCEPTED'], [{ status: 'failed' }, 'REJECTED'], [{ status: 'something-new' }, undefined]
+  [{}, 'UNMATCHED'], [{ status: 'done', stake: ['USDT', 10], price: 2 }, 'ACCEPTED'], [{ status: 'failed', bets: [] }, 'REJECTED'], [{ status: 'failed' }, undefined],
+  [{ status: 'closed', close_reason: 'user', bets: [] }, 'CANCELLED'], [{ status: 'closed', close_reason: 'user' }, undefined], [{ status: 'something-new' }, undefined]
 ]
 const bdxStatuses: Case['statuses'] = [
   [{}, 'UNMATCHED'], [{ status: 'Matched', stakeUnmatched: 0 }, 'ACCEPTED'], [{ status: 'Won', stakeUnmatched: 0 }, 'ACCEPTED'], [{ status: 'Cancelled' }, 'LAPSED'],
-  [{ status: 'Cancelled', stakeUnmatched: 4 }, 'ACCEPTED'], [{ status: 'Voided' }, 'VOIDED'], [{ status: 'Failed' }, 'REJECTED'], [{ status: 'New' }, undefined]
+  [{ status: 'Cancelled', stakeUnmatched: 4 }, 'ACCEPTED'], [{ status: 'Voided' }, 'VOIDED'], [{ status: 'Failed' }, 'REJECTED'], [{ status: 'Failed', stakeUnmatched: 0 }, undefined], [{ status: 'Failed', stakeUnmatched: undefined }, undefined], [{ status: 'New' }, undefined]
 ]
 const ex96Row = (order: Record<string, unknown>) => ({ offerId: 'of1', marketId: '1.2', selectionId: '3', side: 'BACK', price: 2, averagePrice: 0, offerState: 'PLACED', sizePlaced: 10, sizeMatched: 0, sizeRemaining: 10, placedDate: Date.parse('2026-12-01T10:00:01.000Z'), ...order })
 

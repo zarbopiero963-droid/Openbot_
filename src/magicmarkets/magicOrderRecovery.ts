@@ -71,6 +71,15 @@ export function magicOrderEventId(order: MagicOrder): string | undefined {
 }
 
 /**
+ * The answer itself says that nothing was matched: a zero aggregate or, without an aggregate, a list of bets that is
+ * empty or where every matched stake is zero. A missing list, or a bet without its matched stake, proves nothing.
+ */
+export function magicExcludesFill(order: MagicOrder): boolean {
+  if (order.stake !== null && order.stake !== undefined) return magicUsdtAmount(order.stake) === 0
+  return Array.isArray(order.bets) && order.bets.every((bet) => magicUsdtAmount(bet.got_stake) === 0)
+}
+
+/**
  * Recovery status of a tracked order, from the order record itself (never from an absence):
  * - any fill (done, reconciled, matched bets, even with status `failed`) → ACCEPTED, except
  *   `full_void` → VOIDED: a fill always wins, so a matched order is never REJECTED. SETTLED is left
@@ -79,6 +88,7 @@ export function magicOrderEventId(order: MagicOrder): string | undefined {
  *   currently maps it to VOIDED (pre-existing; tracked as FU-R01-D, card RC-C02);
  * - no fill: open/pending → UNMATCHED; timed out → LAPSED; user close → CANCELLED; void →
  *   VOIDED; `failed` → REJECTED (the provider's own order record, not an inference);
+ * - LAPSED, CANCELLED and REJECTED need an answer that excludes a fill ({@link magicExcludesFill}); otherwise → undefined;
  * - an unrecognized status → undefined: the row stays UNKNOWN (fail closed).
  */
 export function magicRecoveryStatus(order: MagicOrder): ProviderOrderMatch['status'] | undefined {
@@ -88,11 +98,12 @@ export function magicRecoveryStatus(order: MagicOrder): ProviderOrderMatch['stat
   const mapped = mapMagicOrderStatus(raw, order.close_reason, order.closed)
   switch (mapped) {
     case 'UNMATCHED':
+    case 'VOIDED':
+      return mapped
     case 'LAPSED':
     case 'CANCELLED':
-    case 'VOIDED':
     case 'REJECTED':
-      return mapped
+      return magicExcludesFill(order) ? mapped : undefined
     default:
       return undefined
   }
