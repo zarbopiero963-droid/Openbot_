@@ -247,6 +247,8 @@ export function classifyBetionalOrder(offer: Record<string, unknown>): BetionalO
 export function betionalQuantities(state: BetionalOrderState): { matchedStake?: number; remainingStake?: number } {
   const { matchedStake, stake, status } = state
   if (matchedStake === undefined) return {}
+  // "Matched" for less than the stake contradicts itself.
+  if (status === 'matched' && stake - matchedStake >= 0.01) return {}
   if (status === 'cancelled' || status === 'failed' || status === 'matched') return { matchedStake, remainingStake: 0 }
   return { matchedStake, remainingStake: stake > 0 ? Math.max(0, Math.round((stake - matchedStake) * 100) / 100) : undefined }
 }

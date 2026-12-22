@@ -485,6 +485,9 @@ function classifyLifecycle(order: Record<string, unknown>): ParsedBetOrderSnapsh
     parseNonNegativeAmount(order.sizeMatched) ?? parseNonNegativeAmount(order.matchedSize)
   const matchedOdds = extractMatchedOddsFromRecord(order)
   const profit = coerceProfit(order.settledProfit ?? order.profit ?? order.profitAndLoss)
+  // RC-C02: result of the matched part of an order closed for the rest. A zero there may only mean "not settled yet".
+  const booked = Boolean(order.settledDate || order.settledAt || coerceProfit(order.settledProfit))
+  const closedPart = (sizeMatched ?? 0) > 0 && booked && profit ? { profit } : {}
 
   if (upper.includes('VOID')) {
     return {
@@ -505,6 +508,7 @@ function classifyLifecycle(order: Record<string, unknown>): ParsedBetOrderSnapsh
       betfairStatus: rawStatus || 'LAPSED',
       matchedOdds,
       matchedStake: sizeMatched,
+      ...closedPart,
       settled: true
     }
   }
@@ -516,6 +520,7 @@ function classifyLifecycle(order: Record<string, unknown>): ParsedBetOrderSnapsh
       betfairStatus: rawStatus || 'CANCELLED',
       matchedOdds,
       matchedStake: sizeMatched,
+      ...closedPart,
       settled: true
     }
   }

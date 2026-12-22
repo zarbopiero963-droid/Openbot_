@@ -22,7 +22,8 @@ export function betTotals(bets: BetRecord[]): BetTotals[] {
     let result = 0
     let unknown = 0
     for (const bet of settled) {
-      const matched = mode === 'SIMULATION' ? bet.stake : bet.matchedStake
+      // A settled row with an open part was settled by a version that does not know the quantities, on the whole stake.
+      const matched = mode === 'SIMULATION' ? bet.stake : bet.remainingStake === 0 ? bet.matchedStake : undefined
       if (matched === undefined || bet.result === undefined) unknown++
       else {
         staked += matched

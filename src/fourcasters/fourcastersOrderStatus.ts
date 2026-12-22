@@ -6,8 +6,10 @@ export interface FourcastersOrderSnapshot {
   status: BetStatus
   /** Ainda há parte da ordem no livro. */
   open: boolean
-  /** Stake no padrão do OpenBot (LAY = stake do apostador a favor). */
-  matchedStake: number
+  /** Stake no padrão do OpenBot (LAY = stake do apostador a favor). Absent when a matched row does not give its amount or price. */
+  matchedStake?: number
+  /** Zero only when 4casters says that the rest is closed; absent = not known. */
+  remainingStake?: number
   /** Odd decimal no padrão do OpenBot (LAY = odd contra). */
   matchedOdds?: number
   profit?: number
@@ -17,6 +19,10 @@ export interface FourcastersOrderSnapshot {
 function num(value: unknown): number {
   const n = Number(value)
   return Number.isFinite(n) ? n : 0
+}
+
+function amount(value: unknown): number {
+  return value === null || value === undefined || value === '' ? NaN : Number(value)
 }
 
 /** Odd decimal da ordem enviada → odd do OpenBot (LAY guarda a odd contra). */
@@ -33,9 +39,12 @@ export function openBotStake(risk: number, legDecimal: number, side: BetSide): n
 }
 
 interface Fill {
+  /** NaN when not given. */
   risk: number
   odds: number
 }
+
+const isFill = (fill: Fill): boolean => fill.risk > 0 && fill.odds !== 0
 
 function averageDecimal(fills: Fill[]): number | undefined {
   const total = fills.reduce((sum, fill) => sum + fill.risk, 0)
@@ -43,9 +52,12 @@ function averageDecimal(fills: Fill[]): number | undefined {
   return fills.reduce((sum, fill) => sum + americanToDecimal(fill.odds) * fill.risk, 0) / total
 }
 
-function summarize(fills: Fill[], side: BetSide): { matchedStake: number; matchedOdds?: number } {
+/** RC-C02: the sum of a list where a row lacks its amount or price is not known. No usable row at all: zero. */
+function summarize(rows: Fill[], side: BetSide): { matchedStake?: number; matchedOdds?: number } {
+  const fills = rows.filter(isFill)
   const legDecimal = averageDecimal(fills)
   if (!legDecimal) return { matchedStake: 0 }
+  if (rows.some((row) => !isFill(row) && row.risk !== 0)) return {}
   const risk = fills.reduce((sum, fill) => sum + fill.risk, 0)
   return {
     matchedStake: round2(openBotStake(risk, legDecimal, side)),
@@ -56,33 +68,27 @@ function summarize(fills: Fill[], side: BetSide): { matchedStake: number; matche
 /** Casamentos devolvidos pelo place (`amount` = stake casada daquele preenchimento). */
 export function summarizePlaceFills(fills: FcMatchedFill[] | undefined, side: BetSide) {
   return summarize(
-    (fills ?? [])
-      .map((fill) => ({ risk: num(fill.amount), odds: num(fill.odds) }))
-      .filter((fill) => fill.risk > 0 && fill.odds !== 0),
+    (fills ?? []).map((fill) => ({ risk: amount(fill.amount), odds: num(fill.odds) })),
     side
   )
 }
 
 function rowFills(rows: FcBetRow[]): Fill[] {
-  return rows
-    .map((row) => ({ risk: num(row.bet), odds: num(row.odds) }))
-    .filter((fill) => fill.risk > 0 && fill.odds !== 0)
+  return rows.map((row) => ({ risk: amount(row.bet), odds: num(row.odds) }))
 }
 
 function isRefund(row: FcBetRow): boolean {
   return Boolean(row.adminRefund) || /refund|push/i.test(String(row.outcome ?? ''))
 }
 
-/** Zero when nothing is in the book any more; otherwise not derived: what is left counts as not matched. */
-export function fourcastersRemainingStake(snapshot: Pick<FourcastersOrderSnapshot, 'open'>): number | undefined {
-  return snapshot.open ? undefined : 0
-}
-
 /** Status do OpenBot a partir do que a 4casters tem para o userReference da ordem. */
 export function classifyFourcastersBets(bets: FcBetsByReference, side: BetSide): FourcastersOrderSnapshot {
-  const open = bets.unmatched.some((row) => !row.cancelled && !row.closed && num(row.remaining ?? row.bet) > 0)
-  const fills = [...rowFills(bets.matched), ...rowFills(bets.graded)]
-  const { matchedStake, matchedOdds } = summarize(fills, side)
+  // A row in the book without its amount is still in the book.
+  const open = bets.unmatched.some((row) => !row.cancelled && !row.closed && amount(row.remaining ?? row.bet) !== 0)
+  const rows = [...rowFills(bets.matched), ...rowFills(bets.graded)]
+  const { matchedStake, matchedOdds } = summarize(rows, side)
+  // The book row missing from the answer is not proof that the rest is closed: the row itself must say it.
+  const remainingStake = !open && bets.unmatched.length > 0 ? 0 : undefined
 
   if (bets.graded.length > 0 && bets.matched.length === 0 && !open) {
     if (bets.graded.every(isRefund)) {
@@ -91,7 +97,7 @@ export function classifyFourcastersBets(bets: FcBetsByReference, side: BetSide):
     const profit = round2(bets.graded.reduce((sum, row) => sum + num(row.result), 0))
     return { status: 'SETTLED', open, matchedStake, matchedOdds, profit, reason: '' }
   }
-  if (fills.length > 0) return { status: 'ACCEPTED', open, matchedStake, matchedOdds, reason: '' }
+  if (rows.some(isFill)) return { status: 'ACCEPTED', open, matchedStake, remainingStake, matchedOdds, reason: '' }
   if (open) return { status: 'UNMATCHED', open, matchedStake: 0, reason: '' }
   return { status: 'LAPSED', open, matchedStake: 0, reason: 'ordem encerrada sem correspondência' }
 }

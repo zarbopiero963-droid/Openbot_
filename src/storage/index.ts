@@ -122,7 +122,7 @@ function setFill(status: BetRecord['status'], fill: OrderFill = {}): { sql: stri
   // Matched or settled for zero contradicts itself.
   if (!isAmount(matchedStake) || (matchedStake === 0 && (status === 'ACCEPTED' || status === 'SETTLED'))) {
     const keep = (column: string): string =>
-      `${column} = CASE WHEN status = ? OR (? = 'SETTLED' AND status = 'ACCEPTED' AND remaining_stake = 0) THEN ${column} END`
+      `${column} = CASE WHEN status = ? OR (? = 'SETTLED' AND matched_stake > 0 AND remaining_stake = 0) THEN ${column} END`
     return { sql: ['matched_stake', 'matched_odds', 'remaining_stake'].map(keep).join(', '), params: [status, status, status, status, status, status] }
   }
   return {
@@ -1451,7 +1451,7 @@ export class StorageManager {
        WHERE bookmaker = ?
          AND (
            (mode = 'SIMULATION' AND status = 'ACCEPTED')
-           OR (mode = 'REAL' AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN'))
+           OR (mode = 'REAL' AND (status IN ('ACCEPTED', 'PENDING', 'UNKNOWN') OR (status = 'UNMATCHED' AND matched_stake > 0)))
          )
        ORDER BY placed_at ASC`,
       [this.bookmaker]

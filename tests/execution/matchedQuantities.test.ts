@@ -17,7 +17,7 @@ vi.mock('electron', () => ({ session: { fromPartition: () => ({}) } }))
 vi.mock('@browser/BrowserManager', () => ({ BETFAIR_PARTITION: 'persist:test', browserManager: { getWebContents: () => null } }))
 vi.mock('@browser/externalChrome', () => ({ externalChromeSession: { hasOpenPage: () => false, fetchJson: vi.fn() } }))
 vi.mock('@browser/index', () => ({ betfairBrowser: { isConnected: () => true, getWebContents: () => null } }))
-vi.mock('../../src/ex96/Ex96Session', () => ({ ex96Session: { isConnected: () => true, requestJson: async () => ({ ok: true, status: 200, data: h.order ? [h.order] : [] }) } }))
+vi.mock('../../src/ex96/Ex96Session', () => ({ ex96Session: { isConnected: () => true, requestJson: async (path: string) => ({ ok: true, status: 200, data: path.includes('betsType=won') ? (h.listed ?? []) : h.order ? [h.order] : [] }) } }))
 vi.mock('../../src/betional/BetionalSession', () => ({
   betionalSession: {
     isConnected: () => true,
@@ -25,6 +25,7 @@ vi.mock('../../src/betional/BetionalSession', () => ({
       if (options?.method === 'POST') return { ok: true, status: 200, data: { offers: [h.posted] } }
       if (options?.method === 'DELETE') { h.deletes++; return { ok: true, status: 200 } }
       if (path.startsWith('/api/orders?ids=')) return h.order ? { ok: true, status: 200, data: { offers: [h.order] } } : { ok: false, status: 500 }
+      if (path === '/api/positions') return { ok: true, status: 200, data: { settled: h.listed ?? [] } }
       return { ok: true, status: 200, data: [] }
     }
   }
@@ -119,7 +120,7 @@ const HOUSES: Record<string, { partial: unknown; closed: unknown; whole: unknown
     whole: { orders: [{ id: '1', status: 'Matched', stake: 8, stakeUnmatched: 0, price: 2 }], trades: [{ id: 't', stake: 8, price: 2 }], markets: [] }, openRest: 3
   },
   fourcasters: {
-    partial: { unmatched: [{ remaining: 3, odds: 100 }], matched: [{ bet: 5, odds: 100 }], graded: [] }, closed: { unmatched: [], matched: [{ bet: 5, odds: 100 }], graded: [] },
+    partial: { unmatched: [{ remaining: 3, odds: 100 }], matched: [{ bet: 5, odds: 100 }], graded: [] }, closed: { unmatched: [{ remaining: 3, odds: 100, cancelled: true }], matched: [{ bet: 5, odds: 100 }], graded: [] },
     whole: { unmatched: [], matched: [{ bet: 8, odds: 100 }], graded: [] }, openRest: undefined
   },
   magicmarkets: {
@@ -233,7 +234,7 @@ describe('T-C02-01, T-C02-FU-01, T-C02-FU-02, T-C02-FU-04 — an order of 8 matc
   it.each([
     ['open: the aggregate proves nothing, the bets do', { status: 'open', stake: ['USDT', 8], bets: [{ got_stake: ['USDT', 2] }] }, { matchedStake: 2 }],
     ['open without bets', { status: 'open', stake: ['USDT', 8] }, { matchedStake: undefined }],
-    ['closed, one bet without its stake', { status: 'done', stake: null, bets: [{ got_stake: ['USDT', 2] }, { got_stake: null }] }, { matchedStake: undefined, remainingStake: 0 }],
+    ['closed, one bet without its stake', { status: 'done', stake: null, bets: [{ got_stake: ['USDT', 2] }, { got_stake: null }] }, {}],
     ['closed, every bet with its stake', { status: 'done', stake: null, bets: [{ got_stake: ['USDT', 2] }, { got_stake: ['USDT', 3] }] }, { matchedStake: 5, remainingStake: 0 }]
   ])('Magic Markets quantities, %s', (_name, order, expected) => {
     expect(magicOrderQuantities(order as never)).toEqual(expected)
@@ -363,7 +364,8 @@ describe('T-C02-FU-05 — closed at placement without a matched amount', () => {
   it('Betional, a part was matched but the final amount is not readable: accepted, whole stake at risk', async () => {
     const result = await betional({ status: 'open', stakeMatched: 2 })
     expect(result).toMatchObject({ success: true, status: 'ACCEPTED' })
-    expect(result.matchedStake).toBeUndefined()
+    expect(result).toMatchObject({ matchedStake: 2 })
+    expect(result.remainingStake).toBeUndefined()
   })
 
   it.each<[string, object, string]>([
@@ -416,6 +418,170 @@ describe('T-C02-FU-05 — closed at placement without a matched amount', () => {
   ])('96EX, %s: never a default zero', (_name, sizes, expected) => {
     const [offer] = parseCurrentBets([{ offerId: '1', side: 'BACK', price: 2, offerState: 'PLACED', sizePlaced: 8, ...sizes }])
     expect(ex96Quantities(offer)).toEqual(expected)
+  })
+})
+
+describe('T-C02-01, T-C02-FU-01…05 — incomplete or contradictory quantities never lower the exposure', () => {
+  const game: Game = { id: 'e', homeTeam: 'Home', awayTeam: 'Away', homeScore: 1, awayScore: 0, status: 'FINISHED', minute: 90 }
+  const fc = (rows: object): object => ({ unmatched: [], matched: [], graded: [], ...rows })
+  const bdx = (order: object, stakes: Array<number | undefined>): object => ({ orders: [{ id: '1', stake: 10, price: 2, ...order }], trades: stakes.map((stake, i) => ({ id: `t${i}`, price: 2, stake })), markets: [] })
+
+  it.each<[string, string, Partial<BetRecord>, unknown, number]>([
+    ['fourcasters', 'a matched row without its amount', {}, fc({ matched: [{ bet: 3, odds: 100 }, { odds: 100 }] }), 10],
+    ['fourcasters', 'a matched row without its price', {}, fc({ matched: [{ bet: 3, odds: 100 }, { bet: 7 }] }), 10],
+    ['fourcasters', 'a book row without its amount', {}, fc({ matched: [{ bet: 4, odds: 100 }], unmatched: [{ odds: 100 }] }), 10],
+    ['fourcasters', 'the book row is missing', {}, fc({ matched: [{ bet: 3, odds: 100 }] }), 10],
+    ['fourcasters', 'the book row is closed', {}, fc({ matched: [{ bet: 3, odds: 100 }], unmatched: [{ remaining: 7, odds: 100, closed: true }] }), 3],
+    ['fourcasters', 'an explicit zero is an amount', {}, fc({ matched: [{ bet: 3, odds: 100 }, { bet: 0, odds: 100 }], unmatched: [{ remaining: 0, odds: 100 }] }), 3],
+    ['betdex', 'Matched, trades for less', {}, bdx({ status: 'Matched', stakeUnmatched: 0 }, [3]), 10],
+    ['betdex', 'Matched, open stake not said, trades for less', {}, bdx({ status: 'Matched' }, [3]), 10],
+    ['betdex', 'Matched with a part still open', {}, bdx({ status: 'Matched', stakeUnmatched: 4 }, [6]), 10],
+    ['betdex', 'PartiallyMatched, trades for less', {}, bdx({ status: 'PartiallyMatched', stakeUnmatched: 4 }, [3]), 10],
+    ['betdex', 'a trade without its stake', {}, bdx({ status: 'Cancelled' }, [3, undefined]), 10],
+    ['betdex', 'cancelled for the rest, open stake not said', {}, bdx({ status: 'Cancelled' }, [3]), 3],
+    ['betdex', 'trades and order agree', {}, bdx({ status: 'Cancelled', stakeUnmatched: 0, stakeVoided: 7 }, [3]), 3],
+    ['magicmarkets', 'status not recognized', { side: 'LAY', odds: 3 }, { order_id: 1, status: 'placing', closed: false, bets: [{ got_price: 2, got_stake: ['USDT', 3] }] }, 3 + 7 * 2],
+    ['magicmarkets', 'LAY matched at two prices', { side: 'LAY', odds: 3 }, { order_id: 1, status: 'open', bets: [{ got_price: 2, got_stake: ['USDT', 1] }, { got_price: 3, got_stake: ['USDT', 9] }] }, 19],
+    ['magicmarkets', 'LAY, one price missing', { side: 'LAY', odds: 3 }, { order_id: 1, status: 'open', bets: [{ got_stake: ['USDT', 1] }, { got_price: 2.5, got_stake: ['USDT', 9] }] }, 20],
+    ['magicmarkets', 'LAY, the second price missing', { side: 'LAY', odds: 3 }, { order_id: 1, status: 'open', bets: [{ got_price: 2.5, got_stake: ['USDT', 9] }, { got_stake: ['USDT', 1] }] }, 20],
+    ['magicmarkets', 'closed for less than its bets', {}, { order_id: 1, status: 'done', closed: true, stake: ['USDT', 3], bets: [{ got_price: 2, got_stake: ['USDT', 9] }] }, 10],
+    ['betional', '"matched" for a part only', {}, { id: '1', status: 'matched', stake: 10, stakeMatched: 5, odds: 2 }, 10]
+  ])('%s, %s', async (house, _name, row, order, expected) => {
+    await reopen(house)
+    await save({ stake: 10, ...row })
+    h.order = order
+    await service.refreshUnmatchedBets(storage)
+    expect((await bet()).status).toBe('ACCEPTED')
+    await expectExposure(expected)
+    await reopen(house)
+    await service.refreshUnmatchedBets(storage)
+    await expectExposure(expected)
+  })
+
+  it('4casters: the rest known to be closed stays closed when the next answer only has the matched row', async () => {
+    await reopen('fourcasters')
+    await save({ stake: 10 })
+    h.order = fc({ matched: [{ bet: 3, odds: 100 }], unmatched: [{ remaining: 7, closed: true }] })
+    await service.refreshUnmatchedBets(storage)
+    h.order = fc({ matched: [{ bet: 3, odds: 100 }] })
+    await service.refreshUnmatchedBets(storage)
+    await expectExposure(3)
+    h.order = fc({ matched: [{ bet: 5, odds: 100 }] })
+    await service.refreshUnmatchedBets(storage)
+    await expectExposure(10)
+  })
+
+  it.each<[string, unknown]>([
+    ['betfair', { betId: '1', orderStatus: 'LAPSED', sizeMatched: 0 }],
+    ['betfair', { betId: '1', orderStatus: 'EXECUTABLE', sizeRemaining: 6 }],
+    ['betional', { id: '1', status: 'cancelled', stake: 10, stakeMatched: 0, odds: 2 }],
+    ['ex96', { offerId: '1', side: 'BACK', price: 2, offerState: 'CANCELLED', sizePlaced: 10, sizeMatched: 0, sizeRemaining: 0 }],
+    ['betdex', bdx({ status: 'Cancelled', stakeUnmatched: 0, stakeVoided: 10 }, [])],
+    ['fourcasters', fc({})],
+    ['magicmarkets', { order_id: 1, status: 'closed', closed: true, close_reason: 'user', stake: ['USDT', 0], bets: [] }]
+  ])('%s: 4 already matched, then "nothing matched": the row keeps its position', async (house, order) => {
+    await reopen(house)
+    await save({ stake: 10, status: 'ACCEPTED', placedAt: new Date(Date.now() - 3600_000).toISOString() })
+    await storage.updateBetStatus('b1', 'ACCEPTED', undefined, undefined, undefined, undefined, undefined, { matchedStake: 4, matchedOdds: 2, remainingStake: 6 })
+    h.order = order
+    await service.refreshUnmatchedBets(storage)
+    await service.settleOpenBets(storage, [])
+    expect(await quantities()).toEqual({ status: 'ACCEPTED', matchedStake: 4, matchedOdds: 2, remainingStake: 6 })
+    await expectExposure(10)
+  })
+
+  it.each([
+    ['cancelled for nothing', { status: 'cancelled', stakeMatched: 0 }], ['open for nothing', { status: 'open', stakeMatched: 0 }], ['cancelled for less', { status: 'cancelled', stakeMatched: 3 }]
+  ])('Betional placement, 4 matched, our cancellation, then %s: whole stake at risk, also after the next check', async (_name, read) => {
+    await openRealGate(storage)
+    h.posted = { id: '1', stake: 10, odds: 2, status: 'open', stakeMatched: 4 }
+    h.order = { id: '1', stake: 10, odds: 2, ...read }
+    const result = await new BetionalProvider({ sleep: async () => {} }).placeBet({ marketId: 'ev1|mk1', selectionId: 'r1', side: 'BACK', odds: 2, stake: 10, orderType: 'LIMIT' } as PlaceBetRequest)
+    expect(result).toMatchObject({ success: true, status: 'ACCEPTED', matchedStake: 4 })
+    expect(result.remainingStake).toBeUndefined()
+    await reopen('betional')
+    await save({ stake: 10, status: 'PENDING' })
+    await storage.updateBetStatus('b1', 'ACCEPTED', undefined, '1', result.matchedOdds, undefined, undefined, result)
+    await expectExposure(10)
+    if (read.stakeMatched === 0) {
+      await service.refreshUnmatchedBets(storage)
+      await expectExposure(10)
+    }
+  })
+
+  it.each(['fourcasters', 'golazo'] as const)('%s placement, one matched row without its amount: accepted, quantities not known', async (brand) => {
+    await openRealGate(storage)
+    const place = (data: object, over: object = {}): Promise<PlaceBetResult> => Object.assign(new FourcastersProvider(brand, { sleep: async () => {} }), { connected: true, api: { placeOrder: async () => ({ ok: true, data }) }, scheduleExpiry: () => {} })
+      .placeBet({ marketId: 'm', selectionId: `${'a'.repeat(24)}|total|over||2.5`, side: 'BACK', odds: 2, orderType: 'LIMIT', clientReference: FC_REF, stake: 20, ...over } as PlaceBetRequest)
+    const incomplete = await place({ matched: [{ amount: 3, odds: 100 }, { odds: 100 }], unmatched: null })
+    expect(incomplete).toMatchObject({ success: true, status: 'ACCEPTED' })
+    expect(incomplete.matchedStake).toBeUndefined()
+    expect(await place({ matched: [{ amount: 3, odds: 100 }], unmatched: null })).toMatchObject({ matchedStake: 3, remainingStake: 0 })
+    expect((await place({ matched: [{ amount: 3, odds: 100 }], unmatched: { orderID: 'o' } })).remainingStake).toBeUndefined()
+  })
+
+  it('Betfair, closed for the rest: the result given by the bookmaker is booked, a zero is not taken as one', async () => {
+    await save({ status: 'ACCEPTED', selectionName: 'Ambas marcam' })
+    h.order = { betId: '1', orderStatus: 'LAPSED', sizeMatched: 5, averagePriceMatched: 2, settledDate: '2026-12-22', settledProfit: 0 }
+    await service.settleOpenBets(storage, [game])
+    expect((await bet()).status).toBe('ACCEPTED')
+    h.order = { betId: '1', orderStatus: 'LAPSED', sizeMatched: 5, averagePriceMatched: 2, profit: 4.7 }
+    await service.settleOpenBets(storage, [game])
+    expect((await bet()).status).toBe('ACCEPTED')
+    h.order = { betId: '1', orderStatus: 'LAPSED', sizeMatched: 5, averagePriceMatched: 2, settledDate: '2026-12-22', settledProfit: 4.7 }
+    expect(await service.settleOpenBets(storage, [game])).toBe(1)
+    expect(await bet()).toMatchObject({ status: 'SETTLED', result: 4.7, matchedStake: 5, remainingStake: 0 })
+  })
+
+  it('Betfair, the same result read by the refresh of the orders', async () => {
+    await save({ status: 'ACCEPTED' })
+    h.order = { betId: '1', orderStatus: 'CANCELLED', sizeMatched: 5, averagePriceMatched: 2, settledDate: '2026-12-22', settledProfit: 4.7 }
+    await service.refreshUnmatchedBets(storage)
+    expect(await bet()).toMatchObject({ status: 'SETTLED', result: 4.7, matchedStake: 5 })
+  })
+
+  it('Betfair settled without a result: the quantity it gives is stored first, then the score', async () => {
+    await save({ status: 'ACCEPTED' })
+    h.order = { betId: '1', orderStatus: 'SETTLED', sizeMatched: 5, averagePriceMatched: 2 }
+    expect(await service.settleOpenBets(storage, [game])).toBe(0)
+    expect(await quantities()).toMatchObject({ status: 'ACCEPTED', matchedStake: 5, remainingStake: 0 })
+    expect(await service.settleOpenBets(storage, [game])).toBe(1)
+    expect(await bet()).toMatchObject({ status: 'SETTLED', result: 5, matchedStake: 5 })
+  })
+
+  it('Betfair refresh: a change of the quantity alone is stored', async () => {
+    await save({ status: 'ACCEPTED' })
+    for (const sizeMatched of [5, 6]) {
+      h.order = { betId: '1', orderStatus: 'EXECUTABLE', sizeMatched, sizeRemaining: 8 - sizeMatched }
+      expect(await service.refreshUnmatchedBets(storage)).toBe(1)
+      expect(await quantities()).toMatchObject({ matchedStake: sizeMatched, remainingStake: 8 - sizeMatched })
+    }
+    expect(await service.refreshUnmatchedBets(storage)).toBe(0)
+  })
+
+  it.each([
+    ['the placement gives the matched stake: the other answer is not used', { matchedStake: 5 }, { matchedStake: 5, remainingStake: undefined }],
+    ['the placement does not: both from the other answer', { remainingStake: 1 }, { matchedStake: 8, remainingStake: 0 }]
+  ])('Betfair, quantities of two answers are never mixed: %s', async (_name, parsed, expected) => {
+    const executor = betfairApiExecutor as unknown as Record<string, (...args: unknown[]) => Promise<PlaceBetResult>>
+    vi.spyOn(executor, 'resolvePlacedOrderFromMarket').mockResolvedValue({ betId: '1', matchedOdds: 2, matchedStake: 8, remainingStake: 0, matched: true } as never)
+    const { matchedStake, remainingStake } = await executor.acceptedPlacement(null, { marketId: 'm', selectionId: 'x' }, { success: true, betId: '1', ...parsed }, 'test', '')
+    expect({ matchedStake, remainingStake }).toEqual(expected)
+  })
+
+  it.each<[string, BetRecord['status'], unknown, unknown, object]>([
+    ['ex96', 'ACCEPTED', undefined, [{ offerId: '1', offerState: 'SETTLED', profit: 2.4, averagePrice: 2, sizeMatched: 5 }], { result: 2.4, matchedStake: 5 }],
+    // Partly matched when last read, then settled while the application was closed.
+    ['ex96', 'UNMATCHED', undefined, [{ offerId: '1', offerState: 'SETTLED', profit: 2.4, averagePrice: 2, sizeMatched: 6 }], { result: 2.4, matchedStake: 6 }],
+    ['ex96', 'UNKNOWN', undefined, [{ offerId: '1', offerState: 'SETTLED', profit: 2.4, averagePrice: 2, sizeMatched: 6 }], { result: 2.4, matchedStake: 6 }],
+    ['betional', 'ACCEPTED', { id: '1', status: 'cancelled', stake: 8, stakeMatched: 5, odds: 2 }, [{ id: '1', profit: 2.4 }], { result: 2.4, matchedStake: 5 }]
+  ])('%s, %s: the final quantity is stored with the result', async (house, status, order, listed, expected) => {
+    await reopen(house)
+    await save()
+    await storage.updateBetStatus('b1', status, undefined, undefined, undefined, undefined, undefined, { matchedStake: 3, matchedOdds: 2, remainingStake: 5 })
+    Object.assign(h, { order, listed })
+    expect(await service.settleOpenBets(storage, [])).toBe(1)
+    expect(await bet()).toMatchObject({ status: 'SETTLED', remainingStake: 0, ...expected })
   })
 })
 
@@ -483,10 +649,12 @@ describe('T-C02-01 — totals on the matched stake', () => {
 
   it('ROI on 5, not on 8; SIMULATION and REAL apart; unknown quantities left out and counted', () => {
     expect(betTotals([
-      settled({ matchedStake: 5, result: 2.5 }), settled({ result: 100 }), settled({ matchedStake: 5 }), settled({ status: 'ACCEPTED', matchedStake: 5, result: 9 }),
+      settled({ matchedStake: 5, remainingStake: 0, result: 2.5 }), settled({ result: 100 }), settled({ matchedStake: 5, remainingStake: 0 }), settled({ status: 'ACCEPTED', matchedStake: 5, result: 9 }),
       settled({ mode: 'SIMULATION', stake: 4, result: -4 })
     ])).toEqual([{ mode: 'SIMULATION', staked: 4, result: -4, roi: -1, unknown: 0 }, { mode: 'REAL', staked: 5, result: 2.5, roi: 0.5, unknown: 2 }])
     expect(betTotals([])).toEqual([])
+    // Settled on 8 by an earlier version, next to quantities it does not know.
+    expect(betTotals([settled({ matchedStake: 5, remainingStake: 3, result: 8 })])).toEqual([{ mode: 'REAL', staked: 0, result: 0, unknown: 1 }])
   })
 
   it('split of the requested stake', () => {

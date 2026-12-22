@@ -435,6 +435,8 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
         if (attempt > 0) await this.sleep(BETIONAL_LOOKUP_DELAY_MS)
         const after = await this.readOrder(state.id)
         if (after) final = classifyBetionalOrder(after)
+        // A cancellation takes nothing away from what was matched: two answers that contradict each other.
+        if (final && final.stakeMatched < state.stakeMatched) final = undefined
         if (final?.status === 'cancelled' || final?.status === 'matched') return this.closedResult(final, request)
       }
       if (final && final.status !== 'failed') {
@@ -453,10 +455,11 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
       logger.warning(`Betional: ordem ${state.id} cancelada, mas a quantidade final não foi confirmada`, 'BetionalProvider')
       return {
         success: matchedBefore,
-        // The part already read is a position; how much was matched in the end is not known.
+        // The part already read is a position; how much was matched in the end is not known: the rest stays at risk.
         status: matchedBefore ? 'ACCEPTED' : 'UNKNOWN',
         betId: state.id,
         matched: matchedBefore,
+        matchedStake: matchedBefore ? state.matchedStake : undefined,
         matchedOdds: matchedBefore ? state.odds : undefined,
         [matchedBefore ? 'message' : 'error']: 'Cancelamento enviado, mas a Betional não confirmou quanto foi casado. Confira em Minhas apostas.'
       }

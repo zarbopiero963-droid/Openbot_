@@ -21,6 +21,9 @@ export const MAGIC_RECONCILIATION_ACCOUNT_KEY = 'magicmarkets:configured-api-key
 /** Order types this application places through the API (docs: `normal`, `lay`). */
 const OWN_ORDER_TYPES: ReadonlySet<string> = new Set(['normal', 'lay'])
 
+/** Statuses after which nothing of an order is in the book any more. */
+const CLOSED_STATUSES: ReadonlySet<string> = new Set(['done', 'reconciled', 'failed', 'partial_void', 'full_void'])
+
 export interface MagicRecordIdentity {
   sport: string
   magicEventId: string
@@ -130,15 +133,19 @@ export function magicMatchedStake(order: MagicOrder): number | undefined {
 /**
  * RC-C02: matched and remaining stake for the row. While the order is open its aggregate `stake` is not proof of
  * a fill (see `magicOrderHasFill`), so only the matched stakes of its bets count, and what is left is not derived.
- * Closed: a bet without its matched stake makes the sum incomplete, hence unknown.
+ * The same for a status that is missing or not recognized. A bet without its matched stake makes the sum incomplete,
+ * hence unknown; so does a closed order whose aggregate is less than its bets.
  */
 export function magicOrderQuantities(order: MagicOrder): { matchedStake?: number; remainingStake?: number } {
   const status = (order.status ?? '').trim().toLowerCase()
-  if (!order.closed && (status === 'open' || status === 'pending')) {
-    return { matchedStake: magicMatchedStake({ ...order, stake: null }) }
-  }
-  const complete = magicUsdtAmount(order.stake) !== undefined || (order.bets ?? []).every((bet) => magicUsdtAmount(bet.got_stake) !== undefined)
-  return { matchedStake: complete ? magicMatchedStake(order) : undefined, remainingStake: 0 }
+  const complete = (order.bets ?? []).every((bet) => magicUsdtAmount(bet.got_stake) !== undefined)
+  const fromBets = complete ? magicMatchedStake({ ...order, stake: null }) : undefined
+  if (!order.closed && !CLOSED_STATUSES.has(status)) return { matchedStake: fromBets }
+  const aggregate = magicUsdtAmount(order.stake)
+  // A void takes stake away from the aggregate, not from the bets.
+  if (aggregate !== undefined && fromBets !== undefined && fromBets - aggregate >= 0.01 && !status.endsWith('_void')) return {}
+  const matchedStake = aggregate ?? fromBets
+  return matchedStake === undefined ? {} : { matchedStake, remainingStake: 0 }
 }
 
 /**

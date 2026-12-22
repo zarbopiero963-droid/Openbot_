@@ -43,7 +43,6 @@ import {
 import {
   availableBalance,
   classifyFourcastersBets,
-  fourcastersRemainingStake,
   describeFourcastersPlaceError,
   openBotOdds,
   summarizePlaceFills,
@@ -200,9 +199,9 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
       externalBetId: reference,
       bookmaker: this.bookmaker,
       accountKey: this.accountKey,
-      status: lookup.bets.unmatched.length > 0 && snapshot.matchedStake <= 0 ? 'UNMATCHED' : 'ACCEPTED',
+      status: lookup.bets.unmatched.length > 0 && snapshot.matchedStake === 0 ? 'UNMATCHED' : 'ACCEPTED',
       matchedStake: snapshot.matchedStake,
-      remainingStake: fourcastersRemainingStake(snapshot),
+      remainingStake: snapshot.remainingStake,
       matchedOdds: snapshot.matchedOdds
     }
   }
@@ -538,16 +537,18 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
 
     const fills = summarizePlaceFills(result.matched, request.side)
     const open = Boolean(result.unmatched?.orderID)
-    if (!open && fills.matchedStake <= 0 && !(Array.isArray(result.matched) && result.matched.length === 0)) {
+    if (!open && fills.matchedStake === 0 && !(Array.isArray(result.matched) && result.matched.length === 0)) {
       // FU-R02-D: nothing left in the book, and the answer does not say that nothing was matched.
       return this.closedWithoutAmount(betId())
     }
     const snapshot: FourcastersOrderSnapshot = {
-      status: fills.matchedStake > 0 ? 'ACCEPTED' : open ? 'UNMATCHED' : 'LAPSED',
+      status: fills.matchedStake !== 0 ? 'ACCEPTED' : open ? 'UNMATCHED' : 'LAPSED',
       open,
       matchedStake: fills.matchedStake,
+      // Nothing can rest in the book: a take-only order, or 4casters says that there is no open part.
+      remainingStake: !open && (fillOnly || result.unmatched === null) ? 0 : undefined,
       matchedOdds: fills.matchedOdds,
-      reason: fills.matchedStake > 0 || open ? '' : 'sem liquidez na odd pedida'
+      reason: fills.matchedStake !== 0 || open ? '' : 'sem liquidez na odd pedida'
     }
     if (open && !fillOnly) this.scheduleExpiry(betId(), duration)
     return this.toPlaceBetResult(betId(), snapshot, orderOdds)
@@ -627,7 +628,7 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
           betId,
           matchedOdds: snapshot.matchedOdds ?? orderOdds,
           matchedStake: snapshot.matchedStake,
-          remainingStake: fourcastersRemainingStake(snapshot),
+          remainingStake: snapshot.remainingStake,
           matched: true
         }
       case 'UNMATCHED':

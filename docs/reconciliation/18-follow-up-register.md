@@ -117,8 +117,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-R02-D | Al piazzamento un esito chiuso è salvato anche se manca la quantità abbinata | P2 | RESOLVED | RC-C02 | #15 |
 | FU-R02-E | Magic Markets: un ordine aperto diventa LAPSED quando la lettura fallisce | P2 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
 | FU-C02-A | Betfair: ordine con residuo aperto non più restituito dalla casa, riga in attesa senza segnalazione | P2 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
+| FU-C02-B | 96EX: ordine senza parte abbinata all'ultima lettura, poi abbinato e liquidato ad app chiusa, mai liquidato qui | P2 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
+| FU-C02-C | Notifica Telegram: un ordine abbinato in parte mostra solo la stake richiesta | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 
-Totale voci: **97**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 6, VERIFIED 29, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 46, P3 39.
+Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 6, VERIFIED 29, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 47, P3 40.
 
 ## 3. Schede delle voci
 
@@ -2450,7 +2452,7 @@ Totale voci: **97**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING_
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/15
 - **Commit di riferimento:** 66a3a47
 - **Provider o componente:** src/execution/SettlementService.ts, betSettlementMath.ts (settledPosition)
-- **Descrizione tecnica:** Se all'ultima lettura una parte dell'ordine era ancora aperta, RC-C02 non calcola il risultato dal punteggio: solo la casa sa quanto è stato abbinato alla fine. Se Betfair non restituisce più l'ordine, la riga resta ACCEPTED e contata nell'esposizione. Il pannello «Ordens a verificar» mostra solo gli ordini incerti, quindi l'operatore non la vede né può chiuderla.
+- **Descrizione tecnica:** Se all'ultima lettura una parte dell'ordine era ancora aperta, RC-C02 non calcola il risultato dal punteggio: solo la casa sa quanto è stato abbinato alla fine. Se Betfair non restituisce più l'ordine, la riga resta ACCEPTED e contata nell'esposizione. Il pannello «Ordens a verificar» mostra solo gli ordini incerti, quindi l'operatore non la vede né può chiuderla. Lo stesso vale per una riga con una parte già abbinata che la casa poi dichiara chiusa per zero: le due risposte si contraddicono, RC-C02 non cambia la riga e lo scrive solo nel log.
 - **Impatto funzionale:** Riga in attesa senza limite di tempo
 - **Impatto finanziario potenziale:** Nessuno: l'esposizione resta contata (prudente), ma riduce i limiti disponibili
 - **Impatto sulla sicurezza:** Nessuno
@@ -2464,6 +2466,64 @@ Totale voci: **97**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING_
 - **PR prevista:** PR di RC-C03
 - **Test richiesti:** T-C03-FU-04
 - **Criteri di accettazione:** Riga segnalata all'operatore e risolvibile; nessun risultato calcolato su una quantità presunta
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-C02-B
+
+- **Titolo:** 96EX: ordine senza parte abbinata all'ultima lettura, poi abbinato e liquidato ad app chiusa, mai liquidato qui
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #105, giro 1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/105#issuecomment-7948705470
+- **Commit di riferimento:** f6aab75
+- **Provider o componente:** src/storage/index.ts (getUnsettedBets), src/execution/SettlementService.ts
+- **Descrizione tecnica:** Osservazione o-1. Il controllo di liquidazione esclude le righe UNMATCHED. RC-C02 include quelle con una parte abbinata nota. Se all'ultima lettura nulla era abbinato, e l'offerta si abbina e si liquida mentre l'applicazione è chiusa, 96EX la restituisce solo nella lista delle liquidate, che per quella riga non viene letta. Preesistente.
+- **Impatto funzionale:** Riga UNMATCHED senza limite di tempo, risultato mancante
+- **Impatto finanziario potenziale:** Nessuno: l'esposizione resta contata (prudente), ma riduce i limiti disponibili
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C03, insieme alle altre letture incomplete del settlement
+- **Dipendenze:** RC-C02
+- **Issue:** #32
+- **Scheda:** RC-C03
+- **PR prevista:** PR di RC-C03
+- **Test richiesti:** T-C03-FU-05
+- **Criteri di accettazione:** Riga liquidata con il risultato e la quantità della casa; un'offerta chiusa senza abbinamento diventa CANCELLED o LAPSED
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-C02-C
+
+- **Titolo:** Notifica Telegram: un ordine abbinato in parte mostra solo la stake richiesta
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #105, giro 1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/105#issuecomment-7948705470
+- **Commit di riferimento:** f6aab75
+- **Provider o componente:** src/telegram/telegramTemplate.ts
+- **Descrizione tecnica:** Osservazione o-5. Il modello del messaggio ha solo la stake richiesta: dopo un abbinamento parziale l'operatore non vede quanto è stato abbinato. Lo storico lo mostra.
+- **Impatto funzionale:** Notifica incompleta
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-M01, che riguarda le notifiche
+- **Dipendenze:** RC-C02
+- **Issue:** #55
+- **Scheda:** RC-M01
+- **PR prevista:** PR di RC-M01
+- **Test richiesti:** T-M01-FU-05
+- **Criteri di accettazione:** Il messaggio di un ordine REAL abbinato in parte indica la quantità abbinata; se non è nota lo dice
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -2971,6 +3031,8 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-C02-FU-05 | FU-R02-D | RC-C02 | Piazzamento: esito chiuso senza quantità abbinata, per Magic Markets, Betional, 4casters e Golazo | Con il codice di RC-R02 la riga è salvata come chiusa |
 | T-C03-FU-03 | FU-R02-E | RC-C03 | Magic Markets: lettura fallita di un ordine aperto da più di 6 minuti | Con il codice di RC-R02 la riga diventa LAPSED |
 | T-C03-FU-04 | FU-C02-A | RC-C03 | Riga REAL con residuo aperto non più restituita dalla casa: segnalata e risolvibile | Con il codice di RC-C02 la riga resta ACCEPTED senza segnalazione |
+| T-C03-FU-05 | FU-C02-B | RC-C03 | 96EX: offerta abbinata e liquidata ad app chiusa | Con il codice di RC-C02 la riga resta UNMATCHED |
+| T-M01-FU-05 | FU-C02-C | RC-M01 | Notifica di un ordine REAL abbinato in parte | Con il codice di RC-C02 il messaggio mostra solo la stake richiesta |
 
 ## 5. Manutenzione
 

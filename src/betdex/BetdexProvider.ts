@@ -33,7 +33,7 @@ import {
   betdexAveragePrice,
   betdexRecoveryStatus,
   betdexMatchedStake,
-  betdexRemainingStake,
+  betdexQuantities,
   betdexSettledProfit,
   classifyBetdexOrder,
   describeBetdexCancellation,
@@ -71,7 +71,7 @@ export interface BetdexOrderSnapshot {
   trades: BdxTrade[]
   status: BetStatus
   open: boolean
-  matchedStake: number
+  matchedStake?: number
   remainingStake?: number
   matchedOdds?: number
   profit?: number
@@ -144,7 +144,6 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
       const trades = tradesOfOrder(order.id, doc.trades)
       const status: ProviderOrderMatch['status'] | undefined = betdexRecoveryStatus(order, trades)
       if (!status) return undefined
-      const matchedStake = betdexMatchedStake(order, trades)
       matches.push({
         clientReference: order.reference,
         externalBetId: order.id,
@@ -156,8 +155,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
         selectionId: outcomeId,
         side: order.side === 'Against' ? 'LAY' : 'BACK',
         requestedStake: order.stake,
-        matchedStake,
-        remainingStake: betdexRemainingStake(order),
+        ...betdexQuantities(order, trades),
         matchedOdds: betdexAveragePrice(order, trades)
       })
     }
@@ -525,8 +523,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
       side: order.side === 'Against' ? 'LAY' : 'BACK',
       requestedStake: order.stake,
       requestedOdds: order.price,
-      matchedStake: betdexMatchedStake(order, trades),
-      remainingStake: betdexRemainingStake(order),
+      ...betdexQuantities(order, trades),
       matchedOdds: betdexAveragePrice(order, trades),
       ...(Number.isFinite(created) ? { createdAt: created } : {})
     }
@@ -550,8 +547,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
       trades,
       status,
       open: isBetdexOrderOpen(order),
-      matchedStake: betdexMatchedStake(order, trades),
-      remainingStake: betdexRemainingStake(order),
+      ...betdexQuantities(order, trades),
       matchedOdds: betdexAveragePrice(order, trades),
       profit: betdexSettledProfit(order, trades, side),
       reason:

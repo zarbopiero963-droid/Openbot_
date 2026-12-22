@@ -144,3 +144,7 @@ Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accet
 Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-C01-B** — Durata delle scritture con lo storico di un anno. Test: T-M01-FU-04.
+
+Voci aggiunte dalla PR di RC-C02; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-C02-C** — Notifica Telegram con la parte abbinata di un ordine REAL. Test: T-M01-FU-05.

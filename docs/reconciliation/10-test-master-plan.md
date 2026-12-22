@@ -402,6 +402,8 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-C02-FU-05 | Unit | RC-C02 | FU-R02-D | Piazzamento con esito chiuso e quantità abbinata assente | Piazzamento REAL simulato | Risposte simulate di Magic Markets, Betional, 4casters e Golazo | placeBet con risposta chiusa senza quantità | Riga UNKNOWN, un solo invio | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-R02 la riga è salvata come chiusa (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-C03-FU-03 | Fault injection | RC-C03 | FU-R02-E | Magic Markets: lettura fallita di un ordine aperto | Riga UNMATCHED da più di 6 minuti | Errori di rete, 5xx e 404 simulati | Aggiornamento degli ordini | Errore: riga invariata; 404 distinto e documentato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-R02 la riga diventa LAPSED (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-C03-FU-04 | Unit | RC-C03 | FU-C02-A | Riga REAL con residuo aperto che la casa non restituisce più | Riga REAL ACCEPTED con parte abbinata e residuo aperto, partita finita | Risposte simulate di Betfair | Liquidazione con letture senza l'ordine | Riga segnalata all'operatore e risolvibile; nessun risultato calcolato su una quantità presunta | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C02 la riga resta ACCEPTED senza segnalazione (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-C03-FU-05 | Unit | RC-C03 | FU-C02-B | 96EX: offerta abbinata e liquidata ad app chiusa | Riga REAL UNMATCHED senza parte abbinata | Risposte simulate di 96EX | Liquidazione con l'offerta solo nella lista delle liquidate | Riga SETTLED con risultato e quantità della casa | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C02 la riga resta UNMATCHED (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-M01-FU-05 | Unit | RC-M01 | FU-C02-C | Notifica di un ordine abbinato in parte | Riga REAL abbinata per 5 su 8 | Notificatore simulato | Invio della notifica | Quantità abbinata indicata; se non è nota, detto nel messaggio | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C02 il messaggio mostra solo la stake richiesta (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -425,10 +427,10 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Sandbox: 4
 - Sicurezza: 32
 - Stabilità: 3
-- Unit: 108
+- Unit: 110
 - Windows: 8
-- Totale test pianificati: 390 (315 nella tabella principale + 75 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 390/390; con soglia PROPOSTA in attesa di decisione: 0/390; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/390. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 55
+- Totale test pianificati: 392 (315 nella tabella principale + 77 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 392/392; con soglia PROPOSTA in attesa di decisione: 0/392; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/392. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 57
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

@@ -26,14 +26,20 @@ export function magicOrderHasFill(order: Pick<MagicOrder, 'status' | 'close_reas
   )
 }
 
+/** Price of the order, or the average of its bets weighted on their matched stakes; undefined when one of them is missing. */
 export function matchedPriceFromOrder(order: MagicOrder): number | undefined {
   if (typeof order.price === 'number' && Number.isFinite(order.price) && order.price > 1) {
     return order.price
   }
-  const fromBets = order.bets
-    ?.map((bet) => bet.got_price)
-    .find((price) => typeof price === 'number' && Number.isFinite(price) && price > 1)
-  return typeof fromBets === 'number' ? fromBets : undefined
+  const fills = (order.bets ?? [])
+    .map((bet) => ({ price: typeof bet.got_price === 'number' && Number.isFinite(bet.got_price) && bet.got_price > 1 ? bet.got_price : undefined, stake: parseUsdt(bet.got_stake) }))
+    .filter(({ price, stake }) => stake !== 0 && (price !== undefined || stake !== null))
+  const first = fills[0]?.price
+  if (first === undefined || fills.some(({ price }) => price === undefined)) return undefined
+  if (fills.every(({ price }) => price === first)) return first
+  if (fills.some(({ stake }) => stake === null || !(stake > 0))) return undefined
+  const total = fills.reduce((sum, { stake }) => sum + (stake ?? 0), 0)
+  return Math.round((fills.reduce((sum, { price, stake }) => sum + (price ?? 0) * (stake ?? 0), 0) / total) * 10000) / 10000
 }
 
 export function classifyMagicOrder(order: MagicOrder): BetStatus | null {

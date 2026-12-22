@@ -143,4 +143,4 @@ Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (D
 - I trigger dello storico di RC-C01 sono ricreati con le nuove colonne: ogni cambio di quantità è un evento.
 - Non esisteva una pagina di statistiche: i totali e il ROI, sulla sola parte abbinata, sono nello storico, separati per SIM e REAL. Le righe liquidate senza quantità nota sono escluse e contate a parte.
 - L'idempotenza e il numero degli invii non cambiano.
-- Fuori ambito: quantità assente nel settlement (FU-R02-C) e lettura Magic fallita (FU-R02-E) → RC-C03. Nuovo: FU-C02-A → RC-C03.
+- Fuori ambito: quantità assente nel settlement (FU-R02-C) e lettura Magic fallita (FU-R02-E) → RC-C03. Nuovi: FU-C02-A e FU-C02-B → RC-C03, FU-C02-C → RC-M01.
