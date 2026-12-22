@@ -105,11 +105,32 @@ describe('T-D02-01 — getMarketData reads prices and sizes', () => {
     ['another market in the answer', () => { h.market = openMarket({ id: 'zzz' }) }, 'NOT_FOUND'],
     ['another currency', () => { h.market = openMarket({ currencyId: 'EUR' }) }, 'DATA_UNAVAILABLE'],
     ['currency not known', () => { h.market = openMarket({ currencyId: undefined }) }, 'DATA_UNAVAILABLE'],
+    ['two blocks of prices for the market', () => { h.prices = [...OFFICIAL, ...OFFICIAL] }, 'DATA_UNAVAILABLE'],
+    ['block without a list of prices', () => { h.prices = [{ marketId: MARKET }] }, 'DATA_UNAVAILABLE'],
     ['failed read of the market', () => { h.marketStatus = 400 }, 'DATA_UNAVAILABLE'],
     ['failed read of the prices', () => { h.pricesStatus = 400 }, 'DATA_UNAVAILABLE']
   ])('%s → error', async (_name, arrange, kind) => {
     arrange()
     await expect(provider().getMarketData(id)).rejects.toMatchObject({ kind })
+  })
+
+  it('one more attempt after a failed read, and no other: the simulator waits only 3 s', async () => {
+    vi.useFakeTimers()
+    try {
+      h.pricesStatus = 503
+      const refused = expect(provider().getMarketData(id)).rejects.toMatchObject({ kind: 'DATA_UNAVAILABLE' })
+      await vi.advanceTimersByTimeAsync(60_000)
+      await refused
+      expect(h.requests.filter((url) => url.pathname === '/market-prices')).toHaveLength(2)
+      h.requests = []
+      h.marketStatus = 503
+      const again = expect(provider().getMarketData(id)).rejects.toMatchObject({ kind: 'DATA_UNAVAILABLE' })
+      await vi.advanceTimersByTimeAsync(60_000)
+      await again
+      expect(h.requests.map((url) => url.pathname).sort()).toEqual(['/market-prices', '/market-prices', '/markets', '/markets'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each<[string, string, () => void]>([
@@ -130,8 +151,8 @@ describe('T-D02-01 — getMarketData reads prices and sizes', () => {
 
   it('no price or size is invented', async () => {
     h.prices = [
-      { marketId: 'zzz', prices: [level('Against', 9, 9)] },
-      ...book(level('Against', 2, 0), level('Against', 2, -1), level('Against', 2, null), level('Against', 2, 'x'), level('Against', undefined, 5),
+      null, { marketId: 'zzz', prices: [level('Against', 9, 9)] },
+      ...book(null, level('Against', 2, true), level('Against', '2', 5), level('Against', 2, '5'), level('Against', 2, 0), level('Against', 2, -1), level('Against', 2, null), level('Against', 2, 'x'), level('Against', undefined, 5),
         level('Against', 1.005, 5), level('Other', 2, 5), level('Against', 5, 5, AWAY), level('Against', 1.01, 3))
     ]
     expect((await provider().getMarketData(id)).selections).toEqual([{ id: HOME, name: HOME, backOffers: [{ odds: 1.01, available: 3 }], layOffers: [] }])

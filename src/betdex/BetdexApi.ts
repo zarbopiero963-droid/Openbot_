@@ -172,8 +172,8 @@ export class BetdexApi {
     return last
   }
 
-  private async getOrThrow<T>(path: string, query?: Query): Promise<T> {
-    const result = await this.request<T>('GET', path, { query })
+  private async getOrThrow<T>(path: string, query?: Query, retries?: number): Promise<T> {
+    const result = await this.request<T>('GET', path, { query, retries })
     if (!result.ok) throw new Error(`BetDEX ${path}: ${result.error}`)
     return result.data
   }
@@ -226,17 +226,17 @@ export class BetdexApi {
   }
 
   /** One market as it is now (never from a cache); undefined when the API does not list it. */
-  async market(marketId: string): Promise<BdxMarket | undefined> {
-    const json = await this.getOrThrow<{ markets?: BdxMarket[] }>('/markets', { ids: [marketId] })
+  async market(marketId: string, retries?: number): Promise<BdxMarket | undefined> {
+    const json = await this.getOrThrow<{ markets?: BdxMarket[] }>('/markets', { ids: [marketId] }, retries)
     return (json.markets ?? []).find((item) => item.id === marketId)
   }
 
-  async prices(marketIds: string[]): Promise<BdxMarketPrices[]> {
+  async prices(marketIds: string[], retries?: number): Promise<BdxMarketPrices[]> {
     const out: BdxMarketPrices[] = []
     for (let i = 0; i < marketIds.length; i += MAX_IDS_PER_CALL) {
       const json = await this.getOrThrow<{ prices?: BdxMarketPrices[] }>('/market-prices', {
         marketIds: marketIds.slice(i, i + MAX_IDS_PER_CALL)
-      })
+      }, retries)
       out.push(...(json.prices ?? []))
     }
     return out

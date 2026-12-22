@@ -544,10 +544,11 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Letture | Mercato e prezzi si leggono a ogni ordine. Alternativa scartata: usare la lista dei mercati in memoria, che può avere 30 secondi e non mostrare una sospensione. |
 | Mercato aperto | Solo con `status` «Open», `suspended` falso e `published` vero nella risposta. Un campo che manca non vale come aperto. |
 | Valuta | Solo mercati la cui valuta contiene «USDC», come il saldo. Con una valuta assente o diversa le quantità non sono confrontabili con la stake: rifiuto. |
-| Quantità e prezzi | Solo `amount` maggiore di zero e prezzo da 1,01, il minimo della scala ufficiale. Sono inclusi i prezzi derivati dal cross matching, perché la casa li abbina davvero. |
+| Tentativi | Un solo nuovo tentativo per lettura: il simulatore attende 3 secondi e gli altri proseguirebbero dopo il rifiuto (o-2 della revisione). |
+| Quantità e prezzi | Solo `amount` e `price` numerici, `amount` maggiore di zero e prezzo da 1,01, il minimo della scala ufficiale. Più blocchi di prezzi per lo stesso mercato non sono sommati: la lettura è rifiutata (o-1). Sono inclusi i prezzi derivati dal cross matching, perché la casa li abbina davvero. |
 | Partita | Il mercato deve corrispondere a una sola partita nota; altrimenti è rifiutato, senza chiedere nulla alla casa. |
 | Motivazione | §4, §5, §13.4 principi 1 e 6. |
 | Rischi residui | Il formato non è confermato con risposte reali (FU-D02-A). Dal vivo il simulatore non applica il ritardo della casa (FU-D02-B). |
-| Test | `tests/betdex/betdexSnapshot.test.ts` (T-D02-01, T-D02-02) e la suite contrattuale. `scripts/certification/rc-d02-inprocess.cjs` sul codice compilato: 17/17, con due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` (`19587f8`) 3 FAIL. Mutazioni: 24 su 24 rilevate. |
+| Test | `tests/betdex/betdexSnapshot.test.ts` (T-D02-01, T-D02-02) e la suite contrattuale. `scripts/certification/rc-d02-inprocess.cjs` sul codice compilato: 17/17, con due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` (`19587f8`) 3 FAIL. Mutazioni: 24 su 24 rilevate; sulle correzioni del giro 1 altre 7 su 7. |
 | Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
 | Follow-up | Nuovi: FU-D02-A (P2 → RC-P09, BLOCKED), FU-D02-B (P2 → RC-D05). |

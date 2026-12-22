@@ -49,6 +49,8 @@ import type { ProviderCapabilities } from '@bolt-types/index'
 const MARKETS_CACHE_MS = 30000
 /** Lowest odds of the official price ladder (FAQ). */
 const BETDEX_MIN_PRICE = 1.01
+/** The simulator waits 3 s for a snapshot: more attempts would go on after its refusal. */
+const SNAPSHOT_RETRIES = 1
 /** Ao vivo a BetDEX aplica 5 s de atraso antes de processar a ordem no futebol. */
 const PENDING_WAIT_MS = 9000
 
@@ -268,7 +270,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
     let market: BdxMarket | undefined
     let prices: BdxMarketPrices[]
     try {
-      ;[market, prices] = await Promise.all([betdexApi.market(ref.marketId), betdexApi.prices([ref.marketId])])
+      ;[market, prices] = await Promise.all([betdexApi.market(ref.marketId, SNAPSHOT_RETRIES), betdexApi.prices([ref.marketId], SNAPSHOT_RETRIES)])
     } catch (err) {
       throw new ProviderError('DATA_UNAVAILABLE', `BetDEX: leitura do mercado ${marketId} falhou — ${err instanceof Error ? err.message : String(err)}`)
     }
@@ -281,7 +283,15 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
       throw new ProviderError('DATA_UNAVAILABLE', `BetDEX: mercado ${marketId} em moeda não reconhecida (${market.currencyId ?? 'sem moeda'})`)
     }
 
-    const own = prices.filter((item) => item.marketId === ref.marketId)
+    // One block for the market, and only numbers: two blocks would count the same sizes twice.
+    const blocks = prices.filter((item) => item?.marketId === ref.marketId)
+    if (blocks.length > 1 || blocks.some((item) => !Array.isArray(item.prices))) {
+      throw new ProviderError('DATA_UNAVAILABLE', `BetDEX: preços do mercado ${marketId} ilegíveis`)
+    }
+    const own = blocks.map((item) => ({
+      ...item,
+      prices: item.prices.filter((level) => typeof level?.price === 'number' && typeof level.amount === 'number')
+    }))
     const offers = (side: BetSide): MarketLiquidityLevel[] =>
       takeableLevels(own, ref.outcomeId, side)
         .filter((level) => level.price >= BETDEX_MIN_PRICE)
