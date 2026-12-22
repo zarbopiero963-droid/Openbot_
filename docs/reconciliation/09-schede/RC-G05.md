@@ -137,3 +137,4 @@ Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (D
 - **FU-H01-B** — Ogni scenario dell'harness di certificazione asserisce il numero esatto di POST (r-2 della revisione #85; Magic già corretto nella #87). Test: T-G05-FU-01.
 - **FU-H01-C** — Harness portabile su Windows: cartella dati da os.tmpdir() (r-3 della revisione #85). Test: T-G05-FU-02.
 - **FU-A37-A** — Script Agent37 versionato nel repository, con controllo dello spazio libero e pulizia automatica della cartella run. Test: T-G05-FU-03.
+- **FU-G02-C** — Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03: aprire il gate nel solo database temporaneo ed eseguirli in CI (aggiunto dalla PR di RC-G02). Test: T-G05-FU-04.

@@ -1,15 +1,30 @@
 import { randomUUID } from 'crypto'
-import type { BetRecord, BettingProvider, Bookmaker, PlaceBetRequest, PlaceBetResult } from '@bolt-types/index'
+import type { BetRecord, BettingProvider, Bookmaker, PlaceBetRequest, PlaceBetResult, ProviderCapabilities } from '@bolt-types/index'
 import type { StorageManager } from '@storage/index'
 import type { OrderReferenceLookup, ProviderOrderMatch } from './OrderReconciliationService'
 import { matchSimulationLimitOrder } from './SimulationMatchingEngine'
 import { killSwitch } from './killSwitch'
 import { notSentRejection } from './notSent'
+import { declareCapabilities } from './providerContract'
 import { clampOrderDurationSeconds } from '@strategies/orderExecutionOptions'
 
 const MARKET_SNAPSHOT_TIMEOUT_MS = 3000
 
+const OF_THE_HOUSE = { status: 'UNSUPPORTED', note: 'lido do adapter da casa' } as const
+const ELSEWHERE = { status: 'UNSUPPORTED', note: 'lido do banco local, fora do adapter SIM' } as const
+const CAPABILITIES = declareCapabilities({
+  balance: ELSEWHERE,
+  markets: OF_THE_HOUSE,
+  executableSnapshot: OF_THE_HOUSE,
+  cancelOrder: { status: 'UNSUPPORTED', note: 'feito pelo ExecutionEngine no banco local (cancelSimulationOrder), ainda sem botão no app' },
+  openOrders: ELSEWHERE,
+  orderHistory: ELSEWHERE,
+  orderStatus: ELSEWHERE,
+  settledResult: { status: 'UNSUPPORTED', note: 'calculado pelo SettlementService com o placar e a comissão' }
+})
+
 export interface SimulationExecutionAdapter extends OrderReferenceLookup {
+  capabilities(): ProviderCapabilities
   placeSimulatedOrder(
     request: PlaceBetRequest,
     bet: BetRecord,
@@ -28,6 +43,10 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
     if (!bookmaker) throw new Error('A bookmaker scope is required for simulation')
     this.bookmaker = bookmaker
     this.accountKey = `simulation:${bookmaker}`
+  }
+
+  capabilities(): ProviderCapabilities {
+    return CAPABILITIES
   }
 
   async placeSimulatedOrder(

@@ -135,3 +135,7 @@ Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (D
 
 - **FU-H01-A** — Test di regressione sull'ordine degli endpoint di BetfairApiExecutor: ENDPOINT_NOT_EXECUTED obbligatorio se un endpoint REST precede un JSON-RPC (r-1 della revisione #85). Test: T-H06-FU-01.
 - **FU-H01-D** — Lookup per customerRef: da implementare solo con documentazione ufficiale verificata (oggi BLOCKED, G-02); risoluzione assistita nel frattempo in RC-R02. Test: T-H06-FU-02.
+
+Voce aggiunta dalla PR di RC-G02; fa parte dell'ambito e dei criteri di accettazione di questa scheda.
+
+- **FU-G02-A** — Saldo e mercati: una lettura fallita non si distingue da «nessun dato». Test: T-H06-FU-03.

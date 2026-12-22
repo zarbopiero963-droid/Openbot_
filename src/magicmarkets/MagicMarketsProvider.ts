@@ -35,6 +35,8 @@ import {
   clampOrderDurationSeconds,
   normalizeExchangeMode
 } from '@strategies/orderExecutionOptions'
+import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
+import type { ProviderCapabilities } from '@bolt-types/index'
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -43,6 +45,12 @@ function delay(ms: number): Promise<void> {
 /** RC-H03: read-only GET /v2/orders/tracked/{uuid}/ after an uncertain POST (3 × 1.5 s). */
 export const MAGIC_LOOKUP_ATTEMPTS = 3
 export const MAGIC_LOOKUP_DELAY_MS = 1500
+
+const CAPABILITIES = declareCapabilities({
+  executableSnapshot: { status: 'UNSUPPORTED', note: 'preços e quantidades executáveis não implementados' },
+  openOrders: { status: 'UNSUPPORTED', note: 'lista de ordens abertas não implementada' },
+  orderHistory: { status: 'UNSUPPORTED', note: 'histórico não implementado' }
+})
 
 export class MagicMarketsProvider implements BettingProvider, OrderReferenceLookup {
   readonly bookmaker = 'magicmarkets' as const
@@ -95,6 +103,10 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
     return [match]
   }
 
+  capabilities(): ProviderCapabilities {
+    return CAPABILITIES
+  }
+
   isConnected(): boolean {
     return this.connected
   }
@@ -106,12 +118,12 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
   async connect(): Promise<void> {
     if (!magicApiKeyStore.hasStoredKey()) {
       this.connected = false
-      throw new Error('Informe a chave da API Magic Markets em Configurações.')
+      throw new ProviderError('NOT_CONFIGURED', 'Informe a chave da API Magic Markets em Configurações.')
     }
     const check = await magicApi.validateKey()
     if (!check.valid) {
       this.connected = false
-      throw new Error(check.error ?? 'Chave da API Magic Markets inválida.')
+      throw new ProviderError('LOGIN_FAILED', check.error ?? 'Chave da API Magic Markets inválida.')
     }
     this.connected = true
     this.balance = (await this.getBalance()) ?? 0
@@ -166,16 +178,8 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
   }
 
   async getMarketData(marketId: string): Promise<Market> {
-    const [eventId] = marketId.split('|')
-    const markets = await this.getMarkets(eventId)
-    return markets[0] ?? {
-      id: marketId,
-      eventId: '',
-      name: marketId,
-      type: 'MAGIC',
-      status: 'CLOSED',
-      selections: []
-    }
+    void marketId
+    return unsupported('magicmarkets', 'executableSnapshot', this.capabilities())
   }
 
   async resolveMarketSelection(
@@ -457,11 +461,11 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
   }
 
   async getOpenBets(): Promise<BetRecord[]> {
-    return []
+    return unsupported('magicmarkets', 'openOrders', this.capabilities())
   }
 
   async getBetHistory(): Promise<BetRecord[]> {
-    return []
+    return unsupported('magicmarkets', 'orderHistory', this.capabilities())
   }
 
   async readOrderProfit(

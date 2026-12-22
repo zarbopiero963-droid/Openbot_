@@ -79,3 +79,4 @@ Matrice dedicata, con le 33 operazioni ufficiali una per una: `16-nextplay.md` �
 - SIM: solo top-of-book (`best_*_size_minor`), quindi approssimazione dichiarata con etichette di fedeltà (RC-NP08). Nessuna profondità inventata.
 - Stato in `main`: NOT_IMPLEMENTED. Certificazione: nessuna. REAL read-only: BLOCKED (RC-NP05). Sandbox: assente (RC-NP11).
 
+**Aggiornamento del 22/12/2026 (RC-G02):** le voci «stub» e «sempre false» di questa fotografia lanciano ora `UnsupportedCapability`. Stato corrente, generato dai test: `19-matrice-capability.md`.

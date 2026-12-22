@@ -63,10 +63,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-N03-D | Durate di coda del lock sotto carico non riportate nel corpo della PR | P3 | RESOLVED | RC-N03 | #16 |
-| FU-B01-A | Login utente accodato a un auto-relogin in corso → fail-closed | P3 | RESOLVED | RC-B05 | #29 |
-| FU-B01-B | Epoca di beginUserLogin non azzerata (latente) | P2 | RESOLVED | RC-B05 | #29 |
+| FU-B01-A | Login utente accodato a un auto-relogin in corso → fail-closed | P3 | VERIFIED | RC-B05 | #29 |
+| FU-B01-B | Epoca di beginUserLogin non azzerata (latente) | P2 | VERIFIED | RC-B05 | #29 |
 | FU-B01-C | Auto-relogin partito prima del blocco termina senza togliere il blocco | P3 | NOT_APPLICABLE | RC-B01 | #18 |
-| FU-B01-D | Chrome esterno: rimuovere --disable-blink-features=AutomationControlled e l'esclusione di --enable-automation | P2 | RESOLVED | RC-B05 | #78, #29 |
+| FU-B01-D | Chrome esterno: rimuovere --disable-blink-features=AutomationControlled e l'esclusione di --enable-automation | P2 | VERIFIED | RC-B05 | #78, #29 |
 | FU-NP06-A | Validatore Combo per le gambe corsa | P2 | COVERED_BY_EXISTING_CARD | RC-NP06 | #81 |
 | FU-UI-A | Testo Golazo in HousePicker «Usuário e senha» → «API Key» (I-17) | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-CI-NSIS | Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke | P2 | VERIFIED | RC-R03 | #90 |
@@ -84,6 +84,9 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B05-C | Fuse Electron non configurati: il pacchetto accetta --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-B05-D | Motivo del login non confermato attribuito a una richiesta non collegata | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-B05-E | Betfair: richieste da una pagina rifiutata se lo stato è ancora connected | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
+| FU-G02-A | Saldo e mercati: una lettura fallita non si distingue da «nessun dato» | P2 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
+| FU-G02-B | Betional: lettura pubblica degli eventi senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
+| FU-G02-C | Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03 | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -98,7 +101,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 4, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 32, P3 33.
+Totale voci: **80**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 43, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 34, P3 34.
 
 ## 3. Schede delle voci
 
@@ -1363,19 +1366,19 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto dalla PR di RC-B05; diventa VERIFIED dopo la revisione indipendente sullo SHA unito (§14.3)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da RC-B05 e verificato dalla revisione indipendente prima del merge
 - **Dipendenze:** RC-B01
 - **Issue:** #29
 - **Scheda:** RC-B05
-- **PR prevista:** PR di RC-B05
+- **PR prevista:** #100
 - **Test richiesti:** T-B05-FU-01
 - **Criteri di accettazione:** Login utente durante auto-relogin gestito senza ripetizione o con messaggio chiaro
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** `tests/browser/betfairLoginDuringAutoRelogin.test.ts` (T-B05-FU-01): il login dell'utente attende quello automatico, ne riceve l'esito o un messaggio che invita a riprovare; nessun secondo login parte da solo; DT-015
-- **Commit finale:** PR di RC-B05 (merge da annotare nella PR successiva)
-- **Revisione indipendente:** In attesa: revisione indipendente della PR di RC-B05, obbligatoria prima del merge
+- **Commit finale:** `790080e` (PR #100)
+- **Revisione indipendente:** Giro 4 APPROVED su `dbd1ac2` (c7936413293)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-B01-B
@@ -1392,19 +1395,19 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 - **Impatto sulla sicurezza:** Latente (D-GEO-1)
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto dalla PR di RC-B05; diventa VERIFIED dopo la revisione indipendente sullo SHA unito (§14.3)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da RC-B05 e verificato dalla revisione indipendente prima del merge
 - **Dipendenze:** RC-B01
 - **Issue:** #29
 - **Scheda:** RC-B05
-- **PR prevista:** PR di RC-B05
+- **PR prevista:** #100
 - **Test richiesti:** T-B05-FU-02
 - **Criteri di accettazione:** Login utente fallito + login non-utente → blocco mantenuto
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** `tests/browser/betfairLoginDuringAutoRelogin.test.ts` (T-B05-FU-02): `endUserLogin` azzera l'epoca anche se il login fallisce o solleva un errore; DT-015
-- **Commit finale:** PR di RC-B05 (merge da annotare nella PR successiva)
-- **Revisione indipendente:** In attesa: revisione indipendente della PR di RC-B05, obbligatoria prima del merge
+- **Commit finale:** `790080e` (PR #100)
+- **Revisione indipendente:** Giro 4 APPROVED su `dbd1ac2` (c7936413293)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-B01-C
@@ -1450,19 +1453,19 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 - **Impatto sulla sicurezza:** Conformità
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto dalla PR di RC-B05; diventa VERIFIED dopo la revisione indipendente sullo SHA unito (§14.3)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da RC-B05 e verificato dalla revisione indipendente prima del merge
 - **Dipendenze:** RC-B01
 - **Issue:** #78, #29
 - **Scheda:** RC-B05
-- **PR prevista:** PR di RC-B05
+- **PR prevista:** #100
 - **Test richiesti:** T-B05-*
 - **Criteri di accettazione:** Argomenti di avvio senza flag che nascondono l'automazione, con controprova
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** `tests/browser/houseChrome.test.ts` (argomenti effettivi delle tre case, controprova sul bundle di `c34acad`; rifiuto della casa, corretto dopo la revisione 1 della #100, B-1…B-4) e `scripts/certification/rc-b05-electron.cjs` sull'app pacchettizzata; rimosso anche lo switch dell'app; DT-015
-- **Commit finale:** PR di RC-B05 (merge da annotare nella PR successiva)
-- **Revisione indipendente:** In attesa: revisione indipendente della PR di RC-B05, obbligatoria prima del merge
+- **Commit finale:** `790080e` (PR #100)
+- **Revisione indipendente:** Giro 4 APPROVED su `dbd1ac2` (c7936413293)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-NP06-A
@@ -1817,7 +1820,7 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 
 - **Titolo:** Chrome che segnala l'automazione non propone di salvare la password
 - **Data di individuazione:** 22/12/2026
-- **Fonte originale:** PR di RC-B05 (#29), DT-015
+- **Fonte originale:** PR #100 (RC-B05, #29), DT-015
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/29
 - **Commit di riferimento:** c34acad
 - **Provider o componente:** src/browser/externalChrome.ts, src/betional/BetionalSession.ts, src/ex96/Ex96Session.ts
@@ -1846,7 +1849,7 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 
 - **Titolo:** User agent fisso «Chrome/120 su Windows» nelle pagine Betfair
 - **Data di individuazione:** 22/12/2026
-- **Fonte originale:** PR di RC-B05 (#29), DT-015
+- **Fonte originale:** PR #100 (RC-B05, #29), DT-015
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/29
 - **Commit di riferimento:** c34acad
 - **Provider o componente:** src/browser/externalChrome.ts, src/betfair/betfairSite.ts
@@ -1875,7 +1878,7 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 
 - **Titolo:** Fuse Electron non configurati: il pacchetto accetta --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE
 - **Data di individuazione:** 22/12/2026
-- **Fonte originale:** PR di RC-B05 (#29), DT-015
+- **Fonte originale:** PR #100 (RC-B05, #29), DT-015
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/29
 - **Commit di riferimento:** c34acad
 - **Provider o componente:** package.json (electron-builder), pacchetti Linux e Windows
@@ -1951,6 +1954,93 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 - **PR prevista:** PR di RC-N01
 - **Test richiesti:** T-N01-FU-04
 - **Criteri di accettazione:** Nessuna richiesta parte da una pagina rifiutata; l'ordine non partito è NOT_SENT
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G02-A
+
+- **Titolo:** Saldo e mercati: una lettura fallita non si distingue da «nessun dato»
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-G02 (#34), DT-017
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/34
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** getBalance e getMarkets di tutti gli adapter
+- **Descrizione tecnica:** `getBalance` restituisce l'ultimo valore letto, o 0, anche se la lettura fallisce o la sessione manca; `getMarkets` restituisce `[]` se l'evento non è collegato o la lettura fallisce. L'errore finisce solo nel log. Dalla PR di RC-G02 un catalogo 96EX non letto non resta più in memoria: con la casa in errore ogni nuova risoluzione ripete le due letture; valutare un'attesa breve (revisione #102, giro 2, n-1).
+- **Impatto funzionale:** Saldo mostrato e usato per lo stake in percentuale non aggiornato o a zero
+- **Impatto finanziario potenziale:** Medio: uno stake in percentuale del saldo usa il valore vecchio; con saldo 0 non parte nulla. I limiti operativi di RC-B04 restano attivi
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H06; comportamento preesistente, fuori dall'ambito di RC-G02
+- **Dipendenze:** RC-G02
+- **Issue:** #43
+- **Scheda:** RC-H06
+- **PR prevista:** PR di RC-H06
+- **Test richiesti:** T-H06-FU-03
+- **Criteri di accettazione:** Lettura fallita → ProviderError o dato marcato come non aggiornato, in tutti gli adapter
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G02-B
+
+- **Titolo:** Betional: lettura pubblica degli eventi senza tempo massimo
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-G02 (#34), DT-017
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/34
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** src/betional/BetionalProvider.ts (fetchEvent)
+- **Descrizione tecnica:** La lettura dell'evento usa `fetch` senza un tempo massimo proprio. Il SIM ha un limite di 3 secondi; la risoluzione del mercato per una strategia attende invece quello predefinito della piattaforma.
+- **Impatto funzionale:** Una strategia può attendere a lungo se il servizio non risponde
+- **Impatto finanziario potenziale:** Basso: l'ordine parte solo dopo la lettura
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H07; comportamento preesistente, fuori dall'ambito di RC-G02
+- **Dipendenze:** RC-G02
+- **Issue:** #44
+- **Scheda:** RC-H07
+- **PR prevista:** PR di RC-H07
+- **Test richiesti:** T-H07-FU-02
+- **Criteri di accettazione:** Servizio che non risponde → DATA_UNAVAILABLE entro un tempo documentato
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G02-C
+
+- **Titolo:** Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #102, giro 1, o-3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/102#issuecomment-7939319884
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** scripts/certification/rc-h01…h05-inprocess.cjs
+- **Descrizione tecnica:** I cinque harness simulano un invio senza aprire prima il gate LIVE introdotto da RC-B03: l'invio è fermato e gli scenari sull'esito incerto falliscono (6, 9, 9, 10 e 11 FAIL, uguali su `790080e`). È già successo a `rc-b02`, corretto con la #100. Non girano in CI.
+- **Impatto funzionale:** Gli scenari di esito incerto non si possono ripetere sull'artefatto
+- **Impatto finanziario potenziale:** Indiretto: i test unitari e di integrazione degli stessi scenari restano verdi in CI
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-G05, che versiona gli harness; preesistente
+- **Dipendenze:** RC-B03
+- **Issue:** #42
+- **Scheda:** RC-G05
+- **PR prevista:** PR di RC-G05
+- **Test richiesti:** T-G05-FU-04
+- **Criteri di accettazione:** Tutti gli harness in scripts/certification PASS sul bundle corrente, eseguiti in CI
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -2345,6 +2435,7 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-G05-FU-01 | FU-H01-B | RC-G05 | Ogni scenario dell'harness asserisce il numero esatto di POST | Un retry iniettato fa fallire lo scenario |
 | T-G05-FU-02 | FU-H01-C | RC-G05 | Harness eseguibile su Windows (cartella dati da `os.tmpdir()`) | Il job Windows fallisce con il percorso fisso |
 | T-G05-FU-03 | FU-A37-A | RC-G05 | Script Agent37 versionato: controllo dello spazio libero e pulizia della cartella run | Spazio insufficiente simulato → BLOCKED, non PASS |
+| T-G05-FU-04 | FU-G02-C | RC-G05 | Tutti gli harness versionati eseguiti in CI sul bundle corrente | Con il gate LIVE chiuso gli harness RC-H01…H05 falliscono (test rosso) |
 | T-H06-FU-02 | FU-H01-D | RC-H06 | Lookup Betfair per customerRef implementato solo con lo schema ufficiale verificato | BLOCKED finché la documentazione (G-02) non è accessibile; mai PASS senza documentazione |
 | T-H11-FU-01 | FU-H03-E | RC-H11 | Attesa di take_only calcolata dall'invio anche per un ordine recuperato dal lookup | Sul codice attuale l'attesa parte dal recupero |
 | T-H07-FU-01 | FU-H02-A | RC-H07 | 401/403 sull'istantanea Betional → NOT_SENT SESSION_UNAVAILABLE con 0 POST | Sul codice attuale la POST parte (test rosso) |
@@ -2362,6 +2453,8 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-H08-FU-01 | FU-H05-D | RC-H08 | 401/403 sull'istantanea 96EX → NOT_SENT SESSION_UNAVAILABLE con 0 POST, solo con evidenza | Sul codice di RC-H05 la POST parte (test rosso) |
 | T-H08-FU-02 | FU-H05-E | RC-H08 | Helper legacy dell'esito incerto 96EX rimossi o allineati al confronto rigoroso | Un'adozione con lato mancante o tolleranza 0,05 fa fallire il test |
 | T-H08-FU-03 | FU-H05-F | RC-H08 | Durata totale dell'istantanea e dei lookup 96EX limitata e documentata | GET bloccate simulate: placeBet oltre il limite → test rosso |
+| T-H06-FU-03 | FU-G02-A | RC-H06 | Saldo e mercati: lettura fallita distinta da nessun dato | Con il codice di RC-G02 la lettura fallita restituisce 0 o [] (test rosso) |
+| T-H07-FU-02 | FU-G02-B | RC-H07 | Lettura degli eventi Betional con un tempo massimo | Senza limite la risposta bloccata non termina (test rosso) |
 
 ## 5. Manutenzione
 

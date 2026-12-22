@@ -39,6 +39,8 @@ import {
 } from './betdexOrderStatus'
 import { BETDEX_CURRENCY, type BdxMarket, type BdxOrder, type BdxOutcome, type BdxTrade } from './types'
 import type { OrderReferenceLookup, ProviderOrderMatch } from '../execution/OrderReconciliationService'
+import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
+import type { ProviderCapabilities } from '@bolt-types/index'
 
 const MARKETS_CACHE_MS = 30000
 /** Ao vivo a BetDEX aplica 5 s de atraso antes de processar a ordem no futebol. */
@@ -71,6 +73,12 @@ export interface BetdexOrderSnapshot {
   profit?: number
   reason: string
 }
+
+const CAPABILITIES = declareCapabilities({
+  executableSnapshot: { status: 'UNSUPPORTED', note: 'preços e quantidades executáveis não implementados' },
+  openOrders: { status: 'UNSUPPORTED', note: 'lista de ordens abertas não implementada' },
+  orderHistory: { status: 'UNSUPPORTED', note: 'histórico não implementado' }
+})
 
 export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
   readonly bookmaker = 'betdex' as const
@@ -158,6 +166,10 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
   >()
   private expiryTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
+  capabilities(): ProviderCapabilities {
+    return CAPABILITIES
+  }
+
   isConnected(): boolean {
     return this.connected
   }
@@ -169,13 +181,13 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
   async connect(): Promise<void> {
     if (!betdexCredentialStore.hasStoredCredentials()) {
       this.connected = false
-      throw new Error('Informe o Wallet ID e a API Key da BetDEX em Configurações.')
+      throw new ProviderError('NOT_CONFIGURED', 'Informe o Wallet ID e a API Key da BetDEX em Configurações.')
     }
     betdexApi.resetSession()
     const check = await betdexApi.checkSession()
     if (!check.ok) {
       this.connected = false
-      throw new Error(`Credenciais BetDEX recusadas: ${check.error}`)
+      throw new ProviderError('LOGIN_FAILED', `Credenciais BetDEX recusadas: ${check.error}`)
     }
     this.connected = true
     this.balanceFetchedAt = 0
@@ -234,15 +246,8 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
   }
 
   async getMarketData(marketId: string): Promise<Market> {
-    const parsed = parseBetdexMarketId(marketId)
-    return {
-      id: marketId,
-      eventId: parsed?.eventId ?? '',
-      name: marketId,
-      type: 'BETDEX',
-      status: 'CLOSED',
-      selections: []
-    }
+    void marketId
+    return unsupported('betdex', 'executableSnapshot', this.capabilities())
   }
 
   async resolveMarketSelection(
@@ -477,11 +482,11 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
   }
 
   async getOpenBets(): Promise<BetRecord[]> {
-    return []
+    return unsupported('betdex', 'openOrders', this.capabilities())
   }
 
   async getBetHistory(): Promise<BetRecord[]> {
-    return []
+    return unsupported('betdex', 'orderHistory', this.capabilities())
   }
 
   async readOrder(orderId: string, side: BetSide): Promise<BetdexOrderSnapshot | null> {
