@@ -19,7 +19,7 @@ Snapshot: `main` 4a9feba. Gli stati sono verificati nel codice dove è indicato 
 | R1 | HIGH | Cancellazione automatica delle righe recuperate | — | CORRETTO in 9016a02 | — |
 | R2 | MEDIUM | Test tautologici | — | CORRETTO in 9016a02 | — |
 | R3 | MEDIUM | Reference BetDEX non documentato | OpenAPI `{"type":"string"}` | ACCETTATO solo per E03; REAL BLOCKED | RC-H09 (#14) |
-| R4 | MEDIUM | Stake al posto della quantità abbinata | #15 | APERTO | RC-C02 |
+| R4 | MEDIUM | Stake al posto della quantità abbinata | #15 | CORRETTO dalla PR di RC-C02 (22/12/2026, livello 1, DT-020) | RC-C02 |
 | R5 | LOW | Lookup BetDEX limitato alla prima pagina (500) | #14 | APERTO | RC-H09 |
 | R6 | LOW | Il salvataggio delle credenziali BetDEX non avvia la riconciliazione | — | APERTO | RC-H10 |
 | R7 | LOW | Settlement e recovery non serializzati | — | PARZIALE | RC-C03 |

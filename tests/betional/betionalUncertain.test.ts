@@ -141,7 +141,8 @@ describe('RC-H02 — T-H02-02: ok response with id is unchanged', () => {
     expect(await provider().placeBet(req({ persistenceType: 'PERSIST' }))).toMatchObject({ success: true, status: 'UNMATCHED', betId: 'o2' })
     m.calls = []
     m.post = [{ ok: true, status: 200, data: { offers: [row({ id: 'o3', status: 'open', stakeMatched: 0 })] } }]
-    expect(await provider().placeBet(req())).toMatchObject({ success: true, status: 'CANCELLED', betId: 'o3' })
+    m.reads = [{ ok: true, status: 200, data: { offers: [row({ id: 'o3', status: 'cancelled', stakeMatched: 0 })] } }]
+    expect(await provider().placeBet(req())).toMatchObject({ success: true, status: 'CANCELLED', betId: 'o3', matchedStake: 0 })
     expect(deletes()).toEqual([{ url: '/api/orders?ids=o3', method: 'DELETE' }])
   })
 })
@@ -288,6 +289,7 @@ describe('RC-H02 — T-H02-04: lost response, order recovered by the read-only l
 
   it('a directly confirmed order (POST response with id) keeps the existing cancel path', async () => {
     m.post = [{ ok: true, status: 200, data: { offers: [row({ id: 'o9', status: 'open', stakeMatched: 0 })] } }]
+    m.reads = [{ ok: true, status: 200, data: { offers: [row({ id: 'o9', status: 'cancelled', stakeMatched: 0 })] } }]
     expect(await provider().placeBet(req())).toMatchObject({ status: 'CANCELLED', betId: 'o9' })
     expect(deletes()).toEqual([{ url: '/api/orders?ids=o9', method: 'DELETE' }])
   })

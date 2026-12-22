@@ -443,6 +443,8 @@ export interface ParsedBetOrderSnapshot {
   betfairStatus?: string
   matchedOdds?: number
   matchedStake?: number
+  /** Still open; absent when Betfair did not say it. */
+  remainingStake?: number
   profit?: number
   settled: boolean
 }
@@ -464,6 +466,14 @@ function firstOrderRecord(reports: unknown): Record<string, unknown> | undefined
 }
 
 export function classifyBetfairOrder(order: Record<string, unknown>): ParsedBetOrderSnapshot {
+  const snapshot = classifyLifecycle(order)
+  // Read from the order itself: `betfairStatus` is completed with a default when Betfair gives none.
+  const complete = snapshot.settled || /EXECUTION_COMPLETE/i.test(`${order.orderStatus ?? ''} ${order.betStatus ?? ''} ${order.status ?? ''}`)
+  const remainingStake = complete ? 0 : parseNonNegativeAmount(order.sizeRemaining)
+  return remainingStake === undefined ? snapshot : { ...snapshot, remainingStake }
+}
+
+function classifyLifecycle(order: Record<string, unknown>): ParsedBetOrderSnapshot {
   const betId = normalizeBetfairBetId(order.betId ?? order.orderId ?? order.betID)
   const orderStatus = String(order.orderStatus ?? order.betStatus ?? '').trim()
   const fallbackStatus = String(order.status ?? '').trim()
@@ -475,6 +485,9 @@ export function classifyBetfairOrder(order: Record<string, unknown>): ParsedBetO
     parseNonNegativeAmount(order.sizeMatched) ?? parseNonNegativeAmount(order.matchedSize)
   const matchedOdds = extractMatchedOddsFromRecord(order)
   const profit = coerceProfit(order.settledProfit ?? order.profit ?? order.profitAndLoss)
+  // RC-C02: result of the matched part of an order closed for the rest. A zero there may only mean "not settled yet".
+  const booked = Boolean(order.settledDate || order.settledAt || coerceProfit(order.settledProfit))
+  const closedPart = (sizeMatched ?? 0) > 0 && booked && profit ? { profit } : {}
 
   if (upper.includes('VOID')) {
     return {
@@ -495,6 +508,7 @@ export function classifyBetfairOrder(order: Record<string, unknown>): ParsedBetO
       betfairStatus: rawStatus || 'LAPSED',
       matchedOdds,
       matchedStake: sizeMatched,
+      ...closedPart,
       settled: true
     }
   }
@@ -506,6 +520,7 @@ export function classifyBetfairOrder(order: Record<string, unknown>): ParsedBetO
       betfairStatus: rawStatus || 'CANCELLED',
       matchedOdds,
       matchedStake: sizeMatched,
+      ...closedPart,
       settled: true
     }
   }
@@ -591,6 +606,7 @@ export function parsePlaceBetResponse(data: unknown): {
   betId?: string
   matchedOdds?: number
   matchedStake?: number
+  remainingStake?: number
   matched?: boolean
   orderStatus?: string
   error?: string
@@ -626,6 +642,7 @@ export function parsePlaceBetResponse(data: unknown): {
     extractMatchedOddsFromInstructionReports(record.instructionReports) ??
     extractMatchedOddsFromRecord(record)
   const matchedStake = snapshot?.matchedStake
+  const remainingStake = snapshot?.remainingStake
   const matched = snapshot
     ? snapshot.lifecycle === 'MATCHED' || snapshot.lifecycle === 'SETTLED'
     : matchedOdds !== undefined
@@ -638,6 +655,7 @@ export function parsePlaceBetResponse(data: unknown): {
       betId: betIdFromReports,
       matchedOdds,
       matchedStake,
+      remainingStake,
       matched,
       orderStatus
     }
@@ -650,6 +668,7 @@ export function parsePlaceBetResponse(data: unknown): {
       betId: extractBetIdFromRecord(record),
       matchedOdds,
       matchedStake,
+      remainingStake,
       matched,
       orderStatus
     }
@@ -771,7 +790,7 @@ export function parseLatestOrderFromMarketPosition(
   data: unknown,
   marketId: string,
   selectionId?: string
-): { betId?: string; matchedOdds?: number; matchedStake?: number; snapshot?: ParsedBetOrderSnapshot } {
+): { betId?: string; matchedOdds?: number; matchedStake?: number; remainingStake?: number; snapshot?: ParsedBetOrderSnapshot } {
   if (!Array.isArray(data)) return {}
 
   const normalizedSelectionId =
@@ -823,6 +842,7 @@ export function parseLatestOrderFromMarketPosition(
       betId: latest?.betId,
       matchedOdds: latest?.snapshot.matchedOdds,
       matchedStake: latest?.snapshot.matchedStake,
+      remainingStake: latest?.snapshot.remainingStake,
       snapshot: latest?.snapshot
     }
   }

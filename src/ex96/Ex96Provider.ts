@@ -55,6 +55,7 @@ import {
   buildCancelBetsBody,
   buildMarkets,
   buildPlaceBetsBody,
+  ex96Quantities,
   mapOfferState,
   parseCancelBetsResponse,
   hasAmount,
@@ -449,7 +450,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     if (stakeError) return notSentRejection('INVALID_STAKE', stakeError)
 
     const odds = snapToOddsLadder(request.odds)
-    const tooRisky = refuseAboveMaxLiability(request, odds)
+    const tooRisky = await refuseAboveMaxLiability(request, odds)
     if (tooRisky) return tooRisky
     const persistenceType = request.persistenceType === 'PERSIST' ? 'PERSIST' : 'LAPSE'
     const body = buildPlaceBetsBody({
@@ -594,7 +595,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     if (status === 'SETTLED') {
       // Already settled: only a matched part can have been settled; without one the state is contradictory.
       if (offer.sizeMatched > 0) {
-        return { success: true, status: 'ACCEPTED', betId: offer.offerId, matched: true, matchedStake: offer.sizeMatched, matchedOdds }
+        return { success: true, status: 'ACCEPTED', betId: offer.offerId, matched: true, ...ex96Quantities(offer), matchedOdds }
       }
       return {
         success: false,
@@ -626,7 +627,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         status: 'ACCEPTED',
         betId: offer.offerId,
         matched: true,
-        matchedStake: offer.sizeMatched,
+        ...ex96Quantities(offer),
         matchedOdds,
         message: offer.sizeRemaining > 0
           ? 'Oferta localizada após resultado incerto; o restante não casado não foi cancelado automaticamente. Confira em Minhas apostas.'
@@ -671,7 +672,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
             betId: offerId,
             status: 'ACCEPTED',
             matched: true,
-            matchedStake: Math.max(last.sizeMatched, last.sizeRemaining <= 0 ? request.stake : 0),
+            ...ex96Quantities(last),
             matchedOdds: last.averagePrice > 0 ? last.averagePrice : undefined
           }
         }
@@ -704,7 +705,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         betId: offerId,
         status: 'ACCEPTED',
         matched: true,
-        matchedStake: current.sizeMatched,
+        ...ex96Quantities(current),
         matchedOdds: current.averagePrice > 0 ? current.averagePrice : undefined
       }
     }
@@ -716,7 +717,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
           betId: offerId,
           status: 'ACCEPTED',
           matched: true,
-          matchedStake: current.sizeMatched,
+          ...ex96Quantities(current),
           matchedOdds: current.averagePrice > 0 ? current.averagePrice : undefined,
           message: 'Parcialmente casada; resto persiste no livro'
         }
@@ -754,7 +755,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
           betId: offerId,
           status: 'ACCEPTED',
           matched: true,
-          matchedStake: current.sizeMatched,
+          ...ex96Quantities(current),
           matchedOdds: current.averagePrice > 0 ? current.averagePrice : undefined,
           message: 'Parcialmente casada; o resto não foi cancelado e pode estar aberto. Cancele no site.'
         }
@@ -773,7 +774,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         betId: offerId,
         status: 'ACCEPTED',
         matched: true,
-        matchedStake: after.sizeMatched,
+        ...ex96Quantities(after),
         matchedOdds: after.averagePrice > 0 ? after.averagePrice : undefined,
         message: 'Parcialmente correspondida; o restante foi cancelado'
       }
@@ -850,6 +851,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       requestedStake: offer.sizePlaced,
       requestedOdds: offer.price,
       matchedStake,
+      remainingStake: open ? ex96Quantities(open).remainingStake : 0,
       matchedOdds: offer.averagePrice || undefined,
       ...(offer.placedDate ? { createdAt: offer.placedDate } : {})
     }
@@ -860,9 +862,24 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
   }
 
   async readSettledProfit(externalBetId: string): Promise<number | null> {
+    return (await this.readSettledOffer(externalBetId))?.profit ?? null
+  }
+
+  async readSettledOffer(externalBetId: string): Promise<{ profit: number; matchedStake?: number; matchedOdds?: number } | null> {
     const match = (await this.settledOffers())?.find((item) => item.offerId === externalBetId)
-    if (!match) return null
-    return Number.isFinite(match.profit) ? Math.round(match.profit * 100) / 100 : null
+    if (!match || !Number.isFinite(match.profit)) return null
+    const state = match.offerState.toUpperCase()
+    if (state !== 'VOIDED') {
+      // A result that is missing is not zero, and one for nothing matched is not the result of a position.
+      if (match.profitMissing || (match.sizeMatched <= 0 && !match.sizeMatchedMissing)) return null
+      // Closed for the rest: a zero may only mean that the matched part is not settled yet.
+      if (match.profit === 0 && /CANCEL|LAPSE/.test(state)) return null
+    }
+    return {
+      profit: Math.round(match.profit * 100) / 100,
+      matchedStake: match.sizeMatchedMissing ? undefined : match.sizeMatched,
+      matchedOdds: match.averagePrice || undefined
+    }
   }
 
   private async settledOffers(): Promise<Ex96SettledBet[] | null> {

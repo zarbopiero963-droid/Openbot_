@@ -62,16 +62,22 @@ export function extractTrustedSettledProfit(
   const bets = order.bets ?? []
   let reconciledSum = 0
   let reconciledCount = 0
+  let pending = false
+  const open = !order.closed && status !== 'done' && status !== 'reconciled'
   for (const bet of bets) {
     const code = (bet.status?.code ?? '').trim().toLowerCase()
     const settled = bet.reconciled === true || code === 'settled' || code === 'reconciled'
-    if (!settled) continue
     const pnl = parseUsdt(bet.profit_loss)
-    if (pnl === null) continue
+    if (!settled || pnl === null) {
+      // RC-C02: a bet that is matched, or still may be, and has no result yet: the sum is not the result of the order.
+      const stake = parseUsdt(bet.got_stake)
+      if ((stake ?? 0) > 0 || (stake === null && ((bet.got_price ?? 0) > 1 || (open && code !== 'failed')))) pending = true
+      continue
+    }
     reconciledSum += pnl
     reconciledCount += 1
   }
-  if (reconciledCount > 0) return reconciledSum
+  if (reconciledCount > 0 && !pending) return reconciledSum
 
   if (eventFinished && orderPnL !== null && (status === 'done' || status === 'reconciled' || order.closed)) {
     return orderPnL

@@ -4,6 +4,7 @@ import { realGate } from './realGate'
 
 export interface OrderAuditRecorder {
   recordProviderRequest(betId: string, action: 'PLACE' | 'CANCEL', source: 'EXECUTION' | 'SETTLEMENT', request: unknown): Promise<void>
+  recordSentOdds(betId: string, odds: number): Promise<void>
   recordProviderResult(betId: string, outcome: string, source: 'EXECUTION' | 'SETTLEMENT', result: unknown): Promise<void>
 }
 
@@ -24,6 +25,12 @@ export class OrderAudit {
 
   forOrder<T>(betId: string, source: OrderContext['source'], recorder: OrderAuditRecorder, run: () => Promise<T>): Promise<T> {
     return this.context.run({ betId, source, recorder }, run)
+  }
+
+  /** RC-C02: the price really sent, stored before the order: if its outcome is lost, the exposure counts at that price. */
+  async sending(odds: number): Promise<void> {
+    const order = this.context.getStore()
+    if (order) await order.recorder.recordSentOdds(order.betId, odds)
   }
 
   /**

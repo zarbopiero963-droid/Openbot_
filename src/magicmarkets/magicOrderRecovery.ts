@@ -21,6 +21,9 @@ export const MAGIC_RECONCILIATION_ACCOUNT_KEY = 'magicmarkets:configured-api-key
 /** Order types this application places through the API (docs: `normal`, `lay`). */
 const OWN_ORDER_TYPES: ReadonlySet<string> = new Set(['normal', 'lay'])
 
+/** Statuses after which nothing of an order is in the book any more. */
+const CLOSED_STATUSES: ReadonlySet<string> = new Set(['done', 'reconciled', 'failed', 'partial_void', 'full_void'])
+
 export interface MagicRecordIdentity {
   sport: string
   magicEventId: string
@@ -83,9 +86,8 @@ export function magicExcludesFill(order: MagicOrder): boolean {
  * Recovery status of a tracked order, from the order record itself (never from an absence):
  * - any fill (done, reconciled, matched bets, even with status `failed`) → ACCEPTED, except
  *   `full_void` → VOIDED: a fill always wins, so a matched order is never REJECTED. SETTLED is left
- *   to the settlement refresh (GET /v2/orders/{id}/), which books the P/L. A filled `partial_void`
- *   is recovered as ACCEPTED, but the next settlement refresh applies `classifyMagicOrder`, which
- *   currently maps it to VOIDED (pre-existing; tracked as FU-R01-D, card RC-C02);
+ *   to the settlement refresh (GET /v2/orders/{id}/), which books the P/L. `classifyMagicOrder`
+ *   gives a filled `partial_void` the same status (FU-R01-D);
  * - no fill: open/pending → UNMATCHED; timed out → LAPSED; user close → CANCELLED; void →
  *   VOIDED; `failed` → REJECTED (the provider's own order record, not an inference);
  * - LAPSED, CANCELLED and REJECTED need an answer that excludes a fill ({@link magicExcludesFill}); otherwise → undefined;
@@ -129,6 +131,24 @@ export function magicMatchedStake(order: MagicOrder): number | undefined {
 }
 
 /**
+ * RC-C02: matched and remaining stake for the row. While the order is open its aggregate `stake` is not proof of
+ * a fill (see `magicOrderHasFill`), so only the matched stakes of its bets count, and what is left is not derived.
+ * The same for a status that is missing or not recognized. A bet without its matched stake makes the sum incomplete,
+ * hence unknown; so does a closed order whose aggregate is less than its bets.
+ */
+export function magicOrderQuantities(order: MagicOrder): { matchedStake?: number; remainingStake?: number } {
+  const status = (order.status ?? '').trim().toLowerCase()
+  const complete = (order.bets ?? []).every((bet) => magicUsdtAmount(bet.got_stake) !== undefined)
+  const fromBets = complete ? magicMatchedStake({ ...order, stake: null }) : undefined
+  if (!order.closed && !CLOSED_STATUSES.has(status)) return { matchedStake: fromBets }
+  const aggregate = magicUsdtAmount(order.stake)
+  // A void takes stake away from the aggregate, not from the bets.
+  if (aggregate !== undefined && fromBets !== undefined && fromBets - aggregate >= 0.01 && !status.endsWith('_void')) return {}
+  const matchedStake = aggregate ?? (status.endsWith('_void') ? undefined : fromBets)
+  return matchedStake === undefined ? {} : { matchedStake, remainingStake: 0 }
+}
+
+/**
  * Builds the reconciliation match of a tracked order for one persisted row. Every identity field
  * comes from the provider order; the row supplies only the local event id, and only when the
  * provider event id equals the one persisted in the row's marketId. OrderReconciliationService
@@ -165,7 +185,7 @@ export function magicRecoveryMatch(
     selectionId: betType,
     side,
     requestedStake: magicUsdtAmount(order.want_stake),
-    matchedStake: magicMatchedStake(order),
+    ...magicOrderQuantities(order),
     matchedOdds: matchedPriceFromOrder(order)
   }
 }

@@ -134,3 +134,5 @@ Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accet
 - **FU-C01-C** — Eventi dei timer di cancellazione scritti fuori dal lock. Test: T-C03-FU-01.
 - **FU-R02-C** — Ordine chiuso dal settlement con quantità abbinata assente (aggiunto dalla PR di RC-R02). Test: T-C03-FU-02.
 - **FU-R02-E** — Magic Markets: ordine aperto che diventa LAPSED quando la lettura fallisce (aggiunto dalla PR di RC-R02). Test: T-C03-FU-03.
+- **FU-C02-A** — Riga REAL con residuo aperto che la casa non restituisce più: segnalarla e renderla risolvibile (aggiunto dalla PR di RC-C02). Test: T-C03-FU-04.
+- **FU-C02-B** — 96EX: ordine abbinato e liquidato ad app chiusa, senza parte abbinata all'ultima lettura (aggiunto dalla PR di RC-C02). Test: T-C03-FU-05.

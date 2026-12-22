@@ -87,6 +87,8 @@ export interface BetionalOrderState {
   matchedRatio: number
   stake: number
   stakeMatched: number
+  /** As given by Betional: undefined when it did not say it (`stakeMatched` is then zero). */
+  matchedStake?: number
   odds?: number
   delaySeconds: number | null
   rawStatus: string
@@ -234,18 +236,31 @@ export function classifyBetionalOrder(offer: Record<string, unknown>): BetionalO
     matchedRatio,
     stake,
     stakeMatched,
+    matchedStake: betionalMatchedStake(offer),
     odds: asNumber(offer.odds) ?? undefined,
     delaySeconds: delay,
     rawStatus
   }
 }
 
+/** RC-C02: quantities for the row. What is left of an open order is the rest of its stake, when both are given. */
+export function betionalQuantities(state: BetionalOrderState): { matchedStake?: number; remainingStake?: number } {
+  const { matchedStake, stake, status } = state
+  if (matchedStake === undefined) return {}
+  // "Matched" for less than the stake contradicts itself.
+  if (status === 'matched' && stake - matchedStake >= 0.01) return {}
+  if (status === 'cancelled' || status === 'failed' || status === 'matched') return { matchedStake, remainingStake: 0 }
+  return { matchedStake, remainingStake: stake > 0 ? Math.max(0, Math.round((stake - matchedStake) * 100) / 100) : undefined }
+}
+
 export function betStatusFromBetional(state: BetionalOrderState): BetStatus {
   switch (state.status) {
     case 'failed':
-      return 'REJECTED'
+      // Refused and matched contradict each other.
+      return state.stakeMatched > 0 ? 'UNKNOWN' : 'REJECTED'
     case 'cancelled':
-      return 'CANCELLED'
+      // Only the rest was cancelled: the matched part is a position.
+      return state.stakeMatched > 0 ? 'ACCEPTED' : 'CANCELLED'
     case 'matched':
       return 'ACCEPTED'
     case 'partial':

@@ -33,6 +33,7 @@ import {
   betdexAveragePrice,
   betdexRecoveryStatus,
   betdexMatchedStake,
+  betdexQuantities,
   betdexSettledProfit,
   classifyBetdexOrder,
   describeBetdexCancellation,
@@ -70,7 +71,8 @@ export interface BetdexOrderSnapshot {
   trades: BdxTrade[]
   status: BetStatus
   open: boolean
-  matchedStake: number
+  matchedStake?: number
+  remainingStake?: number
   matchedOdds?: number
   profit?: number
   reason: string
@@ -142,7 +144,6 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
       const trades = tradesOfOrder(order.id, doc.trades)
       const status: ProviderOrderMatch['status'] | undefined = betdexRecoveryStatus(order, trades)
       if (!status) return undefined
-      const matchedStake = betdexMatchedStake(order, trades)
       matches.push({
         clientReference: order.reference,
         externalBetId: order.id,
@@ -154,7 +155,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
         selectionId: outcomeId,
         side: order.side === 'Against' ? 'LAY' : 'BACK',
         requestedStake: order.stake,
-        matchedStake,
+        ...betdexQuantities(order, trades),
         matchedOdds: betdexAveragePrice(order, trades)
       })
     }
@@ -361,7 +362,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
       )
     }
 
-    const tooRisky = refuseAboveMaxLiability(request, orderPrice, stake)
+    const tooRisky = await refuseAboveMaxLiability(request, orderPrice, stake)
     if (tooRisky) return tooRisky
 
     logger.info(
@@ -441,13 +442,14 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
           betId: orderId,
           matchedOdds: snapshot.matchedOdds ?? orderPrice,
           matchedStake: snapshot.matchedStake,
+          remainingStake: snapshot.remainingStake,
           matched: true
         }
       case 'UNMATCHED':
       case 'PENDING':
         return { success: true, status: 'UNMATCHED', betId: orderId, matched: false }
       case 'LAPSED':
-        return { success: true, status: 'LAPSED', betId: orderId, message: snapshot.reason, matched: false }
+        return { success: true, status: 'LAPSED', betId: orderId, message: snapshot.reason, matched: false, matchedStake: 0 }
       case 'VOIDED':
         return { success: true, status: 'VOIDED', betId: orderId, message: 'mercado anulado', matched: false }
       default:
@@ -521,7 +523,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
       side: order.side === 'Against' ? 'LAY' : 'BACK',
       requestedStake: order.stake,
       requestedOdds: order.price,
-      matchedStake: betdexMatchedStake(order, trades),
+      ...betdexQuantities(order, trades),
       matchedOdds: betdexAveragePrice(order, trades),
       ...(Number.isFinite(created) ? { createdAt: created } : {})
     }
@@ -545,7 +547,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
       trades,
       status,
       open: isBetdexOrderOpen(order),
-      matchedStake: betdexMatchedStake(order, trades),
+      ...betdexQuantities(order, trades),
       matchedOdds: betdexAveragePrice(order, trades),
       profit: betdexSettledProfit(order, trades, side),
       reason:

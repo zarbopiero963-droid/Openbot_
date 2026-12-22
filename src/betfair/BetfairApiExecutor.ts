@@ -457,6 +457,7 @@ export class BetfairApiExecutor {
     betId?: string
     matchedOdds?: number
     matchedStake?: number
+    remainingStake?: number
     matched?: boolean
     snapshot?: ParsedBetOrderSnapshot
   }> {
@@ -636,14 +637,15 @@ export class BetfairApiExecutor {
     }
 
     let matchedOdds = parsed.matchedOdds
-    let matchedStake = parsed.matchedStake
+    let { matchedStake, remainingStake } = parsed
     let matched = parsed.matched
     if (matchedOdds === undefined || matched === undefined) {
       const placed = await this.resolvePlacedOrderFromMarket(webContents, request.marketId, request.selectionId)
       // Only data of this very bet is used: never another order of the same market/selection.
       if (placed.betId === betId) {
         matchedOdds = matchedOdds ?? placed.matchedOdds
-        matchedStake = matchedStake ?? placed.matchedStake
+        // Both quantities of the same answer: they are never mixed.
+        if (matchedStake === undefined) ({ matchedStake, remainingStake } = placed)
         matched = matched ?? placed.matched
       }
     }
@@ -661,6 +663,7 @@ export class BetfairApiExecutor {
       betId,
       matchedOdds,
       matchedStake,
+      remainingStake,
       matched: !unmatched,
       message: unmatched ? 'Ordem no livro — aguardando corresponder' : 'Ordem enviada à Betfair'
     }

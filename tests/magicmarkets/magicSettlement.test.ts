@@ -9,6 +9,19 @@ import {
 } from '../../src/magicmarkets/magicSettlement'
 
 describe('extractTrustedSettledProfit', () => {
+  const settled = { status: { code: 'settled' }, got_price: 2, got_stake: ['USDT', 4], profit_loss: ['USDT', 4] }
+  it.each<[string, object, object, number | undefined]>([
+    ['matched, not settled', { status: 'done' }, { got_price: 2, got_stake: ['USDT', 6] }, undefined],
+    ['settled without its result', { status: 'done' }, { status: { code: 'settled' }, got_price: 2, got_stake: ['USDT', 6] }, undefined],
+    ['priced, stake not said', { status: 'done' }, { got_price: 2 }, undefined],
+    ['still being placed', { status: 'open' }, { status: { code: 'placing' } }, undefined],
+    ['failed, order open', { status: 'open' }, { status: { code: 'failed' } }, 4],
+    ['matched for zero', { status: 'open' }, { got_stake: ['USDT', 0] }, 4],
+    ['nothing said, order closed', { status: 'done' }, { status: { code: 'placing' } }, 4]
+  ])('one bet settled, the other %s', (_name, order, other, expected) => {
+    expect(extractTrustedSettledProfit({ ...order, bets: [settled, other] } as never)).toBe(expected)
+  })
+
   it('usa P/L da ordem reconciliada', () => {
     expect(
       extractTrustedSettledProfit({

@@ -303,6 +303,9 @@ export interface Ex96CurrentBet {
     sizePlaced: number;
     sizeMatched: number;
     sizeRemaining: number;
+    /** 96EX did not give the amount: the size above is only a default. */
+    sizeMatchedMissing?: boolean;
+    sizeRemainingMissing?: boolean;
     marketType?: string;
     placedDate?: number;
     profit?: number;
@@ -340,6 +343,7 @@ export function mergeOfferFragments(rows: Ex96CurrentBet[]): Ex96CurrentBet[] {
             offerState: open ? open.offerState : list[0].offerState,
             sizeMatched,
             sizeRemaining,
+            ...missingAmounts(list.some((r) => r.sizeMatchedMissing), !open && list.some((r) => r.sizeRemainingMissing)),
             sizePlaced,
             averagePrice: sizeMatched > 0 ? Math.round((weighted / sizeMatched) * 1000) / 1000 : base.averagePrice,
             profit: settled && profits.length === list.length ? round2(profits.reduce((a, b) => a + b, 0)) : undefined,
@@ -367,6 +371,7 @@ function parseCurrentBetRows(payload: unknown): Ex96CurrentBet[] {
         sizePlaced: num(bet.sizePlaced) ?? 0,
         sizeMatched: num(bet.sizeMatched) ?? 0,
         sizeRemaining: num(bet.sizeRemaining) ?? 0,
+        ...missingAmounts(!hasAmount(bet.sizeMatched), !hasAmount(bet.sizeRemaining)),
         marketType: text(bet.marketType),
         placedDate: num(bet.placedDate),
         profit: num(bet.profit),
@@ -378,6 +383,8 @@ export interface Ex96SettledBet {
     offerId: string;
     offerState: string;
     profit: number;
+    /** 96EX did not give the result: `profit` is only a default. */
+    profitMissing?: boolean;
     averagePrice: number;
     sizeMatched: number;
     /** 96EX did not give the matched amount: `sizeMatched` is only a default. */
@@ -425,6 +432,7 @@ export function parseSettledMyBets(payload: unknown): Ex96SettledBet[] {
             offerId,
             offerState: text(raw.offerState) ?? '',
             profit: num(raw.profit) ?? 0,
+            ...(!hasAmount(raw.profit) ? { profitMissing: true } : {}),
             averagePrice: num(raw.averagePrice) ?? num(raw.avgPriceMatched) ?? 0,
             sizeMatched: num(raw.sizeMatched) ?? 0,
             ...(!hasAmount(raw.sizeMatched) ? { sizeMatchedMissing: true } : {}),
@@ -439,6 +447,16 @@ export function parseSettledMyBets(payload: unknown): Ex96SettledBet[] {
         });
     }
     return out;
+}
+function missingAmounts(matched: boolean, remaining: boolean): Pick<Ex96CurrentBet, 'sizeMatchedMissing' | 'sizeRemainingMissing'> {
+    return { ...(matched ? { sizeMatchedMissing: true } : {}), ...(remaining ? { sizeRemainingMissing: true } : {}) };
+}
+/** RC-C02: quantities for the row, only as 96EX gives them. */
+export function ex96Quantities(offer: Pick<Ex96CurrentBet, 'offerState' | 'sizeMatched' | 'sizeRemaining' | 'sizeMatchedMissing' | 'sizeRemainingMissing'>): { matchedStake?: number; remainingStake?: number } {
+    if (offer.sizeMatchedMissing)
+        return {};
+    const closed = ['LAPSED', 'CANCELLED', 'VOIDED', 'SETTLED'].includes(offer.offerState.toUpperCase());
+    return { matchedStake: offer.sizeMatched, remainingStake: closed ? 0 : offer.sizeRemainingMissing ? undefined : offer.sizeRemaining };
 }
 export function mapOfferState(bet: Pick<Ex96CurrentBet, 'offerState' | 'sizeMatched' | 'sizeRemaining'>): BetStatus {
     const state = bet.offerState.toUpperCase();

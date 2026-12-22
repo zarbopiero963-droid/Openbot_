@@ -3,7 +3,7 @@ import { logger } from '@logging/index'
 import { betfairBrowser } from '@browser/index'
 import { betfairApiExecutor } from '@betfair/BetfairApiExecutor'
 import type { ParsedBetOrderSnapshot } from '@betfair/responseParser'
-import type { StorageManager } from '@storage/index'
+import type { OrderFill, StorageManager } from '@storage/index'
 import { getActiveBookmaker } from '@api/activeProvider'
 import { killSwitch } from './killSwitch'
 import { orderAudit } from './orderAudit'
@@ -15,10 +15,10 @@ import { fourcastersProviders, FOURCASTERS_BRANDS, type FourcastersBrandId } fro
 import { isFourcastersFamily } from '@bolt-types/houses'
 import { betionalProvider } from '../betional/BetionalProvider'
 import { betionalSession } from '../betional/BetionalSession'
-import { betStatusFromBetional } from '../betional/betionalOrders'
+import { betionalQuantities, betStatusFromBetional } from '../betional/betionalOrders'
 import { ex96Provider } from '../ex96/Ex96Provider'
 import { ex96Session } from '../ex96/Ex96Session'
-import { mapOfferState } from '../ex96/ex96Parser'
+import { ex96Quantities, mapOfferState } from '../ex96/ex96Parser'
 import { clampOrderDurationSeconds } from '@strategies/orderExecutionOptions'
 import {
   magicEventIdFromMarketId,
@@ -33,6 +33,7 @@ import {
   resolveMatchOddsOutcome,
   resolveOverUnderOutcome,
   resolveOverUnderOutcomeAtFullTime,
+  settledPosition,
   type SettlementOutcome
 } from './betSettlementMath'
 
@@ -47,16 +48,46 @@ function mapOrderSnapshotToStatus(snapshot: ParsedBetOrderSnapshot): BetStatus {
       return 'ACCEPTED'
     case 'SETTLED':
       return 'SETTLED'
+    // FU-B04-D: only the rest was closed, the matched part is a position until it is settled.
     case 'CANCELLED':
-      return 'CANCELLED'
     case 'LAPSED':
-      return 'LAPSED'
+      if (!((snapshot.matchedStake ?? 0) > 0)) return snapshot.lifecycle
+      return snapshot.profit === undefined ? 'ACCEPTED' : 'SETTLED'
     case 'VOIDED':
       return 'VOIDED'
     default:
       return 'UNKNOWN'
   }
 }
+
+/** RC-C02: true when the provider gives quantities that are not the ones of the row. */
+function fillChanged(bet: BetRecord, fill: OrderFill): boolean {
+  if (fill.matchedStake === undefined) return false
+  // "Matched for zero" contradicts itself: the storage does not use it, so it would differ at every check.
+  if (fill.matchedStake === 0 && bet.status === 'ACCEPTED') return false
+  const differs = (ours?: number, theirs?: number): boolean => ours !== theirs && !(Math.abs((ours ?? NaN) - (theirs ?? NaN)) <= 0.0001)
+  return differs(bet.matchedStake, fill.matchedStake) || differs(bet.remainingStake, fill.remainingStake) ||
+    (fill.matchedStake > 0 && (fill.matchedOdds ?? 0) > 1 && differs(bet.matchedOdds, fill.matchedOdds))
+}
+
+/**
+ * RC-C02: a matched part already read cannot become "nothing matched" (only a void takes it away). The two answers
+ * contradict each other: the row, and its exposure, stay as they are. `neverLess`: nor become a smaller part, for a
+ * bookmaker that has no partial void.
+ */
+function erasesMatched(bet: BetRecord, next: BetStatus | null, fill: OrderFill, neverLess = false): boolean {
+  const before = bet.matchedStake ?? 0
+  const now = fill.matchedStake ?? 0
+  if (!(before > 0) || next === 'VOIDED' || next === 'SETTLED') return false
+  if (now > 0 ? !(neverLess && before - now > 0.0001) : next === 'ACCEPTED') return false
+  if (!contradictionsLogged.has(bet.id)) {
+    contradictionsLogged.add(bet.id)
+    logger.warning(`Aposta ${bet.id}: a casa informa ${next} com ${now} correspondido, mas ${before} já constava como correspondido; nada foi alterado. Confira em Minhas apostas.`, 'SettlementService')
+  }
+  return true
+}
+/** One warning for each row: the check is repeated until the bookmaker settles it. */
+const contradictionsLogged = new Set<string>()
 
 export class SettlementService {
   async refreshUnmatchedBets(storage: StorageManager): Promise<number> {
@@ -93,7 +124,7 @@ export class SettlementService {
         if (!snapshot || snapshot.lifecycle === 'UNKNOWN') continue
 
         let nextStatus = mapOrderSnapshotToStatus(snapshot)
-        if (nextStatus === 'UNKNOWN') continue
+        if (nextStatus === 'UNKNOWN' || erasesMatched(bet, nextStatus, snapshot)) continue
         if (nextStatus === 'SETTLED' && snapshot.profit === undefined) {
           nextStatus = 'ACCEPTED'
         }
@@ -109,14 +140,17 @@ export class SettlementService {
 
         const statusChanged = nextStatus !== bet.status
         const settledNow = nextStatus === 'SETTLED' && bet.result === undefined && nextResult !== undefined
-        if (!statusChanged && !settledNow && !nextOdds) continue
+        if (!statusChanged && !settledNow && !nextOdds && !fillChanged(bet, snapshot)) continue
 
         await storage.updateBetStatus(
           bet.id,
           nextStatus,
           nextResult,
           snapshot.betId ?? bet.externalBetId,
-          nextOdds
+          nextOdds,
+          undefined,
+          undefined,
+          snapshot
         )
         updatedCount += 1
 
@@ -153,15 +187,18 @@ export class SettlementService {
         const state = await betionalProvider.readOrderState(bet.externalBetId)
         if (!state) continue
         const nextStatus = betStatusFromBetional(state)
-        if (nextStatus === bet.status && !state.odds) continue
-        if (nextStatus === 'UNKNOWN') continue
+        const fill = { ...betionalQuantities(state), matchedOdds: state.odds }
+        if (nextStatus === bet.status && !state.odds && !fillChanged(bet, fill)) continue
+        if (nextStatus === 'UNKNOWN' || erasesMatched(bet, nextStatus, fill, true)) continue
         await storage.updateBetStatus(
           bet.id,
           nextStatus,
           nextStatus === 'CANCELLED' || nextStatus === 'LAPSED' ? 0 : undefined,
           bet.externalBetId,
           state.odds,
-          undefined
+          undefined,
+          undefined,
+          fill
         )
         updatedCount += 1
       } catch (err) {
@@ -186,15 +223,18 @@ export class SettlementService {
         if (!offer) continue
         const nextStatus = mapOfferState(offer)
         const odds = offer.averagePrice || offer.price || undefined
-        if (nextStatus === bet.status && !odds) continue
-        if (nextStatus === 'UNKNOWN') continue
+        const fill = { ...ex96Quantities(offer), matchedOdds: offer.averagePrice || undefined }
+        if (nextStatus === bet.status && !odds && !fillChanged(bet, fill)) continue
+        if (nextStatus === 'UNKNOWN' || erasesMatched(bet, nextStatus, fill)) continue
         await storage.updateBetStatus(
           bet.id,
           nextStatus,
           nextStatus === 'CANCELLED' || nextStatus === 'LAPSED' ? 0 : undefined,
           bet.externalBetId,
           odds,
-          undefined
+          undefined,
+          undefined,
+          fill
         )
         updatedCount += 1
       } catch (err) {
@@ -320,8 +360,9 @@ export class SettlementService {
         magicSnapshot?.winlossGrid ?? (await magicApi.getBetTypeWinlossGrid(sport, betType))
       const cell = outcomeFromWinlossGrid(grid, home, away)
       if (cell) {
-        const odds = magicSnapshot?.matchedOdds ?? bet.odds
-        const fromGrid = profitFromWinlossCell(cell, bet.side, odds, bet.stake)
+        const position = this.magicPosition(bet, magicSnapshot)
+        if (!position) return null
+        const fromGrid = profitFromWinlossCell(cell, bet.side, position.odds, position.stake)
         if (fromGrid !== undefined) {
           logger.info(
             `Liquidação via winloss_grid Magic: ${bet.eventName} ${home}x${away} → ${cell} → ${fromGrid.toFixed(2)} USDT`,
@@ -336,7 +377,10 @@ export class SettlementService {
       }
     }
 
-    const gross = this.resolveFromGameScore(bet, game)
+    const position = house === 'magicmarkets' ? this.magicPosition(bet, magicSnapshot) : settledPosition(bet)
+    // A part of a REAL order was still open: the provider will say how much was matched in the end.
+    if (!position) return null
+    const gross = this.resolveFromGameScore({ ...bet, ...position }, game)
     if (gross === null || bet.mode !== 'SIMULATION') return gross
     const settings = await storage.getSettings()
     const configuredRate = house ? settings.commissionRatesByBookmaker?.[house as keyof typeof settings.commissionRatesByBookmaker] : undefined
@@ -344,7 +388,6 @@ export class SettlementService {
   }
 
   private async resolveFromBetional(bet: BetRecord, storage: StorageManager): Promise<number | null> {
-    void storage
     if (!bet.externalBetId || !betionalSession.isConnected()) return null
     if (bet.status === 'UNMATCHED') {
       const state = await betionalProvider.readOrderState(bet.externalBetId)
@@ -352,19 +395,26 @@ export class SettlementService {
         return null
       }
     }
-    return betionalProvider.readSettledProfit(bet.externalBetId)
+    const profit = await betionalProvider.readSettledProfit(bet.externalBetId)
+    if (profit !== null && bet.remainingStake !== 0) {
+      // The settled position does not say how much was matched: the order does.
+      const state = await betionalProvider.readOrderState(bet.externalBetId)
+      if (state) await storage.updateBetFill(bet.id, 'SETTLED', { matchedStake: betionalQuantities(state).matchedStake, matchedOdds: state.odds })
+    }
+    return profit
   }
 
   private async resolveFromEx96(bet: BetRecord, storage: StorageManager): Promise<number | null> {
-    void storage
     if (!bet.externalBetId || !ex96Session.isConnected()) return null
-    if (bet.status === 'UNMATCHED') {
+    if (bet.status === 'UNMATCHED' || bet.remainingStake !== 0) {
       const offer = await ex96Provider.readOfferState(bet.externalBetId)
-      if (offer && offer.sizeMatched <= 0 && /CANCEL|LAPSE/i.test(offer.offerState)) {
+      if (offer && ((offer.sizeMatched <= 0 && /CANCEL|LAPSE/i.test(offer.offerState)) || ['UNMATCHED', 'PENDING'].includes(mapOfferState(offer)))) {
         return null
       }
     }
-    return ex96Provider.readSettledProfit(bet.externalBetId)
+    const settled = await ex96Provider.readSettledOffer(bet.externalBetId)
+    if (settled) await storage.updateBetFill(bet.id, 'SETTLED', settled)
+    return settled?.profit ?? null
   }
 
   private async findStoredGameByName(
@@ -433,7 +483,9 @@ export class SettlementService {
               settledProfit,
               bet.externalBetId,
               snapshot.matchedOdds,
-              ''
+              '',
+              undefined,
+              snapshot
             )
             updatedCount += 1
             logger.info(
@@ -445,8 +497,8 @@ export class SettlementService {
           continue
         }
 
-        if (!next || next === bet.status) continue
-        if (raw === 'reconciled') continue
+        if (!next || next === 'UNKNOWN' || (next === bet.status && !fillChanged(bet, snapshot))) continue
+        if (raw === 'reconciled' || erasesMatched(bet, next, snapshot)) continue
         if (
           (bet.status === 'LAPSED' || bet.status === 'CANCELLED' || bet.status === 'REJECTED') &&
           next !== 'ACCEPTED' &&
@@ -464,7 +516,9 @@ export class SettlementService {
           next === 'SETTLED' ? snapshot.profit : closedWithoutFill ? 0 : undefined,
           bet.externalBetId,
           snapshot.matchedOdds,
-          closedWithoutFill ? describeMagicCloseReason(snapshot.closeReason) : next === 'ACCEPTED' ? '' : undefined
+          closedWithoutFill ? describeMagicCloseReason(snapshot.closeReason) : next === 'ACCEPTED' ? '' : undefined,
+          undefined,
+          snapshot
         )
         updatedCount += 1
         logger.info(
@@ -482,6 +536,13 @@ export class SettlementService {
       }
     }
     return updatedCount
+  }
+
+  /** The amounts of the order just read, also when it does not give them; the ones of the row only without an answer. */
+  private magicPosition(bet: BetRecord, snapshot: OrderFill | null): { stake: number; odds: number } | null {
+    if (bet.mode !== 'REAL' || !snapshot) return settledPosition(bet)
+    const { matchedStake, matchedOdds, remainingStake } = snapshot
+    return settledPosition({ ...bet, limitOdds: bet.limitOdds ?? bet.odds, matchedStake, matchedOdds, remainingStake })
   }
 
   private resolveMagicSettledProfit(
@@ -503,8 +564,9 @@ export class SettlementService {
         snapshot.finalScore[1]
       )
       if (cell) {
-        const odds = snapshot.matchedOdds ?? bet.odds
-        const fromGrid = profitFromWinlossCell(cell, bet.side, odds, bet.stake)
+        const position = this.magicPosition(bet, snapshot)
+        if (!position) return null
+        const fromGrid = profitFromWinlossCell(cell, bet.side, position.odds, position.stake)
         if (fromGrid !== undefined) return fromGrid
       }
     }
@@ -520,7 +582,8 @@ export class SettlementService {
         status: 'FINISHED',
         minute: 90
       }
-      return this.resolveFromGameScore(bet, gameFromMagic)
+      const position = this.magicPosition(bet, snapshot)
+      return position && this.resolveFromGameScore({ ...bet, ...position }, gameFromMagic)
     }
 
     return null
@@ -560,24 +623,29 @@ export class SettlementService {
     )
 
     const settled = this.resolveMagicSettledProfit(bet, snapshot)
-    if (settled !== null) return { action: 'SETTLED', profit: settled }
+    if (settled !== null) {
+      await storage.updateBetFill(bet.id, 'SETTLED', snapshot)
+      return { action: 'SETTLED', profit: settled }
+    }
 
     if (snapshot.hasFill && (status === 'ACCEPTED' || status === 'SETTLED' || raw === 'done')) {
-      if (bet.status !== 'ACCEPTED') {
-        await storage.updateBetStatus(bet.id, 'ACCEPTED', undefined, bet.externalBetId, snapshot.matchedOdds, '')
+      if (bet.status !== 'ACCEPTED' || fillChanged(bet, snapshot)) {
+        await storage.updateBetStatus(bet.id, 'ACCEPTED', undefined, bet.externalBetId, snapshot.matchedOdds, '', undefined, snapshot)
       }
       return { action: 'PENDING', snapshot }
     }
 
     if (status === 'UNMATCHED' || status === 'LAPSED' || status === 'CANCELLED' || status === 'VOIDED' || status === 'REJECTED') {
-      if (status !== bet.status) {
+      if (status !== bet.status && !erasesMatched(bet, status, snapshot)) {
         await storage.updateBetStatus(
           bet.id,
           status,
           status === 'UNMATCHED' ? undefined : 0,
           bet.externalBetId,
           snapshot.matchedOdds,
-          status === 'UNMATCHED' ? undefined : describeMagicCloseReason(snapshot.closeReason)
+          status === 'UNMATCHED' ? undefined : describeMagicCloseReason(snapshot.closeReason),
+          undefined,
+          snapshot
         )
       }
       return { action: 'SKIP' }
@@ -622,7 +690,7 @@ export class SettlementService {
     if (next === 'SETTLED') {
       if (snapshot.profit === undefined) return false
       if (bet.status === 'SETTLED' && bet.result !== undefined) return false
-      await storage.updateBetStatus(bet.id, 'SETTLED', snapshot.profit, bet.externalBetId, snapshot.matchedOdds, '')
+      await storage.updateBetStatus(bet.id, 'SETTLED', snapshot.profit, bet.externalBetId, snapshot.matchedOdds, '', undefined, snapshot)
       logger.info(
         `Status BetDEX atualizado: ${bet.eventName} — ${bet.selectionName} → SETTLED (${snapshot.profit.toFixed(2)} USDC)`,
         'SettlementService',
@@ -631,13 +699,13 @@ export class SettlementService {
       return true
     }
 
-    if (next === 'PENDING' || next === 'UNKNOWN') return false
+    if (next === 'PENDING' || next === 'UNKNOWN' || erasesMatched(bet, next, snapshot)) return false
     const closedWithoutFill = next === 'LAPSED' || next === 'VOIDED' || next === 'REJECTED'
     const oddsChanged =
       next === 'ACCEPTED' &&
       snapshot.matchedOdds !== undefined &&
       Math.abs(snapshot.matchedOdds - bet.odds) > 0.0001
-    if (next === bet.status && !oddsChanged) return false
+    if (next === bet.status && !oddsChanged && !fillChanged(bet, snapshot)) return false
 
     await storage.updateBetStatus(
       bet.id,
@@ -645,7 +713,9 @@ export class SettlementService {
       closedWithoutFill ? 0 : undefined,
       bet.externalBetId,
       snapshot.matchedOdds,
-      closedWithoutFill ? snapshot.reason : next === 'ACCEPTED' ? '' : undefined
+      closedWithoutFill ? snapshot.reason : next === 'ACCEPTED' ? '' : undefined,
+      undefined,
+      snapshot
     )
     logger.info(
       `Status BetDEX atualizado: ${bet.eventName} — ${bet.selectionName} → ${next}${
@@ -704,7 +774,10 @@ export class SettlementService {
     if (!bet.externalBetId || !betdexProvider.isConnected()) return null
     const snapshot = await betdexProvider.readOrder(bet.externalBetId, bet.side)
     if (!snapshot) return null
-    if (snapshot.status === 'SETTLED' && snapshot.profit !== undefined) return snapshot.profit
+    if (snapshot.status === 'SETTLED' && snapshot.profit !== undefined) {
+      await storage.updateBetFill(bet.id, 'SETTLED', snapshot)
+      return snapshot.profit
+    }
     await this.applyBetdexSnapshot(bet, storage)
     return null
   }
@@ -755,11 +828,16 @@ export class SettlementService {
       }
     }
 
+    // Nothing left: 4casters says it, the whole stake is matched, or it was already so for this same quantity.
+    const { matchedStake } = snapshot
+    const nothingLeft = matchedStake !== undefined && !snapshot.open &&
+      (bet.stake - matchedStake < 0.01 || (bet.remainingStake === 0 && Math.abs((bet.matchedStake ?? NaN) - matchedStake) < 0.01))
+    const fill = { ...snapshot, remainingStake: nothingLeft ? 0 : snapshot.remainingStake }
     const next = snapshot.status
     if (next === 'SETTLED') {
       if (snapshot.profit === undefined) return false
       if (bet.status === 'SETTLED' && bet.result !== undefined) return false
-      await storage.updateBetStatus(bet.id, 'SETTLED', snapshot.profit, bet.externalBetId, snapshot.matchedOdds, '')
+      await storage.updateBetStatus(bet.id, 'SETTLED', snapshot.profit, bet.externalBetId, snapshot.matchedOdds, '', undefined, fill)
       logger.info(
         `Status ${label} atualizado: ${bet.eventName} — ${bet.selectionName} → SETTLED (${snapshot.profit.toFixed(2)} USD)`,
         'SettlementService',
@@ -772,13 +850,14 @@ export class SettlementService {
     const ageMs = Date.now() - new Date(bet.placedAt).getTime()
     // Logo após o envio a consulta pode ainda não mostrar a ordem.
     if (next === 'LAPSED' && (!Number.isFinite(ageMs) || ageMs < 60000)) return false
+    if (erasesMatched(bet, next, fill)) return false
 
     const closedWithoutFill = next === 'LAPSED' || next === 'VOIDED'
     const oddsChanged =
       next === 'ACCEPTED' &&
       snapshot.matchedOdds !== undefined &&
       Math.abs(snapshot.matchedOdds - bet.odds) > 0.0001
-    if (next === bet.status && !oddsChanged) return false
+    if (next === bet.status && !oddsChanged && !fillChanged(bet, fill)) return false
 
     await storage.updateBetStatus(
       bet.id,
@@ -786,7 +865,9 @@ export class SettlementService {
       closedWithoutFill ? 0 : undefined,
       bet.externalBetId,
       snapshot.matchedOdds,
-      closedWithoutFill ? snapshot.reason : next === 'ACCEPTED' ? '' : undefined
+      closedWithoutFill ? snapshot.reason : next === 'ACCEPTED' ? '' : undefined,
+      undefined,
+      fill
     )
     logger.info(
       `Status ${label} atualizado: ${bet.eventName} — ${bet.selectionName} → ${next}${
@@ -807,7 +888,10 @@ export class SettlementService {
     if (!bet.externalBetId || !provider.isConnected()) return null
     const snapshot = await provider.readOrder(bet.externalBetId, bet.side)
     if (!snapshot) return null
-    if (snapshot.status === 'SETTLED' && snapshot.profit !== undefined) return snapshot.profit
+    if (snapshot.status === 'SETTLED' && snapshot.profit !== undefined) {
+      await storage.updateBetFill(bet.id, 'SETTLED', snapshot)
+      return snapshot.profit
+    }
     await this.applyFourcastersSnapshot(brand, bet, storage)
     return null
   }
@@ -832,21 +916,32 @@ export class SettlementService {
         status === 'CANCELLED' ||
         status === 'VOIDED'
       ) {
-        if (status !== bet.status) {
+        if (status !== bet.status && !erasesMatched(bet, status, snapshot)) {
           await storage.updateBetStatus(
             bet.id,
             status,
             status === 'VOIDED' ? 0 : undefined,
             snapshot.betId ?? bet.externalBetId,
-            snapshot.matchedOdds
+            snapshot.matchedOdds,
+            undefined,
+            undefined,
+            snapshot
           )
         }
         return 'SKIP'
       }
 
       if (status === 'SETTLED' && snapshot.profit !== undefined) {
+        await storage.updateBetFill(bet.id, 'SETTLED', snapshot)
         return Math.round(snapshot.profit * 100) / 100
       }
+      if ((status === 'ACCEPTED' || status === 'SETTLED') && fillChanged(bet, snapshot)) {
+        // The result is computed on the stored quantities: from the next check.
+        await storage.updateBetStatus(bet.id, 'ACCEPTED', undefined, snapshot.betId ?? bet.externalBetId, snapshot.matchedOdds, undefined, undefined, snapshot)
+        return 'SKIP'
+      }
+      // Betfair answered, and says that a part is open or does not say how much was matched: no result is computed here.
+      if ((snapshot.remainingStake ?? 0) >= 0.01 || (!snapshot.matchedStake && bet.matchedStake === undefined)) return 'SKIP'
     }
 
     return null

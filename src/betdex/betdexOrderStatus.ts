@@ -29,6 +29,24 @@ export function betdexMatchedStake(order: BdxOrder, trades: BdxTrade[]): number 
   return round2(Math.max(0, Number(order.stake) - unmatched - voided))
 }
 
+/**
+ * RC-C02: quantities for the row. The trades and the order must agree: a trade without its stake, trades that do not
+ * add up to what the order says is matched, or a `Matched` order with an open part leave both unknown.
+ */
+export function betdexQuantities(order: BdxOrder, trades: BdxTrade[]): { matchedStake?: number; remainingStake?: number } {
+  const given = order.stakeUnmatched
+  const unmatched = typeof given === 'number' && Number.isFinite(given) && given >= 0 ? given : undefined
+  const matchedStake = betdexMatchedStake(order, trades)
+  if (order.status === 'Matched' && (unmatched ?? 0) >= 0.01) return {}
+  if (trades.length > 0) {
+    if (trades.some((trade) => !(typeof trade.stake === 'number' && trade.stake >= 0))) return {}
+    const whole = unmatched !== undefined || order.status === 'Matched'
+    const declared = Number(order.stake) - (unmatched ?? 0) - Number(order.stakeVoided ?? 0)
+    if (whole && !(Math.abs(declared - matchedStake) < 0.01)) return {}
+  }
+  return { matchedStake, remainingStake: isBetdexOrderOpen(order) ? unmatched : 0 }
+}
+
 export function betdexAveragePrice(order: BdxOrder, trades: BdxTrade[]): number | undefined {
   const stake = trades.reduce((sum, trade) => sum + Number(trade.stake ?? 0), 0)
   if (stake > 0) {
@@ -123,16 +141,20 @@ export function betdexSettledProfit(
 ): number | undefined {
   if (order.status === 'Voided' || order.status === 'Push') return 0
   if (!SETTLED.has(order.status)) return undefined
+  // RC-C02: a sum that lacks a trade, or the result of one, is not the result of the order.
+  const { matchedStake: matched } = betdexQuantities(order, trades)
+  if (matched === undefined) return undefined
 
   const fromTrades = trades
     .map((trade) => trade.profitLoss)
     .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
 
+  if (fromTrades.length > 0 && fromTrades.length < trades.length) return undefined
+
   let gross: number
   if (fromTrades.length > 0) {
     gross = fromTrades.reduce((sum, value) => sum + value, 0)
   } else {
-    const matched = betdexMatchedStake(order, trades)
     const price = betdexAveragePrice(order, trades) ?? Number(order.price)
     const win = side === 'LAY' ? matched : matched * (price - 1)
     const loss = side === 'LAY' ? -matched * (price - 1) : -matched

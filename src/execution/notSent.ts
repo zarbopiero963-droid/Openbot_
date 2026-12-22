@@ -1,4 +1,5 @@
 import type { NotSentReason, PlaceBetRequest, PlaceBetResult } from '@bolt-types/index'
+import { orderAudit } from './orderAudit'
 import { betLiability, exceedsLimit } from './RiskManager'
 
 /** Every NotSentReason, for validation of untyped input. */
@@ -23,12 +24,15 @@ export const NOT_SENT_REASONS: ReadonlySet<NotSentReason> = new Set<NotSentReaso
 
 /**
  * RC-B04: last check before an adapter sends an order, on the price and stake it will really send. A
- * live quote or a tick rounding can make a LAY riskier than the one the limits were checked for.
+ * live quote or a tick rounding can make a LAY riskier than the one the limits were checked for. When it
+ * passes, that price is stored with the order (RC-C02); if it cannot be stored, it throws and nothing is sent.
  */
-export function refuseAboveMaxLiability(request: PlaceBetRequest, odds: number, stake = request.stake): PlaceBetResult | null {
-  if (request.maxLiability === undefined) return null
+export async function refuseAboveMaxLiability(request: PlaceBetRequest, odds: number, stake = request.stake): Promise<PlaceBetResult | null> {
   const liability = betLiability(request.side, stake, odds)
-  if (!exceedsLimit(liability, request.maxLiability)) return null
+  if (request.maxLiability === undefined || !exceedsLimit(liability, request.maxLiability)) {
+    await orderAudit.sending(odds)
+    return null
+  }
   return notSentRejection('RISK_LIMIT', `Ordem não enviada: risco ${liability.toFixed(2)} @ ${odds} acima do máximo disponível ${request.maxLiability.toFixed(2)}`)
 }
 

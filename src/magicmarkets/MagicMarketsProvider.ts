@@ -31,7 +31,7 @@ import {
 } from './magicOrderReference'
 import { pollReconcileLookup } from '@execution/uncertainOrderReconcile'
 import type { OrderReferenceLookup, ProviderOrderMatch } from '@execution/OrderReconciliationService'
-import { MAGIC_RECONCILIATION_ACCOUNT_KEY, magicIdentityFromRecord, magicRecoveryMatch } from './magicOrderRecovery'
+import { MAGIC_RECONCILIATION_ACCOUNT_KEY, magicExcludesFill, magicIdentityFromRecord, magicOrderQuantities, magicRecoveryMatch } from './magicOrderRecovery'
 import { formatOddRangeExpected, isOddInRange } from '@strategies/conditionEvaluator'
 import {
   clampOrderDurationSeconds,
@@ -311,7 +311,7 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
       )
     }
 
-    const tooRisky = refuseAboveMaxLiability(request, orderPrice)
+    const tooRisky = await refuseAboveMaxLiability(request, orderPrice)
     if (tooRisky) return tooRisky
 
     logger.info(
@@ -387,7 +387,20 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
         status: classified,
         betId: orderId,
         matchedOdds: matchedPrice,
+        ...magicOrderQuantities(liveOrder),
         matched: true
+      }
+    }
+
+    const closed = classified === 'LAPSED' || classified === 'CANCELLED' || closeReason === 'timed_out'
+    if (classified === 'UNKNOWN' || (closed && !magicExcludesFill(liveOrder))) {
+      // FU-R02-D: only a read by the same request_uuid may close it.
+      logger.warning(`Magic Markets: ordem ${orderId} encerrada (${liveOrder.status ?? '?'}) sem quantidade casada; reconciliação por request_uuid`, 'MagicMarketsProvider')
+      return {
+        success: false,
+        status: 'UNKNOWN',
+        betId: orderId,
+        error: `A Magic Markets encerrou a ordem ${orderId} sem informar quanto foi casado. Confira em Minhas apostas; o bot não repete esta entrada.`
       }
     }
 
@@ -397,6 +410,7 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
         status: 'LAPSED',
         betId: orderId,
         message: 'tempo esgotado sem correspondência',
+        matchedStake: 0,
         matched: false
       }
     }
@@ -416,6 +430,7 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
       status: unmatched ? 'UNMATCHED' : classified ?? 'ACCEPTED',
       betId: orderId,
       matchedOdds: matchedPrice,
+      ...magicOrderQuantities(liveOrder),
       matched: !unmatched
     }
   }
@@ -496,6 +511,8 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
     /** P/L final (reconciled ou pós-evento, conforme docs). */
     profit?: number
     matchedOdds?: number
+    matchedStake?: number
+    remainingStake?: number
     closeReason?: string | null
     closed?: boolean
     eventFinished: boolean
@@ -544,6 +561,7 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
       hasFill: magicOrderHasFill(order),
       profit: trusted,
       matchedOdds: matchedPriceFromOrder(order),
+      ...magicOrderQuantities(order),
       closeReason: order.close_reason,
       closed: Boolean(order.closed),
       eventFinished,

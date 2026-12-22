@@ -700,3 +700,53 @@ UPDATE bets SET review_mark = 'LEGACY_REJECTED'
 WHERE mode = 'REAL' AND status = 'REJECTED' AND TRIM(COALESCE(external_bet_id, '')) = ''
   AND EXISTS (SELECT 1 FROM order_events e WHERE e.bet_id = bets.id AND e.event_type = 'BASELINE' AND e.to_status = 'REJECTED');
 `
+
+/**
+ * RC-C02: quantities of a REAL order apart from the requested stake (`stake`): the price sent, what the
+ * provider matched (and at which average price) and what is still open; the rest was cancelled. NULL = not
+ * known, and then the whole stake counts. Older rows stay NULL: nothing is guessed. The history triggers of
+ * 023 are replaced by the same ones with the new columns.
+ */
+export const MIGRATION_025 = `
+ALTER TABLE bets ADD COLUMN limit_odds REAL;
+ALTER TABLE bets ADD COLUMN matched_stake REAL;
+ALTER TABLE bets ADD COLUMN matched_odds REAL;
+ALTER TABLE bets ADD COLUMN remaining_stake REAL;
+
+DROP TRIGGER order_events_bet_insert;
+CREATE TRIGGER order_events_bet_insert AFTER INSERT ON bets
+BEGIN
+  INSERT INTO order_events (event_type, bet_id, client_reference, external_bet_id, mode, bookmaker, account_key, from_status, to_status, source)
+  VALUES ('STATUS', NEW.id, NEW.client_reference, NEW.external_bet_id, NEW.mode, NEW.bookmaker,
+    COALESCE((SELECT account_key FROM order_event_context WHERE id = 1),
+      (SELECT account_key FROM order_events WHERE bet_id = NEW.id AND account_key IS NOT NULL ORDER BY id DESC LIMIT 1)),
+    (SELECT to_status FROM order_events WHERE bet_id = NEW.id AND event_type IN ('BASELINE', 'STATUS', 'DELETED') ORDER BY id DESC LIMIT 1),
+    NEW.status, COALESCE((SELECT source FROM order_event_context WHERE id = 1), 'UNSPECIFIED'));
+  INSERT INTO order_event_payloads (event_id, payload_sanitized)
+  VALUES (last_insert_rowid(), json_object('eventId', NEW.event_id, 'marketId', NEW.market_id, 'selectionId', NEW.selection_id, 'side', NEW.side,
+    'stake', NEW.stake, 'odds', NEW.odds, 'limitOdds', NEW.limit_odds, 'matchedStake', NEW.matched_stake, 'matchedOdds', NEW.matched_odds,
+    'remainingStake', NEW.remaining_stake, 'result', NEW.result, 'message', NEW.status_message));
+END;
+
+DROP TRIGGER order_events_bet_update;
+CREATE TRIGGER order_events_bet_update AFTER UPDATE ON bets
+WHEN OLD.status IS NOT NEW.status OR OLD.stake IS NOT NEW.stake OR OLD.odds IS NOT NEW.odds
+  OR OLD.result IS NOT NEW.result OR OLD.external_bet_id IS NOT NEW.external_bet_id
+  OR OLD.mode IS NOT NEW.mode OR OLD.bookmaker IS NOT NEW.bookmaker OR OLD.client_reference IS NOT NEW.client_reference
+  OR OLD.event_id IS NOT NEW.event_id OR OLD.market_id IS NOT NEW.market_id OR OLD.selection_id IS NOT NEW.selection_id
+  OR OLD.side IS NOT NEW.side OR OLD.limit_odds IS NOT NEW.limit_odds OR OLD.matched_stake IS NOT NEW.matched_stake
+  OR OLD.matched_odds IS NOT NEW.matched_odds OR OLD.remaining_stake IS NOT NEW.remaining_stake
+BEGIN
+  INSERT INTO order_events (event_type, bet_id, client_reference, external_bet_id, mode, bookmaker, account_key, from_status, to_status, source)
+  VALUES (CASE WHEN OLD.status IS NOT NEW.status THEN 'STATUS' ELSE 'DATA' END,
+    NEW.id, NEW.client_reference, NEW.external_bet_id, NEW.mode, NEW.bookmaker,
+    COALESCE((SELECT account_key FROM order_event_context WHERE id = 1),
+      (SELECT account_key FROM order_events WHERE bet_id = NEW.id AND account_key IS NOT NULL ORDER BY id DESC LIMIT 1)), OLD.status, NEW.status,
+    COALESCE((SELECT source FROM order_event_context WHERE id = 1), 'UNSPECIFIED'));
+  INSERT INTO order_event_payloads (event_id, payload_sanitized)
+  VALUES (last_insert_rowid(), json_object('eventId', NEW.event_id, 'marketId', NEW.market_id, 'selectionId', NEW.selection_id, 'side', NEW.side,
+    'stake', NEW.stake, 'odds', NEW.odds, 'limitOdds', NEW.limit_odds, 'matchedStake', NEW.matched_stake, 'matchedOdds', NEW.matched_odds,
+    'remainingStake', NEW.remaining_stake, 'result', NEW.result,
+    'message', CASE WHEN OLD.status_message IS NOT NEW.status_message THEN NEW.status_message END));
+END;
+`

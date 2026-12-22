@@ -203,7 +203,7 @@ describe('RC-R01 — helpers of the tracked-order recovery (pure)', () => {
     expect(magicRecoveryMatch(trackedOrder(), bet, MAGIC_RECONCILIATION_ACCOUNT_KEY)).toEqual({
       clientReference: 'ref', externalBetId: '7001', bookmaker: 'magicmarkets', accountKey: MAGIC_RECONCILIATION_ACCOUNT_KEY,
       status: 'ACCEPTED', eventId: 'local-ev-1', marketId: 'fb|mev1|for,ml,h', selectionId: 'for,ml,h', side: 'BACK',
-      requestedStake: 10, matchedStake: 10, matchedOdds: 2.1
+      requestedStake: 10, matchedStake: 10, remainingStake: 0, matchedOdds: 2.1
     })
     // Another provider event: no local event id → the service reports a mismatch.
     expect(magicRecoveryMatch(trackedOrder({ event_info: { event_id: 'mev2' }, bets: [] }), bet, 'acct')?.eventId).toBeUndefined()
