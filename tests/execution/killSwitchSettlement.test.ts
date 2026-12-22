@@ -23,6 +23,7 @@ vi.mock('../../src/ex96/Ex96Session', () => ({ ex96Session: {} }))
 vi.mock('../../src/ex96/ex96Parser', () => ({ mapOfferState: vi.fn() }))
 
 import { killSwitch } from '../../src/execution/killSwitch'
+import { orderAudit } from '../../src/execution/orderAudit'
 import { realGate } from '../../src/execution/realGate'
 import { SettlementService } from '../../src/execution/SettlementService'
 
@@ -33,6 +34,8 @@ const bet = {
 } as BetRecord
 const storage = {
   getStrategy: async () => null,
+  recordProviderRequest: vi.fn(async () => undefined),
+  recordProviderResult: vi.fn(async () => undefined),
   getAutoMutationGuard: () => ({ exists: true, recovered: false, uncertain: false }),
   updateBetStatus: vi.fn(async () => undefined)
 }
@@ -47,6 +50,8 @@ const paths: Array<[string, typeof p.fc, () => Promise<unknown>]> = [
 ]
 
 beforeEach(() => {
+  storage.recordProviderRequest.mockClear()
+  storage.recordProviderResult.mockClear()
   for (const provider of [p.fc, p.bdx]) {
     provider.cancelIfOpen.mockClear()
     provider.readOrder.mockReset().mockResolvedValue({ open: true, status: 'UNMATCHED' })
@@ -55,8 +60,12 @@ beforeEach(() => {
 
 describe('T-B02-03 — settlement with open expired orders', () => {
   it.each(paths)('%s: 1 cancelIfOpen when OFF (counter-proof), 0 when ON', async (_name, provider, run) => {
+    // RC-C01: the adapter knows the order, so what it sends enters its history.
+    provider.cancelIfOpen.mockImplementationOnce(async () => (await orderAudit.cancel('test', async () => ({ ok: true }))).ok)
     await run()
     expect(provider.cancelIfOpen).toHaveBeenCalledTimes(1)
+    expect(storage.recordProviderRequest).toHaveBeenCalledWith('b1', 'CANCEL', 'SETTLEMENT', { operation: 'test' })
+    expect(storage.recordProviderResult).toHaveBeenCalledWith('b1', 'CANCEL_CONFIRMED', 'SETTLEMENT', {})
     provider.cancelIfOpen.mockClear()
     killSwitch.activate('MANUAL', 'x')
     await run()

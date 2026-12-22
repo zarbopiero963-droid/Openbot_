@@ -48,6 +48,7 @@ import { executionEngine } from '../../src/execution/ExecutionEngine'
 import { realGate } from '../../src/execution/realGate'
 import { registerIpcHandlers } from '../../src/main/ipc'
 import { storageManager } from '@storage/index'
+import { queryAll } from '../../src/storage/database'
 import { trustedIpc } from '../helpers/trustedIpc'
 
 const trusted = trustedIpc()
@@ -126,6 +127,33 @@ describe('RC-B03 — LIVE and REAL need the user', () => {
     await invoke('app:save-settings', { defaultMode: 'REAL' }, true)
     expect(await storageManager.getSettings()).toMatchObject({ dailyLimit: 7, defaultMode: 'REAL' })
     expect(executionEngine.getMode()).toBe('SIMULATION')
+  })
+})
+
+describe('RC-C01 — the history records every change of mode', () => {
+  const modes = (): unknown[] => queryAll<Record<string, unknown>>("SELECT * FROM order_events WHERE event_type = 'MODE' ORDER BY id")
+    .map((e) => [e.from_status, e.to_status, e.source, e.bookmaker])
+
+  it('choice of the user, choice of a house, restart', async () => {
+    await app.setLive(true, PHRASE)
+    app.setOperationMode('REAL', true)
+    app.setOperationMode('SIMULATION')
+    await vi.waitFor(() => expect(modes()).toHaveLength(2))
+    await save({ defaultMode: 'REAL' })
+    internals().bookmaker = null
+    await app.selectBookmaker('betfair')
+    await vi.waitFor(() => expect(modes()).toHaveLength(3))
+    clearInterval(internals().killSwitchTimer!)
+    await storageManager.close()
+    executionEngine.setMode('SIMULATION')
+    app = new AppOrchestrator()
+    internals().startUnmatchedRefresh = () => {}
+    await app.initialize()
+    await vi.waitFor(() => expect(modes()).toHaveLength(4))
+    expect(modes()).toEqual([
+      ['SIMULATION', 'REAL', 'OPERATOR', 'betfair'], ['REAL', 'SIMULATION', 'OPERATOR', 'betfair'],
+      ['SIMULATION', 'REAL', 'APPLICATION', 'betfair'], ['SIMULATION', 'REAL', 'APPLICATION', expect.anything()]
+    ])
   })
 })
 

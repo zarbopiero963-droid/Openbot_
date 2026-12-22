@@ -10,6 +10,7 @@ import type {
   Bookmaker,
   LogEntry,
   OperationMode,
+  OrderEvent,
   Strategy,
   StrategyCondition,
   StrategyStake,
@@ -44,6 +45,58 @@ import {
   closeDatabase,
   reloadDatabase
 } from './database'
+
+/** RC-C01: who writes a change of an order, recorded with its event. */
+export type OrderEventSource = 'EXECUTION' | 'SETTLEMENT' | 'RECONCILIATION' | 'SIM_LEDGER' | 'OPERATOR' | 'APPLICATION'
+
+/** Details of the events (never the events) expire after this time; the database refuses less than 30 days. */
+const EVENT_PAYLOAD_DAYS = 365
+const MAX_PAYLOAD_LENGTH = 4_000
+
+/** Runs `write` in one transaction whose events carry `source`; changes and events are stored together or not at all. */
+function writeAs(source: OrderEventSource, write: () => void, accountKey?: string): void {
+  runTransaction(() => {
+    runSql('UPDATE order_event_context SET source = ?, account_key = ? WHERE id = 1', [source, accountKey || null])
+    write()
+    runSql('UPDATE order_event_context SET source = NULL, account_key = NULL WHERE id = 1')
+  })
+}
+
+/** Always valid JSON: the redaction may break the syntax, then the redacted text is kept as a string. */
+function sanitizedPayload(payload: unknown): string {
+  const text = redact(JSON.stringify(payload ?? null))
+  try {
+    if (text.length > MAX_PAYLOAD_LENGTH) throw new Error('too long')
+    JSON.parse(text)
+    return text
+  } catch {
+    return JSON.stringify({ text: text.slice(0, MAX_PAYLOAD_LENGTH) })
+  }
+}
+
+/** The local SIM ledger: its account is the one declared by the SIM provider. */
+function writeAsLedger(bookmaker: Bookmaker, write: () => void): void {
+  writeAs('SIM_LEDGER', write, `simulation:${bookmaker}`)
+}
+
+function insertEvent(
+  event: { type: string; source: OrderEventSource; betId?: string; from?: string; to?: string; outcome?: string; mode?: OperationMode; bookmaker?: Bookmaker | null; accountKey?: string },
+  payload?: unknown
+): void {
+  // Order events copy the identity of the row they are about.
+  runSql(
+    `INSERT INTO order_events (event_type, bet_id, client_reference, external_bet_id, mode, bookmaker, account_key, from_status, to_status, outcome, source)
+     SELECT ?, ?, b.client_reference, b.external_bet_id, COALESCE(?, b.mode), COALESCE(?, b.bookmaker),
+       COALESCE(?, (SELECT account_key FROM order_events WHERE bet_id = b.id AND account_key IS NOT NULL ORDER BY id DESC LIMIT 1)), COALESCE(?, b.status), COALESCE(?, b.status), ?, ?
+     FROM (SELECT 1) LEFT JOIN bets b ON b.id = ?`,
+    [event.type, event.betId ?? null, event.mode ?? null, event.bookmaker ?? null, event.accountKey || null, event.from ?? null, event.to ?? null,
+      event.outcome ?? null, event.source, event.betId ?? null]
+  )
+  if (payload === undefined) return
+  runSql('INSERT INTO order_event_payloads (event_id, payload_sanitized) VALUES (last_insert_rowid(), ?)', [
+    sanitizedPayload(payload)
+  ])
+}
 
 /** Ids de dica ganham prefixo por casa para não colidir na tabela `tips`. */
 const TIP_ID_PREFIX: Record<Bookmaker, string> = {
@@ -256,6 +309,7 @@ export class StorageManager {
         if (verdict !== 'ok') killSwitch.trip('DB_INTEGRITY', `integrity_check: ${String(verdict)}`)
         this.syncKillSwitch()
         this.loadLive()
+        this.expireEventPayloads()
       } finally {
         await release()
       }
@@ -297,6 +351,85 @@ export class StorageManager {
     } finally {
       await release()
     }
+  }
+
+  /** Details of old events, except those of orders still uncertain. A failure only postpones the clean-up. */
+  private expireEventPayloads(): void {
+    try {
+      const expired = `event_id IN (SELECT id FROM order_events WHERE created_at < ?
+        AND (bet_id IS NULL OR bet_id NOT IN (SELECT id FROM bets WHERE status IN ('PENDING', 'UNKNOWN'))))`
+      const limit = [new Date(Date.now() - EVENT_PAYLOAD_DAYS * 86_400_000).toISOString()]
+      if (queryGet(`SELECT 1 AS found FROM order_event_payloads WHERE ${expired} LIMIT 1`, limit)) {
+        runSql(`DELETE FROM order_event_payloads WHERE ${expired}`, limit)
+      }
+    } catch (error) {
+      logger.warning(`Detalhes antigos do histórico de ordens não removidos: ${error instanceof Error ? error.message : String(error)}`, 'StorageManager')
+    }
+  }
+
+  private lastProviderEvent(betId: string, types: string): { event_type: string; outcome: string } | undefined {
+    return queryGet(`SELECT event_type, outcome FROM order_events WHERE bet_id = ? AND event_type IN (${types}) ORDER BY id DESC LIMIT 1`, [betId])
+  }
+
+  /**
+   * Written before the provider is called. Without a PLACE request the order was not sent. A cancellation is
+   * sent even if this fails, and is attempted at every cycle: only its first request and each new outcome are recorded.
+   */
+  async recordProviderRequest(betId: string, action: 'PLACE' | 'CANCEL', source: OrderEventSource, request: unknown): Promise<void> {
+    if (!this.initialized) throw new Error('histórico de ordens fechado')
+    if (this.lastProviderEvent(betId, "'PROVIDER_REQUEST'")?.outcome === action) return
+    runTransaction(() => insertEvent({ type: 'PROVIDER_REQUEST', source, betId, outcome: action }, request))
+  }
+
+  async recordProviderResult(betId: string, outcome: string, source: OrderEventSource, result: unknown): Promise<void> {
+    if (!this.initialized) throw new Error('histórico de ordens fechado')
+    const last = this.lastProviderEvent(betId, "'PROVIDER_REQUEST', 'PROVIDER_RESULT'")
+    if (last?.event_type === 'PROVIDER_RESULT' && last.outcome === outcome) return
+    runTransaction(() => insertEvent({ type: 'PROVIDER_RESULT', source, betId, outcome }, result))
+  }
+
+  /** One event per decision: repeating the same outcome for an order adds nothing. */
+  recordReconciliation(outcomes: Array<{ betId: string; outcome: string }>, accountKey: string): void {
+    if (!this.initialized) return
+    const changed = outcomes.filter(({ betId, outcome }) => outcome !== 'skipped' && queryGet<{ outcome: string }>(
+      "SELECT outcome FROM order_events WHERE bet_id = ? AND event_type = 'RECONCILIATION' ORDER BY id DESC LIMIT 1", [betId]
+    )?.outcome !== outcome)
+    if (changed.length === 0) return
+    runTransaction(() => {
+      for (const { betId, outcome } of changed) insertEvent({ type: 'RECONCILIATION', source: 'RECONCILIATION', betId, outcome, accountKey })
+    })
+  }
+
+  /** The change is effective at once; its event waits for the order lock, so the time of the change is in its details. */
+  async recordModeChange(from: OperationMode, to: OperationMode, source: OrderEventSource): Promise<void> {
+    if (!this.initialized || from === to) return
+    const bookmaker = this.bookmaker
+    const changedAt = new Date().toISOString()
+    await this.withOrderExecutionLock(async () => {
+      runTransaction(() => insertEvent({ type: 'MODE', source, from, to, mode: to, bookmaker }, { changedAt }))
+    })
+  }
+
+  /** Read-only history of one order of the selected bookmaker, oldest first. */
+  async getOrderEvents(betId: string): Promise<OrderEvent[]> {
+    if (!this.initialized || !this.bookmaker) return []
+    return queryAll<Record<string, unknown>>(
+      `SELECT e.*, p.payload_sanitized FROM order_events e LEFT JOIN order_event_payloads p ON p.event_id = e.id
+       WHERE e.bet_id = ? AND e.bookmaker = ? ORDER BY e.id`,
+      [String(betId), this.bookmaker]
+    ).map((row) => {
+      const text = (key: string): string | undefined => (row[key] === null || row[key] === undefined ? undefined : String(row[key]))
+      return {
+        id: Number(row.id),
+        type: String(row.event_type) as OrderEvent['type'],
+        fromStatus: text('from_status'),
+        toStatus: text('to_status'),
+        outcome: text('outcome'),
+        source: String(row.source),
+        createdAt: String(row.created_at),
+        payload: text('payload_sanitized')
+      }
+    })
   }
 
   /** RC-B03: copies the persisted LIVE flag to the gate; anything but an explicit 1 is OFF. */
@@ -577,7 +710,7 @@ export class StorageManager {
             AND placed_at < date('now') AND COALESCE(settled_at, placed_at) < date('now')))`
       const params = [this.bookmaker, ...chunk]
       deleted += queryGet<{ count: number }>(`SELECT COUNT(*) AS count FROM bets WHERE ${where}`, params)?.count ?? 0
-      runSql(`DELETE FROM bets WHERE ${where}`, params)
+      writeAs('OPERATOR', () => runSql(`DELETE FROM bets WHERE ${where}`, params))
     }
 
     return deleted
@@ -704,10 +837,10 @@ export class StorageManager {
     }
   }
 
-  async saveBet(bet: BetRecord, duplicationKey?: string): Promise<void> {
+  async saveBet(bet: BetRecord, duplicationKey?: string, accountKey?: string): Promise<void> {
     if (!this.initialized || !this.bookmaker) return
 
-    runSql(
+    writeAs('EXECUTION', () => runSql(
       `INSERT OR REPLACE INTO bets
       (id, strategy_id, strategy_name, event_id, event_name, market_id, market_name,
        selection_id, selection_name, side, odds, stake, result, status, mode,
@@ -738,7 +871,7 @@ export class StorageManager {
         this.bookmaker,
         bet.clientReference ?? null
       ]
-    )
+    ), accountKey)
   }
 
   async updateBetStatus(
@@ -747,7 +880,9 @@ export class StorageManager {
     result?: number,
     externalBetId?: string,
     odds?: number,
-    statusMessage?: string
+    statusMessage?: string,
+    /** RC-C01: set by the execution engine; every other caller is the settlement service. */
+    execution?: { accountKey?: string; result?: { outcome: string; data: unknown } }
   ): Promise<void> {
     if (!this.initialized || !this.bookmaker) return
 
@@ -755,8 +890,14 @@ export class StorageManager {
       // A provider can repeat the credential it received (RC-B06).
       statusMessage === undefined || statusMessage === null ? null : redact(statusMessage)
 
+    const write = (sql: string, params: SqlValue[]): void => writeAs(execution ? 'EXECUTION' : 'SETTLEMENT', () => {
+      // The answer of the provider and the status it leads to are stored together.
+      if (execution?.result) insertEvent({ type: 'PROVIDER_RESULT', source: 'EXECUTION', betId, outcome: execution.result.outcome, accountKey: execution.accountKey }, execution.result.data)
+      runSql(sql, params)
+    }, execution?.accountKey)
+
     if (status === 'SETTLED' || status === 'CANCELLED' || status === 'LAPSED' || status === 'VOIDED') {
-      runSql(
+      write(
         `UPDATE bets SET status = ?, result = ?, external_bet_id = COALESCE(?, external_bet_id),
          settled_at = datetime('now'),
          odds = COALESCE(?, odds),
@@ -767,7 +908,7 @@ export class StorageManager {
     }
 
     // ACCEPTED/PENDING/UNMATCHED: limpa result/settled_at residuais (ex.: 0 de LAPSED → fill)
-    runSql(
+    write(
       `UPDATE bets SET status = ?,
        result = NULL,
        settled_at = NULL,
@@ -941,12 +1082,12 @@ export class StorageManager {
   /** Keep the local SIM bet equal to its executed exposure; the unmatched remainder lives in the fill ledger. */
   async updateSimulatedBetMatchedStake(betId: string, matchedStake: number, averageMatchedOdds?: number): Promise<void> {
     if (!this.initialized || !this.bookmaker || !Number.isFinite(matchedStake) || matchedStake < 0) return
-    runSql(
+    writeAsLedger(this.bookmaker, () => runSql(
       `UPDATE bets SET stake = ?, odds = COALESCE(?, odds),
        status_message = 'SIM matched exposure updated from execution ledger'
        WHERE id = ? AND bookmaker = ? AND mode = 'SIMULATION'`,
       [matchedStake, averageMatchedOdds ?? null, betId, this.bookmaker]
-    )
+    ))
   }
 
   /** Expires SIM unmatched orders without losing already matched exposure. */
@@ -961,7 +1102,7 @@ export class StorageManager {
       [this.bookmaker, now.toISOString()]
     )
     if (rows.length === 0) return 0
-    runTransaction(() => {
+    writeAsLedger(this.bookmaker, () => {
       for (const row of rows) {
         const matched = Number(row.matched_stake ?? 0)
         const nextStatus = matched > 0 ? 'ACCEPTED' : 'LAPSED'
@@ -1001,7 +1142,7 @@ export class StorageManager {
     }
     const matched = Number(row.matched_stake ?? 0)
     const nextStatus = matched > 0 ? 'ACCEPTED' : 'CANCELLED'
-    runTransaction(() => {
+    writeAsLedger(this.bookmaker, () => {
       runSql(`UPDATE simulated_provider_orders SET status = ? WHERE bookmaker = ? AND external_bet_id = ? AND status = 'UNMATCHED'`,
         [nextStatus, this.bookmaker, externalBetId])
       if (matched > 0) {
@@ -1039,7 +1180,8 @@ export class StorageManager {
     status: 'ACCEPTED' | 'UNMATCHED' | 'REJECTED' | 'LAPSED' | 'CANCELLED' | 'VOIDED',
     externalBetId: string,
     matchedStake?: number,
-    matchedOdds?: number
+    matchedOdds?: number,
+    accountKey?: string
   ): Promise<boolean> {
     if (!this.initialized || !this.bookmaker || !externalBetId.trim()) return false
     const current = queryGet<{ status: string; external_bet_id: string | null }>(
@@ -1048,7 +1190,7 @@ export class StorageManager {
     )
     if (!current || !['PENDING', 'UNKNOWN'].includes(current.status)) return false
     if (current.external_bet_id && current.external_bet_id !== externalBetId) return false
-    runSql(
+    writeAs('RECONCILIATION', () => runSql(
       `UPDATE bets SET status = ?, external_bet_id = ?,
        stake = CASE WHEN mode = 'SIMULATION' AND ? IS NOT NULL THEN ? ELSE stake END,
        odds = CASE WHEN mode = 'SIMULATION' AND ? IS NOT NULL THEN ? ELSE odds END,
@@ -1063,7 +1205,7 @@ export class StorageManager {
          AND status IN ('PENDING', 'UNKNOWN')
          AND (external_bet_id IS NULL OR TRIM(external_bet_id) = '' OR external_bet_id = ?)`,
       [status, externalBetId, matchedStake ?? null, matchedStake ?? null, matchedOdds ?? null, matchedOdds ?? null, status, status, betId, this.bookmaker, mode, externalBetId]
-    )
+    ), accountKey)
     const row = queryGet<{ status: string; external_bet_id: string }>(
       'SELECT status, external_bet_id FROM bets WHERE id = ? AND bookmaker = ? AND mode = ?',
       [betId, this.bookmaker, mode]

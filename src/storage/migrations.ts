@@ -518,3 +518,139 @@ CREATE TABLE IF NOT EXISTS live_gate (
 
 INSERT OR IGNORE INTO live_gate (id, enabled) VALUES (1, 0);
 `
+
+/**
+ * RC-C01: append-only history of the orders (C-AUD-1). SQLite triggers write the events, so a change of
+ * an order (status, identity, stake, odds, result) cannot be stored without its event, whatever code (or older
+ * app version) makes it, and a
+ * crash keeps both or neither. `order_events` accepts neither UPDATE nor DELETE; only the details in
+ * `order_event_payloads` may expire, after 30 days at least. `order_event_context` holds, inside one
+ * transaction, who is writing. Rows that already exist start with a BASELINE event, without their text
+ * (older versions may have stored it unredacted).
+ */
+export const MIGRATION_023 = `
+CREATE TABLE order_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_type TEXT NOT NULL CHECK (event_type IN
+    ('BASELINE', 'STATUS', 'DATA', 'DELETED', 'PROVIDER_REQUEST', 'PROVIDER_RESULT', 'RECONCILIATION', 'KILL_SWITCH', 'LIVE', 'MODE')),
+  bet_id TEXT,
+  client_reference TEXT,
+  external_bet_id TEXT,
+  mode TEXT,
+  bookmaker TEXT,
+  account_key TEXT,
+  from_status TEXT,
+  to_status TEXT,
+  outcome TEXT,
+  source TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX idx_order_events_bet ON order_events(bet_id, id);
+
+CREATE TABLE order_event_payloads (
+  event_id INTEGER PRIMARY KEY,
+  payload_sanitized TEXT NOT NULL
+);
+
+CREATE TABLE order_event_context (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  source TEXT,
+  account_key TEXT
+);
+INSERT INTO order_event_context (id) VALUES (1);
+
+INSERT INTO order_events (event_type, bet_id, client_reference, external_bet_id, mode, bookmaker, to_status, source)
+SELECT 'BASELINE', id, client_reference, external_bet_id, mode, bookmaker, status, 'MIGRATION' FROM bets ORDER BY placed_at, id;
+
+CREATE TRIGGER order_events_no_update BEFORE UPDATE ON order_events
+BEGIN SELECT RAISE(ABORT, 'order_events is append-only'); END;
+CREATE TRIGGER order_events_no_delete BEFORE DELETE ON order_events
+BEGIN SELECT RAISE(ABORT, 'order_events is append-only'); END;
+-- INSERT OR REPLACE deletes the old row without firing the DELETE trigger.
+CREATE TRIGGER order_events_no_replace BEFORE INSERT ON order_events
+WHEN EXISTS (SELECT 1 FROM order_events WHERE id = NEW.id)
+BEGIN SELECT RAISE(ABORT, 'order_events is append-only'); END;
+
+CREATE TRIGGER order_event_payloads_no_update BEFORE UPDATE ON order_event_payloads
+BEGIN SELECT RAISE(ABORT, 'order_event_payloads cannot be changed'); END;
+CREATE TRIGGER order_event_payloads_no_replace BEFORE INSERT ON order_event_payloads
+WHEN EXISTS (SELECT 1 FROM order_event_payloads WHERE event_id = NEW.event_id)
+BEGIN SELECT RAISE(ABORT, 'order_event_payloads cannot be changed'); END;
+CREATE TRIGGER order_event_payloads_keep_recent BEFORE DELETE ON order_event_payloads
+WHEN EXISTS (SELECT 1 FROM order_events WHERE id = OLD.event_id AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days'))
+BEGIN SELECT RAISE(ABORT, 'order_event_payloads: details of the last 30 days cannot be deleted'); END;
+
+-- A replaced row (same id or same client reference) disappears without firing the DELETE trigger.
+CREATE TRIGGER order_events_bet_replaced BEFORE INSERT ON bets
+WHEN NEW.client_reference IS NOT NULL
+BEGIN
+  INSERT INTO order_events (event_type, bet_id, client_reference, external_bet_id, mode, bookmaker, account_key, from_status, source)
+  SELECT 'DELETED', id, client_reference, external_bet_id, mode, bookmaker,
+    COALESCE((SELECT account_key FROM order_event_context WHERE id = 1),
+      (SELECT account_key FROM order_events WHERE bet_id = bets.id AND account_key IS NOT NULL ORDER BY id DESC LIMIT 1)), status,
+    COALESCE((SELECT source FROM order_event_context WHERE id = 1), 'UNSPECIFIED')
+  FROM bets WHERE bookmaker = NEW.bookmaker AND client_reference = NEW.client_reference AND id <> NEW.id;
+END;
+
+CREATE TRIGGER order_events_bet_insert AFTER INSERT ON bets
+BEGIN
+  INSERT INTO order_events (event_type, bet_id, client_reference, external_bet_id, mode, bookmaker, account_key, from_status, to_status, source)
+  VALUES ('STATUS', NEW.id, NEW.client_reference, NEW.external_bet_id, NEW.mode, NEW.bookmaker,
+    COALESCE((SELECT account_key FROM order_event_context WHERE id = 1),
+      (SELECT account_key FROM order_events WHERE bet_id = NEW.id AND account_key IS NOT NULL ORDER BY id DESC LIMIT 1)),
+    (SELECT to_status FROM order_events WHERE bet_id = NEW.id AND event_type IN ('BASELINE', 'STATUS', 'DELETED') ORDER BY id DESC LIMIT 1),
+    NEW.status, COALESCE((SELECT source FROM order_event_context WHERE id = 1), 'UNSPECIFIED'));
+  INSERT INTO order_event_payloads (event_id, payload_sanitized)
+  VALUES (last_insert_rowid(), json_object('eventId', NEW.event_id, 'marketId', NEW.market_id, 'selectionId', NEW.selection_id, 'side', NEW.side,
+    'stake', NEW.stake, 'odds', NEW.odds, 'result', NEW.result, 'message', NEW.status_message));
+END;
+
+-- The history of an order is found by its id.
+CREATE TRIGGER order_events_bet_id BEFORE UPDATE OF id ON bets WHEN OLD.id IS NOT NEW.id
+BEGIN SELECT RAISE(ABORT, 'the id of an order cannot be changed'); END;
+
+CREATE TRIGGER order_events_bet_update AFTER UPDATE ON bets
+WHEN OLD.status IS NOT NEW.status OR OLD.stake IS NOT NEW.stake OR OLD.odds IS NOT NEW.odds
+  OR OLD.result IS NOT NEW.result OR OLD.external_bet_id IS NOT NEW.external_bet_id
+  OR OLD.mode IS NOT NEW.mode OR OLD.bookmaker IS NOT NEW.bookmaker OR OLD.client_reference IS NOT NEW.client_reference
+  OR OLD.event_id IS NOT NEW.event_id OR OLD.market_id IS NOT NEW.market_id OR OLD.selection_id IS NOT NEW.selection_id
+  OR OLD.side IS NOT NEW.side
+BEGIN
+  INSERT INTO order_events (event_type, bet_id, client_reference, external_bet_id, mode, bookmaker, account_key, from_status, to_status, source)
+  VALUES (CASE WHEN OLD.status IS NOT NEW.status THEN 'STATUS' ELSE 'DATA' END,
+    NEW.id, NEW.client_reference, NEW.external_bet_id, NEW.mode, NEW.bookmaker,
+    COALESCE((SELECT account_key FROM order_event_context WHERE id = 1),
+      (SELECT account_key FROM order_events WHERE bet_id = NEW.id AND account_key IS NOT NULL ORDER BY id DESC LIMIT 1)), OLD.status, NEW.status,
+    COALESCE((SELECT source FROM order_event_context WHERE id = 1), 'UNSPECIFIED'));
+  INSERT INTO order_event_payloads (event_id, payload_sanitized)
+  VALUES (last_insert_rowid(), json_object('eventId', NEW.event_id, 'marketId', NEW.market_id, 'selectionId', NEW.selection_id, 'side', NEW.side,
+    'stake', NEW.stake, 'odds', NEW.odds, 'result', NEW.result,
+    'message', CASE WHEN OLD.status_message IS NOT NEW.status_message THEN NEW.status_message END));
+END;
+
+CREATE TRIGGER order_events_bet_delete AFTER DELETE ON bets
+BEGIN
+  INSERT INTO order_events (event_type, bet_id, client_reference, external_bet_id, mode, bookmaker, account_key, from_status, source)
+  VALUES ('DELETED', OLD.id, OLD.client_reference, OLD.external_bet_id, OLD.mode, OLD.bookmaker,
+    COALESCE((SELECT account_key FROM order_event_context WHERE id = 1),
+      (SELECT account_key FROM order_events WHERE bet_id = OLD.id AND account_key IS NOT NULL ORDER BY id DESC LIMIT 1)), OLD.status,
+    COALESCE((SELECT source FROM order_event_context WHERE id = 1), 'UNSPECIFIED'));
+END;
+
+CREATE TRIGGER order_events_kill_switch AFTER UPDATE ON kill_switch
+WHEN OLD.active IS NOT NEW.active OR (NEW.active = 1 AND OLD.activation_id IS NOT NEW.activation_id)
+BEGIN
+  INSERT INTO order_events (event_type, from_status, to_status, outcome, source)
+  VALUES ('KILL_SWITCH', CASE WHEN OLD.active = 1 THEN 'ON' ELSE 'OFF' END, CASE WHEN NEW.active = 1 THEN 'ON' ELSE 'OFF' END,
+    NEW.reason, 'KILL_SWITCH');
+  INSERT INTO order_event_payloads (event_id, payload_sanitized)
+  VALUES (last_insert_rowid(), json_object('activationId', NEW.activation_id, 'detail', NEW.detail, 'acknowledgedBetIds', NEW.acknowledged_bet_ids));
+END;
+
+CREATE TRIGGER order_events_live AFTER UPDATE ON live_gate
+WHEN OLD.enabled IS NOT NEW.enabled
+BEGIN
+  INSERT INTO order_events (event_type, from_status, to_status, source)
+  VALUES ('LIVE', CASE WHEN OLD.enabled = 1 THEN 'ON' ELSE 'OFF' END, CASE WHEN NEW.enabled = 1 THEN 'ON' ELSE 'OFF' END, 'OPERATOR');
+END;
+`

@@ -1,5 +1,6 @@
+import { orderAudit } from '../execution/orderAudit'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
-import { randomUUID } from 'crypto'
+import { createHash, randomUUID } from 'crypto'
 import type {
   BetRecord,
   BetSide,
@@ -207,7 +208,10 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
       throw new ProviderError('LOGIN_FAILED', `Conta ${this.label} fechada ou bloqueada.`)
     }
     this.connected = true
-    this.accountIdentity = String(me.data.id ?? me.data.username ?? '')
+    // The account is stored with every order and never expires: a user name is kept only as a fingerprint.
+    this.accountIdentity = me.data.id
+      ? String(me.data.id)
+      : me.data.username ? `user-sha256:${createHash('sha256').update(String(me.data.username)).digest('hex').slice(0, 16)}` : ''
     this.balance = availableBalance(me.data)
     this.balanceFetchedAt = Date.now()
     logger.info(
@@ -614,7 +618,7 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
     if (!ref) return false
     const bets = await this.api.betsByReference(ref.userReference, ref.gameID)
     if (!bets || !classifyFourcastersBets(bets, 'BACK').open) return false
-    const result = await this.api.cancelByReference(ref.gameID, ref.userReference)
+    const result = await orderAudit.cancel(`${this.label} cancelByReference`, () => this.api.cancelByReference(ref.gameID, ref.userReference))
     if (result.ok) {
       logger.info(`${this.label} ordem ${ref.userReference}: restante não casado cancelado (${why})`, 'FourcastersProvider')
       this.invalidateBalanceCache()

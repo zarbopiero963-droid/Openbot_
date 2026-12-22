@@ -1,3 +1,4 @@
+import { orderAudit } from '../execution/orderAudit'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { randomUUID } from 'crypto'
 import type {
@@ -466,7 +467,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
     const doc = await betdexApi.getOrder(orderId)
     const order = doc?.orders.find((item) => item.id === orderId) ?? doc?.orders[0]
     if (!order || !isBetdexOrderOpen(order)) return false
-    const result = await betdexApi.cancelOrder(orderId)
+    const result = await orderAudit.cancel('BetDEX cancelOrder', () => betdexApi.cancelOrder(orderId))
     if (result.ok) {
       logger.info(`BetDEX ordem ${orderId}: restante não casado cancelado (${why})`, 'BetdexProvider')
       this.invalidateBalanceCache()

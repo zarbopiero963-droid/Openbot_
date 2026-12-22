@@ -135,3 +135,7 @@ Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. D
 Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-B06-G** — Test automatico dell'aggiornamento del riquadro delle credenziali. Test: T-Q01-FU-02.
+
+Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-C01-A** — Vista di sola lettura per gli eventi degli ordini rimossi, del kill switch, del LIVE e delle modalità. Test: T-Q01-FU-03.

@@ -328,7 +328,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #30 / PR di RC-B06 |
+| Issue / PR | #30 / PR #101 (merge `66380ca`) |
 | Origine | AUT per le scelte tecniche (AGENTS.md §13.1–13.2). Il rifiuto di `basic_text`, senza un avviso che lo sostituisca, è una decisione del proprietario del 20/12/2026 (opzione A, `16-nextplay.md` §13.1) |
 | Problema | Cinque archivi separati salvavano con `safeStorage` senza controllare il backend: su una VPS la chiave è una password pubblica. Token Futodds nell'indirizzo. Regole di mascheramento diverse e incomplete. |
 | Alternative | Dati già salvati: (a) decidere solo dal backend attuale; (b) riconoscere anche i file scritti in passato con la password pubblica. Futodds: (a) riprovare da soli con il token nell'indirizzo dopo un rifiuto; (b) solo intestazione, con una scelta esplicita dell'operatore. File dei segreti: (a) accettarlo con un avviso; (b) rifiutarlo. |
@@ -342,6 +342,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Rischi residui | FU-B06-A (token negli indirizzi delle dicas nel database), FU-B06-B (cookie dei profili Chrome), FU-B06-C (intestazione Futodds non provata con il servizio reale: NOT EXECUTED), FU-B06-D (messaggi già scritti nel database da versioni precedenti), FU-B06-E (log del portable Windows non controllati), FU-B06-F (rimozione in attesa di una verifica Magic senza tempo massimo). Chi ha accesso amministrativo alla macchina può leggere il file dei segreti e la memoria del processo. |
 | Test | `tests/secrets/*` (T-B06-01, 05…10), `tests/futodds/futoddsAuthHeader.test.ts` e `FutoddsNormalizer.test.ts` (T-B06-02), `tests/api/AppOrchestratorCredentials.test.ts`, `tests/secrets/database.test.ts` (byte dei file della cartella dati); T-B06-03 e T-B06-10 con `scripts/security/scan-secrets.mjs` in CI sul log dei test, sulle app installate, sull'AppImage e sul portable Windows; T-B06-04: suite dicas esistente. Mutazioni: 139; 137 rilevate, alcune solo dopo test aggiunti; 2 equivalenti nel comportamento (ordine tra credenziale di avvio e memoria, che non possono coesistere; limite di una ripetizione, protetto dal test di durata nel suo insieme). |
 | Evidenze | Livello 1. `scripts/certification/rc-b06-electron.cjs` sull'app reale con valori fittizi: 16/16 senza portachiavi e 18/18 con un vero GNOME Keyring usa e getta. Il controllo è permanente nei job `linux-install-smoke` e `windows-install-smoke`. Revisione indipendente, giro 1 CHANGES_REQUESTED (c7937668143): M-1 (credenziale ripetuta da un provider scritta in `bets.status_message`) e O-1…O-7 corretti nella stessa PR; giro 2 CHANGES_REQUESTED solo per il registro (c7938075797): registrati FU-B06-D…G, corretti N-1 (avvio dell'harness), N-3 (altre cinque forme) e N-4 (casa cambiata durante la verifica); giro 3 CHANGES_REQUESTED (c7938277929): P-1 (valore preceduto da `Bearer` o `Basic` dopo un nome diverso da `Authorization`) corretto. CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Chiusura | Giro 5 APPROVED su `0248168` (commento 7940078627); Agent37 40/40; post-merge PASS (rapporto c7940515023). |
 | Follow-up | FU-B06-A (P2 → RC-C04), FU-B06-B (P2 → RC-N01), FU-B06-C (P2 → RC-E01), FU-B06-D (P2 → RC-C04), FU-B06-E (P3 → RC-N02), FU-B06-F (P3 → RC-M01), FU-B06-G (P3 → RC-Q01). |
 
 ## DT-017 — RC-G02: capability dichiarate e nessun risultato vuoto al posto di «non supportato»
@@ -364,3 +365,29 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Revisione 1 | CHANGES_REQUESTED su `b98ad01` (PR #102, commento 7939319884): B-1…B-3 e o-1, o-4 corretti; o-2 corretto per le letture e dichiarato per il browser; o-3 registrato (FU-G02-C). |
 | Revisione 2 | APPROVED su `3bf37e8` (commento 7939537652); osservazione n-1 aggiunta a FU-G02-A. |
 | Revisione 3 | APPROVED su `58bd92c` (commento 7939593997), nessun rilievo; Agent37 56/56. |
+
+## DT-018 — RC-C01: storico degli ordini scritto da trigger del database
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #31 / PR di RC-C01 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Tabella append-only, scrittura nella stessa transazione, evento iniziale e scadenza dei soli payload sono requisiti della scheda. |
+| Problema | Le righe di `bets` erano aggiornate sul posto: non restava traccia degli stati precedenti, della richiesta alla casa o della sua risposta. |
+| Alternative | (a) scrivere l'evento da ogni metodo che modifica un ordine: un percorso nuovo, o una versione precedente dell'app, può dimenticarlo; (b) trigger SQLite sulle tabelle; (c) funzioni JavaScript registrate nel database: le versioni precedenti non potrebbero più scrivere. |
+| Decisione | (b). I trigger registrano inserimento, modifica, rimozione e sostituzione di un ordine, il kill switch e il LIVE. Il codice aggiunge ciò che il database non può sapere: autore e conto (riga di contesto valida solo nella transazione), richiesta e risposta della casa, decisioni di riconciliazione, cambio di modalità. |
+| Append-only | Trigger rifiutano UPDATE, DELETE e la sostituzione con `INSERT OR REPLACE`, che non attiverebbe il trigger di DELETE. |
+| Richiesta alla casa | Scritta prima della chiamata. Se la scrittura fallisce, l'ordine non parte (la riga resta PENDING, blocca un nuovo invio e, nelle case senza riconciliazione automatica, l'ordine REAL successivo attiva il kill switch). Una cancellazione invece riduce l'esposizione (§13.4, principio 1): parte comunque, la mancata registrazione va nel log e nell'esito (`requestNotRecorded`). La risposta e lo stato che ne deriva sono nella stessa transazione. |
+| Cancellazioni automatiche | Registrate dentro ogni adattatore nel punto esatto dell'invio (`src/execution/orderAudit.ts`): residuo di un piazzamento (Betional, Magic Markets, 96EX), timer di scadenza (BetDEX, 4casters/Golazo) e settlement. Un ordine già chiuso o un blocco del gate non lasciano eventi, perché nulla è partito. Se l'esito della casa non si può scrivere, resta la richiesta senza esito, mai un esito falso. |
+| Conto | Un evento senza conto esplicito eredita l'ultimo conto noto dell'ordine. Per 4casters/Golazo, se manca l'ID, si usa un'impronta SHA-256 abbreviata del nome utente: l'evento non scade mai. È uno pseudonimo, non un dato anonimo. |
+| Ripetizioni | La cancellazione automatica e la riconciliazione si ripetono a ogni ciclo: si registrano la prima richiesta e ogni esito diverso dal precedente, non ogni tentativo. |
+| Payload | Tabella separata, sempre JSON valido, oscurato, al massimo 4000 caratteri. Scade dopo 365 giorni, tranne per gli ordini ancora incerti; il database rifiuta di eliminare quelli degli ultimi 30 giorni. Gli eventi non scadono. |
+| Ordini esistenti | Un evento `BASELINE` per riga, senza il messaggio salvato: versioni precedenti possono averlo scritto con un segreto (FU-B06-D). |
+| Compatibilità | Migrazione 023 additiva con backup verificato. Una versione precedente si avvia sul database aggiornato e i suoi ordini hanno comunque gli eventi. |
+| Motivazione | §4 (storia verificabile degli ordini), §13.4 principi 2, 3 e 4. |
+| Rischi residui | Chi può scrivere il file del database può eliminare le tabelle o i trigger: lo storico protegge dagli errori del programma, non da chi controlla la macchina. FU-C01-A, FU-C01-B. |
+| Revisione 1 | CHANGES_REQUESTED su `54db05a`. B-1: cancellazioni di timer e piazzamenti non registrate; B-2: un errore locale di scrittura registrato come eccezione della casa. Corretti entrambi con `orderAudit`. Osservazioni o-1…o-4, o-7 e o-8 corrette; o-5 riportata in FU-C01-B; o-6 accettata dal revisore e dichiarata qui sopra. |
+| Revisione 2 | APPROVED su `56e7de4`, con quattro osservazioni nuove. Corrette: o-9 (cancellazione inviata anche senza registrazione), o-10 per l'evento MODE (di nuovo sotto il lock, con l'ora del cambio nei dettagli; se l'app si chiude mentre attende, l'evento si perde), o-11 (storico chiuso: errore segnalato, non silenzio) e o-12 (commento). Le scritture dei timer fuori dal lock sono FU-C01-C. |
+| Test | `tests/storage/orderEvents.test.ts` (T-C01-01…06: 72 transizioni di stato, processo terminato cinque volte durante le scritture, aggiornamento da 019, 020 e 022). `scripts/certification/rc-c01-inprocess.cjs` sul codice compilato: 21/21 con due versioni precedenti reali (`4a9feba` e `66380ca`); 1 PASS e 1 FAIL sulla versione precedente. Mutazioni: 66 su 66 rilevate sulla prima versione, 12 solo dopo test aggiunti; 33 su 33 sulle correzioni della revisione 1, una solo dopo un test aggiunto; 6 su 6 su quelle della revisione 2. |
+| Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | FU-C01-A (P3 → RC-Q01), FU-C01-B (P2 → RC-M01), FU-C01-C (P3 → RC-C03). |

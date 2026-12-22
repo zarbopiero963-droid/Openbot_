@@ -38,7 +38,8 @@ export interface ReconciliationStorage {
     status: ProviderOrderMatch['status'],
     externalBetId: string,
     matchedStake?: number,
-    matchedOdds?: number
+    matchedOdds?: number,
+    accountKey?: string
   ): Promise<boolean>
 }
 
@@ -173,7 +174,7 @@ export class OrderReconciliationService {
           continue
         }
         const applied = await storage.applyReconciliationResult(
-          bet.id, mode, match.status, match.externalBetId, match.matchedStake, match.matchedOdds
+          bet.id, mode, match.status, match.externalBetId, match.matchedStake, match.matchedOdds, provider.accountKey
         )
         if (applied) {
           report.reconciled++

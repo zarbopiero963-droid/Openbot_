@@ -139,6 +139,7 @@ const boltAPI = {
   saveStrategy: (strategy: Strategy) => ipcRenderer.invoke('strategies:save', strategy),
   deleteStrategy: (id: string) => ipcRenderer.invoke('strategies:delete', id),
   listBets: (filter?: Record<string, string>) => ipcRenderer.invoke('bets:list', filter),
+  listOrderEvents: (betId: string) => ipcRenderer.invoke('bets:events', betId),
   clearBets: (ids: string[]) => ipcRenderer.invoke('bets:clear', ids),
   onBetsUpdated: (callback: () => void) => {
     const handler = () => callback()

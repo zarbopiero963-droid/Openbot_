@@ -77,7 +77,7 @@ A interface fala com o processo principal só por `window.boltAPI` (`src/preload
 | Dashboard | `src/ui/pages/DashboardPage.tsx` | Status, saldo, estratégias ativas, jogos |
 | Estratégias | `src/ui/pages/StrategiesPage.tsx` | Criar e editar regras |
 | Gerenciar Dicas | `src/ui/pages/TipsPage.tsx` | Fontes CSV |
-| Histórico | `src/ui/pages/HistoryPage.tsx` | Apostas |
+| Histórico | `src/ui/pages/HistoryPage.tsx` | Apostas; o botão «Eventos» mostra a história de cada ordem (somente leitura) |
 | Logs | `src/ui/pages/LogsPage.tsx` | Mensagens do app |
 | Configurações | `src/ui/pages/SettingsPage.tsx` | Token Futodds; alertas Telegram; Betfair (site, aprendizado), Magic (chave API + mapa de mercados) BetDEX (Wallet ID + API Key + mapa de mercados) ou 4casters/Golazo (API Key + mapa de mercados) |
 

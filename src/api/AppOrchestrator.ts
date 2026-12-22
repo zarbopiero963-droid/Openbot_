@@ -69,6 +69,7 @@ import type {
   LogEntry,
   BetfairSite,
   OperationMode,
+  OrderEvent,
   SessionInfo,
   Strategy,
   RealGateState
@@ -150,7 +151,9 @@ export class AppOrchestrator {
       this.settings = await storageManager.getSettings()
     }
 
+    const initialMode = executionEngine.getMode()
     executionEngine.setMode(this.settings.defaultMode, { restore: true })
+    this.recordModeChange(initialMode, 'APPLICATION')
     logger.setMinLevel(this.settings.logLevel)
     strategyEngine.loadStrategies([])
 
@@ -337,7 +340,9 @@ export class AppOrchestrator {
 
       const settings = await storageManager.getSettings()
       this.settings = settings
+      const previousMode = executionEngine.getMode()
       executionEngine.setMode(settings.defaultMode, { restore: true })
+      this.recordModeChange(previousMode, 'APPLICATION')
       this.realOrderReconciliation.stop()
       if (shouldRunSimulationReconciliation(this.bookmaker)) this.startSimulationReconciliation()
       else this.stopSimulationReconciliation()
@@ -793,11 +798,21 @@ export class AppOrchestrator {
       logger.warning('Modo REAL recusado: falta a confirmação explícita', 'AppOrchestrator')
       return
     }
+    const previous = executionEngine.getMode()
     if (executionEngine.setMode(mode) === false) return
+    this.recordModeChange(previous, 'OPERATOR')
     if (shouldRunSimulationReconciliation(this.bookmaker)) this.startSimulationReconciliation()
     else this.stopSimulationReconciliation()
     this.refreshRealOrderReconciliation()
     logger.info(`Modo alterato per ${mode}`, 'AppOrchestrator')
+  }
+
+  private recordModeChange(previous: OperationMode, source: 'OPERATOR' | 'APPLICATION'): void {
+    const mode = executionEngine.getMode()
+    if (mode === previous) return
+    void storageManager.recordModeChange(previous, mode, source).catch((error: unknown) => {
+      logger.error(`Mudança de modo não registrada no histórico: ${error instanceof Error ? error.message : String(error)}`, 'AppOrchestrator')
+    })
   }
 
   getRealGate(): RealGateState {
@@ -1057,6 +1072,11 @@ export class AppOrchestrator {
     })()
 
     return this.historyReconcileInflight
+  }
+
+  /** Append-only history of one order: read only. */
+  async getOrderEvents(betId: string): Promise<OrderEvent[]> {
+    return storageManager.getOrderEvents(betId)
   }
 
   async clearBets(ids: string[]): Promise<number> {

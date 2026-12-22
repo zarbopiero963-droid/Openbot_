@@ -1,3 +1,4 @@
+import { orderAudit } from '../execution/orderAudit'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import type {
   BetRecord,
@@ -351,7 +352,7 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
         if (magicOrderHasFill(liveOrder) && !isOpen()) break
       }
       if (isOpen()) {
-        await magicApi.request('POST', `orders/${orderId}/close/`, { mutation: 'cancel' })
+        await orderAudit.cancel('Magic Markets close', () => magicApi.request('POST', `orders/${orderId}/close/`, { mutation: 'cancel' }))
         await delay(300)
         await refreshOrder()
       }

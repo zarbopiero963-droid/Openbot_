@@ -371,6 +371,9 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-N02-FU-06 | Sicurezza | RC-N02 | FU-B06-E | Segreti nei log del portable Windows | Pacchetto portable costruito in CI | GitHub Actions windows | Avvio e chiusura con valori fittizi, poi ricerca | Log non vuoto e 0 segreti | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Valore fittizio scritto nel log → ricerca rossa | CI Windows | Log test + run CI sullo SHA finale |
 | T-M01-FU-03 | Integrazione | RC-M01 | FU-B06-F | Rimozione durante una verifica bloccata | Chiave salvata, servizio che non risponde | Servizio locale simulato | Salvataggio e, durante la verifica, rimozione | Rimozione completata entro il tempo massimo; una sola POST per gli ordini | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Tempo massimo rimosso → la rimozione resta in attesa (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-Q01-FU-02 | Integrazione | RC-Q01 | FU-B06-G | Riquadro delle credenziali aggiornato dopo una modifica | Pagina Configurações aperta | App reale o componente con API simulata | Salvataggio e rimozione in ciascun pannello | Stato del riquadro aggiornato ogni volta, nessun segreto nella pagina | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Callback rimossa → stato vecchio (test rosso) | CI Linux | Log test + run CI sullo SHA finale |
+| T-Q01-FU-03 | Integrazione | RC-Q01 | FU-C01-A | Vista degli eventi senza ordine visibile | Eventi di kill switch, LIVE, modalità e ordini rimossi nel database | App reale o componente con API simulata | Apertura della vista e filtro | Ogni evento elencato, nessuna azione di modifica | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Tipo di evento escluso → riga mancante (test rosso) | CI Linux | Log test + run CI sullo SHA finale |
+| T-M01-FU-04 | Performance | RC-M01 | FU-C01-B | Durata di una scrittura con lo storico di un anno | Database con un anno di eventi generati | Storage temporaneo | Aggiornamento di un ordine ripetuto | Durata entro la soglia dichiarata nella PR | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Storico duplicato → soglia superata (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-C03-FU-01 | Concorrenza | RC-C03 | FU-C01-C | Cancellazione di un timer con due processi | Due processi sullo stesso database, ordine aperto con timer | Storage temporaneo, casa simulata | Un processo salva un ordine, nell'altro scatta il timer | Ordine ancora su disco, cancellazione inviata senza attendere il lock | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Scrittura fuori dal lock → ordine perso (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-N02-FU-05 | Sicurezza | RC-N02 | FU-B05-C | Fuse Electron nel pacchetto | Pacchetti Linux e Windows | electron-builder con fuse configurati | Avvio con --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE | Opzioni ignorate dal pacchetto; certificazione sull'artefatto ancora possibile con un metodo dichiarato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Pacchetto attuale: --inspect accettato (test rosso) | CI Linux e Windows, Agent37 | Log test + run CI sullo SHA finale |
 | T-O01-FU-01 | End-to-end | RC-O01 | FU-N03-B | Processi figli e2e terminati | Suite e2e cross-process | Figlio appeso simulato | Timeout del test | afterEach termina i figli; nessun processo residuo | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza la correzione il figlio resta vivo | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-B05-FU-01 | Concorrenza | RC-B05 | FU-B01-A | Login utente durante auto-relogin | Auto-relogin in corso | Mock del browser Betfair | Login dell'utente | Esito chiaro all'utente senza ripetizione silenziosa | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Comportamento attuale: fail-closed muto | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
@@ -402,11 +405,11 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - End-to-end: 4
 - Fault injection: 12
 - Installazione: 5
-- Integrazione: 21
+- Integrazione: 22
 - LIVE futura (solo pianificata): 1
 - Linux: 2
 - Negativi: 42
-- Performance: 2
+- Performance: 3
 - Persistenza: 10
 - REAL read-only: 33
 - Regressione: 41
@@ -417,8 +420,8 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Stabilità: 3
 - Unit: 104
 - Windows: 7
-- Totale test pianificati: 380 (315 nella tabella principale + 65 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 380/380; con soglia PROPOSTA in attesa di decisione: 0/380; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/380. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 46
+- Totale test pianificati: 383 (315 nella tabella principale + 68 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 383/383; con soglia PROPOSTA in attesa di decisione: 0/383; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/382. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 48
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta
