@@ -63,6 +63,7 @@ import {
   parseEventDetails,
   parsePlaceBetsResponse,
   parsePriceMessage,
+  mergeSettledFragments,
   parseSettledMyBets,
   type Ex96CurrentBet,
   type Ex96MarketCatalogue,
@@ -831,7 +832,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     // The raw row: the parser completes a missing side or price with a default.
     const rows = list.rows.filter((row) => String(row.offerId ?? '') === externalBetId)
     const open = rows.length > 0 ? parseCurrentBets(rows)[0] : undefined
-    const offer = open ?? (await this.settledOffers())?.find((item) => item.offerId === externalBetId)
+    const offer = open ?? mergeSettledFragments((await this.settledOffers())?.offers.filter((item) => item.offerId === externalBetId) ?? [])
     if (!offer) return undefined
     const side = open ? rows.map((row) => String(row.side ?? '').trim().toUpperCase()).find((value) => value === 'BACK' || value === 'LAY') : offer.side
     const state = mapOfferState({ offerState: offer.offerState, sizeMatched: offer.sizeMatched, sizeRemaining: open?.sizeRemaining ?? 0 })
@@ -865,10 +866,17 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     return (await this.readSettledOffer(externalBetId))?.profit ?? null
   }
 
-  async readSettledOffer(externalBetId: string): Promise<{ profit: number; matchedStake?: number; matchedOdds?: number } | null> {
-    const match = (await this.settledOffers())?.find((item) => item.offerId === externalBetId)
-    if (!match || !Number.isFinite(match.profit)) return null
+  /** The result of a settled offer, or that it was closed with nothing matched. */
+  async readSettledOffer(externalBetId: string): Promise<{ profit?: number; closedUnmatched?: 'CANCELLED' | 'LAPSED'; matchedStake?: number; matchedOdds?: number } | null> {
+    const listed = await this.settledOffers()
+    const match = mergeSettledFragments(listed?.offers.filter((item) => item.offerId === externalBetId) ?? [])
+    if (!listed || !match) return null
     const state = match.offerState.toUpperCase()
+    if ((state === 'CANCELLED' || state === 'LAPSED') && match.sizeMatched === 0 && !match.sizeMatchedMissing) {
+      // Another part of the same offer could be on the next page, or still in the list of the open and matched ones.
+      return listed.complete && (await this.isNotOpen(externalBetId)) ? { closedUnmatched: state } : null
+    }
+    if (!Number.isFinite(match.profit)) return null
     if (state !== 'VOIDED') {
       // A result that is missing is not zero, and one for nothing matched is not the result of a position.
       if (match.profitMissing || (match.sizeMatched <= 0 && !match.sizeMatchedMissing)) return null
@@ -882,7 +890,14 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     }
   }
 
-  private async settledOffers(): Promise<Ex96SettledBet[] | null> {
+  /** Only a list that was read whole says so: a failed read is not an empty list. */
+  private async isNotOpen(offerId: string): Promise<boolean> {
+    const result = await ex96Session.requestJson(EX96_ORDER_LIST_PATH)
+    const list = result.ok ? readEx96OfferList(result.data) : null
+    return Boolean(list?.complete && !list.rows.some((row) => String(row.offerId ?? '') === offerId))
+  }
+
+  private async settledOffers(): Promise<{ offers: Ex96SettledBet[]; complete: boolean } | null> {
     const sinceMs = Date.now() - 7 * 24 * 60 * 60 * 1000
     const endDate = Date.now() + 24 * 60 * 60 * 1000
     const query =
@@ -890,7 +905,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       '&betsType=won&betsType=lost&betsType=cancelled&betsType=lapsed&betsType=voided&sort=sort_date%2Cdesc'
     const result = await ex96Session.requestJson(`/customer/api/myBets?${query}`)
     if (!result.ok) return null
-    return parseSettledMyBets(result.data)
+    return { offers: parseSettledMyBets(result.data), complete: readEx96OfferList(result.data)?.complete ?? false }
   }
 }
 

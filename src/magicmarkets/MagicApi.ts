@@ -307,11 +307,12 @@ export class MagicApi {
     return { kind: 'error', status: result.status }
   }
 
-  async getOrder(orderId: string): Promise<MagicOrder | undefined> {
+  /** null = no such order (404); undefined = not read. Neither proves what became of an order that was accepted. */
+  async getOrder(orderId: string): Promise<MagicOrder | null | undefined> {
     const result = await this.request<MagicOrder>('GET', `orders/${orderId}/`)
     if (!result.ok) {
       logger.warning(`GET orders/${orderId}/: ${result.error ?? `HTTP ${result.status}`}`, 'MagicApi')
-      return undefined
+      return result.status === 404 ? null : undefined
     }
     return result.data
   }

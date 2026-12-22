@@ -135,6 +135,15 @@ describe('RC-H04 — uncertain placement never becomes REJECTED', () => {
     expect(m.placeOrder).toHaveBeenCalledTimes(1)
   })
 
+  it('T-C03-FU-02: lost response, a part in the book and a matched row without its amount → still followed, quantity not known', async () => {
+    m.placeOrder.mockResolvedValue({ ok: false, status: 502, error: 'bad gateway' })
+    m.betsByReference.mockResolvedValue({ unmatched: [{ id: 'u1', bet: 20, odds: 100, remaining: 5, userReference: UREF, type: 'moneyline' }], matched: [matchedRow({ bet: undefined })], graded: [] })
+    const result = await provider().placeBet(req())
+    expect(result).toMatchObject({ success: true, status: 'UNMATCHED', betId: REF, matched: false })
+    expect(result.matchedStake).toBeUndefined()
+    expect(m.placeOrder).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     ['another userReference', matchedRow({ userReference: 'd'.repeat(32) })],
     ['missing userReference on a matched row', matchedRow({ userReference: undefined })],

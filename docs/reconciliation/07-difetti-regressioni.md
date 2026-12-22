@@ -19,18 +19,18 @@ Snapshot: `main` 4a9feba. Gli stati sono verificati nel codice dove è indicato 
 | R1 | HIGH | Cancellazione automatica delle righe recuperate | — | CORRETTO in 9016a02 | — |
 | R2 | MEDIUM | Test tautologici | — | CORRETTO in 9016a02 | — |
 | R3 | MEDIUM | Reference BetDEX non documentato | OpenAPI `{"type":"string"}` | ACCETTATO solo per E03; REAL BLOCKED | RC-H09 (#14) |
-| R4 | MEDIUM | Stake al posto della quantità abbinata | #15 | CORRETTO dalla PR di RC-C02 (22/12/2026, livello 1, DT-020) | RC-C02 |
+| R4 | MEDIUM | Stake al posto della quantità abbinata | #15 | CORRETTO in `aecae35` (#105, 22/12/2026, livello 1, DT-020) | RC-C02 |
 | R5 | LOW | Lookup BetDEX limitato alla prima pagina (500) | #14 | APERTO | RC-H09 |
 | R6 | LOW | Il salvataggio delle credenziali BetDEX non avvia la riconciliazione | — | APERTO | RC-H10 |
-| R7 | LOW | Settlement e recovery non serializzati | — | PARZIALE | RC-C03 |
+| R7 | LOW | Settlement e recovery non serializzati | — | CORRETTO dalla PR di RC-C03 (22/12/2026, livello 1, DT-021) | RC-C03 |
 | R8 | LOW | Guardia di rete dell'harness Agent37 in-process (gVisor) | — | LIMITE DOCUMENTATO | — |
 | N1 | — | Orchestratore E03 | — | CORRETTO in f80954a | — |
 | N2 | MEDIUM | Flake Windows; causa NON DETERMINATA alla data della riconciliazione | #16 | RISOLTO — RC-N03, PR #80, merge `221d3d3` (20/12/2026): cause S1 timeout di 5 s, S2 EPERM su rename, S3 EPERM/EACCES/EBUSY sul lock; T-N03-02 0/500. Residui FU-N03-A…C → RC-N02, RC-O01 (registro 18) | RC-N03 |
 | D-LOW-1 | LOW | PR #17: manca il test automatico del ripristino in storeFourcastersCredentials | AppOrchestrator.ts:1104; body #4 ("Restano aperti") | APERTO | RC-H12 |
 | D-LOW-2 | LOW | PR #17: la documentazione 4casters non cita gli endpoint di trading utilizzabili con la API Key | body #4; il revisore segnala che docs.4casters.io/pages/authentication.md indica la API Key per "bots, scripts, backend jobs" (da citare con URL e data in RC-H12) | APERTO | RC-H12 |
 | D-GOL-KEY | LOW | PR #17: API Key Golazo non verificata su conto reale | body #4 | APERTO (BLOCKED: richiede account dell'utente) | RC-P08 |
-| N3 | LOW | Il backfill della migrazione 020 si basa su status_message | — | LIMITE | RC-C03 |
-| N4 | LOW | Marcatore read-only permanente; il downgrade lo ignora | — | LIMITE | RC-C03 |
+| N3 | LOW | Il backfill della migrazione 020 si basa su status_message | — | LIMITE ACCETTATO (DT-021, 22/12/2026) | RC-C03 |
+| N4 | LOW | Marcatore read-only permanente; il downgrade lo ignora | — | LIMITE ACCETTATO (DT-021, 22/12/2026) | RC-C03 |
 | D-WIN-1 | MEDIUM | Altri fallimenti Windows: run 49818264509 attempt 1 (TestTimeoutError, e2e:181, main ae2fe87); run 49678678874 EPERM su rename | job 153493321951 | RISOLTO — ricondotto alle cause S1/S2 diagnosticate da RC-N03 (PR #80, `221d3d3`) | RC-N03 |
 | D-REP-1 | LOW (processo) | Il body della #4 riportava "CI post-merge E02 PASS" senza menzionare l'attempt 1 FAIL | run 49818264509 | RETTIFICATO in questa riconciliazione | — |
 | D-DOC-1 | LOW (documentale) | I commenti #4 7754302941 e PR #11 7754302103 riportano la direzione dei prezzi inversa. Corretta, da codice e test: BACK → quota più alta; LAY → quota più bassa | SimulationMatchingEngine.ts:80-82 | RETTIFICATO in questa riconciliazione | — |

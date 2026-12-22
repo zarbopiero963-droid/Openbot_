@@ -100,6 +100,8 @@ O histórico das ordens (`order_events`) é gravado por triggers do SQLite e nã
 
 Uma ordem incerta que a reconciliação não resolve é resolvida pelo operador (`OrderResolutionService`), em duas etapas e só com leituras na casa. Cada resolução ou recusa fica em `order_resolutions`, que também não aceita UPDATE nem DELETE. Um novo adaptador precisa de `readOrderEvidence` (somente leitura; um campo que a casa não informou fica ausente, nunca copiado da nossa aposta). Só declare `gatesEveryCreate` se cada pedido que cria uma ordem passa antes por `realGate.blockMutation`: com essa declaração, uma exceção sem nenhum pedido liberado é registrada como «não enviada».
 
+A liquidação só escreve por `storage.applySettlement(lida, mudança)` (RC-C03, DT-021): com o lock das ordens, relê a linha e não aplica nada se ela mudou depois da leitura. Uma ordem REAL só é fechada sem correspondência se a casa informar zero correspondido. Uma ordem REAL aberta além do prazo normal aparece em «Ordens a verificar».
+
 Numa linha REAL, `stake` é o valor pedido; `matched_stake`, `matched_odds` e `remaining_stake` são o que a casa informou, e `limit_odds` é o preço enviado (RC-C02, DT-020). NULL quer dizer «não informado»: conta a stake inteira. Um novo adaptador devolve `matchedStake` e `remainingStake` só como a casa os dá, nunca zero ou a stake pedida por falta de dado, e chama `await refuseAboveMaxLiability(...)` com o preço que vai mesmo enviar, logo antes do envio.
 
 ## Princípios

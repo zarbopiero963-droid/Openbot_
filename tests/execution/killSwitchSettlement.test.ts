@@ -37,7 +37,7 @@ const storage = {
   recordProviderRequest: vi.fn(async () => undefined),
   recordProviderResult: vi.fn(async () => undefined),
   getAutoMutationGuard: () => ({ exists: true, recovered: false, uncertain: false }),
-  updateBetStatus: vi.fn(async () => undefined)
+  applySettlement: vi.fn(async (seen: BetRecord) => seen)
 }
 type Internals = {
   applyFourcastersSnapshot(brand: string, bet: BetRecord, storage: unknown): Promise<boolean>
@@ -87,6 +87,6 @@ describe('T-B02-03 — settlement with open expired orders', () => {
     killSwitch.activate('MANUAL', 'x')
     p.fc.readOrder.mockResolvedValue({ open: false, status: 'ACCEPTED', matchedOdds: 2 })
     expect(await service.applyFourcastersSnapshot('fourcasters', bet, storage)).toBe(true)
-    expect(storage.updateBetStatus).toHaveBeenCalled()
+    expect(storage.applySettlement).toHaveBeenCalled()
   })
 })

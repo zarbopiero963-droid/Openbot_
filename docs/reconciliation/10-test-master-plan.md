@@ -404,15 +404,18 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-C03-FU-04 | Unit | RC-C03 | FU-C02-A | Riga REAL con residuo aperto che la casa non restituisce più | Riga REAL ACCEPTED con parte abbinata e residuo aperto, partita finita | Risposte simulate di Betfair | Liquidazione con letture senza l'ordine | Riga segnalata all'operatore e risolvibile; nessun risultato calcolato su una quantità presunta | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C02 la riga resta ACCEPTED senza segnalazione (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-C03-FU-05 | Unit | RC-C03 | FU-C02-B | 96EX: offerta abbinata e liquidata ad app chiusa | Riga REAL UNMATCHED senza parte abbinata | Risposte simulate di 96EX | Liquidazione con l'offerta solo nella lista delle liquidate | Riga SETTLED con risultato e quantità della casa | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C02 la riga resta UNMATCHED (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-M01-FU-05 | Unit | RC-M01 | FU-C02-C | Notifica di un ordine abbinato in parte | Riga REAL abbinata per 5 su 8 | Notificatore simulato | Invio della notifica | Quantità abbinata indicata; se non è nota, detto nel messaggio | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C02 il messaggio mostra solo la stake richiesta (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-N02-FU-08 | Concorrenza | RC-N02 | FU-C03-A | Scritture diverse dagli ordini con due processi sullo stesso database | Due processi sulla stessa cartella dati | Storage temporaneo | Un processo salva un ordine, l'altro salva impostazioni, strategie e partite dalla copia precedente | Ordine presente, oppure secondo processo rifiutato all'avvio su ogni piattaforma | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C03 l'ordine sparisce dal file (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-C04-FU-03 | Concorrenza | RC-C04 | FU-C03-B | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | Storage temporaneo | Storage temporaneo | Liquidazione avviata dentro `withOrderExecutionLock` | Una scrittura della liquidazione avviata da dentro il lock termina subito, senza rilasciarlo prima del tempo | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C03 la liquidazione resta in attesa fino alla scadenza (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-C04-FU-04 | Fault injection | RC-C04 | FU-C03-C | File del database perso mentre l'app è aperta: ordini persi alla chiusura | Database con ordini REAL aperti, copie di backup presenti | Storage temporaneo | File rimosso ad app aperta, poi chiusura e riavvio | Con il file perso, l'operatore è avvisato e può salvare o ripristinare gli ordini; un riavvio non parte da un database vuoto senza avviso | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C03 il riavvio parte da un database vuoto senza avviso (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
-- Concorrenza: 9
+- Concorrenza: 11
 - Contract: 18
 - Crash/restart: 11
 - Documentale: 4
 - End-to-end: 4
-- Fault injection: 13
+- Fault injection: 14
 - Installazione: 5
 - Integrazione: 23
 - LIVE futura (solo pianificata): 1
@@ -429,8 +432,8 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Stabilità: 3
 - Unit: 110
 - Windows: 8
-- Totale test pianificati: 392 (315 nella tabella principale + 77 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 392/392; con soglia PROPOSTA in attesa di decisione: 0/392; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/392. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 57
+- Totale test pianificati: 395 (315 nella tabella principale + 80 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 395/395; con soglia PROPOSTA in attesa di decisione: 0/395; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/395. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 60
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

@@ -116,6 +116,7 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
     }
     if (!/^\d+$/.test(externalBetId)) return undefined
     const order = await magicApi.getOrder(externalBetId)
+    if (order === null) return null
     const match = order && String(order.order_id) === externalBetId ? magicRecoveryMatch(order, bet, this.accountKey) : undefined
     // This answer does not carry our reference: the order is attributed by its own data only.
     return match && { ...match, clientReference: undefined, requestedOdds: order?.want_price }

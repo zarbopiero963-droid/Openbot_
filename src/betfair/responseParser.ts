@@ -489,7 +489,9 @@ function classifyLifecycle(order: Record<string, unknown>): ParsedBetOrderSnapsh
   const booked = Boolean(order.settledDate || order.settledAt || coerceProfit(order.settledProfit))
   const closedPart = (sizeMatched ?? 0) > 0 && booked && profit ? { profit } : {}
 
-  if (upper.includes('VOID')) {
+  // Closed with nothing left matched because Betfair voided it.
+  const voided = /LAPSE|CANCEL/.test(upper) && sizeMatched === 0 && (parseNonNegativeAmount(order.sizeVoided) ?? 0) > 0
+  if (upper.includes('VOID') || voided) {
     return {
       betId,
       lifecycle: 'VOIDED',

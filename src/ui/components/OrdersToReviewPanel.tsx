@@ -15,16 +15,18 @@ const DECISION_LABELS: Record<OrderDecision, string> = {
 }
 const KIND_LABELS: Record<OrderToReview['kind'], string> = {
   UNCERTAIN: 'Incerta',
+  OVERDUE: 'Aberta além do prazo normal: a verificar',
   LEGACY_REJECTED: 'Recusa antiga sem prova: a verificar',
   RESOLVED: 'Resolvida pelo operador'
 }
 
 function decisionsFor(item: OrderToReview): OrderDecision[] {
   if (item.kind === 'RESOLVED') return ['REOPEN']
-  const all: OrderDecision[] = item.bet.mode === 'SIMULATION'
+  const all: OrderDecision[] = item.kind === 'OVERDUE' ? ['EVIDENCE', 'CLOSED_UNMATCHED', 'SETTLED', ...(item.reopenable ? ['REOPEN' as const] : [])] : item.bet.mode === 'SIMULATION'
     ? ['EVIDENCE', 'NOT_PLACED']
     : ['EVIDENCE', 'NOT_PLACED', 'CLOSED_UNMATCHED', 'UNMATCHED', 'ACCEPTED', 'SETTLED']
-  return all.filter((decision) => (decision !== 'EVIDENCE' || item.evidence !== 'NONE') && (decision !== 'NOT_PLACED' || !item.bet.externalBetId))
+  return all.filter((decision) => (decision !== 'EVIDENCE' || item.evidence !== 'NONE') && (decision !== 'NOT_PLACED' || !item.bet.externalBetId) &&
+    (decision !== 'CLOSED_UNMATCHED' || !((item.bet.matchedStake ?? 0) > 0)))
 }
 
 /** RC-R02: two steps. The first only checks and reads; nothing changes until the second is confirmed. */
@@ -139,7 +141,7 @@ function Evidence({ item }: { item: OrderToReview }) {
   )
 }
 
-/** Orders nobody can reconcile automatically: they keep counting in the exposure until resolved here. */
+/** Orders nobody can reconcile or settle automatically: they keep counting in the exposure until resolved here. */
 export function OrdersToReviewPanel({ bookmaker }: { bookmaker: Bookmaker }) {
   const [items, setItems] = useState<OrderToReview[]>([])
   const [openId, setOpenId] = useState('')
@@ -171,7 +173,7 @@ export function OrdersToReviewPanel({ bookmaker }: { bookmaker: Bookmaker }) {
     <section className="bolt-review" aria-label="Ordens a verificar">
       <h3>Ordens a verificar ({pending})</h3>
       <p className="bolt-review__hint">
-        Confira cada ordem no site da casa. Enquanto incerta, ela conta na exposição e não é reenviada.
+        Confira cada ordem no site da casa. Enquanto incerta ou aberta, ela conta na exposição e não é reenviada.
       </p>
       {message ? <p role="status">{message}</p> : null}
       <ul className="bolt-review__list">

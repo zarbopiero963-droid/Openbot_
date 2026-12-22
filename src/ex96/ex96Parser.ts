@@ -448,6 +448,34 @@ export function parseSettledMyBets(payload: unknown): Ex96SettledBet[] {
     }
     return out;
 }
+/**
+ * RC-C03: one offer from every entry of the settled list with its number, whatever their order. The parts closed for
+ * zero are only the rest of the order. Null when the entries do not add up to one answer: an amount or a result is
+ * missing, or they were closed in different ways.
+ */
+export function mergeSettledFragments(rows: Ex96SettledBet[]): Ex96SettledBet | null {
+    if (rows.length <= 1)
+        return rows[0] ?? null;
+    if (rows.some((row) => row.sizeMatchedMissing || row.profitMissing || (row.sizeMatched <= 0 && row.profit !== 0)))
+        return null;
+    const matched = rows.filter((row) => row.sizeMatched > 0);
+    const states = new Set((matched.length > 0 ? matched : rows).map((row) => row.offerState.toUpperCase()));
+    if (states.size !== 1)
+        return null;
+    // A zero on a part closed for the rest may only mean that it is not settled yet: so is the whole.
+    if (matched.some((row) => row.profit === 0 && /CANCEL|LAPSE/i.test(row.offerState)))
+        return null;
+    const sizeMatched = round2(matched.reduce((sum, row) => sum + row.sizeMatched, 0));
+    const priced = matched.length > 0 && matched.every((row) => row.averagePrice > 1);
+    const sizes = rows.map((row) => row.sizePlaced).filter((size): size is number => size !== undefined);
+    return {
+        ...(matched[0] ?? rows[0]),
+        sizeMatched,
+        profit: round2(matched.reduce((sum, row) => sum + row.profit, 0)),
+        averagePrice: priced ? Math.round((matched.reduce((sum, row) => sum + row.sizeMatched * row.averagePrice, 0) / sizeMatched) * 1000) / 1000 : 0,
+        ...(sizes.length > 0 ? { sizePlaced: Math.max(...sizes) } : {})
+    };
+}
 function missingAmounts(matched: boolean, remaining: boolean): Pick<Ex96CurrentBet, 'sizeMatchedMissing' | 'sizeRemainingMissing'> {
     return { ...(matched ? { sizeMatchedMissing: true } : {}), ...(remaining ? { sizeRemainingMissing: true } : {}) };
 }

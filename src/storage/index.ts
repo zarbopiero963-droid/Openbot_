@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'async_hooks'
 import { randomUUID } from 'crypto'
 import { mkdir, open, readFile, stat, unlink } from 'fs/promises'
 import { setTimeout as delay } from 'timers/promises'
@@ -38,7 +39,7 @@ import {
 import { realGate } from '../execution/realGate'
 import type { RiskSnapshot } from '../execution/RiskManager'
 import { logger } from '@logging/index'
-import {
+import { isDatabaseOutdated,
   initDatabase,
   queryAll,
   queryGet,
@@ -108,6 +109,19 @@ export interface OrderFill {
   matchedOdds?: number
   remainingStake?: number
 }
+
+/** RC-C03: what the settlement service stores after a read. */
+export interface SettlementChange {
+  status: BetRecord['status']
+  result?: number
+  externalBetId?: string
+  odds?: number
+  message?: string
+  fill?: OrderFill
+}
+const SETTLEMENT_FIELDS = ['status', 'externalBetId', 'result', 'stake', 'odds', 'limitOdds', 'matchedStake', 'matchedOdds', 'remainingStake', 'reviewMark'] as const
+const OVERDUE_UNMATCHED_MS = 3_600_000
+const OVERDUE_ACCEPTED_MS = 6 * 3_600_000
 
 const CLOSED_STATUSES: ReadonlySet<BetRecord['status']> = new Set(['SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED', 'REJECTED'])
 const isAmount = (value: number | undefined): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -400,6 +414,7 @@ export class StorageManager {
   async withOrderExecutionLock<T>(operation: () => Promise<T>): Promise<T> {
     if (!this.initialized || !this.dbPath) throw new Error('Storage must be initialized before acquiring the order lock')
     const release = await acquireOrderExecutionLock(`${this.dbPath}.order.lock`)
+    const owner = { held: true }
     try {
       // sql.js keeps a process-local in-memory copy. Reload only after owning the
       // inter-process lock, otherwise a second app instance could overwrite newer rows.
@@ -414,13 +429,34 @@ export class StorageManager {
       this.syncKillSwitch()
       this.loadLive()
       try {
-        return await operation()
+        return await this.lockOwner.run(owner, operation)
       } finally {
         // Records an activation that happened during the operation, while the lock is still owned.
         this.syncKillSwitch()
       }
     } finally {
+      owner.held = false
       await release()
+    }
+  }
+
+  /** Set while the calling code runs inside the order lock; a timer started there outlives it, hence `held`. */
+  private readonly lockOwner = new AsyncLocalStorage<{ held: boolean }>()
+
+  /** One synchronous write under the order lock, also from code that already owns it. */
+  private async underLock(write: () => void): Promise<void> {
+    if (this.lockOwner.getStore()?.held) write()
+    else await this.withOrderExecutionLock(async () => write())
+  }
+
+  /** After a failed reload nothing can be written: tried again at every check, also when no order changed. */
+  private async rereadIfOutdated(): Promise<void> {
+    if (!isDatabaseOutdated()) return
+    try {
+      await this.underLock(() => undefined)
+      logger.info('Banco de dados relido: escrita liberada', 'StorageManager')
+    } catch (error) {
+      logger.warning(`Banco de dados ainda não relido, escrita recusada: ${error instanceof Error ? error.message : String(error)}`, 'StorageManager')
     }
   }
 
@@ -443,20 +479,24 @@ export class StorageManager {
   }
 
   /**
-   * Written before the provider is called. Without a PLACE request the order was not sent. A cancellation is
-   * sent even if this fails, and is attempted at every cycle: only its first request and each new outcome are recorded.
+   * Written before the provider is called. Without a PLACE request the order was not sent. A cancellation does not
+   * wait for it, and is attempted at every cycle: only its first request and each new outcome are recorded.
    */
   async recordProviderRequest(betId: string, action: 'PLACE' | 'CANCEL', source: OrderEventSource, request: unknown): Promise<void> {
     if (!this.initialized) throw new Error('histórico de ordens fechado')
-    if (this.lastProviderEvent(betId, "'PROVIDER_REQUEST'")?.outcome === action) return
-    runTransaction(() => insertEvent({ type: 'PROVIDER_REQUEST', source, betId, outcome: action }, request))
+    await this.underLock(() => {
+      if (this.lastProviderEvent(betId, "'PROVIDER_REQUEST'")?.outcome === action) return
+      runTransaction(() => insertEvent({ type: 'PROVIDER_REQUEST', source, betId, outcome: action }, request))
+    })
   }
 
   async recordProviderResult(betId: string, outcome: string, source: OrderEventSource, result: unknown): Promise<void> {
     if (!this.initialized) throw new Error('histórico de ordens fechado')
-    const last = this.lastProviderEvent(betId, "'PROVIDER_REQUEST', 'PROVIDER_RESULT'")
-    if (last?.event_type === 'PROVIDER_RESULT' && last.outcome === outcome) return
-    runTransaction(() => insertEvent({ type: 'PROVIDER_RESULT', source, betId, outcome }, result))
+    await this.underLock(() => {
+      const last = this.lastProviderEvent(betId, "'PROVIDER_REQUEST', 'PROVIDER_RESULT'")
+      if (last?.event_type === 'PROVIDER_RESULT' && last.outcome === outcome) return
+      runTransaction(() => insertEvent({ type: 'PROVIDER_RESULT', source, betId, outcome }, result))
+    })
   }
 
   /** One event per decision: repeating the same outcome for an order adds nothing. */
@@ -779,6 +819,12 @@ export class StorageManager {
     if (betIds.length === 0) return 0
 
     let deleted = 0
+    await this.underLock(() => { deleted = this.deleteClosedBets(betIds) })
+    return deleted
+  }
+
+  private deleteClosedBets(betIds: string[]): number {
+    let deleted = 0
     for (let index = 0; index < betIds.length; index += 400) {
       const chunk = betIds.slice(index, index + 400)
       const where = `bookmaker = ? AND id IN (${chunk.map(() => '?').join(', ')})
@@ -972,11 +1018,32 @@ export class StorageManager {
     )
   }
 
-  /** RC-C02: final quantities read together with the result, just before it is booked. */
-  async updateBetFill(betId: string, status: BetRecord['status'], fill: OrderFill): Promise<void> {
-    if (!this.initialized || !this.bookmaker || !isAmount(fill.matchedStake)) return
-    const { sql, params } = setFill(status, fill)
-    writeAs('SETTLEMENT', () => runSql(`UPDATE bets SET ${sql} WHERE id = ? AND bookmaker = ? AND mode = 'REAL'`, [...params, betId, this.bookmaker]))
+  /**
+   * RC-C03: a change decided on what the bookmaker answered, applied under the order lock and only if the row still
+   * is as `seen` (another writer may have resolved it during the read). Returns the row as stored, or null.
+   */
+  async applySettlement(seen: BetRecord, change: SettlementChange): Promise<BetRecord | null> {
+    return this.withOrderExecutionLock(async () => {
+      const read = (): BetRecord | null => {
+        const row = this.orderRow(seen.id)
+        return row && row.bookmaker === this.bookmaker ? this.rowToBet(row) : null
+      }
+      const now = read()
+      if (!now || SETTLEMENT_FIELDS.some((field) => (now[field] ?? undefined) !== (seen[field] ?? undefined))) return null
+      // Read-only from now on (E03 R1): stored before the status leaves the uncertain set.
+      // Taking an uncertain row out of its state is a recovery: no automatic cancellation of that order afterwards.
+      this.markRecoveredIfUncertain(seen.id)
+      await this.updateBetStatus(seen.id, change.status, change.result, change.externalBetId ?? seen.externalBetId, change.odds, change.message, undefined, change.fill)
+      return read()
+    })
+  }
+
+  /** REAL order open for longer than it can normally be: the operator may have to check it. */
+  isOverdue(bet: BetRecord): boolean {
+    if (bet.mode !== 'REAL' || (bet.status !== 'ACCEPTED' && bet.status !== 'UNMATCHED')) return false
+    if (bet.status === 'UNMATCHED') return Date.now() - Date.parse(bet.placedAt) >= OVERDUE_UNMATCHED_MS
+    const kickoff = Date.parse(queryGet<{ kickoff_at: string | null }>('SELECT kickoff_at FROM events WHERE id = ?', [bet.eventId])?.kickoff_at ?? '')
+    return Date.now() - Math.max(Date.parse(bet.placedAt), Number.isFinite(kickoff) ? kickoff : 0) >= OVERDUE_ACCEPTED_MS
   }
 
   async saveSimulatedProviderOrder(order: {
@@ -1311,17 +1378,20 @@ export class StorageManager {
     const accountChangedAt = queryGet<{ changed_at: string }>('SELECT changed_at FROM account_changes WHERE bookmaker = ?', [this.bookmaker])?.changed_at
     return queryAll<Record<string, unknown>>(
       `SELECT * FROM bets WHERE bookmaker = ? AND (status IN ('PENDING', 'UNKNOWN') OR review_mark = 'LEGACY_REJECTED'
+         OR (mode = 'REAL' AND status IN ('ACCEPTED', 'UNMATCHED'))
          OR id IN (SELECT bet_id FROM order_resolutions WHERE outcome = 'APPLIED')) ORDER BY placed_at DESC`,
       [this.bookmaker]
     ).flatMap((row) => {
       const bet = this.rowToBet(row)
       const uncertain = bet.status === 'PENDING' || bet.status === 'UNKNOWN'
       const resolved = this.lastResolution(bet.id)
-      const kind = uncertain ? 'UNCERTAIN' as const : bet.reviewMark === 'LEGACY_REJECTED' ? 'LEGACY_REJECTED' as const : 'RESOLVED' as const
       const shownSince = new Date(Date.now() - RESOLUTION_SHOWN_DAYS * 86_400_000).toISOString()
-      if (kind === 'RESOLVED' && (!this.canReopen(bet, resolved) || resolved!.created_at < shownSince)) return []
+      const reopenable = this.canReopen(bet, resolved) && resolved!.created_at >= shownSince
+      const kind = uncertain ? 'UNCERTAIN' as const : bet.reviewMark === 'LEGACY_REJECTED' ? 'LEGACY_REJECTED' as const
+        : this.isOverdue(bet) ? 'OVERDUE' as const : reopenable ? 'RESOLVED' as const : null
+      if (!kind) return []
       return [{
-        bet, kind, accountChangedAt,
+        bet, kind, reopenable, accountChangedAt,
         accountKey: queryGet<{ account_key: string }>(
           'SELECT account_key FROM order_events WHERE bet_id = ? AND account_key IS NOT NULL ORDER BY id LIMIT 1', [bet.id])?.account_key,
         lastLookup: last(bet.id, "event_type = 'RECONCILIATION' AND source = 'RECONCILIATION'"),
@@ -1449,6 +1519,7 @@ export class StorageManager {
   }
 
   async getUnsettedBets(): Promise<BetRecord[]> {
+    await this.rereadIfOutdated()
     if (!this.initialized || !this.bookmaker) return []
 
     // status é a fonte da verdade: ACCEPTED com settled_at/result=0 residual
@@ -1458,7 +1529,8 @@ export class StorageManager {
        WHERE bookmaker = ?
          AND (
            (mode = 'SIMULATION' AND status = 'ACCEPTED')
-           OR (mode = 'REAL' AND (status IN ('ACCEPTED', 'PENDING', 'UNKNOWN') OR (status = 'UNMATCHED' AND matched_stake > 0)))
+           -- 96EX lists a settled order only there, also when nothing was matched at the last read.
+           OR (mode = 'REAL' AND (status IN ('ACCEPTED', 'PENDING', 'UNKNOWN') OR (status = 'UNMATCHED' AND (matched_stake > 0 OR bookmaker = 'ex96'))))
          )
        ORDER BY placed_at ASC`,
       [this.bookmaker]
@@ -1468,6 +1540,7 @@ export class StorageManager {
   }
 
   async getOpenRealBets(): Promise<BetRecord[]> {
+    await this.rereadIfOutdated()
     if (!this.initialized || !this.bookmaker) return []
 
     const rows = queryAll<Record<string, unknown>>(
@@ -1483,6 +1556,7 @@ export class StorageManager {
   }
 
   async getRealBetsToReconcile(): Promise<BetRecord[]> {
+    await this.rereadIfOutdated()
     if (!this.initialized || !this.bookmaker) return []
 
     const rows = queryAll<Record<string, unknown>>(
@@ -1743,6 +1817,7 @@ export class StorageManager {
     minute?: number
     kickoffAt?: string
   }>): Promise<void> {
+    await this.rereadIfOutdated()
     if (!this.initialized || games.length === 0) return
     runTransaction(() => {
       for (const game of games) {

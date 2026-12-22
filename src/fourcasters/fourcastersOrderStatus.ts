@@ -100,6 +100,8 @@ export function classifyFourcastersBets(bets: FcBetsByReference, side: BetSide):
     return { status: 'SETTLED', open, matchedStake, matchedOdds, profit, reason: '' }
   }
   if (rows.some(isFill)) return { status: 'ACCEPTED', open, matchedStake, remainingStake, matchedOdds, reason: '' }
+  // Rows of a matched order without a usable amount: not "nothing matched".
+  if (rows.some((row) => row.risk !== 0)) return { status: 'UNKNOWN', open, reason: 'a 4casters não informou quanto foi casado' }
   if (open) return { status: 'UNMATCHED', open, matchedStake: 0, reason: '' }
   return { status: 'LAPSED', open, matchedStake: 0, reason: 'ordem encerrada sem correspondência' }
 }

@@ -14,6 +14,9 @@ interface OrderContext {
   recorder: OrderAuditRecorder
 }
 
+/** The usual time to take a free lock and write; a cancellation does not wait for a busy one. */
+const CANCEL_RECORD_WAIT_MS = 250
+
 const textOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 /**
@@ -35,7 +38,8 @@ export class OrderAudit {
 
   /**
    * `send` is the cancellation request itself. Nothing is sent, or recorded, if the gate is closed. Unlike a
-   * placement, a cancellation only reduces the exposure: it is sent even if its request cannot be recorded.
+   * placement, a cancellation only reduces the exposure: it is sent even if its request cannot be recorded, or is
+   * still waiting for the order lock (RC-C03); its outcome is recorded after it.
    */
   async cancel<T extends { ok: boolean; error?: string }>(operation: string, send: () => Promise<T>): Promise<T | { ok: false; error: string }> {
     const order = this.context.getStore()
@@ -43,19 +47,24 @@ export class OrderAudit {
     const blocked = realGate.blockMutation(operation, 'cancel')
     if (blocked) return { ok: false, error: blocked.message }
     let unrecorded = {}
-    try {
-      await order.recorder.recordProviderRequest(order.betId, 'CANCEL', order.source, { operation })
-    } catch (error) {
-      unrecorded = { requestNotRecorded: textOf(error) }
+    const recorded = order.recorder.recordProviderRequest(order.betId, 'CANCEL', order.source, { operation }).catch((error: unknown) => {
+      unrecorded = { ...unrecorded, requestNotRecorded: textOf(error) }
       logger.error(`Aposta ${order.betId}: ${operation} enviado sem registro do pedido no histórico (${textOf(error)})`, 'OrderAudit')
-    }
+    })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const inTime = await Promise.race([recorded.then(() => true), new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), CANCEL_RECORD_WAIT_MS) })])
+    clearTimeout(timer)
+    // The request then enters the history later than it was sent: its outcome says when.
+    if (!inTime) unrecorded = { sentAt: new Date().toISOString() }
     let result: T
     try {
       result = await send()
     } catch (error) {
+      await recorded
       await this.outcome(order, 'EXCEPTION', { ...unrecorded, error: textOf(error) })
       throw error
     }
+    await recorded
     await this.outcome(order, result.ok ? 'CANCEL_CONFIRMED' : 'CANCEL_NOT_CONFIRMED', result.ok ? unrecorded : { ...unrecorded, error: result.error })
     return result
   }

@@ -33,7 +33,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-H01-E | Sito BR: un errore non di protocollo sul primo endpoint rende UNKNOWN tutti gli ordini | P2 | WAITING_EXTERNAL | RC-P01 | #61 |
 | FU-H02-A | Istantanea Betional con HTTP 401/403 → NOT_SENT SESSION_UNAVAILABLE prima della POST | P2 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
 | FU-H02-B | Betional: nessuna riconciliazione al riavvio (assenza di riferimento del cliente) | P1 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
-| FU-H02-C | Ordine Betional adottato e parzialmente abbinato → ACCEPTED con residuo non tracciato | P1 | RESOLVED | RC-C02, RC-H07 | #15, #44 |
+| FU-H02-C | Ordine Betional adottato e parzialmente abbinato → ACCEPTED con residuo non tracciato | P1 | VERIFIED | RC-C02, RC-H07 | #15, #44 |
 | FU-H02-D | Ipotesi limit=30 e lista ordini non filtrata | P2 | BLOCKED | RC-P03 | #63 |
 | FU-H02-E | Adozione di un ordine identico altrui tra istantanea e lookup (rischio residuo M-1 #86) | P2 | BLOCKED | RC-P03, RC-P10 | #63, #70 |
 | FU-H02-F | Righe «Test» ed «Evidenze» di DT-004 ferme al giro 1 | P3 | VERIFIED | RC-H03 | #22 |
@@ -58,7 +58,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-R01-A | Magic Markets: ordine purgato upstream (tracked 404 dopo alcuni giorni) → UNKNOWN permanente | P2 | VERIFIED | RC-R02 | #89 |
 | FU-R01-B | Magic Markets: nessun identificativo di conto; una riga non porta la chiave con cui è stata inviata | P3 | VERIFIED | RC-R02 | #89 |
 | FU-R01-C | Magic Markets: comportamento reale di tracked/{uuid} non verificato (forma, campi, finestra di conservazione) | P2 | BLOCKED | RC-P06 | #66 |
-| FU-R01-D | Magic Markets: ordine partial_void con parte abbinata classificato VOIDED dal refresh (esposizione abbinata persa) | P1 | RESOLVED | RC-C02 | #15 |
+| FU-R01-D | Magic Markets: ordine partial_void con parte abbinata classificato VOIDED dal refresh (esposizione abbinata persa) | P1 | VERIFIED | RC-C02 | #15 |
 | FU-N03-A | Lock di avvio: PID riassegnato o EPERM/EACCES/EBUSY permanente → attesa fino a 120 s, poi initialized false | P2 | COVERED_BY_EXISTING_CARD | RC-N02 (principale), RC-M01 | #57, #55 |
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
@@ -74,10 +74,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-R03-B | npx electron-builder senza lockfile: dipendenze transitive risolte a ogni build | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-B02-A | Notifica Telegram dell'attivazione del kill switch | P2 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-B02-B | Sessione 4casters/Golazo legacy scaduta: il 401 al place o al cancel attiva il kill switch | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
-| FU-B04-A | Esposizione REAL: prezzo limite, prezzo inviato e residuo non conservati | P1 | RESOLVED | RC-C02 | #15 |
+| FU-B04-A | Esposizione REAL: prezzo limite, prezzo inviato e residuo non conservati | P1 | VERIFIED | RC-C02 | #15 |
 | FU-B04-B | Limiti operativi non modificabili dalla UI | P2 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-B04-C | Limiti aggregati per casa e non per conto | P2 | COVERED_BY_EXISTING_CARD | RC-I02 | #53 |
-| FU-B04-D | Betfair: ordine LAPSED o CANCELLED con parte abbinata fuori dall'esposizione | P1 | RESOLVED | RC-C02 | #15 |
+| FU-B04-D | Betfair: ordine LAPSED o CANCELLED con parte abbinata fuori dall'esposizione | P1 | VERIFIED | RC-C02 | #15 |
 | FU-A01-A | Avvio senza rete: l'auto-avvio del bot non viene ripetuto | P2 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-B05-A | Chrome che segnala l'automazione non propone di salvare la password | P2 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-B05-B | User agent fisso «Chrome/120 su Windows» nelle pagine Betfair | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
@@ -93,7 +93,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B06-G | Aggiornamento del riquadro «Credenciais neste computador» senza test automatico dell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-C01-A | Storico degli ordini rimossi, del kill switch, del LIVE e delle modalità non mostrato nell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-C01-B | Crescita del database per lo storico append-only: durata delle scritture nel funzionamento H24 | P2 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
-| FU-C01-C | Eventi scritti dai timer di cancellazione fuori dal lock tra processi | P3 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
+| FU-C01-C | Eventi scritti dai timer di cancellazione fuori dal lock tra processi | P3 | RESOLVED | RC-C03 | #32 |
 | FU-G02-A | Saldo e mercati: una lettura fallita non si distingue da «nessun dato» | P2 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
 | FU-G02-B | Betional: lettura pubblica degli eventi senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
 | FU-G02-C | Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03 | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
@@ -113,14 +113,17 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-C01-D | Margine ridotto del limite di 15 minuti di windows-install-smoke | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-R02-A | Betfair: nomi dei campi di lato e stake nella posizione del mercato non verificati su dati reali | P2 | BLOCKED | RC-P01 | #61 |
 | FU-R02-B | Un ordine REAL si risolve solo in modalità REAL, che con LIVE spento non si può scegliere | P2 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
-| FU-R02-C | Il settlement chiude un ordine anche se la casa non dice quanto è stato abbinato | P2 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
-| FU-R02-D | Al piazzamento un esito chiuso è salvato anche se manca la quantità abbinata | P2 | RESOLVED | RC-C02 | #15 |
-| FU-R02-E | Magic Markets: un ordine aperto diventa LAPSED quando la lettura fallisce | P2 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
-| FU-C02-A | Betfair: ordine con residuo aperto non più restituito dalla casa, riga in attesa senza segnalazione | P2 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
-| FU-C02-B | 96EX: ordine senza parte abbinata all'ultima lettura, poi abbinato e liquidato ad app chiusa, mai liquidato qui | P2 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
+| FU-R02-C | Il settlement chiude un ordine anche se la casa non dice quanto è stato abbinato | P2 | RESOLVED | RC-C03 | #32 |
+| FU-R02-D | Al piazzamento un esito chiuso è salvato anche se manca la quantità abbinata | P2 | VERIFIED | RC-C02 | #15 |
+| FU-R02-E | Magic Markets: un ordine aperto diventa LAPSED quando la lettura fallisce | P2 | RESOLVED | RC-C03 | #32 |
+| FU-C02-A | Betfair: ordine con residuo aperto non più restituito dalla casa, riga in attesa senza segnalazione | P2 | RESOLVED | RC-C03 | #32 |
+| FU-C02-B | 96EX: ordine senza parte abbinata all'ultima lettura, poi abbinato e liquidato ad app chiusa, mai liquidato qui | P2 | RESOLVED | RC-C03 | #32 |
 | FU-C02-C | Notifica Telegram: un ordine abbinato in parte mostra solo la stake richiesta | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
+| FU-C03-A | Scritture diverse dagli ordini fuori dal lock tra processi | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
+| FU-C03-B | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | P3 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
+| FU-C03-C | File del database perso mentre l'app è aperta: ordini persi alla chiusura | P2 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
 
-Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 6, VERIFIED 29, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 47, P3 40.
+Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 6, VERIFIED 34, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 48, P3 42.
 
 ## 3. Schede delle voci
 
@@ -515,19 +518,19 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P1 — esposizione
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C02 (DT-020): la riga conserva quantità abbinata, quota abbinata e residuo aperto; l'esposizione è abbinato più residuo, anche dopo un riavvio
 - **Dipendenze:** RC-C01
 - **Issue:** #15, #44
 - **Scheda:** RC-C02, RC-H07
-- **PR prevista:** PR di RC-C02
+- **PR prevista:** #105
 - **Test richiesti:** T-C02-FU-01
 - **Criteri di accettazione:** Parziale adottato → quantità abbinata e residua persistite separatamente; esposizione = abbinato + residuo aperto; riavvio coerente
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C02; tests/execution/matchedQuantities.test.ts (T-C02-FU-01); controprova su main
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C02 (da annotare nella PR successiva)
+- **Commit finale:** aecae35 (squash della PR #105)
+- **Revisione indipendente:** Giro 4 APPROVED su `466fc7e` (#105, commento 7950657528)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-H02-D
@@ -1031,7 +1034,7 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/24
 - **Commit di riferimento:** 83aa5cd
 - **Provider o componente:** ex96Uncertain.readEx96OfferList / ex96OfferSnapshot
-- **Descrizione tecnica:** L'istantanea è considerata completa solo con forma riconosciuta (array o pagina con content), meno di 50 righe, nessuna pagina successiva dichiarata (last false o totalElements maggiore) e offerId su ogni riga. Si presume che betsType=unmatched e betsType=matched includano ogni offerta aperta o abbinata e che il server rispetti size=50. Se la lista fosse filtrata o ordinata diversamente, un'offerta preesistente esclusa dall'istantanea potrebbe essere adottata (stessa mitigazione: nessuna cancellazione) o una nuova non comparire (UNKNOWN, sicuro).
+- **Descrizione tecnica:** L'istantanea è considerata completa solo con forma riconosciuta (array o pagina con content), meno di 50 righe, nessuna pagina successiva dichiarata (last false o totalElements maggiore) e offerId su ogni riga. Si presume che betsType=unmatched e betsType=matched includano ogni offerta aperta o abbinata e che il server rispetti size=50. Se la lista fosse filtrata o ordinata diversamente, un'offerta preesistente esclusa dall'istantanea potrebbe essere adottata (stessa mitigazione: nessuna cancellazione) o una nuova non comparire (UNKNOWN, sicuro). Dal giro 1 della #106 (c7953175461): non è verificato nemmeno se la lista delle liquidate divida un'offerta in più voci; RC-C03 le somma solo se coerenti. Una lista di 50 righe può nascondere altre voci: in quel caso un ordine non è chiuso a zero, ma un risultato può riguardare solo le voci visibili.
 - **Impatto funzionale:** Adozione o mancata adozione dipendente da ipotesi non verificate
 - **Impatto finanziario potenziale:** Limitato
 - **Impatto sulla sicurezza:** Nessuno
@@ -1240,19 +1243,19 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** ALTA
 - **Priorità:** P1
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C02 (DT-020): `partial_void` con parte abbinata è ACCEPTED in piazzamento, recupero e refresh; senza parte leggibile è UNKNOWN al piazzamento e il refresh lascia la riga com'è
 - **Dipendenze:** RC-C01, RC-R01
 - **Issue:** #15
 - **Scheda:** RC-C02
-- **PR prevista:** PR di RC-C02
+- **PR prevista:** #105
 - **Test richiesti:** T-C02-FU-02
 - **Criteri di accettazione:** Un ordine Magic partial_void con parte abbinata mantiene l'esposizione abbinata fino alla liquidazione, in piazzamento, recupero (RC-R01) e refresh; classificazione coerente tra classifyMagicOrder e magicRecoveryStatus
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C02; tests/execution/matchedQuantities.test.ts (T-C02-FU-02), tests/magicmarkets; controprova su main
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C02 (da annotare nella PR successiva)
+- **Commit finale:** aecae35 (squash della PR #105)
+- **Revisione indipendente:** Giro 4 APPROVED su `466fc7e` (#105, commento 7950657528)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-N03-A
@@ -1704,19 +1707,19 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P1 — integrità dell'esposizione, prerequisito del REAL
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C02 (DT-020): il prezzo inviato è salvato prima dell'invio; abbinato alla sua quota, residuo e ordini incerti al prezzo inviato, anche dopo riavvio e riconciliazione
 - **Dipendenze:** RC-C01
 - **Issue:** #15
 - **Scheda:** RC-C02
-- **PR prevista:** PR di RC-C02
+- **PR prevista:** #105
 - **Test richiesti:** T-C02-FU-03
 - **Criteri di accettazione:** Esposizione = abbinato alla quota abbinata + residuo alla quota limite; righe incerte al prezzo inviato, anche dopo il riavvio e dopo la riconciliazione
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C02; tests/execution/matchedQuantities.test.ts (T-C02-FU-03), harness `rc-c02-inprocess.cjs` 22/22; controprova su main
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C02 (da annotare nella PR successiva)
+- **Commit finale:** aecae35 (squash della PR #105)
+- **Revisione indipendente:** Giro 4 APPROVED su `466fc7e` (#105, commento 7950657528)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-B04-B
@@ -1791,19 +1794,19 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P1 — integrità dell'esposizione, prerequisito del REAL
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C02 (DT-020): un ordine Betfair LAPSED o CANCELLED con parte abbinata resta ACCEPTED fino alla liquidazione
 - **Dipendenze:** RC-C01
 - **Issue:** #15
 - **Scheda:** RC-C02
-- **PR prevista:** PR di RC-C02
+- **PR prevista:** #105
 - **Test richiesti:** T-C02-FU-04
 - **Criteri di accettazione:** La parte abbinata resta ACCEPTED con la quantità e la quota abbinate fino alla liquidazione; LAPSED o CANCELLED solo con abbinato zero
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C02; tests/execution/matchedQuantities.test.ts (T-C02-FU-04), harness `rc-c02-inprocess.cjs` 22/22; controprova su main
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C02 (da annotare nella PR successiva)
+- **Commit finale:** aecae35 (squash della PR #105)
+- **Revisione indipendente:** Giro 4 APPROVED su `466fc7e` (#105, commento 7950657528)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-A01-A
@@ -2255,8 +2258,8 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-C03, che porta il settlement sotto il lock
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-C03 (DT-021): settlement ed eventi dei provider scrivono sotto il lock, dopo aver ricaricato il file. Il settlement non scrive se la riga è cambiata dopo la sua lettura. Una cancellazione attende la registrazione al massimo 250 ms, poi parte.
 - **Dipendenze:** RC-C01
 - **Issue:** #32
 - **Scheda:** RC-C03
@@ -2265,10 +2268,10 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Criteri di accettazione:** Due processi: la cancellazione di un timer non elimina l'ordine salvato dall'altro processo, e parte senza attendere il lock; il settlement non sovrascrive una risoluzione applicata dopo la sua lettura
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-C03; tests/execution/settlementLock.test.ts (T-C03-01, T-C03-FU-01, due processi reali), harness `rc-c03-inprocess.cjs` 19/19; controprova su main
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-C03 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-C01-D
 
@@ -2371,8 +2374,8 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-C03 (settlement e dipendenze)
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-C03 (DT-021): un ordine REAL chiuso senza quantità abbinata resta com'è, per ogni casa, con un solo avviso; 4casters e Golazo: righe abbinate senza importo → UNKNOWN
 - **Dipendenze:** RC-R02
 - **Issue:** #32
 - **Scheda:** RC-C03
@@ -2381,10 +2384,10 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Criteri di accettazione:** Con la quantità assente la riga resta com'è, per ogni casa
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-C03; tests/execution/settlementLock.test.ts (T-C03-FU-02), harness `rc-c03-inprocess.cjs` 19/19; controprova su main
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-C03 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-R02-D
 
@@ -2400,19 +2403,19 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C02 (DT-020): esito chiuso senza quantità utilizzabile → UNKNOWN con un solo invio; Betional rilegge l'ordine dopo la cancellazione
 - **Dipendenze:** RC-R02
 - **Issue:** #15
 - **Scheda:** RC-C02
-- **PR prevista:** PR di RC-C02
+- **PR prevista:** #105
 - **Test richiesti:** T-C02-FU-05
 - **Criteri di accettazione:** Esito chiuso senza quantità utilizzabile: UNKNOWN, riconciliato in sola lettura e mai reinviato; in Betional la quantità è riletta dopo la cancellazione
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C02; tests/execution/matchedQuantities.test.ts (T-C02-FU-05); controprova su main
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C02 (da annotare nella PR successiva)
+- **Commit finale:** aecae35 (squash della PR #105)
+- **Revisione indipendente:** Giro 4 APPROVED su `466fc7e` (#105, commento 7950657528)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-R02-E
@@ -2429,8 +2432,8 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-C03 (settlement e dipendenze)
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-C03 (DT-021): né un errore di lettura né un 404 cambiano la riga; il 404 è distinto dagli altri errori e, come evidenza per l'operatore, vuol dire «non trovato»
 - **Dipendenze:** RC-R02
 - **Issue:** #32
 - **Scheda:** RC-C03
@@ -2439,10 +2442,10 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Criteri di accettazione:** Un errore di lettura non cambia mai la riga; un 404 è distinto dagli altri errori e la sua gestione è documentata
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-C03; tests/execution/settlementLock.test.ts (T-C03-FU-03); controprova su main
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-C03 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-C02-A
 
@@ -2452,14 +2455,14 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/15
 - **Commit di riferimento:** 66a3a47
 - **Provider o componente:** src/execution/SettlementService.ts, betSettlementMath.ts (settledPosition)
-- **Descrizione tecnica:** Se all'ultima lettura una parte dell'ordine era ancora aperta, RC-C02 non calcola il risultato dal punteggio: solo la casa sa quanto è stato abbinato alla fine. Se Betfair non restituisce più l'ordine, la riga resta ACCEPTED e contata nell'esposizione. Il pannello «Ordens a verificar» mostra solo gli ordini incerti, quindi l'operatore non la vede né può chiuderla. Lo stesso vale per una riga con una parte già abbinata che la casa poi dichiara chiusa per zero: le due risposte si contraddicono, RC-C02 non cambia la riga e lo scrive solo nel log. E per una riga di cui la casa non ha mai dato la quantità o la quota abbinata, o la cui liquidazione arriva senza risultato. Betfair: un ordine CANCELLED con `sizeMatched` zero e `sizeVoided` maggiore di zero è un annullamento, ma `sizeVoided` non è letto (o-2 della revisione #105, giro 2).
+- **Descrizione tecnica:** Se all'ultima lettura una parte dell'ordine era ancora aperta, RC-C02 non calcola il risultato dal punteggio: solo la casa sa quanto è stato abbinato alla fine. Se Betfair non restituisce più l'ordine, la riga resta ACCEPTED e contata nell'esposizione. Il pannello «Ordens a verificar» mostra solo gli ordini incerti, quindi l'operatore non la vede né può chiuderla. Lo stesso vale per una riga con una parte già abbinata che la casa poi dichiara chiusa per zero: le due risposte si contraddicono, RC-C02 non cambia la riga e lo scrive solo nel log. E per una riga di cui la casa non ha mai dato la quantità o la quota abbinata, o la cui liquidazione arriva senza risultato. Betfair: un ordine CANCELLED con `sizeMatched` zero e `sizeVoided` maggiore di zero è un annullamento, ma `sizeVoided` non è letto (o-2 della revisione #105, giro 2). Dal giro 4 della #105 (c7950657528): BetDEX `Won` con residuo zero e scambi incompleti, o con scambi per più di quanto dichiarato, lascia la riga in attesa.
 - **Impatto funzionale:** Riga in attesa senza limite di tempo
 - **Impatto finanziario potenziale:** Nessuno: l'esposizione resta contata (prudente), ma riduce i limiti disponibili
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-C03, insieme alle altre letture incomplete del settlement (FU-R02-C, FU-R02-E)
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-C03 (DT-021): una riga REAL aperta oltre il termine normale compare in «Ordens a verificar» e l'operatore dice come è finita, con le due fasi di RC-R02. Le quantità contraddittorie non si indovinano.
 - **Dipendenze:** RC-C02
 - **Issue:** #32
 - **Scheda:** RC-C03
@@ -2468,10 +2471,10 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Criteri di accettazione:** Riga segnalata all'operatore e risolvibile; nessun risultato calcolato su una quantità presunta
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-C03; tests/execution/settlementLock.test.ts (T-C03-FU-04), harness `rc-c03-inprocess.cjs` 19/19; controprova su main
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-C03 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-C02-B
 
@@ -2487,8 +2490,8 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-C03, insieme alle altre letture incomplete del settlement
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-C03 (DT-021): le righe UNMATCHED di 96EX entrano nella liquidazione; una voce CANCELLED o LAPSED con abbinato zero chiude la riga
 - **Dipendenze:** RC-C02
 - **Issue:** #32
 - **Scheda:** RC-C03
@@ -2497,10 +2500,10 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Criteri di accettazione:** Riga liquidata con il risultato e la quantità della casa; un'offerta chiusa senza abbinamento diventa CANCELLED o LAPSED
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-C03; tests/execution/settlementLock.test.ts (T-C03-FU-05); controprova su main
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-C03 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-C02-C
 
@@ -2524,6 +2527,93 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **PR prevista:** PR di RC-M01
 - **Test richiesti:** T-M01-FU-05
 - **Criteri di accettazione:** Il messaggio di un ordine REAL abbinato in parte indica la quantità abbinata; se non è nota lo dice
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-C03-A
+
+- **Titolo:** Scritture diverse dagli ordini fuori dal lock tra processi
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-C03 (#32), DT-021
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/32
+- **Commit di riferimento:** aecae35
+- **Provider o componente:** src/storage/index.ts, src/storage/database.ts
+- **Descrizione tecnica:** RC-C03 porta sotto il lock le scritture sugli ordini, compresa la pulizia dello storico. Impostazioni, strategie, partite e valutazioni riscrivono ancora il file dalla copia in memoria, senza lock: con due processi sullo stesso database possono togliere dal disco un ordine appena salvato dall'altro. L'applicazione ammette una sola istanza, quindi serve che quel blocco non funzioni o che la cartella dati sia condivisa.
+- **Impatto funzionale:** Solo con due processi sullo stesso database
+- **Impatto finanziario potenziale:** Basso: un ordine perso dal disco non sarebbe più riconosciuto come duplicato
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N02, che tratta già il lock di avvio (FU-N03-A): la soluzione è impedire un secondo processo, non mettere sotto lock ogni scrittura
+- **Dipendenze:** RC-C03
+- **Issue:** #57
+- **Scheda:** RC-N02
+- **PR prevista:** PR di RC-N02
+- **Test richiesti:** T-N02-FU-08
+- **Criteri di accettazione:** Un secondo processo sullo stesso database non parte, o non può togliere un ordine salvato dall'altro
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-C03-B
+
+- **Titolo:** Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #106, giro 3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/106#issuecomment-7955358476
+- **Commit di riferimento:** 176bed6
+- **Provider o componente:** src/storage/index.ts (applySettlement, withOrderExecutionLock)
+- **Descrizione tecnica:** `applySettlement` prende il lock senza riconoscere quello già tenuto dal chiamante, come fa invece `underLock`: l'attesa scade dopo 120 s. Oggi nessun chiamante di `settleOpenBets` o `refreshUnmatchedBets` tiene il lock (verificato dal revisore): è un vincolo per le modifiche future.
+- **Impatto funzionale:** Nessuno oggi
+- **Impatto finanziario potenziale:** Nessuno oggi
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C04, che lavora sulla persistenza e sul ripristino del database
+- **Dipendenze:** RC-C03
+- **Issue:** #33
+- **Scheda:** RC-C04
+- **PR prevista:** PR di RC-C04
+- **Test richiesti:** T-C04-FU-03
+- **Criteri di accettazione:** Una scrittura della liquidazione avviata da dentro il lock termina subito, senza rilasciarlo prima del tempo
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-C03-C
+
+- **Titolo:** File del database perso mentre l'app è aperta: ordini persi alla chiusura
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #106, giro 3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/106#issuecomment-7955358476
+- **Commit di riferimento:** 176bed6
+- **Provider o componente:** src/storage/database.ts, src/storage/index.ts
+- **Descrizione tecnica:** Dopo RC-C03 un file assente non è più sostituito da uno vuoto mentre l'app è aperta: ordini ed esposizione restano in memoria, in sola lettura. Alla chiusura però la copia non è salvata, e il riavvio crea un database vuoto. Preesistente: prima la perdita era immediata.
+- **Impatto funzionale:** Storico e ordini aperti persi dopo il riavvio
+- **Impatto finanziario potenziale:** Medio: gli ordini REAL aperti non sarebbero più contati nei limiti né riconosciuti come duplicati
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C04, che lavora sulla persistenza e sul ripristino del database
+- **Dipendenze:** RC-C03
+- **Issue:** #33
+- **Scheda:** RC-C04
+- **PR prevista:** PR di RC-C04
+- **Test richiesti:** T-C04-FU-04
+- **Criteri di accettazione:** Con il file perso, l'operatore è avvisato e può salvare o ripristinare gli ordini; un riavvio non parte da un database vuoto senza avviso
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -3033,6 +3123,9 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-C03-FU-04 | FU-C02-A | RC-C03 | Riga REAL con residuo aperto non più restituita dalla casa: segnalata e risolvibile | Con il codice di RC-C02 la riga resta ACCEPTED senza segnalazione |
 | T-C03-FU-05 | FU-C02-B | RC-C03 | 96EX: offerta abbinata e liquidata ad app chiusa | Con il codice di RC-C02 la riga resta UNMATCHED |
 | T-M01-FU-05 | FU-C02-C | RC-M01 | Notifica di un ordine REAL abbinato in parte | Con il codice di RC-C02 il messaggio mostra solo la stake richiesta |
+| T-N02-FU-08 | FU-C03-A | RC-N02 | Scritture diverse dagli ordini con due processi sullo stesso database | Con il codice di RC-C03 l'ordine sparisce dal file |
+| T-C04-FU-03 | FU-C03-B | RC-C04 | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | Con il codice di RC-C03 la liquidazione resta in attesa fino alla scadenza |
+| T-C04-FU-04 | FU-C03-C | RC-C04 | File del database perso mentre l'app è aperta: ordini persi alla chiusura | Con il codice di RC-C03 il riavvio parte da un database vuoto senza avviso |
 
 ## 5. Manutenzione
 

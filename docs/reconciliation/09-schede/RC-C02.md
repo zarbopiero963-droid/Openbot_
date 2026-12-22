@@ -144,3 +144,4 @@ Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (D
 - Non esisteva una pagina di statistiche: i totali e il ROI, sulla sola parte abbinata, sono nello storico, separati per SIM e REAL. Le righe liquidate senza quantità nota sono escluse e contate a parte.
 - L'idempotenza e il numero degli invii non cambiano.
 - Fuori ambito: quantità assente nel settlement (FU-R02-C) e lettura Magic fallita (FU-R02-E) → RC-C03. Nuovi: FU-C02-A e FU-C02-B → RC-C03, FU-C02-C → RC-M01.
+- Chiusura: PR #105, merge `aecae35` (22/12/2026), giro 4 APPROVED su `466fc7e`; Agent37 69/69; post-merge PASS (rapporto c7951100027).

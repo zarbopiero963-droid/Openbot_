@@ -158,7 +158,7 @@ describe('T-R02-01 — nothing without evidence or a reasoned confirmation', () 
   })
 
   it.each(['ACCEPTED', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED', 'REJECTED'] as const)('an order that is not uncertain (%s) is not touched', async (status) => {
-    await storage.saveBet(bet('b1', { status }))
+    await storage.saveBet(bet('b1', { status, placedAt: new Date().toISOString() }))
     await expectRefused({}, /não está incerta/)
   })
 
@@ -266,7 +266,8 @@ describe('reopening: a new event, never a deletion', () => {
     await storage.saveBet(bet('b1', { statusMessage: 'sem resposta' }))
     const before = row('b1')
     await resolveOrder({ decision, ...request })
-    expect(service.list()).toMatchObject([{ kind: 'RESOLVED', resolution: { decision, reason: REASON } }])
+    // Declared accepted, and placed long ago: to be checked again, and still reopenable.
+    expect(service.list()).toMatchObject([{ kind: decision === 'ACCEPTED' ? 'OVERDUE' : 'RESOLVED', reopenable: true, resolution: { decision, reason: REASON } }])
     expect(await resolveOrder({ decision: 'REOPEN', reason: 'número errado, era outra' })).toEqual({ ok: true, status: 'UNKNOWN' })
     expect(row('b1')).toEqual({ ...before, recovered_at: expect.any(String) })
     expect(await storage.getOpenExposure('REAL')).toBe(10)
@@ -426,7 +427,7 @@ describe('the list of the orders to check', () => {
     await storage.saveBet(bet('b1'), undefined, 'acc-1')
     await storage.recordProviderResult('b1', 'EXCEPTION', 'EXECUTION', {})
     storage.recordReconciliation([{ betId: 'b1', outcome: 'not-found' }], 'acc-1')
-    await storage.saveBet(bet('b2', { status: 'ACCEPTED' }))
+    await storage.saveBet(bet('b2', { status: 'ACCEPTED', placedAt: new Date().toISOString() }))
     await storage.saveBet(bet('b3', { status: 'REJECTED' }))
     expect(service.list()).toEqual([expect.objectContaining({
       kind: 'UNCERTAIN', accountKey: 'acc-1', evidence: 'ORDER_ID', otherAccount: false,
