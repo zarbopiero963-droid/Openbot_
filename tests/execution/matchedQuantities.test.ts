@@ -636,6 +636,33 @@ describe('T-C02-01, T-C02-FU-01…05 — incomplete or contradictory quantities 
     await expectExposure(expected === 'VOIDED' ? 0 : 10)
   })
 
+  // RC-D01, B-1 of the review of #108: `against` at 1.50 with stake 20 was stored as a LAY at 1.50 with stake 20.
+  it.each([['with the grid', [['l', 'l'], ['w', 'l']]], ['without the grid', undefined]])('Magic Markets, a LAY sent by an earlier version, %s: no result of ours, only the one of the bookmaker', async (_name, grid) => {
+    vi.spyOn(magicApi, 'getBetTypeWinlossGrid').mockResolvedValue(grid as never)
+    await reopen('magicmarkets')
+    await save({ side: 'LAY', marketId: 'fb|ev1|against,h', odds: 1.5, stake: 20, status: 'ACCEPTED' })
+    const done = { ...magicWon, status: 'done', closed: true, price: 1.5, stake: ['USDT', 20], bets: [] }
+    for (const order of [done, { ...done, event_info: { event_id: 'ev1' } }, undefined]) {
+      h.order = order
+      await service.refreshUnmatchedBets(storage)
+      expect(await service.settleOpenBets(storage, [game])).toBe(0)
+      expect((await bet()).status).toBe('ACCEPTED')
+      expect((await bet()).result).toBeUndefined()
+    }
+    h.order = { ...done, status: 'reconciled', profit_loss: ['USDT', -20] }
+    await service.refreshUnmatchedBets(storage)
+    expect(await bet()).toMatchObject({ status: 'SETTLED', result: -20 })
+  })
+
+  it('Magic Markets, a simulated LAY: its result still comes from the grid', async () => {
+    vi.spyOn(magicApi, 'getBetTypeWinlossGrid').mockResolvedValue([['l', 'l'], ['w', 'l']] as never)
+    await reopen('magicmarkets')
+    await storage.saveSettings({ commissionRatesByBookmaker: { magicmarkets: 0 } } as never)
+    await save({ side: 'LAY', mode: 'SIMULATION', marketId: 'fb|ev1|against,h', odds: 3, stake: 10, status: 'ACCEPTED' })
+    expect(await service.settleOpenBets(storage, [game])).toBe(1)
+    expect((await bet()).result).toBe(-20)
+  })
+
   it('an older row the bookmaker says nothing about: result on the requested stake, as before', async () => {
     await save({ stake: 10, status: 'ACCEPTED' })
     runSql('UPDATE bets SET limit_odds = NULL')

@@ -232,6 +232,13 @@ export class ExecutionEngine {
       }
     }
 
+    // RC-D01: this refusal never changes, so a row at each cycle would only fill the history.
+    const unsupportedOrder = executionMode === 'REAL' ? provider.unsupportedRealOrder?.(signal) : undefined
+    if (unsupportedOrder) {
+      this.pendingKeys.delete(dupKey)
+      return notSentRejection('ORDER_NOT_SUPPORTED', unsupportedOrder)
+    }
+
     const limits = await this.checkLimits(signal, storage, eventName, executionMode)
     if (!limits.approved) {
       this.pendingKeys.delete(dupKey)

@@ -182,10 +182,11 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
     const magicEventId = await this.resolveMagicEventId(eventId)
     if (!magicEventId) return []
     const offers = await this.loadOffers('fb', magicEventId)
+    if (!offers) return []
     return offers.map((offer) => {
       const side = magicSideFromBetType(offer.bet_type)
       const price = bestOfferPrice(offer)
-      const odds = side && price ? appOdds(side, price) : undefined
+      const odds = side ? appOdds(side, price) : undefined
       return {
         id: `${offer.sport ?? 'fb'}|${magicEventId}|${offer.bet_type ?? ''}`,
         eventId,
@@ -262,16 +263,16 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
     }
 
     const offers = await this.loadOffers(mapped.sport, magicEventId, mapped.betType)
+    if (!offers) return null
     // Never the offer of the other side: its price is of the opposite bet.
-    const price = bestOfferPrice(offers.find((item) => item.bet_type === mapped.betType))
-    if (!price) {
+    const odds = appOdds(side, bestOfferPrice(offers.find((item) => item.bet_type === mapped.betType)))
+    if (!odds) {
       logger.warning(
         `Sem liquidez Magic Markets para ${mapped.betType} em ${magicEventId}`,
         'MagicMarketsProvider'
       )
       return null
     }
-    const odds = appOdds(side, price)
 
     const market: Market = {
       id: `${mapped.sport}|${magicEventId}|${mapped.betType}`,
@@ -295,6 +296,15 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
     }
   }
 
+  /**
+   * RC-D01: price and stake of an `against` bet are not the ones of a LAY (magicOffers.ts), and the order, its limits
+   * and its result are not converted yet (FU-D01-A).
+   */
+  unsupportedRealOrder({ side, marketId }: Pick<PlaceBetRequest, 'side' | 'marketId'>): string | undefined {
+    if (side === 'BACK' && magicSideFromBetType(magicIdentityFromRecord({ marketId })?.betType) === 'BACK') return undefined
+    return 'Magic Markets: a aposta contra ainda não é enviada em REAL; use a simulação'
+  }
+
   async placeBet(request: PlaceBetRequest): Promise<PlaceBetResult> {
     if (!this.connected) {
       return notSentRejection('SESSION_UNAVAILABLE', 'Magic Markets desconectada')
@@ -310,11 +320,8 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
     if (!magicEventId || !betType) {
       return notSentRejection('SELECTION_INCOMPLETE', 'Seleção Magic Markets incompleta')
     }
-    if (request.side !== 'BACK' || magicSideFromBetType(betType) !== 'BACK') {
-      // RC-D01: price and stake of an `against` bet are not the ones of a LAY (magicOffers.ts), and the order,
-      // its limits and its result are not converted yet.
-      return notSentRejection('ORDER_NOT_SUPPORTED', 'Magic Markets: a aposta contra ainda não é enviada em REAL; use a simulação')
-    }
+    const unsupportedOrder = this.unsupportedRealOrder(request)
+    if (unsupportedOrder) return notSentRejection('ORDER_NOT_SUPPORTED', unsupportedOrder)
     const requestUuid = magicRequestUuid(request.clientReference)
     if (!requestUuid) {
       return notSentRejection('CLIENT_REFERENCE_INVALID', 'Referência do cliente Magic Markets ausente ou inválida (request_uuid)')
@@ -632,12 +639,15 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
     return futoddsClient.getMagicLink(refreshed?.fixtureId)?.eventId
   }
 
-  private async loadOffers(sport: string, magicEventId: string, betType?: string): Promise<MagicOffer[]> {
+  private async loadOffers(sport: string, magicEventId: string, betType?: string): Promise<MagicOffer[] | undefined> {
     const cacheKey = `${sport}|${magicEventId}|${betType ?? '*'}`
     const cached = this.offerCache.get(cacheKey)
     if (cached && Date.now() - cached.at < 2000) return cached.offers
     const offers = await magicApi.getOffers(sport, magicEventId, betType)
-    if (!offers) return []
+    if (!offers) {
+      logger.warning(`Magic Markets: leitura das ofertas de ${magicEventId} falhou`, 'MagicMarketsProvider')
+      return undefined
+    }
     this.offerCache.set(cacheKey, { at: Date.now(), offers })
     return offers
   }

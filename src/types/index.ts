@@ -701,6 +701,8 @@ export interface BettingProvider {
    * every request that can make an order. Without it an exception from placeBet is always uncertain.
    */
   readonly gatesEveryCreate?: true
+  /** RC-D01: why placeBet would refuse a REAL order like this one whatever its price: asked before anything is stored. */
+  unsupportedRealOrder?(order: Pick<PlaceBetRequest, 'side' | 'marketId'>): string | undefined
   /** These three throw UnsupportedCapability when not available: never false or [] in its place. */
   cancelBet(betId: string): Promise<boolean>
   getOpenBets(): Promise<BetRecord[]>

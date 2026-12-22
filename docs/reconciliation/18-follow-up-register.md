@@ -127,8 +127,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-C04-C | Annullare una richiesta di ripristino già confermata | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-D01-A | LAY reale su Magic Markets: convertire quota, stake, limiti, esito e recupero | P1 | COVERED_BY_EXISTING_CARD | RC-H11 | #47 |
 | FU-D01-B | Ordini paper su Betional sempre rifiutati: id della partita e id della casa diversi | P2 | COVERED_BY_EXISTING_CARD | RC-D04 | #38 |
+| FU-D01-C | Magic Markets: conversione del prezzo di `against` non confermata con risposte reali | P2 | BLOCKED | RC-P06 | #66 |
+| FU-D01-D | Magic Markets: quale età misurare per i prezzi nella simulazione | P2 | COVERED_BY_EXISTING_CARD | RC-D05 | #39 |
 
-Totale voci: **107**. Per stato: COVERED_BY_EXISTING_CARD 53, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 43, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 49, P3 45.
+Totale voci: **109**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 9, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 43, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 51, P3 45.
 
 ## 3. Schede delle voci
 
@@ -2721,9 +2723,9 @@ Totale voci: **107**. Per stato: COVERED_BY_EXISTING_CARD 53, BLOCKED 8, WAITING
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/35
 - **Commit di riferimento:** 9d4a318
 - **Provider o componente:** src/magicmarkets (placeBet, magicSettlement, magicOrderRecovery), src/execution (limiti)
-- **Descrizione tecnica:** Il prezzo di `against` è la quota della scommessa stessa, non la quota LAY; la stake è il rischio. Fino a RC-C04 l'adapter inviava la quota e la stake LAY senza convertirle. RC-D01 converte quota e quantità nei segnali e nel simulatore e in REAL rifiuta il LAY prima dell'invio. Restano da convertire l'invio, la quota chiesta prima dell'invio, l'abbinato, il recupero, il risultato e i limiti.
+- **Descrizione tecnica:** Il prezzo di `against` è la quota della scommessa stessa, non la quota LAY; la stake è il rischio. Fino a RC-C04 l'adapter inviava la quota e la stake LAY senza convertirle. RC-D01 converte quota e quantità nei segnali e nel simulatore e in REAL rifiuta il LAY prima dell'invio. Restano da convertire l'invio, la quota chiesta prima dell'invio, l'abbinato, il recupero, il risultato e i limiti. Le righe LAY reali scritte da versioni precedenti hanno quota e stake della casa, quelle nuove avranno i valori convertiti: vanno distinte. Fino ad allora una di quelle righe si chiude solo con il risultato dato dalla casa (B-1 della revisione della #108).
 - **Impatto funzionale:** Il LAY su Magic non è disponibile in REAL
-- **Impatto finanziario potenziale:** Nessuno finché è rifiutato; senza conversione l'ordine avrebbe avuto prezzo e rischio diversi da quelli voluti
+- **Impatto finanziario potenziale:** Nessun nuovo ordine, perché è rifiutato. Per le righe LAY reali già nel database l'esposizione aperta è sbagliata: `against` a 1,50 con stake 20 conta 10 invece di 20, e i limiti la sottostimano
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** ALTA
 - **Priorità:** P1
@@ -2734,7 +2736,7 @@ Totale voci: **107**. Per stato: COVERED_BY_EXISTING_CARD 53, BLOCKED 8, WAITING
 - **Scheda:** RC-H11
 - **PR prevista:** PR di RC-H11
 - **Test richiesti:** T-H11-FU-02
-- **Criteri di accettazione:** Un LAY dell'applicazione e la scommessa inviata hanno lo stesso rischio e la stessa vincita, a meno dell'arrotondamento dichiarato, dall'invio alla liquidazione; altrimenti il rifiuto resta
+- **Criteri di accettazione:** Un LAY dell'applicazione e la scommessa inviata hanno lo stesso rischio e la stessa vincita, a meno dell'arrotondamento dichiarato, dall'invio alla liquidazione; le righe precedenti contano il rischio vero e non sono convertite due volte; altrimenti il rifiuto resta
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -2764,6 +2766,64 @@ Totale voci: **107**. Per stato: COVERED_BY_EXISTING_CARD 53, BLOCKED 8, WAITING
 - **PR prevista:** PR di RC-D04
 - **Test richiesti:** T-D04-FU-01
 - **Criteri di accettazione:** Un ordine paper su Betional è valutato sui prezzi della sua partita; uno snapshot di un'altra partita resta rifiutato
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D01-C
+
+- **Titolo:** Magic Markets: conversione del prezzo di `against` non confermata con risposte reali
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #108, giro 1 (B-2); DT-023
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/108#issuecomment-7959637174
+- **Commit di riferimento:** 44ef12b
+- **Provider o componente:** src/magicmarkets/magicOffers.ts
+- **Descrizione tecnica:** La conversione in quota LAY e il significato di `max` come stake della scommessa stessa vengono dalla documentazione ufficiale. Nessuna risposta reale li ha confermati.
+- **Impatto funzionale:** I prezzi LAY simulati su Magic non sono certificati
+- **Impatto finanziario potenziale:** Nessuno: il LAY reale è rifiutato
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Verificabile solo con lettura reale autorizzata (RC-P06, condizionata a G-04: ToS 27.1/5.7); nessun accesso a conti reali autorizzato
+- **Dipendenze:** RC-P06, G-04
+- **Issue:** #66
+- **Scheda:** RC-P06
+- **PR prevista:** PR di RC-P06
+- **Test richiesti:** T-P06-FU-01
+- **Criteri di accettazione:** Significato di prezzo e `max` confermato in sola lettura, oppure codice corretto; prima di togliere il rifiuto del LAY reale
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione del proprietario per la lettura reale (G-04)
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D01-D
+
+- **Titolo:** Magic Markets: quale età misurare per i prezzi nella simulazione
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #108, giro 1 (B-2); DT-023
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/108#issuecomment-7959637174
+- **Commit di riferimento:** 44ef12b
+- **Provider o componente:** src/magicmarkets (getMarketData), simulatore
+- **Descrizione tecnica:** RC-D05 prevede una soglia di 5 s sull'età dello snapshot. `updated_ts` è un'altra cosa: dice, al minuto, da quanto il prezzo non cambia, e si può azzerare a un riavvio della casa. Applicargli 5 s rifiuterebbe quasi tutti i prezzi validi. L'età va misurata dall'istante della lettura, tenendo conto del ritardo della casa, fino a circa 4 s. Per i prezzi fermi da ore, che secondo la casa possono non essere più disponibili, serve una regola a parte.
+- **Impatto funzionale:** Oggi un prezzo fermo da ore è accettato in simulazione
+- **Impatto finanziario potenziale:** Nessuno diretto: riguarda la simulazione
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-D05, che introduce la soglia sull'età dei prezzi
+- **Dipendenze:** RC-D01
+- **Issue:** #39
+- **Scheda:** RC-D05
+- **PR prevista:** PR di RC-D05
+- **Test richiesti:** T-D05-FU-01
+- **Criteri di accettazione:** La soglia approvata di 5 s si applica all'età della lettura; `updated_ts` è trattato con una regola propria, scritta e provata
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -3281,6 +3341,8 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-Q01-FU-06 | FU-C04-C | RC-Q01 | Annullare una richiesta di ripristino già confermata | Con il codice di RC-C04 la richiesta non si può annullare |
 | T-H11-FU-02 | FU-D01-A | RC-H11 | LAY reale su Magic: quota, stake, limiti, esito e recupero convertiti | Con il codice di RC-D01 il LAY è rifiutato |
 | T-D04-FU-01 | FU-D01-B | RC-D04 | Ordine paper su Betional con id Futodds e Betional diversi | Con il codice attuale l'ordine è rifiutato |
+| T-P06-FU-01 | FU-D01-C | RC-P06 | Prezzo di `against` nelle risposte reali | Con il prezzo letto come quota LAY i due lati non sono coerenti |
+| T-D05-FU-01 | FU-D01-D | RC-D05 | Età dei prezzi di Magic Markets | Con 5 s applicati a `updated_ts` quasi ogni prezzo è rifiutato |
 
 ## 5. Manutenzione
 

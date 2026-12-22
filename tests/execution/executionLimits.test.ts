@@ -62,6 +62,24 @@ const store = (over: Partial<BetRecord> = {}) => storage.saveBet({
 }, `key-${rows}`)
 const refused = { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'RISK_LIMIT' } }
 const sent = async (over: Partial<Signal> = {}) => { const p = spy(); const result = await run(p, over); return { calls: p.mock.calls.length, result, request: p.mock.calls[0]?.[0] } }
+
+it('RC-D01: an order the house never takes in REAL leaves no row, at every cycle; the others and the simulation go on', async () => {
+  const placeBet = spy()
+  const provider = {
+    placeBet, unsupportedRealOrder: ({ side }: { side: string }) => (side === 'LAY' ? 'LAY not supported' : undefined),
+    getMarketData: async (id: string) => ({ id, eventId: 'e', name: 'M', type: 'M', status: 'OPEN', selections: [{ id: 'x', name: 'X', layOdds: 2, layAvailable: 99 }] })
+  } as unknown as BettingProvider
+  const go = (over: Partial<Signal>) => engine.execute(signal(over), provider, storage, 'A v B', 'M')
+  for (let i = 0; i < 3; i++) {
+    expect(await go({ side: 'LAY' })).toMatchObject({ status: 'REJECTED', error: 'LAY not supported', rejectionEvidence: { kind: 'NOT_SENT', reason: 'ORDER_NOT_SUPPORTED' } })
+  }
+  expect(await storage.getBets()).toEqual([])
+  expect((await go({})).status).toBe('ACCEPTED')
+  engine.setMode('SIMULATION')
+  expect((await go({ side: 'LAY', marketId: 'sim' })).status).toBe('ACCEPTED')
+  expect(placeBet).toHaveBeenCalledTimes(1)
+})
+
 const expectRefused = async (over: Partial<Signal>, reason: string) => {
   const before = (await storage.getBets()).length
   const { calls, result } = await sent(over)

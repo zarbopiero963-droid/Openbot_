@@ -140,3 +140,4 @@ SIM Magic attendibile (top-of-book o profondità reale).
   - il prezzo di `against` era letto come quota LAY;
   - il LAY reale su Magic ora è rifiutato prima dell'invio, perché quota e stake non erano convertite (FU-D01-A);
   - la griglia dei risultati si chiede sempre per il lato `for`.
+- Dopo la revisione (giro 1): un LAY reale di una versione precedente si chiude solo con il risultato della casa; il LAY reale è fermato prima di scrivere una riga nello storico.

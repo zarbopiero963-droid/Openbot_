@@ -21,6 +21,7 @@ import { layOddsFromAgainst, magicOfferLevels } from '../../src/magicmarkets/mag
 import { StorageBackedSimulationProvider } from '../../src/execution/SimulationOrderAdapter'
 import { snapToOddsLadder } from '../../src/betfair/betfairOddsLadder'
 import { StorageManager } from '../../src/storage/index'
+import { logger } from '../../src/logging/index'
 import { magicApi } from '../../src/magicmarkets/MagicApi'
 import { outcomeFromWinlossGrid, profitFromWinlossCell } from '../../src/magicmarkets/magicSettlement'
 
@@ -107,7 +108,11 @@ describe('T-D01-01 — getMarketData reads the market it is asked for', () => {
   it('a failed read is not kept as "no price"', async () => {
     const magic = provider()
     h.status = 503
+    const warning = vi.spyOn(logger, 'warning').mockImplementation(() => undefined as never)
     expect(await magic.resolveMarketSelection('g1', 'MATCH_ODDS', 'Casa', 'BACK')).toBeNull()
+    expect(await magic.getMarkets('g1')).toEqual([])
+    expect(warning.mock.calls.map(([message]) => message)).toEqual(Array(2).fill(expect.stringContaining('falhou')))
+    warning.mockRestore()
     h.status = 200
     h.offers = [offer('for,h', [level(2, ['USDT', 1])])]
     expect(await magic.resolveMarketSelection('g1', 'MATCH_ODDS', 'Casa', 'BACK')).toMatchObject({ odds: 2 })
@@ -118,9 +123,13 @@ describe('no size is invented', () => {
   it.each<[string, unknown]>([
     ['no maximum', level(2, null)], ['maximum missing', { effective: { price: 2, min: null } }], ['zero', level(2, ['USDT', 0])], ['negative', level(2, ['USDT', -5])],
     ['another currency', level(2, ['EUR', 50])], ['unreadable maximum', level(2, ['USDT', 'x'])], ['unreadable minimum', level(2, ['USDT', 50], ['EUR', 5])],
-    ['price 1', level(1, ['USDT', 50])], ['no price', level(null, ['USDT', 50])], ['empty level', {}]
+    ['price 1', level(1, ['USDT', 50])], ['price below the ladder', level(1.0005, ['USDT', 50])], ['no price', level(null, ['USDT', 50])], ['empty level', {}]
   ])('%s: the level is left out', (_name, bad) => {
     expect(magicOfferLevels(offer('for,h', [bad, level(1.9, ['USDT', 3])]) as never)).toEqual({ side: 'BACK', levels: [{ odds: 1.9, available: 3 }] })
+  })
+  it('a LAY too long for the ladder is not shortened to 1000', () => {
+    expect(magicOfferLevels(offer('against,h', [level(1.0005, ['USDT', 50])]) as never)).toEqual({ side: 'LAY', levels: [] })
+    expect(magicOfferLevels(offer('against,h', [level(1.01, ['USDT', 109])]) as never)!.levels).toEqual([{ odds: 110, available: 1 }])
   })
   it('no price list: no level', () => {
     expect(magicOfferLevels({ bet_type: 'for,h' })).toEqual({ side: 'BACK', levels: [] })

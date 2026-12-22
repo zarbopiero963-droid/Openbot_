@@ -19,8 +19,9 @@ export function layOddsFromAgainst(price: number): number {
   return snapped < exact - 1e-9 ? nextTickUp(snapped) : snapped
 }
 
-/** Odds in the convention of the app for a price of the given side. */
-export function appOdds(side: BetSide, price: number): number {
+/** Odds in the convention of the app for a price of the given side; undefined for a price not on the ladder (from 1.01). */
+export function appOdds(side: BetSide, price: unknown): number | undefined {
+  if (typeof price !== 'number' || !Number.isFinite(price) || price < 1.01) return undefined
   return side === 'LAY' ? layOddsFromAgainst(price) : price
 }
 
@@ -33,14 +34,13 @@ export function magicOfferLevels(offer: MagicOffer): { side: BetSide; levels: Ma
   if (!side) return undefined
   const levels: MarketLiquidityLevel[] = []
   for (const { effective } of Array.isArray(offer.price_list) ? offer.price_list : []) {
-    const price = effective?.price
-    if (typeof price !== 'number' || !Number.isFinite(price) || price <= 1) continue
+    const odds = appOdds(side, effective?.price)
+    if (!odds) continue
     const max = magicUsdtAmount(effective?.max)
     if (!max) continue
     const hasMin = effective?.min !== null && effective?.min !== undefined
     const min = hasMin ? magicUsdtAmount(effective?.min) : 0
     if (min === undefined) continue
-    const odds = appOdds(side, price)
     // For a LAY the amounts of the provider are the risk: the same risk, written as the stake of the backer.
     const unit = side === 'LAY' ? odds - 1 : 1
     levels.push({ odds, available: max / unit, ...(min > 0 ? { minStake: min / unit } : {}) })
