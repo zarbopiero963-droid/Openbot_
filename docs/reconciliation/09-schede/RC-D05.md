@@ -157,6 +157,6 @@ Voce aggiunta dalla PR di RC-D04, con le stesse regole.
 - **Età dei prezzi:** massimo 5 s, limite incluso. Senza un orario leggibile, o con un orario futuro, l'ordine paper è rifiutato. La soglia vale solo per quote e quantità.
 - **Ritardo dal vivo:** l'ordine aspetta il ritardo pubblicato dalla casa e si abbina sui prezzi riletti dopo. Un ritardo non leggibile o oltre 30 s porta al rifiuto. 96EX e Magic Markets non lo pubblicano: l'ordine lo segnala (FU-D05-A, FU-D05-B).
 - **Latenza:** attesa fissa scelta dall'utente, da 0 (predefinita) a 10 s, sommata al ritardo della casa.
-- **Fila:** il lock degli ordini va a chi l'ha chiesto prima; il bot fermato non esegue altri ordini del ciclo; in SIM i segnali non eseguiti entro 30 s passano al ciclo successivo.
+- **Fila:** il lock degli ordini va a chi l'ha chiesto prima; con il bot fermato l'ordine ancora in coda e gli altri del ciclo non partono; in SIM i segnali non eseguiti entro 30 s passano per primi al ciclo successivo.
 - **Minimi:** stake minimo di Betional e 96EX; su 4casters e Golazo se la controparte rischierebbe meno di 10 USD sull'intero ordine, il resto non resta nel book.
 - Nessuna migrazione del database: i campi nuovi sono facoltativi. L'invio degli ordini reali non cambia.

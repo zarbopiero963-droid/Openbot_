@@ -15,25 +15,33 @@ const MAX_ORDER_DELAY_MS = 30_000
 /** A price that stands for longer is used, and the order says so. */
 const UNCHANGED_PRICE_NOTE_MS = 2 * 60 * 60_000
 
+let closing = false
 const waiting = new Set<() => void>()
+
+/** Calls `stop` when the application closes, at once if it is closing already. Returns how to forget it. */
+function onClosing(stop: () => void): () => void {
+  waiting.add(stop)
+  if (closing) stop()
+  return () => { waiting.delete(stop) }
+}
 
 /** False when the wait was cut short: the order was never matched. */
 function waitForDelay(ms: number): Promise<boolean> {
   return new Promise((resolve) => {
-    const end = (completed: boolean): void => {
-      clearTimeout(timer)
-      waiting.delete(cancel)
-      resolve(completed)
-    }
-    const cancel = (): void => end(false)
-    const timer = setTimeout(() => end(true), ms)
-    waiting.add(cancel)
+    const timer = setTimeout(() => { forget(); resolve(true) }, ms)
+    const forget = onClosing(() => { clearTimeout(timer); resolve(false) })
   })
 }
 
-/** The application is closing: a paper order still in its delay ends as REJECTED, instead of staying PENDING. */
-export function cancelSimulatedDelays(): void {
-  for (const cancel of [...waiting]) cancel()
+/**
+ * The application is closing: a paper order still reading its prices or in its delay, now or later, ends as REJECTED
+ * before the storage closes, instead of staying PENDING. Back to false only when the application starts.
+ */
+export function setSimulationClosing(value: boolean): void {
+  closing = value
+  if (!closing) return
+  for (const stop of [...waiting]) stop()
+  waiting.clear()
 }
 
 /** The house whose prices are read: `commissionAccount` is its account, where it gives one. */
@@ -235,13 +243,16 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
 
   /** One read of the book, with every check; a result = the order is refused. */
   private async readBook(request: PlaceBetRequest, marketDataSource: SimulationMarketSource): Promise<ReadBook | PlaceBetResult> {
+    if (closing) return { success: false, status: 'REJECTED', error: 'SIM order cancelled: the application is closing' }
     let market
     let timeout: ReturnType<typeof setTimeout> | undefined
+    let forget: (() => void) | undefined
     try {
       market = await Promise.race([
         marketDataSource.getMarketData(request.marketId),
         new Promise<never>((_, reject) => {
           timeout = setTimeout(() => reject(new Error('market snapshot timed out')), MARKET_SNAPSHOT_TIMEOUT_MS)
+          forget = onClosing(() => reject(new Error('the application is closing')))
         })
       ])
     } catch (error) {
@@ -249,6 +260,7 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
       return { success: false, status: 'REJECTED', error: `SIM market snapshot unavailable: ${message}` }
     } finally {
       if (timeout) clearTimeout(timeout)
+      forget?.()
     }
 
     if (this.storage.getBookmaker() !== this.bookmaker) {

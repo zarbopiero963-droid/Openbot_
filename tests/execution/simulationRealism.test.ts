@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,7 +6,7 @@ import type { BetRecord, BetSide, Bookmaker, Market, PlaceBetRequest } from '@bo
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp/openbot-d05-test', isPackaged: false, on: vi.fn() }, BrowserWindow: vi.fn(), session: {}, safeStorage: { isEncryptionAvailable: () => false }, shell: {} }))
 
 import { MAX_SIMULATION_LATENCY_MS, mergeSettingsWithDefaults } from '../../src/config/index'
-import { cancelSimulatedDelays, StorageBackedSimulationProvider } from '../../src/execution/SimulationOrderAdapter'
+import { setSimulationClosing, StorageBackedSimulationProvider } from '../../src/execution/SimulationOrderAdapter'
 import { commissionRateFor } from '../../src/execution/betSettlementMath'
 import { killSwitch } from '../../src/execution/killSwitch'
 import { SettlementService } from '../../src/execution/SettlementService'
@@ -31,6 +31,7 @@ beforeEach(async () => {
   vi.setSystemTime(START)
 })
 afterEach(async () => {
+  setSimulationClosing(false)
   vi.useRealTimers()
   vi.restoreAllMocks()
   await storage.close()
@@ -162,22 +163,75 @@ describe('one order at a time, without holding the others', () => {
     await holder.catch(() => undefined)
     expect(await queued).toContain('Storage closed')
   })
-  it('closing: the order in its delay ends as REJECTED and the storage waits for it', async () => {
-    const same = { eventId: 'e', marketId: 'm', selectionId: 's', side: 'BACK' as BetSide, odds: 2, stake: 10, clientReference: 'ref' }
+  it.each<[string, number, () => Partial<Market>, string[]]>([
+    ['in its delay', 0, () => ({ inPlay: true, orderDelayMs: 20_000 }), ['during its delay']],
+    ['still reading its prices, delay to come', 2_900, () => ({ inPlay: true, orderDelayMs: 20_000 }), ['snapshot unavailable']],
+    ['still reading its prices, no delay', 2_900, () => ({}), ['snapshot unavailable']],
+    ['in its delay, with another one in the queue', 0, () => ({ inPlay: true, orderDelayMs: 20_000 }), ['during its delay', 'order cancelled']],
+    // The application closes while the prices just read are checked.
+    ['about to start its delay', 0, () => ({ inPlay: true, get orderDelayMs() { setSimulationClosing(true); return 20_000 } }), ['during its delay']]
+  ])('closing with an order %s: REJECTED before the storage closes, no kill switch', async (name, readMs, over, errors) => {
+    const orders = errors.length
     const sim = new StorageBackedSimulationProvider(storage)
-    let closedWhenDone: boolean | undefined
-    const placed = storage.withOrderExecutionLock(async () => {
-      const result = await sim.placeSimulatedOrder({ orderType: 'LIMIT', ...same } as PlaceBetRequest, { id: 'b', mode: 'SIMULATION', ...same } as unknown as BetRecord, { getMarketData: async () => book({ inPlay: true, orderDelayMs: 20_000 }) })
-      closedWhenDone = !storage.isInitialized()
+    const openWhenDone: boolean[] = []
+    const placed = Array.from({ length: orders }, (_, n) => storage.withOrderExecutionLock(async () => {
+      const same = { eventId: 'e', marketId: 'm', selectionId: 's', side: 'BACK' as BetSide, odds: 2, stake: 10, clientReference: `ref${n}` }
+      const result = await sim.placeSimulatedOrder({ orderType: 'LIMIT', ...same } as PlaceBetRequest, { id: `b${n}`, mode: 'SIMULATION', ...same } as unknown as BetRecord, {
+        getMarketData: async () => { if (readMs) await pause(readMs); const market = book(); return Object.defineProperties(market, Object.getOwnPropertyDescriptors(over())) }
+      })
+      openWhenDone.push(storage.isInitialized())
       return result
-    })
+    }))
     await pause(100)
-    cancelSimulatedDelays()
+    if (!name.startsWith('about')) setSimulationClosing(true)
     await storage.close()
-    expect(await placed).toMatchObject({ success: false, status: 'REJECTED', error: expect.stringContaining('closing') })
-    expect(closedWhenDone).toBe(false)
+    for (const [n, result] of (await Promise.all(placed)).entries()) {
+      expect(result).toMatchObject({ success: false, status: 'REJECTED', error: expect.stringContaining('closing') })
+      expect(result.error).toContain(errors[n])
+    }
+    expect(openWhenDone).toEqual(Array(orders).fill(true))
     expect(killSwitch.isActive()).toBe(false)
   })
+  it('who waits too long gets an error, does not pass the others and leaves the queue working', async () => {
+    const done: string[] = []
+    let free!: () => void
+    let holder!: Promise<void>
+    await new Promise<void>((taken) => { holder = storage.withOrderExecutionLock(() => new Promise<void>((resolve) => { free = resolve; taken() })) })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const late = storage.withOrderExecutionLock(async () => { done.push('late') }).catch((error: Error) => error.message)
+    await vi.advanceTimersByTimeAsync(60_000)
+    const third = storage.withOrderExecutionLock(async () => { done.push('third') })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(await late).toContain('Timed out')
+    const fourth = storage.withOrderExecutionLock(async () => { done.push('fourth') })
+    await vi.advanceTimersByTimeAsync(100)
+    expect(done).toEqual([])
+    free()
+    vi.useRealTimers()
+    await Promise.all([holder, third, fourth])
+    expect(done).toEqual(['third', 'fourth'])
+  })
+  it('after somebody waited too long, closing still waits for who has the lock', async () => {
+    let free!: () => void
+    let holder!: Promise<void>
+    await new Promise<void>((taken) => { holder = storage.withOrderExecutionLock(() => new Promise<void>((resolve) => { free = resolve; taken() })) })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const late = storage.withOrderExecutionLock(async () => undefined).catch((error: Error) => error.message)
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(await late).toContain('Timed out')
+    vi.useRealTimers()
+    const closed = storage.close()
+    await pause(50)
+    expect(storage.isInitialized()).toBe(true)
+    free()
+    await Promise.all([holder, closed])
+  })
+  it('a lock file that cannot be released does not block the queue', async () => {
+    const lock = join(dir, readdirSync(dir).find((name) => name.endsWith('.db'))! + '.order.lock')
+    await expect(storage.withOrderExecutionLock(async () => { writeFileSync(lock, 'not json') })).rejects.toThrow()
+    rmSync(lock)
+    expect(await storage.withOrderExecutionLock(async () => 'next')).toBe('next')
+  }, 5000)
 })
 
 describe('T-D05-FU-03, T-D05-FU-04: smallest amounts of the house', () => {

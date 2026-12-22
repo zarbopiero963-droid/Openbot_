@@ -69,7 +69,7 @@ A ordem simulada lê o mercado de novo, sem cache, e usa todos os níveis public
 
 A ordem é recusada se o evento não corresponder a um único jogo do Futodds, se a resposta for de outro evento, se o estado do mercado não vier ou não for aberto, se não houver preço ou se a leitura falhar.
 
-Preços com mais de 5 s, ou sem horário confiável, não valem: a ordem simulada é recusada. Ao vivo, a ordem espera o atraso publicado (`inPlayDelayMs`) e casa com os preços lidos depois dele. Um atraso ilegível ou acima de 30 s faz a ordem simulada ser recusada. A casa não diz se o jogo já começou: o atraso só não vale quando o Futodds dá um início futuro, com fuso horário, e o jogo não está na lista ao vivo. Stake abaixo de 1 USD é recusada.
+Preços com mais de 5 s, ou sem horário confiável, não valem: a ordem simulada é recusada. Ao vivo, a ordem espera o atraso publicado (`inPlayDelayMs`) e casa com os preços lidos depois dele. Um atraso ilegível ou acima de 30 s faz a ordem simulada ser recusada. Se o atraso não vier na resposta ao vivo, ele não é simulado e a ordem avisa. A casa não diz se o jogo já começou: o atraso só não vale quando o Futodds dá um início futuro, com fuso horário, e o jogo não está na lista ao vivo. Stake abaixo de 1 USD é recusada.
 
 ## Configurações
 

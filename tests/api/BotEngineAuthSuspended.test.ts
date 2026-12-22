@@ -3,6 +3,7 @@ import type { AppSettings, PlaceBetResult, Signal } from '@bolt-types/index'
 
 // RC-A01 (scheda §26): the real BotEngine places nothing while the Futodds verification is suspended.
 const h = vi.hoisted(() => ({
+  mode: 'SIMULATION',
   signals: [] as Signal[],
   results: [] as PlaceBetResult[],
   session: { authorized: true } as { authorized: boolean; suspended?: boolean },
@@ -31,7 +32,7 @@ vi.mock('@execution/index', async () => {
   const { RiskManager } = await import('../../src/execution/RiskManager')
   h.execute = vi.fn(async () => h.results.shift() ?? { success: true, status: 'ACCEPTED' })
   return {
-    executionEngine: { execute: h.execute, getMode: () => 'SIMULATION' },
+    executionEngine: { execute: h.execute, getMode: () => h.mode },
     riskManager: new RiskManager(),
     settlementService: { settleOpenBets: async () => 0 }
   }
@@ -64,6 +65,7 @@ beforeEach(() => {
   h.signals = [signal('home', 'm1'), signal('away', 'm2'), signal('draw', 'm3')]
   h.results = []
   h.session = { authorized: true }
+  h.mode = 'SIMULATION'
   h.execute.mockClear()
 })
 
@@ -117,6 +119,34 @@ describe('RC-D05 — a row of paper orders, each with a delay', () => {
       await bot.runCycle([])
       expect(h.execute).toHaveBeenCalledTimes(orders + 3)
     } finally {
+      vi.useRealTimers()
+    }
+  })
+  it.each([['stopped', false], ['stopped and started again', true]])('bot %s while the order waits for its turn → the engine is told not to send it', async (_name, again) => {
+    const engine = new BotEngine() as unknown as { running: boolean; settings: AppSettings; stop(): void; runCycle(games: unknown[]): Promise<void> }
+    engine.running = true
+    engine.settings = settings
+    h.execute.mockImplementationOnce(async (...args: unknown[]) => {
+      const mayNotSend = args[6] as () => string | null
+      expect(mayNotSend()).toBeNull()
+      engine.stop()
+      engine.running = again
+      expect(mayNotSend()).toBe('bot parado')
+      return { success: false, status: 'REJECTED' }
+    })
+    await engine.runCycle([])
+    expect(h.execute).toHaveBeenCalledTimes(1)
+  })
+  it.each([['SIMULATION', ['home', 'away', 'draw', 'home', 'away']], ['REAL', ['home', 'away', 'draw']]] as const)('%s: every signal has its turn, although each order takes longer than the limit', async (mode, expected) => {
+    h.mode = mode
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      h.execute.mockImplementation(async () => { vi.setSystemTime(Date.now() + 30_001); return { success: false, status: 'REJECTED' } })
+      const bot = await runCycle()
+      while (h.execute.mock.calls.length < expected.length) await bot.runCycle([])
+      expect(h.execute.mock.calls.map(([item]) => (item as Signal).selectionId)).toEqual(expected)
+    } finally {
+      h.execute.mockImplementation(async () => h.results.shift() ?? { success: true, status: 'ACCEPTED' })
       vi.useRealTimers()
     }
   })

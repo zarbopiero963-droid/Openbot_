@@ -15,7 +15,7 @@ import { futoddsClient } from '@futodds/index'
 import { strategyEngine } from '@strategies/index'
 import { executionEngine, settlementService, MAGIC_UNMATCHED_REFRESH_MS } from '@execution/index'
 import { OrderResolutionService } from '@execution/OrderResolutionService'
-import { cancelSimulatedDelays } from '@execution/SimulationOrderAdapter'
+import { setSimulationClosing } from '@execution/SimulationOrderAdapter'
 import { killSwitch, type KillSwitchState } from '@execution/killSwitch'
 import { realGate } from '@execution/realGate'
 import { shouldRunSimulationReconciliation } from '../execution/simulationReconciliation'
@@ -134,6 +134,7 @@ export class AppOrchestrator {
 
   async initialize(): Promise<void> {
     if (this.initialized) return
+    setSimulationClosing(false)
 
     const userDataPath = app.getPath('userData')
     authManager.initialize(userDataPath)
@@ -1230,7 +1231,7 @@ export class AppOrchestrator {
     this.stopSimulationReconciliation()
     this.realOrderReconciliation.stop()
     botEngine.stop()
-    cancelSimulatedDelays()
+    setSimulationClosing(true)
     tipsService.stop()
     authManager.stopPeriodicRefresh()
     futoddsClient.stopPolling()
