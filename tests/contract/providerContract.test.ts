@@ -13,7 +13,7 @@ const m = vi.hoisted(() => ({
   bf: { getBalance: vi.fn(), getMarketsForEvent: vi.fn(), getMarketBook: vi.fn(), placeBet: vi.fn(), fetchWithSession: vi.fn() },
   bt: { fetchJson: vi.fn() },
   ex: { requestJson: vi.fn(), evaluateInExchange: vi.fn() },
-  bdx: { balances: vi.fn(), markets: vi.fn(), createOrder: vi.fn(), getOrder: vi.fn(), orderTrades: vi.fn(), cancelOrder: vi.fn(), findOrderByReference: vi.fn(), prices: vi.fn(), setApiKeys: vi.fn() },
+  bdx: { balances: vi.fn(), markets: vi.fn(), market: vi.fn(), createOrder: vi.fn(), getOrder: vi.fn(), orderTrades: vi.fn(), cancelOrder: vi.fn(), findOrderByReference: vi.fn(), prices: vi.fn(), setApiKeys: vi.fn() },
   magic: { getBalance: vi.fn(), getOffers: vi.fn(), createBetslip: vi.fn(), waitForQuote: vi.fn(), createOrder: vi.fn(), getOrder: vi.fn(), getEvent: vi.fn(), getBetTypeWinlossGrid: vi.fn(), request: vi.fn(), getTrackedOrder: vi.fn() },
   fc: { me: vi.fn(), singleOrderbook: vi.fn(), placeOrder: vi.fn(), betsByReference: vi.fn(), cancelByReference: vi.fn() }
 }))
@@ -240,6 +240,11 @@ const ADAPTERS: Record<Bookmaker, AdapterCase> = {
     proves: {
       balance: balance(betdex),
       markets: markets(betdex, 'mk1'),
+      executableSnapshot: async () => {
+        const { selections, ...market } = await betdex().getMarketData(BDX_MARKET)
+        expect(market).toMatchObject({ id: BDX_MARKET, eventId: 'g1', status: 'OPEN' })
+        expect(selections).toMatchObject([{ id: 'out1', backOffers: [{ odds: 2, available: 4 }], layOffers: [{ odds: 2.1, available: 5 }] }])
+      },
       placeOrder: accepted(betdex, { marketId: BDX_MARKET, selectionId: 'out1' }, 'o1'),
       cancelOrder: cancels(betdex, 'o1'),
       orderStatus: async () => expect(await betdex().readOrder('o1', 'BACK')).toMatchObject({ status: 'ACCEPTED', matchedStake: 10 }),
@@ -325,6 +330,12 @@ beforeEach(() => {
 
   m.bdx.balances.mockResolvedValue([{ currencyId: 'USDC', balanceAvailable: 12.5 }])
   m.bdx.markets.mockResolvedValue({ markets: [{ id: 'mk1', name: 'Match Odds' }], outcomes: [] })
+  m.bdx.market.mockResolvedValue({
+    id: 'mk1', event: { _ids: ['ev1'] }, marketOutcomes: { _ids: ['out1'] }, currencyId: 'USDC', status: 'Open', suspended: false, published: true
+  })
+  m.bdx.prices.mockResolvedValue([{
+    marketId: 'mk1', prices: [{ side: 'Against', outcomeId: 'out1', price: 2, amount: 4 }, { side: 'For', outcomeId: 'out1', price: 2.1, amount: 5 }]
+  }])
   m.bdx.createOrder.mockResolvedValue({ ok: true, data: { orders: [bdxOrder()], trades: [BDX_TRADE], markets: [] } })
   m.bdx.getOrder.mockResolvedValue({ orders: [bdxOrder()], trades: [BDX_TRADE], markets: [] })
   m.bdx.cancelOrder.mockResolvedValue({ ok: true })
@@ -423,7 +434,7 @@ describe('T-G02-01 — the SIM adapter follows the same contract', () => {
       expect(await sim.findOrdersByClientReference('sim-1')).toMatchObject([{ externalBetId: placed.betId }])
 
       // A house without executable prices: a clear refusal, no order.
-      const refused = await sim.placeSimulatedOrder({ ...order, clientReference: 'sim-2' }, { ...bet, clientReference: 'sim-2' }, betdex())
+      const refused = await sim.placeSimulatedOrder({ ...order, clientReference: 'sim-2' }, { ...bet, clientReference: 'sim-2' }, connect(new FourcastersProvider('fourcasters')))
       expect(refused).toMatchObject({ success: false, status: 'REJECTED', error: expect.stringContaining('executableSnapshot') })
       expect(await sim.findOrdersByClientReference('sim-2')).toBeNull()
     } finally {

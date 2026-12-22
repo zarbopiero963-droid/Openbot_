@@ -92,6 +92,12 @@ Em modo **Real**, o resultado vem só da API: status da ordem + `profitLoss` dos
 
 Em **Simulação**, vale a liquidação por placar Futodds, como nas outras casas.
 
+## Preços na simulação
+
+A ordem simulada usa uma leitura nova do mercado (`GET /markets?ids=…`) e do livro (`GET /market-prices?marketIds=…`), nunca o cache. A favor toma as ofertas `Against`; contra toma as ofertas `For`; `amount` é a stake do apostador a favor. Sem jogo ligado ao evento, sem preço, sem quantidade, com o mercado suspenso ou em outra moeda, ou com a leitura falha, a ordem simulada é recusada (`BetdexProvider.getMarketData`).
+
+A simulação não aplica o atraso de ~5 s das ordens ao vivo.
+
 A cada 10 s o `SettlementService.refreshBetdexOrders` atualiza as ordens abertas (UNMATCHED, PENDING, ACCEPTED) e cancela o que passou da duração.
 
 ## Dicas CSV e mapeamento Betfair → BetDEX

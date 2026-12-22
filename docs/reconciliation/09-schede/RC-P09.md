@@ -127,3 +127,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Livello 3 BetDEX.
+
+### Follow-up integrati (registro 18)
+
+Voce aggiunta dalla PR di RC-D02; fa parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-D02-A** — Formato reale di mercati e prezzi (`currencyId`, stato, verso di `side`). Test: T-P09-FU-01.

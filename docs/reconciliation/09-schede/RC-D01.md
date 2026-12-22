@@ -141,3 +141,4 @@ SIM Magic attendibile (top-of-book o profondità reale).
   - il LAY reale su Magic ora è rifiutato prima dell'invio, perché quota e stake non erano convertite (FU-D01-A);
   - la griglia dei risultati si chiede sempre per il lato `for`.
 - Dopo la revisione (giro 1): un LAY reale di una versione precedente si chiude solo con il risultato della casa, o con quello dichiarato dall'operatore (giro 2); il LAY reale è fermato prima di scrivere una riga nello storico.
+- Chiusura: PR #108, merge `19587f8` (22/12/2026), giro 3 APPROVED su `ad1ddee`; Agent37 69/69; post-merge PASS (rapporto c7961192536).

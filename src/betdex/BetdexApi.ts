@@ -225,6 +225,12 @@ export class BetdexApi {
     return out
   }
 
+  /** One market as it is now (never from a cache); undefined when the API does not list it. */
+  async market(marketId: string): Promise<BdxMarket | undefined> {
+    const json = await this.getOrThrow<{ markets?: BdxMarket[] }>('/markets', { ids: [marketId] })
+    return (json.markets ?? []).find((item) => item.id === marketId)
+  }
+
   async prices(marketIds: string[]): Promise<BdxMarketPrices[]> {
     const out: BdxMarketPrices[] = []
     for (let i = 0; i < marketIds.length; i += MAX_IDS_PER_CALL) {
