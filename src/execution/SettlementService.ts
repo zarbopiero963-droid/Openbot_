@@ -529,8 +529,13 @@ export class SettlementService {
     return updatedCount
   }
 
-  /** The amounts of the order just read, also when it does not give them; the ones of the row only without an answer. */
+  /**
+   * The amounts of the order just read, also when it does not give them; the ones of the row only without an answer.
+   * RC-D01: a real LAY was sent by an earlier version with the price and the stake of the `against` bet, which are not
+   * the ones of a LAY. Its result is only the one given by the provider; until then the row stays open (FU-D01-A).
+   */
   private magicPosition(bet: BetRecord, snapshot: OrderFill | null): { stake: number; odds: number } | null {
+    if (bet.mode === 'REAL' && bet.side === 'LAY') return null
     if (bet.mode !== 'REAL' || !snapshot) return settledPosition(bet)
     const { matchedStake, matchedOdds, remainingStake } = snapshot
     return settledPosition({ ...bet, limitOdds: bet.limitOdds ?? bet.odds, matchedStake, matchedOdds, remainingStake })

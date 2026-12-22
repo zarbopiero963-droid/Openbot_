@@ -124,6 +124,8 @@ export interface SessionInfo {
 export interface MarketLiquidityLevel {
   odds: number
   available: number
+  /** Smallest stake accepted at this price; absent without a minimum. */
+  minStake?: number
 }
 
 export interface Selection {
@@ -133,7 +135,9 @@ export interface Selection {
   layOdds?: number
   backAvailable?: number
   layAvailable?: number
+  /** Prices available to a BACK order, as the exchanges publish them (Betfair: availableToBack). */
   backOffers?: MarketLiquidityLevel[]
+  /** Prices available to a LAY order (Betfair: availableToLay). */
   layOffers?: MarketLiquidityLevel[]
 }
 
@@ -299,6 +303,7 @@ export type NotSentReason =
   | 'INVALID_STAKE'
   | 'STAKE_ROUNDS_TO_ZERO'
   | 'SELECTION_INCOMPLETE'
+  | 'ORDER_NOT_SUPPORTED'
   | 'MARKET_UNRESOLVED'
   | 'NO_PRICE_AVAILABLE'
   | 'INVALID_ODDS'
@@ -696,6 +701,8 @@ export interface BettingProvider {
    * every request that can make an order. Without it an exception from placeBet is always uncertain.
    */
   readonly gatesEveryCreate?: true
+  /** RC-D01: why placeBet would refuse a REAL order like this one whatever its price: asked before anything is stored. */
+  unsupportedRealOrder?(order: Pick<PlaceBetRequest, 'side' | 'marketId'>): string | undefined
   /** These three throw UnsupportedCapability when not available: never false or [] in its place. */
   cancelBet(betId: string): Promise<boolean>
   getOpenBets(): Promise<BetRecord[]>

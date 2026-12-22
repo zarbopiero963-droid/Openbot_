@@ -84,10 +84,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B05-C | Fuse Electron non configurati: il pacchetto accetta --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-B05-D | Motivo del login non confermato attribuito a una richiesta non collegata | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-B05-E | Betfair: richieste da una pagina rifiutata se lo stato è ancora connected | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
-| FU-B06-A | Token negli indirizzi CSV delle dicas salvati in chiaro nel database | P2 | RESOLVED | RC-C04 | #33 |
+| FU-B06-A | Token negli indirizzi CSV delle dicas salvati in chiaro nel database | P2 | VERIFIED | RC-C04 | #33 |
 | FU-B06-B | Cookie delle sessioni di Chrome su Linux senza portachiavi | P2 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-B06-C | Token Futodds nell'intestazione: verifica con il servizio reale | P2 | COVERED_BY_EXISTING_CARD | RC-E01 | #13 |
-| FU-B06-D | Messaggi già scritti nel database da versioni precedenti con una credenziale in chiaro | P2 | RESOLVED | RC-C04 | #33 |
+| FU-B06-D | Messaggi già scritti nel database da versioni precedenti con una credenziale in chiaro | P2 | VERIFIED | RC-C04 | #33 |
 | FU-B06-E | Log dell'app portable Windows non raccolti né controllati per i segreti | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-B06-F | La rimozione di una credenziale attende la verifica in corso; richieste Magic senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-B06-G | Aggiornamento del riquadro «Credenciais neste computador» senza test automatico dell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
@@ -120,13 +120,17 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-C02-B | 96EX: ordine senza parte abbinata all'ultima lettura, poi abbinato e liquidato ad app chiusa, mai liquidato qui | P2 | VERIFIED | RC-C03 | #32 |
 | FU-C02-C | Notifica Telegram: un ordine abbinato in parte mostra solo la stake richiesta | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-C03-A | Scritture diverse dagli ordini fuori dal lock tra processi | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
-| FU-C03-B | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | P3 | RESOLVED | RC-C04 | #33 |
-| FU-C03-C | File del database perso mentre l'app è aperta: ordini persi alla chiusura | P2 | RESOLVED | RC-C04 | #33 |
+| FU-C03-B | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | P3 | VERIFIED | RC-C04 | #33 |
+| FU-C03-C | File del database perso mentre l'app è aperta: ordini persi alla chiusura | P2 | VERIFIED | RC-C04 | #33 |
 | FU-C04-A | Copie del database fatte prima dell'aggiornamento: contengono ancora token e vecchi messaggi | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-C04-B | Token nel percorso di un indirizzo non riconoscibile dalla forma | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-C04-C | Annullare una richiesta di ripristino già confermata | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
+| FU-D01-A | LAY reale su Magic Markets: convertire quota, stake, limiti, esito e recupero | P1 | COVERED_BY_EXISTING_CARD | RC-H11 | #47 |
+| FU-D01-B | Ordini paper su Betional sempre rifiutati: id della partita e id della casa diversi | P2 | COVERED_BY_EXISTING_CARD | RC-D04 | #38 |
+| FU-D01-C | Magic Markets: conversione del prezzo di `against` non confermata con risposte reali | P2 | BLOCKED | RC-P06 | #66 |
+| FU-D01-D | Magic Markets: quale età misurare per i prezzi nella simulazione | P2 | COVERED_BY_EXISTING_CARD | RC-D05 | #39 |
 
-Totale voci: **105**. Per stato: COVERED_BY_EXISTING_CARD 51, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 5, VERIFIED 39, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 48, P3 45.
+Totale voci: **109**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 9, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 43, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 51, P3 45.
 
 ## 3. Schede delle voci
 
@@ -2000,19 +2004,19 @@ Totale voci: **105**. Per stato: COVERED_BY_EXISTING_CARD 51, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Medio: chi copia il database o un backup ottiene il token della fonte
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C04 (DT-022): nel database resta la forma senza token; l'indirizzo intero è cifrato dal sistema, in memoria o fornito all'avvio. Le copie fatte prima dell'aggiornamento non cambiano: FU-C04-A. Un token nel percorso senza una forma riconoscibile resta scritto: FU-C04-B
 - **Dipendenze:** RC-B06
 - **Issue:** #33
 - **Scheda:** RC-C04
-- **PR prevista:** PR di RC-C04
+- **PR prevista:** #107
 - **Test richiesti:** T-C04-FU-01
 - **Criteri di accettazione:** Nessun token in chiaro nel database e nei backup; fonti esistenti ancora utilizzabili
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C04; tests/storage/oldSecrets.test.ts (T-C04-FU-01), harness `rc-c04-inprocess.cjs` 19/19
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C04 (da annotare nella PR successiva)
+- **Commit finale:** 9d4a318 (squash della PR #107)
+- **Revisione indipendente:** Giro 3 APPROVED su `d225d7f` (#107, commento 7958267521)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-B06-B
@@ -2087,19 +2091,19 @@ Totale voci: **105**. Per stato: COVERED_BY_EXISTING_CARD 51, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Medio: chi copia il database o un backup può leggere una credenziale ripetuta in un vecchio errore
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C04 (DT-022): migrazione 026 con copia verificata, file riscritto per intero. Le copie fatte prima dell'aggiornamento non cambiano: FU-C04-A
 - **Dipendenze:** RC-B06
 - **Issue:** #33
 - **Scheda:** RC-C04
-- **PR prevista:** PR di RC-C04
+- **PR prevista:** #107
 - **Test richiesti:** T-C04-FU-02
 - **Criteri di accettazione:** Righe esistenti oscurate con una migrazione reversibile e un backup verificato, senza altre modifiche; nessuna copia in chiaro nei backup nuovi
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C04; tests/storage/oldSecrets.test.ts (T-C04-FU-02), harness `rc-c04-inprocess.cjs` 19/19
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C04 (da annotare nella PR successiva)
+- **Commit finale:** 9d4a318 (squash della PR #107)
+- **Revisione indipendente:** Giro 3 APPROVED su `d225d7f` (#107, commento 7958267521)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-B06-E
@@ -2580,19 +2584,19 @@ Totale voci: **105**. Per stato: COVERED_BY_EXISTING_CARD 51, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C04 (DT-022): `applySettlement` riconosce il lock già tenuto dal chiamante
 - **Dipendenze:** RC-C03
 - **Issue:** #33
 - **Scheda:** RC-C04
-- **PR prevista:** PR di RC-C04
+- **PR prevista:** #107
 - **Test richiesti:** T-C04-FU-03
 - **Criteri di accettazione:** Una scrittura della liquidazione avviata da dentro il lock termina subito, senza rilasciarlo prima del tempo
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C04; tests/execution/settlementLock.test.ts (T-C04-FU-03)
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C04 (da annotare nella PR successiva)
+- **Commit finale:** 9d4a318 (squash della PR #107)
+- **Revisione indipendente:** Giro 3 APPROVED su `d225d7f` (#107, commento 7958267521)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-C03-C
@@ -2609,19 +2613,19 @@ Totale voci: **105**. Per stato: COVERED_BY_EXISTING_CARD 51, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C04 (DT-022): ad app aperta i dati in memoria sono salvati in una copia e il kill switch è attivato; all'avvio un database assente con copie esistenti attiva il kill switch e avvisa
 - **Dipendenze:** RC-C03
 - **Issue:** #33
 - **Scheda:** RC-C04
-- **PR prevista:** PR di RC-C04
+- **PR prevista:** #107
 - **Test richiesti:** T-C04-FU-04
 - **Criteri di accettazione:** Con il file perso, l'operatore è avvisato e può salvare o ripristinare gli ordini; un riavvio non parte da un database vuoto senza avviso
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C04; tests/storage/backup.test.ts (T-C04-FU-04), harness `rc-c04-inprocess.cjs` 19/19
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C04 (da annotare nella PR successiva)
+- **Commit finale:** 9d4a318 (squash della PR #107)
+- **Revisione indipendente:** Giro 3 APPROVED su `d225d7f` (#107, commento 7958267521)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-C04-A
@@ -2704,6 +2708,122 @@ Totale voci: **105**. Per stato: COVERED_BY_EXISTING_CARD 51, BLOCKED 8, WAITING
 - **PR prevista:** PR di RC-Q01
 - **Test richiesti:** T-Q01-FU-06
 - **Criteri di accettazione:** Finché l'applicazione è aperta, l'utente può annullare la richiesta; al riavvio i dati non cambiano
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D01-A
+
+- **Titolo:** LAY reale su Magic Markets: convertire quota, stake, limiti, esito e recupero
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-D01 (#35), DT-023
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/35
+- **Commit di riferimento:** 9d4a318
+- **Provider o componente:** src/magicmarkets (placeBet, magicSettlement, magicOrderRecovery), src/execution (limiti)
+- **Descrizione tecnica:** Il prezzo di `against` è la quota della scommessa stessa, non la quota LAY; la stake è il rischio. Fino a RC-C04 l'adapter inviava la quota e la stake LAY senza convertirle. RC-D01 converte quota e quantità nei segnali e nel simulatore e in REAL rifiuta il LAY prima dell'invio. Restano da convertire l'invio, la quota chiesta prima dell'invio, l'abbinato, il recupero, il risultato e i limiti. Le righe LAY reali scritte da versioni precedenti hanno quota e stake della casa, quelle nuove avranno i valori convertiti: vanno distinte. Fino ad allora una di quelle righe si chiude solo con il risultato dato dalla casa o dichiarato dall'operatore (B-1 e B-3 della revisione della #108); i limiti di quel risultato dichiarato (`checkedResult`) ora valgono per la scommessa stessa e vanno rivisti con la conversione.
+- **Impatto funzionale:** Il LAY su Magic non è disponibile in REAL
+- **Impatto finanziario potenziale:** Nessun nuovo ordine, perché è rifiutato. Per le righe LAY reali già nel database l'esposizione aperta è sbagliata: `against` a 1,50 con stake 20 conta 10 invece di 20, e a 3,00 con stake 10 conta 20 invece di 10: sotto quota 2,00 i limiti la sottostimano, sopra la sovrastimano
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** ALTA
+- **Priorità:** P1
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H11, che completa gli ordini Magic Markets; nel frattempo il LAY è rifiutato
+- **Dipendenze:** RC-D01
+- **Issue:** #47
+- **Scheda:** RC-H11
+- **PR prevista:** PR di RC-H11
+- **Test richiesti:** T-H11-FU-02
+- **Criteri di accettazione:** Un LAY dell'applicazione e la scommessa inviata hanno lo stesso rischio e la stessa vincita, a meno dell'arrotondamento dichiarato, dall'invio alla liquidazione; le righe precedenti contano il rischio vero e non sono convertite due volte; altrimenti il rifiuto resta
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D01-B
+
+- **Titolo:** Ordini paper su Betional sempre rifiutati: id della partita e id della casa diversi
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-D01 (#35), DT-023
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/35
+- **Commit di riferimento:** 9d4a318
+- **Provider o componente:** src/betional/BetionalProvider.ts (getMarketData), src/execution/SimulationOrderAdapter.ts:122
+- **Descrizione tecnica:** Il simulatore rifiuta uno snapshot il cui evento non è quello dell'ordine. Betional restituisce il proprio id, mentre l'ordine porta l'id della partita Futodds: i due non coincidono mai quando la partita è collegata. Letto nel codice, non ancora provato con un test.
+- **Impatto funzionale:** La simulazione su Betional rifiuta gli ordini
+- **Impatto finanziario potenziale:** Nessuno: il rifiuto è fail-closed
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-D04, che riguarda la simulazione su Betional
+- **Dipendenze:** RC-D01
+- **Issue:** #38
+- **Scheda:** RC-D04
+- **PR prevista:** PR di RC-D04
+- **Test richiesti:** T-D04-FU-01
+- **Criteri di accettazione:** Un ordine paper su Betional è valutato sui prezzi della sua partita; uno snapshot di un'altra partita resta rifiutato
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D01-C
+
+- **Titolo:** Magic Markets: conversione del prezzo di `against` non confermata con risposte reali
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #108, giro 1 (B-2); DT-023
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/108#issuecomment-7959637174
+- **Commit di riferimento:** 44ef12b
+- **Provider o componente:** src/magicmarkets/magicOffers.ts
+- **Descrizione tecnica:** La conversione in quota LAY e il significato di `max` come stake della scommessa stessa vengono dalla documentazione ufficiale. Nessuna risposta reale li ha confermati.
+- **Impatto funzionale:** I prezzi LAY simulati su Magic non sono certificati
+- **Impatto finanziario potenziale:** Nessuno: il LAY reale è rifiutato
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Verificabile solo con lettura reale autorizzata (RC-P06, condizionata a G-04: ToS 27.1/5.7); nessun accesso a conti reali autorizzato
+- **Dipendenze:** RC-P06, G-04
+- **Issue:** #66
+- **Scheda:** RC-P06
+- **PR prevista:** PR di RC-P06
+- **Test richiesti:** T-P06-FU-01
+- **Criteri di accettazione:** Significato di prezzo e `max` confermato in sola lettura, oppure codice corretto; prima di togliere il rifiuto del LAY reale
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione del proprietario per la lettura reale (G-04)
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D01-D
+
+- **Titolo:** Magic Markets: quale età misurare per i prezzi nella simulazione
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #108, giro 1 (B-2); DT-023
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/108#issuecomment-7959637174
+- **Commit di riferimento:** 44ef12b
+- **Provider o componente:** src/magicmarkets (getMarketData), simulatore
+- **Descrizione tecnica:** RC-D05 prevede una soglia di 5 s sull'età dello snapshot. `updated_ts` è un'altra cosa: dice, al minuto, da quanto il prezzo non cambia, e si può azzerare a un riavvio della casa. Applicargli 5 s rifiuterebbe quasi tutti i prezzi validi. L'età va misurata dall'istante della lettura, tenendo conto del ritardo della casa, fino a circa 4 s. Per i prezzi fermi da ore, che secondo la casa possono non essere più disponibili, serve una regola a parte.
+- **Impatto funzionale:** Oggi un prezzo fermo da ore è accettato in simulazione
+- **Impatto finanziario potenziale:** Nessuno diretto: riguarda la simulazione
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-D05, che introduce la soglia sull'età dei prezzi
+- **Dipendenze:** RC-D01
+- **Issue:** #39
+- **Scheda:** RC-D05
+- **PR prevista:** PR di RC-D05
+- **Test richiesti:** T-D05-FU-01
+- **Criteri di accettazione:** La soglia approvata di 5 s si applica all'età della lettura; `updated_ts` è trattato con una regola propria, scritta e provata
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -3219,6 +3339,10 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-N02-FU-09 | FU-C04-A | RC-N02 | Copie fatte prima dell'aggiornamento, con testi non oscurati | Con il codice di RC-C04 l'interfaccia non segnala quelle copie |
 | T-Q01-FU-05 | FU-C04-B | RC-Q01 | Token nel percorso di un indirizzo non riconoscibile dalla forma | Con il codice di RC-C04 l'utente non vede che cosa resta scritto |
 | T-Q01-FU-06 | FU-C04-C | RC-Q01 | Annullare una richiesta di ripristino già confermata | Con il codice di RC-C04 la richiesta non si può annullare |
+| T-H11-FU-02 | FU-D01-A | RC-H11 | LAY reale su Magic: quota, stake, limiti, esito e recupero convertiti | Con il codice di RC-D01 il LAY è rifiutato |
+| T-D04-FU-01 | FU-D01-B | RC-D04 | Ordine paper su Betional con id Futodds e Betional diversi | Con il codice attuale l'ordine è rifiutato |
+| T-P06-FU-01 | FU-D01-C | RC-P06 | Prezzo di `against` nelle risposte reali | Con il prezzo letto come quota LAY i due lati non sono coerenti |
+| T-D05-FU-01 | FU-D01-D | RC-D05 | Età dei prezzi di Magic Markets | Con 5 s applicati a `updated_ts` quasi ogni prezzo è rifiutato |
 
 ## 5. Manutenzione
 

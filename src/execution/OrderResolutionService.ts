@@ -197,7 +197,7 @@ export class OrderResolutionService {
     if (mode === 'SIMULATION' && bet.clientReference && lookup.answer === 'unavailable') throw new Refused('registro simulado ambíguo')
     const contradicts = lookup.answer === 'found' && !COMPATIBLE[decision]?.includes(lookup.order.status)
     if (contradicts) throw new Refused(`a casa responde outra coisa: ${describe(lookup.order)}. Use a evidência da casa`)
-    const result = decision === 'SETTLED' ? checkedResult(bet, request.result, lookup.answer === 'found' ? lookup.order.matchedOdds : undefined) : undefined
+    const result = decision === 'SETTLED' ? checkedResult(bet, this.context.storage.getBookmaker(), request.result, lookup.answer === 'found' ? lookup.order.matchedOdds : undefined) : undefined
     const seen = lookup.answer === 'found' ? describe(lookup.order) : LOOKUP_SUMMARY[lookup.answer]
     const warning = decision === 'CLOSED_UNMATCHED' && bet.status === 'ACCEPTED' ? '; ATENÇÃO: a ordem constava como correspondida, em quantidade não informada, e sairá da exposição' : ''
     return {
@@ -262,12 +262,14 @@ function describe(order: OrderEvidence): string {
 /**
  * A declared result cannot be a larger loss than the risk of the order, nor a gain the order could not make. A BACK
  * may have been matched at a better price than asked: up to half more, or the price the bookmaker gives.
+ * RC-D01: a LAY of Magic Markets (only REAL orders get here) has the price and the stake of the `against` bet itself, as a BACK (FU-D01-A).
  */
-function checkedResult(bet: BetRecord, value: unknown, matchedOdds = 0): number {
+function checkedResult(bet: BetRecord, house: string | null, value: unknown, matchedOdds = 0): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) throw new Refused('informe o resultado final (lucro ou prejuízo)')
   const result = Math.round(value * 100) / 100
-  const maxLoss = betLiability(bet.side, bet.stake, bet.limitOdds ?? bet.odds)
-  const maxGain = bet.side === 'LAY' ? bet.stake : bet.stake * (Math.max(bet.odds * 1.5, matchedOdds) - 1)
+  const side = house === 'magicmarkets' ? 'BACK' : bet.side
+  const maxLoss = betLiability(side, bet.stake, bet.limitOdds ?? bet.odds)
+  const maxGain = side === 'LAY' ? bet.stake : bet.stake * (Math.max(bet.odds * 1.5, matchedOdds) - 1)
   if (result < -maxLoss - 0.005 || result > maxGain + 0.005) throw new Refused(`resultado impossível para esta ordem (entre ${(-maxLoss).toFixed(2)} e ${maxGain.toFixed(2)})`)
   return result
 }

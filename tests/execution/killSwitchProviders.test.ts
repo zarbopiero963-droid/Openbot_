@@ -392,7 +392,8 @@ describe('RC-B02 — census of the HTTP write calls in src/ (a new one must be c
 describe('RC-B04 — the adapter refuses an order riskier than the limits allow', () => {
   const refused = { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'RISK_LIMIT' } }
 
-  it.each(placing)('%s: LAY at the maximum risk is sent, one cent above is not', async (_name, place) => {
+  // RC-D01: Magic Markets sends no LAY yet, see below.
+  it.each(placing.filter(([name]) => !name.startsWith('Magic')))('%s: LAY at the maximum risk is sent, one cent above is not', async (_name, place) => {
     ;(betdexApi as unknown as { session?: unknown }).session = undefined
     await place({ side: 'LAY', odds: 3, maxLiability: 20 })
     expect(h.mutations.length).toBeGreaterThan(0)
@@ -417,10 +418,18 @@ describe('RC-B04 — the adapter refuses an order riskier than the limits allow'
     expect(h.mutations.length).toBeGreaterThan(0)
   })
 
-  it.each(['Magic Markets placeBet', 'BetDEX placeBet', '4casters placeBet'])('%s, take_only: a live quote worse than the signal is checked, not the signal', async (name) => {
+  it.each(['make_and_take', 'take_only'] as const)('Magic Markets, %s: a LAY is not sent, whatever the limit (RC-D01)', async (exchangeMode) => {
+    const place = placing.find(([item]) => item === 'Magic Markets placeBet')![1]
+    const notSent = { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'ORDER_NOT_SUPPORTED' } }
+    expect(await place({ side: 'LAY', odds: 3, exchangeMode })).toMatchObject(notSent)
+    expect(await place({ side: 'LAY', odds: 3, exchangeMode, marketId: 'fb|ev1|against,ml,h', selectionId: 'against,ml,h' })).toMatchObject(notSent)
+    // A side that does not agree with the market is not guessed.
+    expect(await place({ side: 'BACK', odds: 3, exchangeMode, marketId: 'fb|ev1|against,ml,h', selectionId: 'against,ml,h' })).toMatchObject(notSent)
+    expect(h.mutations).toEqual([])
+  })
+
+  it.each(['BetDEX placeBet', '4casters placeBet'])('%s, take_only: a live quote worse than the signal is checked, not the signal', async (name) => {
     const place = placing.find(([item]) => item === name)![1]
-    h.magicPrice = 5
-    h.magicStatus = 'done' // nothing left to wait for
     vi.spyOn(betdexApi, 'prices').mockResolvedValue([{ prices: [{ outcomeId: 'oc', side: 'For', price: 5, amount: 100 }] }] as never)
     // -400 for who takes = 1.25 on the opposite side = LAY @ 5.
     vi.spyOn(FourcastersProvider.prototype as unknown as { loadBook(): Promise<unknown> }, 'loadBook').mockResolvedValue({

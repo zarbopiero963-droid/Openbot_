@@ -69,7 +69,7 @@ const bet = (overrides: Partial<BetRecord> = {}): BetRecord => ({
 const marketDataSource = {
   async getMarketData(marketId: string) {
     return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
-      selections: [{ id: 'selection-home', name: 'Home', layOdds: 2, layAvailable: 5, backOdds: 1.99, backAvailable: 5 }] }
+      selections: [{ id: 'selection-home', name: 'Home', backOdds: 2, backAvailable: 5, layOdds: 2.02, layAvailable: 5 }] }
   }
 } as unknown as Pick<BettingProvider, 'getMarketData'>
 
@@ -144,7 +144,7 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     const provider = new StorageBackedSimulationProvider(storage)
     const noDepth = { async getMarketData(marketId: string) {
       return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
-        selections: [{ id: 'selection-home', name: 'Home', layOdds: 2, backOdds: 1.99 }] }
+        selections: [{ id: 'selection-home', name: 'Home', backOdds: 2, layOdds: 2.02 }] }
     } } as unknown as Pick<BettingProvider, 'getMarketData'>
     const result = await provider.placeSimulatedOrder(request(), bet(), noDepth)
     expect(result).toMatchObject({ success: false, status: 'REJECTED' })
@@ -171,7 +171,7 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     const changingSource = { async getMarketData(marketId: string) {
       setBookmaker('magicmarkets')
       return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
-        selections: [{ id: 'selection-home', name: 'Home', layOdds: 2, layAvailable: 5 }] }
+        selections: [{ id: 'selection-home', name: 'Home', backOdds: 2, backAvailable: 5 }] }
     } } as unknown as Pick<BettingProvider, 'getMarketData'>
     const result = await provider.placeSimulatedOrder(request(), bet(), changingSource)
     expect(result).toMatchObject({ success: false, status: 'REJECTED' })
@@ -184,13 +184,13 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     const provider = new StorageBackedSimulationProvider(storage)
     const depthSource = { async getMarketData(marketId: string) {
       return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
-        selections: [{ id: 'selection-home', name: 'Home', layOffers: [
+        selections: [{ id: 'selection-home', name: 'Home', backOffers: [
           { odds: 2.1, available: 2 }, { odds: 2, available: 3 }
-        ], backOffers: [{ odds: 1.99, available: 5 }] }] }
+        ], layOffers: [{ odds: 2.12, available: 5 }] }] }
     } } as unknown as Pick<BettingProvider, 'getMarketData'>
     const result = await provider.placeSimulatedOrder(request({ stake: 4 }), bet({ stake: 4 }), depthSource)
     expect(result).toMatchObject({ success: true, status: 'ACCEPTED', matchedStake: 4, matchedOdds: 2.05 })
-    expect(orders[0].execution?.bookSnapshot.layOffers).toEqual([
+    expect(orders[0].execution?.bookSnapshot.backOffers).toEqual([
       { odds: 2.1, available: 2 }, { odds: 2, available: 3 }
     ])
     expect(orders[0].execution?.fills.map((fill) => fill.odds)).toEqual([2.1, 2])
@@ -201,7 +201,7 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     const provider = new StorageBackedSimulationProvider(storage)
     const partialSource = { async getMarketData(marketId: string) {
       return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
-        selections: [{ id: 'selection-home', name: 'Home', layOdds: 2, layAvailable: 2 }] }
+        selections: [{ id: 'selection-home', name: 'Home', backOdds: 2, backAvailable: 2 }] }
     } } as unknown as Pick<BettingProvider, 'getMarketData'>
     const result = await provider.placeSimulatedOrder(request({ exchangeMode: 'take_only' }), bet(), partialSource)
     expect(result).toMatchObject({ success: true, status: 'ACCEPTED', matchedStake: 2 })
@@ -213,7 +213,7 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     const provider = new StorageBackedSimulationProvider(storage)
     const emptyBook = { async getMarketData(marketId: string) {
       return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
-        selections: [{ id: 'selection-home', name: 'Home', layOdds: 1.99, layAvailable: 1 }] }
+        selections: [{ id: 'selection-home', name: 'Home', backOdds: 1.99, backAvailable: 1 }] }
     } } as unknown as Pick<BettingProvider, 'getMarketData'>
     const result = await provider.placeSimulatedOrder(request({ exchangeMode: 'take_only', stake: 5 }), bet({ stake: 5 }), emptyBook)
     expect(result).toMatchObject({ success: true, status: 'LAPSED', matched: false, matchedStake: 0 })
@@ -250,7 +250,7 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
     const provider = new StorageBackedSimulationProvider(storage)
     const partialSource = { async getMarketData(marketId: string) {
       return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
-        selections: [{ id: 'selection-home', name: 'Home', layOdds: 2, layAvailable: 2, backOdds: 1.99, backAvailable: 5 }] }
+        selections: [{ id: 'selection-home', name: 'Home', backOdds: 2, backAvailable: 2, layOdds: 2.02, layAvailable: 5 }] }
     } } as unknown as Pick<BettingProvider, 'getMarketData'>
 
     const first = await provider.placeSimulatedOrder(request(), bet(), partialSource)
@@ -298,7 +298,7 @@ describe('StorageBackedSimulationProvider — E02 execution simulator contract',
       async getMarketData(marketId: string) {
         readCalls++
         return { id: marketId, eventId: 'event-1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
-          selections: [{ id: 'selection-home', name: 'Home', layOdds: 2, layAvailable: 2, backOdds: 1.99, backAvailable: 5 }] }
+          selections: [{ id: 'selection-home', name: 'Home', backOdds: 2, backAvailable: 2, layOdds: 2.02, layAvailable: 5 }] }
       },
       async placeBet() { writeCalls++; throw new Error('must never be called in SIM') }
     } as unknown as Pick<BettingProvider, 'getMarketData'>

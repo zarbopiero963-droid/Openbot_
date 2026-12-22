@@ -37,7 +37,7 @@ const request: PlaceBetRequest = {
 const result = await provider.placeSimulatedOrder(request, bet, {
   async getMarketData(marketId: string) {
     return { id: marketId, eventId: bet.eventId, name: bet.marketName, type: 'MATCH_ODDS', status: 'OPEN',
-      selections: [{ id: bet.selectionId, name: bet.selectionName, layOdds: bet.odds, layAvailable: Math.min(bet.stake, 2), backOdds: bet.odds - 0.01, backAvailable: bet.stake }] }
+      selections: [{ id: bet.selectionId, name: bet.selectionName, backOdds: bet.odds, backAvailable: Math.min(bet.stake, 2), layOdds: bet.odds + 0.02, layAvailable: bet.stake }] }
   }
 })
 process.stdout.write(`CRASH_AFTER_PROVIDER_PERSISTED:${result.betId}\n`)

@@ -132,3 +132,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 SIM realistico per provider.
+
+### Follow-up integrati (registro 18)
+
+Voce aggiunta dalla PR di RC-D01; fa parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-D01-D** — Magic Markets: età misurata dalla lettura, con il ritardo della casa; `updated_ts` ha una regola a parte. Test: T-D05-FU-01.

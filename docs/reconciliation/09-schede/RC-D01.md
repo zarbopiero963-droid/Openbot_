@@ -130,3 +130,14 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 SIM Magic attendibile (top-of-book o profondità reale).
+
+## Attuazione (22/12/2026, DT-023)
+
+- `getMarketData` legge ogni volta `GET /v2/offers/` per un solo mercato e restituisce tutti i livelli con quantità in USDT. Senza partita collegata, offerta, quantità leggibile o risposta, l'ordine paper è rifiutato.
+- L'esempio «fb|123|ml» di T-D01-01 non ha un lato (`for` o `against`): il test usa `for,h`, e un tipo senza lato è rifiutato.
+- Estensioni dichiarate (§13.2), senza le quali i prezzi della simulazione sarebbero stati sbagliati:
+  - il simulatore abbinava un BACK ai prezzi LAY e viceversa, per tutte le case;
+  - il prezzo di `against` era letto come quota LAY;
+  - il LAY reale su Magic ora è rifiutato prima dell'invio, perché quota e stake non erano convertite (FU-D01-A);
+  - la griglia dei risultati si chiede sempre per il lato `for`.
+- Dopo la revisione (giro 1): un LAY reale di una versione precedente si chiude solo con il risultato della casa, o con quello dichiarato dall'operatore (giro 2); il LAY reale è fermato prima di scrivere una riga nello storico.

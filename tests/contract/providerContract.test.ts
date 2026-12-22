@@ -261,6 +261,10 @@ const ADAPTERS: Record<Bookmaker, AdapterCase> = {
     proves: {
       balance: balance(magic),
       markets: markets(magic, MAGIC_ID),
+      executableSnapshot: async () => {
+        const market = await magic().getMarketData(MAGIC_ID)
+        expect(market).toMatchObject({ id: MAGIC_ID, eventId: 'g1', status: 'OPEN', selections: [{ id: 'for,ml,h', backOffers: [{ odds: 2, available: 4 }], layOffers: [] }] })
+      },
       placeOrder: accepted(magic, { marketId: MAGIC_ID, selectionId: 'for,ml,h', clientReference: '6f1c2a4e-6f0b-4c53-9b1a-1d2e3f405162' }, '7'),
       cancelOrder: cancels(magic, '7'),
       orderStatus: async () => expect(await magic().readOrderProfit('7')).toMatchObject({ status: 'done', hasFill: true }),
@@ -326,7 +330,7 @@ beforeEach(() => {
   m.bdx.cancelOrder.mockResolvedValue({ ok: true })
 
   m.magic.getBalance.mockResolvedValue({ ok: true, balance: 12.5 })
-  m.magic.getOffers.mockResolvedValue([{ sport: 'fb', bet_type: 'for,ml,h' }])
+  m.magic.getOffers.mockResolvedValue([{ sport: 'fb', event_id: 'ev1', bet_type: 'for,ml,h', price_list: [{ effective: { price: 2, min: null, max: ['USDT', 4] } }] }])
   m.magic.createBetslip.mockResolvedValue({ ok: true, betslip: { betslip_id: 'bs1' } })
   m.magic.waitForQuote.mockResolvedValue({
     betslip_id: 'bs1', price_list: [{ effective: { price: 2, min: ['USDT', 1], max: ['USDT', 100] } }]

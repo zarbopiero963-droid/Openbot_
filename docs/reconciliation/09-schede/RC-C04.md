@@ -151,3 +151,4 @@ Voci aggiunte dalla PR di RC-C03; fanno parte dell'ambito e dei criteri di accet
 - Log in `logs/`: 5 file, 10 MB ciascuno, 50 MB in tutto. La tabella `logs` resta, senza uso; `saveLog`, senza chiamanti, è rimosso.
 - Scostamento dal punto 15 (nessuna migrazione dello schema): la 026 cambia solo dati e non lo schema; la chiede il criterio di FU-B06-D.
 - Componenti in più rispetto al punto 12, per i follow-up integrati: `src/tips`, `src/secrets`, `src/execution/killSwitch.ts`.
+- Chiusura: PR #107, merge `9d4a318` (22/12/2026), giro 3 APPROVED su `d225d7f`; Agent37 83/83; post-merge PASS (rapporto c7959111671).
