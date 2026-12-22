@@ -43,7 +43,11 @@ describe('T-B06-01 — redaction', () => {
     `{"value":"${S}","name":"api_token"}`,
     `Cookie: "a=1"; sess=${S}`,
     `token={${S}}`,
-    `Authorization: Unknown-Scheme ${S}`
+    `Authorization: Unknown-Scheme ${S}`,
+    `x-auth-token: Bearer ${S}`,
+    `token: "Bearer ${S}"`,
+    `api_key=Basic ${S}`,
+    `Chave da API: Bearer ${S}`
   ])('form %#', (text) => {
     expect(redact(text)).not.toContain(S)
     expect(redact(text)).toContain('***MASKED***')

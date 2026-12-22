@@ -66,8 +66,8 @@ const RULES: Array<[RegExp, string]> = [
   ],
   // name="value with spaces"
   [new RegExp(String.raw`${NAME_AND_SEPARATOR}${QUOTED}`, 'gi'), `$1=${MASK}`],
-  // name=value
-  [new RegExp(String.raw`${NAME_AND_SEPARATOR}(?:${QUOTE})?[^\s"'\\&,;(){}\[\]]+`, 'gi'), `$1=${MASK}`],
+  // name=value, with or without a scheme before the value
+  [new RegExp(String.raw`${NAME_AND_SEPARATOR}(?:${QUOTE})?(?:(?:bearer|basic|token|apikey)\s{1,5})?[^\s"'\\&,;(){}\[\]]+`, 'gi'), `$1=${MASK}`],
   [/\b(bearer)\s+[\w.~+/=-]+/gi, `$1=${MASK}`],
   // Shapes: JWT, 4casters key (its Key ID is public), Telegram bot token.
   [/(?<![\w-])eyJ[\w-]{5,}\.[\w-]+(?:\.[\w-]*)?/g, MASK],
