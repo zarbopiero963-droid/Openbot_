@@ -18,6 +18,7 @@ vi.mock('electron', () => ({
   session: { fromPartition: () => ({}) },
   safeStorage: { isEncryptionAvailable: () => false }
 }))
+vi.mock('../../src/main/window', () => ({ getMainWindow: () => trusted.window }))
 vi.mock('@auth/index', () => ({
   authManager: {
     initialize: vi.fn(), isAuthorized: () => m.auth.authorized,
@@ -46,6 +47,9 @@ import { executionEngine } from '../../src/execution/ExecutionEngine'
 import { realGate } from '../../src/execution/realGate'
 import { registerIpcHandlers } from '../../src/main/ipc'
 import { storageManager } from '@storage/index'
+import { trustedIpc } from '../helpers/trustedIpc'
+
+const trusted = trustedIpc()
 
 let app: AppOrchestrator
 type Internals = { bookmaker: string | null; killSwitchTimer: NodeJS.Timeout | null; unmatchedRefreshTimer: NodeJS.Timeout | null; startUnmatchedRefresh(): void; simulationReconciliation: { stop(): void }; realOrderReconciliation: { stop(): void } }
@@ -73,7 +77,7 @@ afterEach(async () => {
   rmSync(m.userData, { recursive: true, force: true })
 })
 
-const invoke = async (channel: string, ...args: unknown[]) => m.handlers.get(channel)!({}, ...args)
+const invoke = async (channel: string, ...args: unknown[]) => m.handlers.get(channel)!(trusted.event, ...args)
 const save = async (settings: object) => storageManager.saveSettings({ ...(await storageManager.getSettings()), ...settings })
 const PHRASE = 'ATIVAR LIVE'
 
@@ -198,5 +202,23 @@ describe('T-B03-04 / T-B03-06 — saved REAL', () => {
     await new Promise((done) => setTimeout(done, 50))
     expect(app.getOperationMode()).toBe('REAL')
     expect(m.bot.starts).toBe(0)
+  })
+})
+
+describe('T-B05-05 — page of a game in the system browser', () => {
+  it('only the site of the selected house, https, without affiliate parameters', async () => {
+    const { shell } = await import('electron')
+    internals().bookmaker = 'betdex'
+    const open = async (betdexEventUrl: string) => {
+      vi.mocked(shell.openExternal).mockClear()
+      vi.spyOn(app, 'listMonitoredGames' as never).mockReturnValue({ live: [{ id: 'g', betdexEventId: '1', betdexEventUrl }], upcoming: [] } as never)
+      await app.openMonitoredGame('g')
+      return vi.mocked(shell.openExternal).mock.calls.map(([url]) => url)
+    }
+    expect(await open('https://www.betdex.com/events/1?ref=x')).toEqual(['https://www.betdex.com/events/1'])
+    for (const url of ['https://4casters.io/1', 'http://www.betdex.com/1', 'https://betdex.com.evil.example/']) {
+      await expect(open(url)).rejects.toThrow('Link da BetDEX inválido')
+      expect(shell.openExternal).not.toHaveBeenCalled()
+    }
   })
 })

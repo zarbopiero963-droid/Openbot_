@@ -69,7 +69,8 @@ import type {
   Strategy,
   RealGateState
 } from '@bolt-types/index'
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow } from 'electron'
+import { openOfficialLink } from '../browser/officialLinks'
 
 /** How often an activation made by another process is noticed while idle (every mutation checks it anyway). */
 const KILL_SWITCH_POLL_MS = 2000
@@ -550,16 +551,7 @@ export class AppOrchestrator {
       if (!url) {
         throw new Error(`Este jogo não tem página na ${label}.`)
       }
-      let host = ''
-      try {
-        host = new URL(url).hostname.toLowerCase()
-      } catch {
-        throw new Error(`Link da ${label} inválido.`)
-      }
-      if (host !== allowedHost && !host.endsWith(`.${allowedHost}`)) {
-        throw new Error(`Link da ${label} inválido.`)
-      }
-      await shell.openExternal(url)
+      if (!(await openOfficialLink(url, [allowedHost]))) throw new Error(`Link da ${label} inválido.`)
       return
     }
     await this.openBetfairEvent(gameId)

@@ -82,12 +82,18 @@ export function resolveBetfairExchangeUrl(input?: string): string {
   return DEFAULT_BETFAIR_EXCHANGE_URL
 }
 
+/** Exact domain or a subdomain of it: `betfair.com.example.org` is not Betfair (RC-B05). */
+export function isBetfairHost(hostname: string): boolean {
+  const host = hostname.toLowerCase()
+  return ['betfair.com', 'betfair.bet.br'].some((domain) => host === domain || host.endsWith(`.${domain}`))
+}
+
 export function isBetfairSiteUrl(url: string): boolean {
   try {
-    const host = new URL(url).hostname.toLowerCase()
-    return host.includes('betfair.com') || host.includes('betfair.bet.br')
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' && isBetfairHost(parsed.hostname)
   } catch {
-    return url.toLowerCase().includes('betfair')
+    return false
   }
 }
 

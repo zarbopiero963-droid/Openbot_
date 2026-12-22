@@ -13,6 +13,10 @@ const bundlePath = path.resolve(process.argv[2])
 const phase = process.argv[3]
 const userData = process.argv[4] ? path.resolve(process.argv[4]) : fs.mkdtempSync(path.join(os.tmpdir(), 'b03-ud-'))
 const handlers = new Map()
+// RC-B05: IPC answers only to the main frame of the main window, so the calls come from there.
+const mainContents = { mainFrame: { url: require('url').pathToFileURL(path.join(path.dirname(bundlePath), '../renderer/index.html')).href }, on: () => {}, setWindowOpenHandler: () => {}, send: () => {} }
+const ipcEvent = { sender: mainContents, senderFrame: mainContents.mainFrame }
+class MainWindow { constructor() { this.webContents = mainContents } static getAllWindows() { return [] } on() {} isDestroyed() { return false } loadFile() {} loadURL() {} }
 let mutations = [], authStatus = 0, onRequest = null
 const res = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -27,13 +31,13 @@ const betfairFetch = async (url, init) => {
 const electronStub = new Proxy({}, {
   get: (_t, p) => p === 'app' ? app
     : p === 'ipcMain' ? { handle: (name, fn) => handlers.set(name, fn), on: () => {}, removeHandler: () => {} }
-      : p === 'BrowserWindow' ? { getAllWindows: () => [] }
+      : p === 'BrowserWindow' ? MainWindow
         : p === 'session' ? { fromPartition: () => new Proxy({}, { get: (_o, key) => (key === 'fetch' ? betfairFetch : deep()) }) } : deep()
 })
 const req = Module.createRequire(bundlePath)
 const fakeRequire = (id) => (id === 'electron' ? electronStub : req(id))
 const m = { exports: {} }
-const names = ['registerIpcHandlers', 'appOrchestrator', 'storageManager', 'executionEngine', 'settlementService', 'killSwitch', 'realGate',
+const names = ['createMainWindow', 'registerIpcHandlers', 'appOrchestrator', 'storageManager', 'executionEngine', 'settlementService', 'killSwitch', 'realGate',
   'BetfairProvider', 'Ex96Provider', 'BetionalProvider', 'MagicMarketsProvider', 'BetdexProvider', 'FourcastersProvider',
   'betfairBrowser', 'authManager', 'externalChromeSession', 'ex96Session', 'betionalSession', 'magicApiKeyStore', 'betdexCredentialStore', 'fourcastersCredentialStores']
 // realGate only exists from RC-B03 on: on an older bundle it is reported as missing, not a crash.
@@ -113,7 +117,7 @@ async function sentBy() {
 const ipc = (name, ...args) => Promise.resolve().then(() => {
   const fn = handlers.get(name)
   if (!fn) throw new Error('missing IPC handler ' + name)
-  return fn({}, ...args)
+  return fn(ipcEvent, ...args)
 })
 const refused = (promise) => promise.then(() => false, (e) => !/missing IPC/.test(e.message))
 const signal = (id) => ({ strategyId: 's', strategyName: 'S', gameId: id, eventId: id, marketId: 'm', marketName: 'M', selectionId: 'x', selectionName: 'X', side: 'BACK', odds: 2, orderOdds: 2, stake: 5, timestamp: '2026-12-21T10:00:00.000Z', reason: 't' })
@@ -130,6 +134,7 @@ const quiet = () => {
 Object.assign(b.authManager, { isAuthorized: () => true, restoreSession: async () => ({ valid: false }), setBookmaker: () => {}, startPeriodicRefresh: () => {}, getStoredToken: async () => null })
 
 async function start() {
+  b.createMainWindow()
   b.registerIpcHandlers()
   b.storageManager.setBookmaker('betfair')
   const status = await b.storageManager.initialize(userData)

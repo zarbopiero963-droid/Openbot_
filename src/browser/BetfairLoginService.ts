@@ -3,12 +3,15 @@ import { logger } from '@logging/index'
 import { resolveBetfairExchangeUrl } from '@betfair/betfairSite'
 import { browserManager } from './BrowserManager'
 import { externalChromeSession } from './externalChrome'
+import { ProviderAccessDeniedError } from './chromeLaunch'
 
 export interface BetfairLoginResult {
   success: boolean
   error?: string
   requiresTwoFactor?: boolean
   url?: string
+  /** RC-B05: the house refused the page; no automatic login until the user acts. */
+  accessDenied?: boolean
 }
 
 function delay(ms: number): Promise<void> {
@@ -122,7 +125,8 @@ export class BetfairLoginService {
     } catch (err) {
       return {
         success: false,
-        error: err instanceof Error ? err.message : String(err)
+        error: err instanceof Error ? err.message : String(err),
+        ...(err instanceof ProviderAccessDeniedError ? { accessDenied: true } : {})
       }
     }
   }

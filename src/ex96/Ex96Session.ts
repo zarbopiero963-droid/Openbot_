@@ -1,9 +1,11 @@
 import { join } from 'path'
 import { app } from 'electron'
-import puppeteer, { type Browser, type Frame, type Page } from 'puppeteer-core'
+import { type Browser, type Frame, type Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
 import { realGate, type MutationKind } from '@execution/realGate'
 import { findChromeExecutable } from '../browser/externalChrome'
+import { assertProviderAccess, launchHouseChrome, ProviderAccessDeniedError, watchProviderAccess } from '../browser/chromeLaunch'
+import { EX96_DOMAINS, isOfficialUrl } from '../browser/officialLinks'
 import type { BetfairBrowserStatus, BetfairLoginResult, NotSentReason } from '@bolt-types/index'
 import { isLoginStatusShell } from './ex96AuthGate'
 import { EX96_EXCHANGE_URL, EX96_HOME_URL, EX96_HOST, EX96_ORIGIN, buildEx96EventUrl } from './ex96Constants'
@@ -32,6 +34,8 @@ export class Ex96Session {
   private autoReloginEnabled = false
   private autoReloginInFlight = false
   private lastAutoReloginAt = 0
+  /** RC-B05 (#78): the house refused the page; no automatic login until the user acts. */
+  private accessDenied: string | undefined
   private sessionWasConnected = false
   private pollTimer: ReturnType<typeof setInterval> | null = null
   private static readonly AUTO_RELOGIN_COOLDOWN_MS = 2 * 60_000
@@ -63,8 +67,28 @@ export class Ex96Session {
       opened: Boolean(this.page && !this.page.isClosed()),
       ...extra
     }
-    if (next === 'connected') this.sessionWasConnected = true
+    if (next === 'connected') {
+      this.sessionWasConnected = true
+      this.accessDenied = undefined
+    }
     for (const listener of this.listeners) listener(this.getStatus())
+  }
+
+  private fail(err: unknown): string {
+    const message = err instanceof Error ? err.message : String(err)
+    if (err instanceof ProviderAccessDeniedError) this.accessDenied = message
+    this.setStatus('error', { error: message })
+    return message
+  }
+
+  private isDenied(page: Page): boolean {
+    try {
+      assertProviderAccess(page, '96EX')
+      return false
+    } catch (err) {
+      this.fail(err)
+      return true
+    }
   }
 
   private async ensurePage(): Promise<Page> {
@@ -73,26 +97,10 @@ export class Ex96Session {
     if (!executablePath) throw new Error('Google Chrome/Chromium não encontrado — instale o navegador ou configure CHROME_PATH')
     const profileDir = getEx96ProfileDir()
     logger.info(`Abrindo Google Chrome da 96EX (perfil: ${profileDir})`, 'Ex96Session')
-    this.browser = await puppeteer.launch({
-      executablePath,
-      headless: false,
-      userDataDir: profileDir,
-      defaultViewport: { width: 1366, height: 768 },
-      args: [
-        '--disable-blink-features=AutomationControlled',
-        '--disable-notifications',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--window-size=1366,768',
-        '--disable-session-crashed-bubble',
-        '--hide-crash-restore-bubble',
-        '--log-level=3',
-        ...(process.platform === 'linux' ? ['--disable-dev-shm-usage'] : [])
-      ],
-      ignoreDefaultArgs: ['--enable-automation']
-    })
+    this.browser = await launchHouseChrome(executablePath, profileDir)
     const pages = await this.browser.pages()
     this.page = pages[0] ?? (await this.browser.newPage())
+    watchProviderAccess(this.page)
     this.startPolling()
     return this.page
   }
@@ -113,21 +121,24 @@ export class Ex96Session {
   private async ensureExchangePage(): Promise<Page> {
     const page = await this.ensurePage()
     const url = page.url()
-    if (!/96ex\.one/i.test(url) || !/game_play2\/Exchange/i.test(url)) {
+    if (!isOfficialUrl(url, EX96_DOMAINS) || !/game_play2\/Exchange/i.test(url)) {
       await page.goto(EX96_EXCHANGE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
       await delay(1500)
+      assertProviderAccess(page, '96EX')
     }
     return page
   }
 
-  private async getExchangeFrame(openIfMissing = true): Promise<Frame> {
+  private async getExchangeFrame(mayOpen = true): Promise<Frame> {
+    // After a refusal of the house only a user action opens the page again.
+    const openIfMissing = mayOpen && !this.accessDenied
     const page = openIfMissing ? await this.ensureExchangePage() : await this.ensurePage()
     const deadline = Date.now() + 15000
     while (Date.now() < deadline) {
       const frame =
         page.frames().find((item) => {
           try {
-            return /ex\.96ex\.one/i.test(item.url())
+            return isOfficialUrl(item.url(), [EX96_HOST])
           } catch {
             return false
           }
@@ -139,9 +150,10 @@ export class Ex96Session {
     if (openIfMissing) {
       await page.goto(EX96_EXCHANGE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
       await delay(1200)
+      assertProviderAccess(page, '96EX')
       const frame = page.frames().find((item) => {
         try {
-          return /ex\.96ex\.one/i.test(item.url())
+          return isOfficialUrl(item.url(), [EX96_HOST])
         } catch {
           return false
         }
@@ -156,12 +168,13 @@ export class Ex96Session {
       await this.ensureExchangePage()
       await this.checkSession()
     } catch (err) {
-      this.setStatus('error', { error: err instanceof Error ? err.message : String(err) })
+      this.fail(err)
     }
     return this.getStatus()
   }
 
   async open(): Promise<BetfairBrowserStatus> {
+    this.accessDenied = undefined
     const page = await this.ensurePage()
     await page.goto(EX96_HOME_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
     await delay(800)
@@ -172,6 +185,7 @@ export class Ex96Session {
     } catch {
       // janela já pode estar na frente
     }
+    if (this.isDenied(page)) return this.getStatus()
     await this.checkSession()
     return this.getStatus()
   }
@@ -194,6 +208,7 @@ export class Ex96Session {
     try {
       frame = await this.getExchangeFrame(options?.openIfMissing ?? true)
     } catch (err) {
+      if (err instanceof ProviderAccessDeniedError) this.fail(err)
       // RC-H05: no exchange frame → the request was never handed to the page: provably not sent.
       return { ok: false, error: err instanceof Error ? err.message : String(err), notSent: true }
     }
@@ -290,16 +305,16 @@ export class Ex96Session {
         this.setStatus('connected', { error: undefined, url: this.page.url() })
         return 'connected'
       }
-      this.setStatus('expired', { error: undefined, url: this.page.url() })
+      this.setStatus('expired', { error: this.accessDenied, url: this.page.url() })
       await this.maybeAutoRelogin()
       return this.status.status
     }
-    this.setStatus('disconnected', { error: undefined, url: this.page?.url() })
+    this.setStatus('disconnected', { error: this.accessDenied, url: this.page?.url() })
     return 'disconnected'
   }
 
   private async maybeAutoRelogin(): Promise<void> {
-    if (!this.autoReloginEnabled || this.autoReloginInFlight) return
+    if (!this.autoReloginEnabled || this.autoReloginInFlight || this.accessDenied) return
     if (Date.now() - this.lastAutoReloginAt < Ex96Session.AUTO_RELOGIN_COOLDOWN_MS) return
     this.autoReloginInFlight = true
     this.lastAutoReloginAt = Date.now()
@@ -315,11 +330,13 @@ export class Ex96Session {
   }
 
   async loginWithBrowser(): Promise<BetfairLoginResult> {
+    this.accessDenied = undefined
     this.setStatus('connecting', { error: undefined })
     try {
       const page = await this.ensurePage()
       await page.goto(EX96_HOME_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
       await delay(1500)
+      assertProviderAccess(page, '96EX')
 
       const already = await this.requestJson('/customer/api/account/login/status')
       if (already.ok && (already.data === true || already.data === 'true')) {
@@ -447,9 +464,7 @@ export class Ex96Session {
       this.setStatus('error', { error: 'Login da 96EX não confirmou a sessão' })
       return { success: false, error: 'Login da 96EX não confirmou a sessão. Verifique usuário e senha no Chrome.' }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      this.setStatus('error', { error: message })
-      return { success: false, error: message }
+      return { success: false, error: this.fail(err) }
     }
   }
 

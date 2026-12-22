@@ -13,6 +13,10 @@ const bundlePath = path.resolve(process.argv[2])
 const phase = process.argv[3]
 const userData = process.argv[4] ? path.resolve(process.argv[4]) : fs.mkdtempSync(path.join(os.tmpdir(), 'b04-ud-'))
 const handlers = new Map()
+// RC-B05: IPC answers only to the main frame of the main window, so the calls come from there.
+const mainContents = { mainFrame: { url: require('url').pathToFileURL(path.join(path.dirname(bundlePath), '../renderer/index.html')).href }, on: () => {}, setWindowOpenHandler: () => {}, send: () => {} }
+const ipcEvent = { sender: mainContents, senderFrame: mainContents.mainFrame }
+class MainWindow { constructor() { this.webContents = mainContents } static getAllWindows() { return [] } on() {} isDestroyed() { return false } loadFile() {} loadURL() {} }
 let mutations = [], authStatus = 0, onRequest = null, magicPrice = 2, magicStatus = 'open'
 const res = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -27,13 +31,13 @@ const betfairFetch = async (url, init) => {
 const electronStub = new Proxy({}, {
   get: (_t, p) => p === 'app' ? app
     : p === 'ipcMain' ? { handle: (name, fn) => handlers.set(name, fn), on: () => {}, removeHandler: () => {} }
-      : p === 'BrowserWindow' ? { getAllWindows: () => [] }
+      : p === 'BrowserWindow' ? MainWindow
         : p === 'session' ? { fromPartition: () => new Proxy({}, { get: (_o, key) => (key === 'fetch' ? betfairFetch : deep()) }) } : deep()
 })
 const req = Module.createRequire(bundlePath)
 const fakeRequire = (id) => (id === 'electron' ? electronStub : req(id))
 const m = { exports: {} }
-const names = ['registerIpcHandlers', 'appOrchestrator', 'storageManager', 'executionEngine', 'settlementService', 'killSwitch', 'realGate',
+const names = ['createMainWindow', 'registerIpcHandlers', 'appOrchestrator', 'storageManager', 'executionEngine', 'settlementService', 'killSwitch', 'realGate',
   'BetfairProvider', 'Ex96Provider', 'BetionalProvider', 'MagicMarketsProvider', 'BetdexProvider', 'FourcastersProvider',
   'betfairBrowser', 'authManager', 'externalChromeSession', 'ex96Session', 'betionalSession', 'magicApiKeyStore', 'betdexCredentialStore', 'fourcastersCredentialStores', 'runSql']
 const footer = `\n;module.exports.__b04 = { ${names.map((n) => `${n}: typeof ${n} === "undefined" ? undefined : ${n}`).join(', ')} };\n`
@@ -87,7 +91,7 @@ const magic = () => on(new b.MagicMarketsProvider({ sleep })), bdx = () => on(ne
 const ipc = (name, ...args) => Promise.resolve().then(() => {
   const fn = handlers.get(name)
   if (!fn) throw new Error('missing IPC handler ' + name)
-  return fn({}, ...args)
+  return fn(ipcEvent, ...args)
 })
 const signal = (o) => ({ strategyId: 's', strategyName: 'S', gameId: 'e', eventId: 'e', marketId: 'm', marketName: 'M', selectionId: 'x', selectionName: 'X', side: 'BACK', odds: 2, orderOdds: 2, stake: 10, timestamp: '2026-12-22T10:00:00.000Z', reason: 't', ...o })
 const places = {
@@ -110,6 +114,7 @@ const quiet = () => {
 Object.assign(b.authManager, { isAuthorized: () => true, restoreSession: async () => ({ valid: false }), setBookmaker: () => {}, startPeriodicRefresh: () => {}, getStoredToken: async () => null })
 
 async function start() {
+  b.createMainWindow()
   b.registerIpcHandlers()
   b.storageManager.setBookmaker('betfair')
   const status = await b.storageManager.initialize(userData)

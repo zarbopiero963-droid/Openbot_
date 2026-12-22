@@ -1,9 +1,15 @@
-import { BrowserWindow, shell } from 'electron'
+import { BrowserWindow, Menu } from 'electron'
 import { join } from 'path'
+import { logger } from '@logging/index'
+import { openOfficialLinkFromPage } from '../browser/officialLinks'
+import { areDevToolsAllowed } from '../browser/devTools'
+import { buildAppMenu, devRendererUrl, isAppUrl, rendererIndexPath } from './security'
 
 let mainWindow: BrowserWindow | null = null
 
 export function createMainWindow(): BrowserWindow {
+  const devTools = areDevToolsAllowed()
+  Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenu(devTools)))
   const window = new BrowserWindow({
     width: 1280,
     height: 860,
@@ -16,7 +22,8 @@ export function createMainWindow(): BrowserWindow {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      devTools
     }
   })
 
@@ -31,14 +38,22 @@ export function createMainWindow(): BrowserWindow {
   })
 
   window.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    openOfficialLinkFromPage(url)
     return { action: 'deny' }
   })
 
-  if (process.env.ELECTRON_RENDERER_URL) {
-    window.loadURL(process.env.ELECTRON_RENDERER_URL)
+  // RC-B05: this window has the OpenBot preload, so it only ever shows the OpenBot interface.
+  window.webContents.on('will-navigate', (event, url) => {
+    if (isAppUrl(url)) return
+    event.preventDefault()
+    logger.warning('Navegação da janela principal recusada', 'Main')
+  })
+
+  const devUrl = devRendererUrl()
+  if (devUrl) {
+    window.loadURL(devUrl)
   } else {
-    window.loadFile(join(__dirname, '../renderer/index.html'))
+    window.loadFile(rendererIndexPath())
   }
 
   return window

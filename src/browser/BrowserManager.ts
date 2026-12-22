@@ -2,7 +2,6 @@ import {
   BrowserView,
   BrowserWindow,
   session as electronSession,
-  shell,
   type Session
 } from 'electron'
 import { logger } from '@logging/index'
@@ -32,6 +31,10 @@ import {
 import { acceptCookiesOnPage } from './betfairDomAutomation'
 import { installBrowserPasswordSave } from './betfairBrowserPassword'
 import { setupBetfairSessionPermissions } from './betfairGeolocation'
+import { ProviderAccessDeniedError } from './chromeLaunch'
+import { areDevToolsAllowed } from './devTools'
+import { openOfficialLinkFromPage } from './officialLinks'
+import type { BetfairLoginResult } from './BetfairLoginService'
 import {
   betfairNetworkRecorder,
   type DiagnosticNetworkEntry,
@@ -77,6 +80,10 @@ export class BrowserManager {
   private sessionWasConnected = false
   private autoReloginEnabled = false
   private autoReloginInFlight = false
+  /** RC-B05 (FU-B01-A): the automatic login in progress; null when none. Resolves to null when it was cancelled. */
+  private autoRelogin: Promise<BetfairLoginResult | null> | null = null
+  /** RC-B05 (#78): the house refused the page; no automatic login until the user acts. */
+  private accessDenied = false
   private lastAutoReloginAt = 0
   /** RC-B01: Betfair ha mostrato "geolocation-required" — capability BLOCKED fino a nuova azione utente. */
   private geolocationBlocked = false
@@ -182,13 +189,34 @@ export class BrowserManager {
    */
   beginUserLogin(): void {
     this.userLoginStartedAtEpoch = this.statusEpoch
+    this.accessDenied = false
+  }
+
+  /** RC-B05 (FU-B01-B): the user login is over; a later automatic login must not use it to remove a block. */
+  endUserLogin(): void {
+    this.userLoginStartedAtEpoch = -1
+  }
+
+  /** RC-B05 (FU-B01-A): the automatic login in progress, if any. */
+  getAutoRelogin(): Promise<BetfairLoginResult | null> | null {
+    return this.autoRelogin
+  }
+
+  private markAccessDenied(error: string): void {
+    this.accessDenied = true
+    this.setStatus('error', { error })
+    logger.warning(`Betfair: ${error}`, 'BrowserManager')
   }
 
   /**
    * RC-B01: un login (manuale o automatico) fermato da "geolocation-required" rende
    * la capability BLOCKED (nessun fallback wallet, nessun nuovo login automatico).
    */
-  applyLoginResult(result: { success: boolean; error?: string; url?: string }): void {
+  applyLoginResult(result: { success: boolean; error?: string; url?: string; accessDenied?: boolean }): void {
+    if (!result.success && result.accessDenied && result.error) {
+      this.markAccessDenied(result.error)
+      return
+    }
     if (!result.success && result.error === GEOLOCATION_BLOCKED_USER_ERROR) {
       this.markGeolocationBlocked(result.url)
     }
@@ -290,6 +318,7 @@ export class BrowserManager {
       )
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
+      if (err instanceof ProviderAccessDeniedError && !stale()) this.markAccessDenied(message)
       logger.warning(`Falha ao verificar sessão Betfair: ${message}`, 'BrowserManager')
     }
   }
@@ -367,6 +396,10 @@ export class BrowserManager {
     }
     if (status === 'connected') {
       this.sessionWasConnected = true
+      if (this.accessDenied) {
+        this.accessDenied = false
+        extra = { error: undefined, ...extra }
+      }
     }
     this.status = {
       ...this.status,
@@ -413,7 +446,8 @@ export class BrowserManager {
         partition: BETFAIR_PARTITION,
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: false
+        sandbox: true,
+        devTools: areDevToolsAllowed()
       }
     })
 
@@ -423,7 +457,7 @@ export class BrowserManager {
     setupBetfairSessionPermissions(this.getSession())
 
     webContents.setWindowOpenHandler(({ url }) => {
-      shell.openExternal(url)
+      openOfficialLinkFromPage(url)
       return { action: 'deny' }
     })
 
@@ -480,6 +514,7 @@ export class BrowserManager {
   async open(): Promise<BrowserStatus> {
     // Invalida le verifiche in volo; il blocco resta attivo finché il nuovo gate non dà esito.
     const epoch = ++this.statusEpoch
+    this.accessDenied = false
     this.setStatus('connecting')
     try {
       if (externalChromeSession.isAvailable()) {
@@ -502,7 +537,8 @@ export class BrowserManager {
       logger.info('Sessão Betfair verificada via Chrome', 'BrowserManager')
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
-      this.setStatus('error', { error: message })
+      if (err instanceof ProviderAccessDeniedError) this.markAccessDenied(message)
+      else this.setStatus('error', { error: message })
     }
     return this.getStatus()
   }
@@ -656,7 +692,7 @@ export class BrowserManager {
   }
 
   private async maybeAutoRelogin(status: BrowserSessionStatus): Promise<void> {
-    if (!this.autoReloginEnabled || this.geolocationBlocked) return
+    if (!this.autoReloginEnabled || this.geolocationBlocked || this.accessDenied) return
     if (status === 'connected' || status === 'connecting') return
     if (status !== 'expired' && !this.sessionWasConnected) return
     if (!externalChromeSession.isAvailable()) return
@@ -681,16 +717,26 @@ export class BrowserManager {
     this.lastAutoReloginAt = Date.now()
     logger.info('Sessão Betfair expirada — iniciando login automático', 'BrowserManager')
 
+    this.autoRelogin = this.runAutoRelogin(superseded)
+    try {
+      await this.autoRelogin
+    } finally {
+      this.autoRelogin = null
+      this.autoReloginInFlight = false
+    }
+  }
+
+  private async runAutoRelogin(superseded: () => boolean): Promise<BetfairLoginResult | null> {
     try {
       await externalChromeSession.dismissExpiredSessionDialog()
       if (superseded()) {
         logger.info('Login automático cancelado: verificação superada ou capability BLOCKED', 'BrowserManager')
-        return
+        return null
       }
       const { betfairLoginService } = await import('./BetfairLoginService')
       if (superseded()) {
         logger.info('Login automático cancelado: verificação superada ou capability BLOCKED', 'BrowserManager')
-        return
+        return null
       }
       const result = await betfairLoginService.loginWithBrowser(this.betfairUrl)
       this.applyLoginResult(result)
@@ -704,11 +750,11 @@ export class BrowserManager {
           'BrowserManager'
         )
       }
+      return result
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       logger.warning(`Login automático após sessão expirada falhou: ${message}`, 'BrowserManager')
-    } finally {
-      this.autoReloginInFlight = false
+      return { success: false, error: message }
     }
   }
 
@@ -731,6 +777,7 @@ export class BrowserManager {
 
   async disconnectSession(): Promise<void> {
     this.sessionWasConnected = false
+    this.accessDenied = false
     this.statusEpoch++
     this.geolocationBlocked = false
     this.autoReloginEnabled = false

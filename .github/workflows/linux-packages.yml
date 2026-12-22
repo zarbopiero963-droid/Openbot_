@@ -101,10 +101,15 @@ jobs:
           test "$rc" = "0" || { echo "DEB did not exit cleanly (timeout or non-zero exit)"; exit 1; }
           grep -Fq "OpenBot inicializado" /tmp/openbot-deb.log || { echo "Missing OpenBot initialization marker"; exit 1; }
           grep -Fq "BetfairBrowser configurado" /tmp/openbot-deb.log || { echo "Missing Betfair browser setup marker"; exit 1; }
+          grep -Fq "Interface conectada" /tmp/openbot-deb.log || { echo "Missing verified interface marker (RC-B05)"; exit 1; }
           grep -Fq "CI graceful-shutdown smoke scheduled" /tmp/openbot-deb.log || { echo "Missing graceful shutdown trigger marker"; exit 1; }
           grep -Fq "OpenBot encerrado" /tmp/openbot-deb.log || { echo "Missing completed orchestrator shutdown marker"; exit 1; }
           ! grep -Fq "Shutdown fallito" /tmp/openbot-deb.log
           ! grep -Fq "FATAL:bus.cc" /tmp/openbot-deb.log
+      - name: RC-B05 hardening of the installed .deb (menu, DevTools, sandbox, links, IPC sender, Chrome arguments)
+        run: |
+          timeout --kill-after=5s 120s xvfb-run -a node scripts/certification/rc-b05-electron.cjs /usr/bin/openbot --no-sandbox --disable-gpu
+          timeout --kill-after=5s 120s xvfb-run -a node scripts/certification/rc-b05-electron.cjs --diagnostics /usr/bin/openbot --no-sandbox --disable-gpu
       - name: Verify single-instance lock for installed .deb
         run: |
           set +e
@@ -131,6 +136,7 @@ jobs:
           test "$rc" = "0" || { echo "AppImage did not exit cleanly (timeout or non-zero exit)"; exit 1; }
           grep -Fq "OpenBot inicializado" /tmp/openbot-appimage.log || { echo "Missing OpenBot initialization marker"; exit 1; }
           grep -Fq "BetfairBrowser configurado" /tmp/openbot-appimage.log || { echo "Missing Betfair browser setup marker"; exit 1; }
+          grep -Fq "Interface conectada" /tmp/openbot-appimage.log || { echo "Missing verified interface marker (RC-B05)"; exit 1; }
           grep -Fq "CI graceful-shutdown smoke scheduled" /tmp/openbot-appimage.log || { echo "Missing graceful shutdown trigger marker"; exit 1; }
           grep -Fq "OpenBot encerrado" /tmp/openbot-appimage.log || { echo "Missing completed orchestrator shutdown marker"; exit 1; }
           ! grep -Fq "Shutdown fallito" /tmp/openbot-appimage.log

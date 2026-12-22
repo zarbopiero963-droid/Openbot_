@@ -14,8 +14,6 @@ let betfairSessionPersisted = false
 app.setName('openbot')
 app.setPath('userData', join(app.getPath('appData'), 'openbot'))
 logger.info(`userData Chromium: ${app.getPath('userData')}`, 'Main')
-// Ajuda o gerenciador de senhas do Chromium no navegador embutido
-app.commandLine.appendSwitch('disable-blink-features', 'AutomationControlled')
 
 const ownsSingleInstance = acquireSingleInstanceGuard(
   () => app.requestSingleInstanceLock(),
