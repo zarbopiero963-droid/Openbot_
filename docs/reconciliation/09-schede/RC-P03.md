@@ -132,3 +132,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Uso reale read-only di Betional.
+
+### Follow-up integrati (registro 18)
+
+Voce aggiunta dalla PR di RC-D04; fa parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-D04-B** — Formato reale dei livelli di prezzo (`status` di mercato e runner, `availableAmount` per LAY). Test: T-P03-FU-01.

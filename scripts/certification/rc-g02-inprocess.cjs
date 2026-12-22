@@ -18,7 +18,7 @@ const electronStub = new Proxy({}, { get: (_t, p) => (p === 'app' ? app : deep()
 const req = Module.createRequire(bundlePath)
 const m = { exports: {} }
 const names = ['BetfairProvider', 'BetionalProvider', 'Ex96Provider', 'BetdexProvider', 'MagicMarketsProvider', 'FourcastersProvider', 'StorageBackedSimulationProvider',
-  'betfairBrowser', 'ex96Session', 'betionalSession', 'betfairApiExecutor']
+  'betfairBrowser', 'ex96Session', 'betionalSession', 'betfairApiExecutor', 'futoddsClient']
 const footer = `\n;module.exports.__g02 = { ${names.map((n) => `${n}: typeof ${n} === "undefined" ? undefined : ${n}`).join(', ')} };\n`
 new Function('require', 'module', 'exports', '__dirname', '__filename', fs.readFileSync(bundlePath, 'utf8') + footer)(
   (id) => (id === 'electron' ? electronStub : req(id)), m, m.exports, path.dirname(bundlePath), bundlePath
@@ -72,6 +72,8 @@ const outcome = async (run) => { try { return { returned: await run() } } catch 
   const sim = new b.StorageBackedSimulationProvider({ getBookmaker: () => 'betfair' })
   const simDeclared = typeof sim.capabilities === 'function' ? sim.capabilities() : {}
   check('SIM: places and finds by reference, nothing else', CAPABILITIES.filter((c) => (simDeclared[c] || {}).status === 'SUPPORTED').join() === 'placeOrder,referenceLookup')
+  // Betional reads a market only for a game it can identify (RC-D04).
+  b.futoddsClient.setCachedGames([{ id: 'g1', homeTeam: 'A', awayTeam: 'B', status: 'LIVE', betionalEventId: 'ev1' }])
   for (const [name, id] of [['betfair', '1.9'], ['betional', 'ev1|mk1']]) {
     const error = await outcome(() => create[name]().getMarketData(id))
     check(`${name}: a failed read is DATA_UNAVAILABLE`, error.kind === 'DATA_UNAVAILABLE', JSON.stringify(error.returned) || error.message)

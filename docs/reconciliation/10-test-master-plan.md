@@ -421,6 +421,9 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-H12-FU-08 | Unit | RC-H12 | FU-D03-C | Offerte proprie e di prova nel segnale 4casters | Book con `createdBy` e `mockOrder` | Mock HTTP 4casters | Segnale e ordine «só tomar» | Prezzo calcolato senza quelle offerte | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D03 il segnale usa il prezzo della propria offerta (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-D05-FU-03 | Unit | RC-D05 | FU-D03-D | Ritardo dal vivo e minimo del book 4casters nel simulatore | Gioco dal vivo con `liveDelayMs`; resto sotto 10 USD per la controparte | Mock HTTP 4casters con orologio controllato | Ordine paper | Abbinato sui prezzi dopo il ritardo; il resto sotto il minimo non resta nel book | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D03 l'ordine è abbinato subito e il resto rimane (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-H12-FU-09 | Unit | RC-H12 | FU-D03-E | Handicap 4casters dal vivo nel segnale REAL | Gioco del 1° tempo o principale con `live: true` | Mock HTTP 4casters | Segnale di handicap FT e HT | Nessun segnale finché non è confermato se la linea conta i gol già segnati | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D03 il segnale è dato (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-P04-FU-01 | REAL read-only | RC-P04 | FU-D04-A | Formato reale dei livelli 96EX | Autorizzazione in sola lettura | Conto reale, solo lettura | Messaggi di prezzo di uno stesso mercato, confrontati con la pagina | Messaggio sempre completo; `bdatb`/`bdatl`, `amount` e `marketDefinition.status` come nel codice | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con aggiornamenti parziali i livelli del messaggio non sono quelli della pagina | Sola lettura autorizzata | Messaggi senza segreti + log |
+| T-P03-FU-01 | REAL read-only | RC-P03 | FU-D04-B | Formato reale dei livelli Betional | Autorizzazione dell'operatore (T&C 7.3) | Lettura pubblica dell'evento, solo GET | Evento con `priceDepth=10`, confrontato con la pagina | Livelli, `availableAmount` per BACK e LAY, `status` di mercato e runner come nel codice | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con un altro valore di `status` del runner le offerte sono scartate | Lettura autorizzata | Risposte senza segreti + log |
+| T-D05-FU-04 | Unit | RC-D05 | FU-D04-C | Ritardo dal vivo di 96EX e Betional nel simulatore | Mercato dal vivo con ritardo pubblicato | Mock delle due case con orologio controllato | Ordine paper | Abbinato sui prezzi dopo il ritardo, oppure limite dichiarato all'utente | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D04 l'ordine è abbinato subito (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -437,17 +440,17 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Negativi: 42
 - Performance: 3
 - Persistenza: 11
-- REAL read-only: 35
+- REAL read-only: 37
 - Regressione: 41
 - Rollback: 2
 - SIM: 12
 - Sandbox: 5
 - Sicurezza: 34
 - Stabilità: 3
-- Unit: 116
+- Unit: 117
 - Windows: 8
-- Totale test pianificati: 409 (315 nella tabella principale + 94 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 409/409; con soglia PROPOSTA in attesa di decisione: 0/409; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/409. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 74
+- Totale test pianificati: 412 (315 nella tabella principale + 97 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 412/412; con soglia PROPOSTA in attesa di decisione: 0/412; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/412. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 77
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

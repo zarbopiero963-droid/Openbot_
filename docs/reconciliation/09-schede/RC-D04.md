@@ -133,3 +133,13 @@ SIM 96EX/Betional più realistico.
 Voce aggiunta dalla PR di RC-D01; fa parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-D01-B** — Ordini paper su Betional rifiutati perché l'id della casa non è quello della partita. Test: T-D04-FU-01.
+
+## Attuazione (22/12/2026, DT-026)
+
+- `getMarketData` di 96EX e Betional restituisce tutti i livelli pubblicati, dal migliore. Il flag `topOfBookOnly` non serve: entrambe le case pubblicano già più livelli nei dati che l'app legge.
+- Un livello senza quota o quantità non conta; una quota ripetuta conta una volta, con la quantità minore.
+- Se la risposta non dice lo stato del mercato, l'ordine paper è rifiutato. Prima lo stato mancante valeva «aperto».
+- Betional: lettura nuova a ogni ordine e id della partita Futodds nello snapshot (FU-D01-B). Prima ogni ordine paper su una partita collegata era rifiutato.
+- 96EX: prezzi ricevuti da non più di 8 secondi, come prima; la guardia sulle quote vecchie è di RC-D05.
+- Il segnale e l'invio degli ordini reali non cambiano.
+- Fixture costruite sulla forma che il codice già leggeva, non su risposte reali (FU-D04-A, FU-D04-B, BLOCKED).

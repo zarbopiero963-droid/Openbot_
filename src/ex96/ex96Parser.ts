@@ -1,4 +1,5 @@
-import type { BetStatus, Market, Selection } from '@bolt-types/index'
+import type { BetSide, BetStatus, Market, MarketLiquidityLevel, Selection } from '@bolt-types/index'
+import { executableLevels } from '../execution/bookLevels'
 
 type RawRecord = Record<string, unknown>
 function isRecord(value: unknown): value is RawRecord {
@@ -173,7 +174,8 @@ export function parsePriceMessage(message: unknown): Ex96MarketPrices | null {
             ltp: num(runner.ltp),
             tv: num(runner.tv)
         };
-        rawLevels.set(price, { back: runner.bdatb, lay: runner.bdatl })
+        // The same runner twice (two lines of a handicap market): it is not known which one is asked for, no levels.
+        if (!runners.has(id)) rawLevels.set(price, { back: runner.bdatb, lay: runner.bdatl })
         runners.set(id, price);
     }
     return {
@@ -232,6 +234,31 @@ export function buildMarkets(eventId: string, catalogues: Ex96MarketCatalogue[],
             selections
         };
     });
+}
+/**
+ * RC-D04: the market as the simulator needs it, with every published level. A state that is not in the answer
+ * is not "open". The signal keeps using buildMarkets.
+ */
+export function buildExecutableMarket(eventId: string, catalogue: Ex96MarketCatalogue, prices: Ex96MarketPrices): Market {
+    const offers = (levels: unknown, side: BetSide): MarketLiquidityLevel[] =>
+        executableLevels((Array.isArray(levels) ? levels : []).filter(isRecord).map((level) => ({ odds: num(level.odds), available: num(level.amount) })), side);
+    return {
+        id: catalogue.marketId,
+        eventId,
+        name: catalogue.marketName,
+        type: toCatalogMarketKey(catalogue.marketType),
+        status: prices.status ?? 'UNKNOWN',
+        selections: catalogue.runners.map((runner) => {
+            const price = prices.runners.get(runner.selectionId);
+            const levels = price && !price.locked && prices.bettingEnabled ? ex96RawLevels(price) : null;
+            return {
+                id: runner.selectionId,
+                name: translateRunnerName(runner.runnerName),
+                backOffers: offers(levels?.back, 'BACK'),
+                layOffers: offers(levels?.lay, 'LAY')
+            };
+        })
+    };
 }
 export interface Ex96PlaceBetInput {
     marketId: string;

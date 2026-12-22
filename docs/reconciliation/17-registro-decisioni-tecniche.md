@@ -559,7 +559,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #37 / PR di RC-D03 |
+| Issue / PR | #37 / PR #110 (merge `d9c0597`) |
 | Origine | AUT (AGENTS.md §13.1–13.2). Lo snapshot e l'endpoint v2 sono requisiti della scheda. |
 | Problema | 4casters e Golazo non avevano uno snapshot eseguibile: ogni ordine paper era rifiutato. |
 | Fonti | OpenAPI ufficiale 1.0.0 (`docs.4casters.io/api-reference/openapi.json`: `OrderbookOrder`, `GameOrderbookFlat`, `GameOrderbookNested`), pagine get-orderbook, get-single-orderbook e price-feed, lette il 22/12/2026. |
@@ -576,3 +576,25 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Test | `tests/fourcasters/fourcastersSnapshot.test.ts` (T-D03-01, T-D03-02) e la suite contrattuale. `scripts/certification/rc-d03-inprocess.cjs` sul codice compilato: 19/19, con due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` (`2263594`) 6 FAIL. Mutazioni: 47, di cui 42 rilevate al primo giro; per le altre 5, due test rafforzati e tre controlli ridondanti tolti; 5 su 5 nella ripetizione. Sulle correzioni della revisione altre 5 su 5. |
 | Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
 | Follow-up | Nuovi: FU-D03-A (P2 → RC-P07, BLOCKED), FU-D03-B (P2 → RC-H12), FU-D03-C (P3 → RC-H12), FU-D03-D (P2 → RC-D05), FU-D03-E (P2 → RC-H12, dalla revisione). |
+| Chiusura | Giro 2 APPROVED su `417de6f` (commento 7963087668); Agent37 70/70; post-merge PASS (rapporto c7963706203). |
+
+## DT-026 — RC-D04: tutti i livelli di 96EX e Betional nel simulatore
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #38 / PR di RC-D04 |
+| Origine | AUT (AGENTS.md §13.1–13.2). La profondità multi-livello è requisito della scheda; FU-D01-B è integrato nella scheda. |
+| Problema | Il simulatore usava solo il primo livello di 96EX e Betional, benché l'app ne riceva di più. Uno stato mancante valeva «aperto». Su Betional lo snapshot portava l'id della casa e l'ordine quello di Futodds: ogni ordine paper su una partita collegata era rifiutato. |
+| Fonti | Codice esistente: `bdatb`/`bdatl` sono elenchi con `index`; Betional è già interrogata con `priceDepth=10`. Nessuna documentazione ufficiale e nessuna richiesta alle case. |
+| Snapshot separato dal segnale | Due funzioni nuove costruiscono il mercato per il simulatore; `buildMarkets` e `bestBetionalOdds` restano al segnale. Alternativa scartata: aggiungere i livelli alle funzioni del segnale, che avrebbe cambiato anche il percorso REAL. |
+| Quota ripetuta | Conta una volta, con la quantità minore: una riga ripetuta non deve aggiungere liquidità. Alternativa scartata: sommare. |
+| Livelli mancanti | Non è richiesto che gli indici di 96EX siano consecutivi: un livello mancante può solo ridurre la liquidità simulata. |
+| Stato mancante | Non è «aperto»: ordine rifiutato. Il lettore dei prezzi 96EX conserva già l'ultimo stato ricevuto. |
+| Runner | 96EX: lo stesso runner due volte nello stesso mercato (due linee) non dà offerte, perché non si sa quale linea è richiesta. Betional: un runner con uno stato diverso da «open» o «active» non dà offerte. |
+| Partita Betional | L'id è quello dell'unica partita Futodds collegata all'evento, come per Magic e BetDEX. Nessuna o più di una: ordine rifiutato. |
+| Motivazione | §3, §4, §5, §13.4 principi 1 e 6. |
+| Rischi residui | Il formato non è confermato con risposte reali (FU-D04-A, FU-D04-B). Il ritardo dal vivo non è simulato (FU-D04-C). |
+| Test | `tests/ex96/ex96Snapshot.test.ts` e `tests/betional/betionalSnapshot.test.ts` (T-D04-01, T-D04-02, T-D04-FU-01) e la suite contrattuale. `scripts/certification/rc-d04-inprocess.cjs` sul codice compilato: 28/28, con due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` (`d9c0597`) 7 FAIL. Mutazioni: 34 su 36; le altre 2 sono equivalenti (il controllo del tipo serve al compilatore, `Number.isFinite` scarta già ciò che non è un numero). |
+| Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | Chiuso: FU-D01-B. Nuovi: FU-D04-A (P2 → RC-P04, BLOCKED), FU-D04-B (P2 → RC-P03, BLOCKED), FU-D04-C (P2 → RC-D05). |

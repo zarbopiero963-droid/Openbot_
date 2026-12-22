@@ -146,3 +146,7 @@ Voce aggiunta dalla PR di RC-D02, con le stesse regole.
 Voce aggiunta dalla PR di RC-D03, con le stesse regole.
 
 - **FU-D03-D** — 4casters/Golazo: ritardo dal vivo (`liveDelayMs`) e minimo del book nella simulazione. Test: T-D05-FU-03.
+
+Voce aggiunta dalla PR di RC-D04, con le stesse regole.
+
+- **FU-D04-C** — 96EX e Betional: ritardo degli ordini dal vivo (`betDelay`, `inPlayDelayMs`) nella simulazione. Test: T-D05-FU-04.

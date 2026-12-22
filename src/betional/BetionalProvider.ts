@@ -18,6 +18,7 @@ import { deriveLinksEndpoint } from '@config/index'
 import type { MarketResolveContext } from '@betfair/betfairTeamNames'
 import { betionalSession } from './BetionalSession'
 import {
+  buildExecutableBetionalMarket,
   mapBetionalEventMarkets,
   resolveBetionalMarketSelection,
   type BetionalEvent
@@ -149,10 +150,10 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
     return futoddsClient.getBetionalLink(refreshed?.fixtureId)?.eventId ?? refreshed?.betionalEventId
   }
 
-  private async fetchEvent(betionalEventId: string, marketId?: string): Promise<BetionalEvent | null> {
+  private async fetchEvent(betionalEventId: string, marketId?: string, fresh = false): Promise<BetionalEvent | null> {
     const cacheKey = marketId ? `${betionalEventId}:${marketId}` : betionalEventId
     const cached = this.eventCache.get(cacheKey)
-    if (cached && Date.now() - cached.at < MARKETS_CACHE_MS) return cached.event
+    if (!fresh && cached && Date.now() - cached.at < MARKETS_CACHE_MS) return cached.event
     const query = marketId
       ? `?marketIds=${encodeURIComponent(marketId)}&priceDepth=10`
       : ''
@@ -186,12 +187,21 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
   async getMarketData(marketId: string): Promise<Market> {
     const ref = parseBetionalMarketRef(marketId)
     if (!ref) throw new ProviderError('NOT_FOUND', `Mercado Betional ${marketId} inválido`)
-    const event = await this.fetchEvent(ref.eventId, ref.marketId)
+    const eventId = this.localEventId(ref.eventId)
+    if (!eventId) throw new ProviderError('NOT_FOUND', `Betional: jogo do evento ${ref.eventId} não identificado`)
+    const event = await this.fetchEvent(ref.eventId, ref.marketId, true)
     if (!event) throw new ProviderError('DATA_UNAVAILABLE', `Betional: evento do mercado ${marketId} não disponível`)
-    const markets = mapBetionalEventMarkets(event)
-    const found = markets.find((market) => market.id === marketId)
-    if (!found) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado`)
-    return found
+    const market = buildExecutableBetionalMarket(event, ref, eventId)
+    if (!market || market.id !== marketId) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado`)
+    return market
+  }
+
+  /** The one Futodds game linked to this Betional event: orders carry its id, not the one of the house. */
+  private localEventId(betionalEventId: string): string | undefined {
+    const ids = futoddsClient.getKnownGames()
+      .filter((game) => (game.betionalEventId ?? futoddsClient.getBetionalLink(game.fixtureId)?.eventId) === betionalEventId)
+      .map((game) => String(game.id))
+    return ids.length === 1 ? ids[0] : undefined
   }
 
   async resolveMarketSelection(
