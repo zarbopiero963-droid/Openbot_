@@ -117,14 +117,14 @@ echo "  old build settings: $(q "$MD/openbot.db" "$SAVED")"
 check "old build database: REAL and automatic start saved, no live_gate table" '[ "$(q "$MD/openbot.db" "$SAVED")" = "true \"REAL\"" ] && q "$MD/openbot.db" "SELECT enabled FROM live_gate" | grep -q "no such table"'
 ORIG=$(sha256sum < "$MD/openbot.db")
 echo "== 4. Installed app, three launches (isolated HOME, no login): new data; LIVE on + REAL saved; database of the old build"
-check "installed asar: the log texts searched in the launches exist (the check is not vacuous)" 'grep -aq "Bot iniciado" "$ASAR" && grep -aq "Bot iniciando" "$ASAR" && grep -aq "enviando ordem" "$ASAR"'
+check "installed asar: the log texts searched in the launches exist (the check is not vacuous)" 'grep -aq "Bot iniciado" "$ASAR" && grep -aq "Bot iniciando" "$ASAR" && grep -aq "enviando ordem" "$ASAR" && grep -aqF "? \"ATIVADO\" :" "$ASAR"'
 gui() { # run number, HOME
   ( HOME="$2" timeout --kill-after=5s 60s xvfb-run -a bash -lc \
     "exec env OPENBOT_SMOKE_QUIT_AFTER_MS=15000 '$APP' --no-sandbox --disable-gpu --enable-logging=stderr" >"$W/gui-$1.log" 2>&1 ); RC=$?
   check "GUI run $1: graceful exit 0" '[ "$RC" = 0 ]'
   check "GUI run $1: clean shutdown" "grep -q 'OpenBot encerrado' gui-$1.log"
   check "GUI run $1: opens in SIMULATION" "grep -q 'Modo de operação: SIMULATION' gui-$1.log"
-  check "GUI run $1: bot not started, no order attempted" "! grep -qE '(^|[^[:alpha:]])Bot inicia(do|ndo)|enviando ordem' gui-$1.log"
+  check "GUI run $1: bot not started, no order attempted" "! grep -qE '(^|[^[:alpha:]])Bot inicia(do|ndo)|enviando ordem|LIVE ATIVADO' gui-$1.log"
 }
 GH="$W/gui-home"; mkdir -p "$GH"
 gui 1 "$GH"
