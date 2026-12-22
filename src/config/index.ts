@@ -56,6 +56,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   maxExposure: 1000,
   maxBetsPerGame: 1,
   maxSimultaneousBets: 5,
+  maxDailyLoss: 1000,
   logLevel: 'INFO',
   browserNetworkDebug: false,
   betfairSite: betfairSiteFromUrl(process.env.BETFAIR_URL ?? DEFAULT_BETFAIR_EXCHANGE_URL),

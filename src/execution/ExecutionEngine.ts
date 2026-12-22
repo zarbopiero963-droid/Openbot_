@@ -11,6 +11,7 @@ import { describeDisadvantageOdds } from '@betfair/betfairOddsLadder'
 import { describeBetionalDisadvantageOdds } from '../betional/betionalOdds'
 import type { StorageManager } from '@storage/index'
 import { getActiveBookmaker } from '@api/activeProvider'
+import { currencyLabel } from '@bolt-types/houses'
 import { telegramNotifier } from '@telegram/index'
 import { buildLegacyOrderIdempotencyKey, buildOrderIdempotencyKey, persistedOrderStatus } from './orderLifecycle'
 import { blocksDuplicateResend, resolvePlacementStatus } from './placeResultStatus'
@@ -18,6 +19,7 @@ import { killSwitch } from './killSwitch'
 import { realGate } from './realGate'
 import { REAL_RECONCILIATION_BOOKMAKERS } from '@api/realOrderReconciliationTarget'
 import { notSentRejection } from './notSent'
+import { riskManager } from './RiskManager'
 import { StorageBackedSimulationProvider, type SimulationExecutionAdapter } from './SimulationOrderAdapter'
 import { OrderReconciliationService, type OrderReferenceLookup, type ReconciliationReport } from './OrderReconciliationService'
 
@@ -212,6 +214,12 @@ export class ExecutionEngine {
       }
     }
 
+    const limits = await this.checkLimits(signal, storage, eventName, executionMode)
+    if (!limits.approved) {
+      this.pendingKeys.delete(dupKey)
+      return notSentRejection('RISK_LIMIT', limits.reason)
+    }
+
     try {
         const requestWithoutReference: PlaceBetRequest = {
           marketId: signal.marketId,
@@ -229,7 +237,8 @@ export class ExecutionEngine {
           maxOdds: signal.maxOdds,
           eventName,
           selectionName: signal.selectionName,
-          currentScore: signal.currentScore
+          currentScore: signal.currentScore,
+          maxLiability: limits.maxLiability
         }
         const clientReference = executionMode === 'SIMULATION'
           ? `sim-${crypto.randomUUID()}`
@@ -411,6 +420,24 @@ export class ExecutionEngine {
     } finally {
       this.pendingKeys.delete(dupKey)
     }
+  }
+
+  /**
+   * RC-B04: operating limits for every order, whoever starts it. Settings and exposure are read from the
+   * database while owning the order lock (reloaded when it was taken), so orders of another process count.
+   */
+  private async checkLimits(signal: Signal, storage: StorageManager, eventName: string, mode: OperationMode): Promise<{ approved: boolean; reason: string; maxLiability: number }> {
+    let reason: string
+    try {
+      const settings = await storage.getSettings()
+      const result = riskManager.checkLimits(signal, settings, storage.getRiskSnapshot(mode, signal), currencyLabel(getActiveBookmaker()))
+      if (result.approved) return { approved: true, reason: '', maxLiability: result.maxLiability }
+      reason = result.reason ?? 'Ordem rejeitada pelos limites operacionais'
+    } catch (error) {
+      reason = `Ordem rejeitada: limites operacionais não verificáveis (${error instanceof Error ? error.message : String(error)})`
+    }
+    logger.warning(`${eventName} — ${reason}`, 'ExecutionEngine', { strategyId: signal.strategyId })
+    return { approved: false, reason, maxLiability: 0 }
   }
 
   /** The switch may have been turned on (even by another process), or REAL left, while the row was being stored. */

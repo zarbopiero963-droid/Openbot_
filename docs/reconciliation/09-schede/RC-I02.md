@@ -126,3 +126,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Traguardo posizioni.
+
+### Follow-up integrati (registro 18)
+
+Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-B04-C** — La tabella bets non registra il conto. Esposizione e risultato del giorno sono sommati per casa e modalità: con più conti della stessa casa i limiti di esposizione sono più severi, ma l'utile di un conto può coprire la perdita di un altro nel limite di perdita giornaliera. Test: T-I02-FU-01.

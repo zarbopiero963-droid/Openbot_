@@ -221,6 +221,8 @@ export interface PlaceBetRequest {
   currentScore?: [number, number]
   /** Stable client-generated idempotency/reference token passed to providers. */
   clientReference?: string
+  /** RC-B04: largest risk the operating limits still allow, set by ExecutionEngine; adapters refuse above it. */
+  maxLiability?: number
 }
 
 /**
@@ -270,6 +272,7 @@ export type NotSentReason =
   | 'ENDPOINT_NOT_EXECUTED'
   | 'KILL_SWITCH'
   | 'REAL_DISABLED'
+  | 'RISK_LIMIT'
 
 export type PlacementRejectionEvidence =
   | { kind: 'NOT_SENT'; reason: NotSentReason }
@@ -418,6 +421,8 @@ export interface AppSettings {
   maxExposure: number
   maxBetsPerGame: number
   maxSimultaneousBets: number
+  /** Largest loss accepted in one day (UTC), counting the orders still open as if they were all lost. */
+  maxDailyLoss: number
   logLevel: LogLevel
   browserNetworkDebug: boolean
   /** Exchange usada no Chrome e nas APIs: betfair.bet.br ou betfair.com. */

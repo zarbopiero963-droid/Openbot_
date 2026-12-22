@@ -39,7 +39,7 @@
 2. **D-AMB-1..6 (HIGH/MEDIUM):** cinque adapter trasformano esiti ambigui in REJECTED o ritentano alla cieca. Betfair invia la stessa POST fino a 15 volte (5 endpoint × 3 trasporti; corretto dopo la revisione 1) e promuove ad ACCEPTED anche senza betId (D-AMB-6).
    - Un REJECTED senza id esterno non blocca un reinvio, quindi c'è rischio di doppio ordine reale.
    - Destinazione: RC-G01, RC-H01..H05.
-3. **P1/P2/P3** erano aperti alla data della riconciliazione: kill switch assente, mutazioni in SIM, REAL implicito. Sono prerequisiti di qualsiasi LIVE (RC-B02..B04). P1 è corretto dalla PR di RC-B02 (21/12/2026); P2 e P3 sono corretti dalla PR di RC-B03 (22/12/2026); mancano i limiti nel motore (RC-B04).
+3. **P1/P2/P3** erano aperti alla data della riconciliazione: kill switch assente, mutazioni in SIM, REAL implicito. Sono prerequisiti di qualsiasi LIVE (RC-B02..B04). P1 è corretto dalla PR di RC-B02 (21/12/2026); P2 e P3 sono corretti dalla PR di RC-B03 (22/12/2026); i limiti nel motore sono applicati dalla PR di RC-B04 (22/12/2026).
 4. **Capability stub:** `getOpenBets` e `getBetHistory` restituiscono `[]` in tutti i 6 adapter; `cancelBet` di Betfair restituisce sempre false; Betfair Italia non è implementata (RC-G02, RC-H06..H14).
 5. **Simulatore:**
    - la direzione dei prezzi è corretta (BACK → quota più alta, LAY → quota più bassa);
@@ -132,13 +132,13 @@ Il completamento dell'audit **non** equivale al completamento del software.
 
 ### Storico dei conteggi
 
-| Dato | Prima versione (90cca37) | Dopo la revisione 1 (1cfc199) | Disposizione finale (PR #75) | Decisione 20/12, Q01..Q04 obbligatorie | Mandato Next Play, 20/12 | Schede R, 21/12 | RC-H04, 21/12 | RC-H05, 21/12 | RC-R01, 21/12 | RC-R03, 21/12 | RC-B02, 21/12 | Attuale (RC-B03, 22/12) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| PR totali (obbligatorie / opzionali / condizionate) | 61 (45 / 4 / 12) | 62 (47 / 4 / 11) | 62 (47 / 4 / 11) | 62 (51 / 0 / 11) | 74 (61 / 0 / 13): 62 originarie + 12 RC-NP | 77 (64 / 0 / 13): + 3 RC-R | 77 (invariato) | 77 (invariato) | 77 (invariato) | 77 (invariato) | 77 (invariato) | invariato |
-| Test pianificati | 181 | 217 (212 definitivi, 5 con soglia proposta) | 244 (tutti definitivi; 7 con soglia approvata) | 244 (invariato) | 315 (244 + 6 RC-B06 + 65 T-NP) | 347 (+ 19 T-R + 13 test dei follow-up) | 352 (+ 5 T-H12-FU) | 355 (+ 3 T-H08-FU) | 356 (+ 1 T-C02-FU) | 358 (+ 2 T-N02-FU) | 360 (+ T-M01-FU-01, T-H12-FU-06) | invariato |
-| Schede / issue nuove / issue preesistenti aggiornate | 61 / 57 / 4 | 62 / 58 / 4 | 62 / 58 / 4 | 62 / 58 / 4 (invariato) | 74 / 59 (+#81, unica issue per le 12 schede RC-NP) / 4 | 77 / 62 (+#88, #89, #90) / 4 | invariato | invariato | invariato | invariato | invariato | invariato |
-| Requisiti con destinazione / difetti con PR | 25/25 / 24/24 | 26/26 / 28/28 | 26/26 / 28/28 | invariato | 26/26 / 28/28 + 21/21 NP-* | invariato; follow-up censiti: 47 (`18`) | invariato; follow-up: 53 (+ FU-H04-A…F) | invariato; follow-up: 59 (+ FU-H05-A…F) | invariato; follow-up: 63 (+ FU-R01-A…D) | invariato; follow-up: 65 (+ FU-R03-A, FU-R03-B) | invariato; follow-up: 67 (+ FU-B02-A, FU-B02-B) | invariato |
-| Run CI falliti / rilievi CodeRabbit | 77 / 14 (13 corretti, 1 aperto: conteggio incompleto, rettificato da m-2) | 79 / 20 (18 corretti, 2 aperti) | 79 / 20 (18 corretti, 2 aperti) | invariato | invariato | 341 run censiti, 83 tentativi falliti (censimento del 21/12/2026) | — | — | — | invariato; FU-CI-NSIS risolto (DT-010) | — | — |
+| Dato | Prima versione (90cca37) | Dopo la revisione 1 (1cfc199) | Disposizione finale (PR #75) | Decisione 20/12, Q01..Q04 obbligatorie | Mandato Next Play, 20/12 | Schede R, 21/12 | RC-H04, 21/12 | RC-H05, 21/12 | RC-R01, 21/12 | RC-R03, 21/12 | RC-B02, 21/12 | RC-B03, 22/12 | Attuale (RC-B04, 22/12) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PR totali (obbligatorie / opzionali / condizionate) | 61 (45 / 4 / 12) | 62 (47 / 4 / 11) | 62 (47 / 4 / 11) | 62 (51 / 0 / 11) | 74 (61 / 0 / 13): 62 originarie + 12 RC-NP | 77 (64 / 0 / 13): + 3 RC-R | 77 (invariato) | 77 (invariato) | 77 (invariato) | 77 (invariato) | 77 (invariato) | invariato | invariato |
+| Test pianificati | 181 | 217 (212 definitivi, 5 con soglia proposta) | 244 (tutti definitivi; 7 con soglia approvata) | 244 (invariato) | 315 (244 + 6 RC-B06 + 65 T-NP) | 347 (+ 19 T-R + 13 test dei follow-up) | 352 (+ 5 T-H12-FU) | 355 (+ 3 T-H08-FU) | 356 (+ 1 T-C02-FU) | 358 (+ 2 T-N02-FU) | 360 (+ T-M01-FU-01, T-H12-FU-06) | invariato | 363 (+ T-C02-FU-03, T-Q01-FU-01, T-I02-FU-01) |
+| Schede / issue nuove / issue preesistenti aggiornate | 61 / 57 / 4 | 62 / 58 / 4 | 62 / 58 / 4 | 62 / 58 / 4 (invariato) | 74 / 59 (+#81, unica issue per le 12 schede RC-NP) / 4 | 77 / 62 (+#88, #89, #90) / 4 | invariato | invariato | invariato | invariato | invariato | invariato | invariato |
+| Requisiti con destinazione / difetti con PR | 25/25 / 24/24 | 26/26 / 28/28 | 26/26 / 28/28 | invariato | 26/26 / 28/28 + 21/21 NP-* | invariato; follow-up censiti: 47 (`18`) | invariato; follow-up: 53 (+ FU-H04-A…F) | invariato; follow-up: 59 (+ FU-H05-A…F) | invariato; follow-up: 63 (+ FU-R01-A…D) | invariato; follow-up: 65 (+ FU-R03-A, FU-R03-B) | invariato; follow-up: 67 (+ FU-B02-A, FU-B02-B) | invariato | invariato; follow-up: 70 (+ FU-B04-A…C) |
+| Run CI falliti / rilievi CodeRabbit | 77 / 14 (13 corretti, 1 aperto: conteggio incompleto, rettificato da m-2) | 79 / 20 (18 corretti, 2 aperti) | 79 / 20 (18 corretti, 2 aperti) | invariato | invariato | 341 run censiti, 83 tentativi falliti (censimento del 21/12/2026) | — | — | — | invariato; FU-CI-NSIS risolto (DT-010) | — | — | — |
 
 I 27 test aggiunti dopo la revisione 2 derivano dalla disposizione finale (RC-B01, RC-B05, RC-D05, RC-F01, RC-G06, RC-H01, RC-H13, RC-N03, RC-P10). Nessuna nuova PR è stata creata.
 

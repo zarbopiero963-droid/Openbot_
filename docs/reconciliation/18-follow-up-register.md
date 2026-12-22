@@ -74,6 +74,9 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-R03-B | npx electron-builder senza lockfile: dipendenze transitive risolte a ogni build | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-B02-A | Notifica Telegram dell'attivazione del kill switch | P2 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-B02-B | Sessione 4casters/Golazo legacy scaduta: il 401 al place o al cancel attiva il kill switch | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
+| FU-B04-A | Esposizione REAL: prezzo limite, prezzo inviato e residuo non conservati | P1 | COVERED_BY_EXISTING_CARD | RC-C02 | #15 |
+| FU-B04-B | Limiti operativi non modificabili dalla UI | P2 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
+| FU-B04-C | Limiti aggregati per casa e non per conto | P2 | COVERED_BY_EXISTING_CARD | RC-I02 | #53 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -88,7 +91,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **67**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 33, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 9, P2 27, P3 30.
+Totale voci: **70**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 36, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 10, P2 29, P3 30.
 
 ## 3. Schede delle voci
 
@@ -1651,6 +1654,93 @@ Totale voci: **67**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 33, BLOCKED 
 - **PR prevista:** PR di RC-H12
 - **Test richiesti:** T-H12-FU-06
 - **Criteri di accettazione:** Sessione rinnovata prima dell'invio, 1 solo POST; attivazione solo se il rifiuto riguarda un token appena rinnovato
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B04-A
+
+- **Titolo:** Esposizione REAL: prezzo limite, prezzo inviato e residuo non conservati
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B04 (#27), DT-013
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/27
+- **Commit di riferimento:** 2466d98
+- **Provider o componente:** src/storage/index.ts (tabella bets), src/execution/ExecutionEngine.ts
+- **Descrizione tecnica:** Le righe REAL hanno una sola quantità e una sola quota. Per un LAY abbinato in parte a una quota migliore il residuo aperto conta alla quota abbinata; per un ordine take_only con esito incerto conta la quota del segnale, non quella inviata. L'esposizione usata dai limiti può quindi essere inferiore a quella reale. L'ordine stesso non supera mai il limite: l'adapter controlla il prezzo inviato.
+- **Impatto funzionale:** Limiti di esposizione meno precisi in questi due casi
+- **Impatto finanziario potenziale:** Esposizione LAY sottostimata fino alla riconciliazione
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P1 — integrità dell'esposizione, prerequisito del REAL
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C02 (persistenza di abbinato e residuo), insieme a FU-H02-C
+- **Dipendenze:** RC-C01
+- **Issue:** #15
+- **Scheda:** RC-C02
+- **PR prevista:** PR di RC-C02
+- **Test richiesti:** T-C02-FU-03
+- **Criteri di accettazione:** Esposizione = abbinato alla quota abbinata + residuo alla quota limite; righe incerte al prezzo inviato, anche dopo il riavvio
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B04-B
+
+- **Titolo:** Limiti operativi non modificabili dalla UI
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B04 (#27), DT-013
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/27
+- **Commit di riferimento:** 2466d98
+- **Provider o componente:** src/ui/pages/SettingsPage.tsx
+- **Descrizione tecnica:** I sei limiti sono mostrati in sola lettura: per cambiarli occorre modificare le impostazioni salvate. La UI deve permetterne la modifica con validazione.
+- **Impatto funzionale:** L'utente resta ai valori predefiniti
+- **Impatto finanziario potenziale:** Nessuno diretto (valori predefiniti attivi)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-Q01 (interfaccia)
+- **Dipendenze:** RC-B04
+- **Issue:** #71
+- **Scheda:** RC-Q01
+- **PR prevista:** PR di RC-Q01
+- **Test richiesti:** T-Q01-FU-01
+- **Criteri di accettazione:** Modifica validata nel processo principale e applicata al primo ordine successivo
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B04-C
+
+- **Titolo:** Limiti aggregati per casa e non per conto
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B04 (#27), DT-013
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/27
+- **Commit di riferimento:** 2466d98
+- **Provider o componente:** src/storage/index.ts (tabella bets senza colonna conto)
+- **Descrizione tecnica:** La tabella bets non registra il conto. Esposizione e risultato del giorno sono sommati per casa e modalità: con più conti della stessa casa i limiti di esposizione sono più severi, ma l'utile di un conto può coprire la perdita di un altro nel limite di perdita giornaliera.
+- **Impatto funzionale:** Limiti non distinti per conto
+- **Impatto finanziario potenziale:** Perdita giornaliera di un conto oltre il limite, coperta dall'utile di un altro
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-I02 (posizioni e riconciliazione), che introduce l'esposizione per conto
+- **Dipendenze:** RC-B04
+- **Issue:** #53
+- **Scheda:** RC-I02
+- **PR prevista:** PR di RC-I02
+- **Test richiesti:** T-I02-FU-01
+- **Criteri di accettazione:** Esposizione e perdita del giorno calcolate per conto; nessuna compensazione tra conti
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —

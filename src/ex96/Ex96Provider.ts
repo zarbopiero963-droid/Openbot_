@@ -1,4 +1,4 @@
-import { notSentRejection } from '@execution/notSent'
+import { notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
 import { realGate } from '@execution/realGate'
 import type {
@@ -426,6 +426,8 @@ export class Ex96Provider implements BettingProvider {
     if (stakeError) return notSentRejection('INVALID_STAKE', stakeError)
 
     const odds = snapToOddsLadder(request.odds)
+    const tooRisky = refuseAboveMaxLiability(request, odds)
+    if (tooRisky) return tooRisky
     const persistenceType = request.persistenceType === 'PERSIST' ? 'PERSIST' : 'LAPSE'
     const body = buildPlaceBetsBody({
       marketId: request.marketId,

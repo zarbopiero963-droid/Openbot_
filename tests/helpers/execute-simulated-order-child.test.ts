@@ -34,6 +34,8 @@ childTest('execute one shared SIM order under the database file lock', async () 
     selectionId: 'home', selectionName: 'Home', side: 'BACK', odds: 2, orderOdds: 2, stake: 5,
     timestamp: '2026-12-15T10:00:00.000Z', reason: 'Cross-process idempotency test'
   }
+  // RC-B04: two different orders that only together exceed the limit.
+  if (process.env.OPENBOT_CROSS_PROCESS_TEST_MARKET) signal.marketId = process.env.OPENBOT_CROSS_PROCESS_TEST_MARKET
   const engine = new ExecutionEngine()
   engine.setMode('SIMULATION')
   const exchangeProvider = {
@@ -56,7 +58,7 @@ childTest('execute one shared SIM order under the database file lock', async () 
   const result = await engine.execute(signal, exchangeProvider, storage, 'Home v Away', 'Match Odds')
   const bets = await storage.getBets({ mode: 'SIMULATION' })
   console.log('CROSS_PROCESS_RESULT:' + JSON.stringify({
-    result: { success: result.success, status: result.status },
+    result: { success: result.success, status: result.status, evidence: result.rejectionEvidence },
     bets: bets.map((bet) => ({ id: bet.id, status: bet.status, clientReference: bet.clientReference, externalBetId: bet.externalBetId }))
   }))
 }, 25_000) // RC-N03: waits for the sibling's cross-process lock (start-up and order); below the parent's 30 s child timeout.

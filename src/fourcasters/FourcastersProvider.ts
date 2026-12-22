@@ -1,4 +1,4 @@
-import { isInvalidStake, notSentRejection } from '@execution/notSent'
+import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { randomUUID } from 'crypto'
 import type {
   BetRecord,
@@ -408,6 +408,8 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
         `Odd ${orderOdds.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
       )
     }
+    const tooRisky = refuseAboveMaxLiability(request, openBotOdds(legDecimal, request.side), stake)
+    if (tooRisky) return tooRisky
     const risk = riskFor(request.side, stake, legDecimal)
     if (!(risk > 0)) {
       return notSentRejection('STAKE_ROUNDS_TO_ZERO', `Stake zerada após conversão para a ${this.label}`)

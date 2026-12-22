@@ -32,6 +32,7 @@ import {
   type KillSwitchState
 } from '../execution/killSwitch'
 import { realGate } from '../execution/realGate'
+import type { RiskSnapshot } from '../execution/RiskManager'
 import { logger } from '@logging/index'
 import {
   initDatabase,
@@ -1199,45 +1200,84 @@ export class StorageManager {
     }
   }
 
-  async getBetsTodayCount(): Promise<number> {
+  async getBetsTodayCount(mode?: OperationMode): Promise<number> {
     if (!this.initialized || !this.bookmaker) return 0
     const row = queryGet<{ count: number }>(
       `SELECT COUNT(*) as count FROM bets
-       WHERE bookmaker = ? AND placed_at >= date('now') AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED')`,
-      [this.bookmaker]
+       WHERE bookmaker = ? AND mode = COALESCE(?, mode) AND placed_at >= date('now') AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED')`,
+      [this.bookmaker, mode ?? null]
     )
     return row?.count ?? 0
   }
 
-  async getOpenExposure(): Promise<number> {
+  async getOpenExposure(mode?: OperationMode): Promise<number> {
     if (!this.initialized || !this.bookmaker) return 0
     const row = queryGet<{ total: number }>(
       `SELECT COALESCE(SUM(
          CASE WHEN side = 'LAY' THEN stake * MAX(odds - 1, 0) ELSE stake END
        ), 0) as total FROM bets
-       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
-      [this.bookmaker]
+       WHERE bookmaker = ? AND mode = COALESCE(?, mode) AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
+      [this.bookmaker, mode ?? null]
     )
     return row?.total ?? 0
   }
 
-  async getOpenBetsCount(strategyId?: string): Promise<number> {
+  async getOpenBetsCount(strategyId?: string, mode?: OperationMode): Promise<number> {
     if (!this.initialized || !this.bookmaker) return 0
     if (strategyId) {
       const row = queryGet<{ count: number }>(
         `SELECT COUNT(*) as count FROM bets
-         WHERE bookmaker = ? AND strategy_id = ?
+         WHERE bookmaker = ? AND mode = COALESCE(?, mode) AND strategy_id = ?
            AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
-        [this.bookmaker, strategyId]
+        [this.bookmaker, mode ?? null, strategyId]
       )
       return row?.count ?? 0
     }
     const row = queryGet<{ count: number }>(
       `SELECT COUNT(*) as count FROM bets
-       WHERE bookmaker = ? AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
-      [this.bookmaker]
+       WHERE bookmaker = ? AND mode = COALESCE(?, mode) AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
+      [this.bookmaker, mode ?? null]
     )
     return row?.count ?? 0
+  }
+
+  /**
+   * RC-B04: the numbers the operating limits are checked against. SIM and REAL never offset each other;
+   * all accounts of a bookmaker are counted together (rows carry no account). A SIM order partly filled
+   * keeps only the filled stake in `bets`: while it is open, its requested stake and limit count. An
+   * order settled today without a known result counts as lost. Throws instead of answering "zero".
+   */
+  getRiskSnapshot(mode: OperationMode, scope: { strategyId: string; eventId: string; marketId: string }): RiskSnapshot {
+    if (!this.initialized || !this.bookmaker) throw new Error('casa de apostas ou banco de dados indisponível')
+    const open = `b.status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`
+    const row = queryGet<Record<string, number>>(
+      `WITH rows AS (
+         SELECT b.*,
+           CASE WHEN b.status = 'UNMATCHED' THEN MAX(b.stake, COALESCE(d.requested_stake, 0)) ELSE b.stake END AS risk_stake,
+           CASE WHEN b.status = 'UNMATCHED' THEN MAX(b.odds, COALESCE(d.limit_odds, 0)) ELSE b.odds END AS risk_odds
+         FROM bets b
+         LEFT JOIN simulation_execution_details d
+           ON b.mode = 'SIMULATION' AND d.bookmaker = b.bookmaker AND d.client_reference = b.client_reference
+         WHERE b.bookmaker = ? AND b.mode = ?
+       ), r AS (
+         SELECT b.*, CASE WHEN side = 'LAY' THEN risk_stake * MAX(risk_odds - 1, 0) ELSE risk_stake END AS risk FROM rows b
+       )
+       SELECT
+         COALESCE(SUM(CASE WHEN ${open} THEN risk END), 0) AS openExposure,
+         COALESCE(SUM(b.placed_at >= date('now') AND (${open} OR b.status = 'SETTLED')), 0) AS betsToday,
+         COALESCE(SUM(${open} AND b.strategy_id = ?), 0) AS openBetsCount,
+         COALESCE(SUM(b.strategy_id = ? AND b.event_id = ? AND b.market_id = ? AND (
+           b.status != 'REJECTED' OR TRIM(COALESCE(b.external_bet_id, '')) != '')), 0) AS betsOnScope,
+         COALESCE(SUM(CASE WHEN b.status = 'SETTLED' AND COALESCE(b.settled_at, b.placed_at) >= date('now')
+           THEN COALESCE(b.result, -b.risk) END), 0) AS resultToday
+       FROM r b`,
+      [this.bookmaker, mode, scope.strategyId, scope.strategyId, scope.eventId, scope.marketId]
+    )
+    if (!row) throw new Error('consulta de exposição sem resposta')
+    return {
+      openExposure: row.openExposure, betsToday: row.betsToday, openBetsCount: row.openBetsCount,
+      betsOnScope: row.betsOnScope, resultToday: row.resultToday
+    }
   }
 
   async getStrategyEntryStats(): Promise<
@@ -1278,17 +1318,18 @@ export class StorageManager {
   async getBetsCountByScope(
     strategyId: string,
     eventId: string,
-    marketId: string
+    marketId: string,
+    mode?: OperationMode
   ): Promise<number> {
     if (!this.initialized || !this.bookmaker) return 0
     const row = queryGet<{ count: number }>(
       `SELECT COUNT(*) as count FROM bets
-       WHERE bookmaker = ? AND strategy_id = ? AND event_id = ? AND market_id = ?
+       WHERE bookmaker = ? AND mode = COALESCE(?, mode) AND strategy_id = ? AND event_id = ? AND market_id = ?
          AND (
            status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
            OR (status = 'REJECTED' AND external_bet_id IS NOT NULL AND TRIM(external_bet_id) != '')
          )`,
-      [this.bookmaker, strategyId, eventId, marketId]
+      [this.bookmaker, mode ?? null, strategyId, eventId, marketId]
     )
     return row?.count ?? 0
   }

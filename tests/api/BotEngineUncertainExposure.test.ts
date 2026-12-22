@@ -6,6 +6,7 @@ import type { AppSettings, PlaceBetResult, Signal } from '@bolt-types/index'
 const h = vi.hoisted(() => ({
   signals: [] as Signal[],
   results: [] as PlaceBetResult[],
+  exposure: { REAL: 0, SIMULATION: 0, any: 1_000_000 } as Record<string, number>,
   execute: null as unknown as ReturnType<typeof import('vitest').vi.fn>
 }))
 
@@ -23,7 +24,7 @@ vi.mock('@tips/index', () => ({ tipsService: { disableTipsAlreadyUsedInBets: vi.
 vi.mock('@storage/index', () => ({
   storageManager: {
     upsertGames: vi.fn(), getTips: async () => [], getStrategyEntryStats: async () => [],
-    getOpenExposure: async () => 0, getBetsTodayCount: async () => 0,
+    getOpenExposure: async (mode?: string) => h.exposure[mode ?? 'any'], getBetsTodayCount: async () => 0,
     getBetsCountByScope: async () => 0, getOpenBetsCount: async () => 0
   }
 }))
@@ -62,6 +63,7 @@ describe('RC-G01 M-1 — BotEngine counts uncertain placements conservatively wi
   beforeEach(() => {
     h.signals = [signal('home', 'm1'), signal('away', 'm2')]
     h.execute.mockClear()
+    h.exposure.SIMULATION = 0
   })
 
   it.each(['UNKNOWN', 'PENDING'] as const)('a %s first placement blocks a second signal that would exceed maxExposure', async (status) => {
@@ -76,6 +78,13 @@ describe('RC-G01 M-1 — BotEngine counts uncertain placements conservatively wi
     await runCycle()
     expect(h.execute).toHaveBeenCalledTimes(calls)
     expect(h.execute.mock.calls[0][5]).toBe('REAL')
+  })
+
+  it('RC-B04: the early filter looks at the exposure of the current mode only', async () => {
+    h.exposure.SIMULATION = 1_000_000
+    h.results = [{ success: true, status: 'ACCEPTED' }]
+    await runCycle()
+    expect(h.execute).toHaveBeenCalledTimes(1)
   })
 
   it('a certain rejection does not consume exposure', async () => {

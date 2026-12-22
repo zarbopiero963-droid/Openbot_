@@ -1091,6 +1091,24 @@ export function SettingsPage({
               {currencyLabel(bookmaker)} {settings.maxStake}
             </span>
           </div>
+          <div className="bolt-settings__item">
+            <span className="bolt-settings__label">Exposição máxima</span>
+            <span className="bolt-settings__value">
+              {currencyLabel(bookmaker)} {settings.maxExposure}
+            </span>
+          </div>
+          <div className="bolt-settings__item">
+            <span className="bolt-settings__label">Perda diária máxima</span>
+            <span className="bolt-settings__value">
+              {currencyLabel(bookmaker)} {settings.maxDailyLoss}
+            </span>
+          </div>
+          <div className="bolt-settings__item">
+            <span className="bolt-settings__label">Apostas abertas por estratégia</span>
+            <span className="bolt-settings__value">
+              {settings.maxSimultaneousBets}
+            </span>
+          </div>
         </div>
       </section>
 

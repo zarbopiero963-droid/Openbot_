@@ -1,4 +1,4 @@
-import { notSentRejection } from '@execution/notSent'
+import { notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
 import { realGate } from '@execution/realGate'
 import type {
@@ -244,6 +244,9 @@ export class BetionalProvider implements BettingProvider {
       stake: request.stake,
       keepInPlay
     })
+
+    const tooRisky = refuseAboveMaxLiability(request, body.offers[0].odds, body.offers[0].stake)
+    if (tooRisky) return tooRisky
 
     // RC-H02: read-only snapshot of existing orders, taken before the single POST, so that an
     // uncertain outcome can be resolved only by an order provably created by this placement.

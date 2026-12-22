@@ -9,6 +9,8 @@ const h = vi.hoisted(() => ({
   mutations: [] as string[],
   authStatus: 0,
   betfairBody: '{}',
+  magicPrice: 2,
+  magicStatus: 'open',
   onRequest: null as null | ((path: string) => void)
 }))
 
@@ -79,7 +81,7 @@ vi.mock('../../src/fourcasters/FourcastersCredentialStore', () => {
 
 import { readdirSync, readFileSync } from 'fs'
 import { join, relative } from 'path'
-import type { PlaceBetRequest } from '@bolt-types/index'
+import type { PlaceBetRequest, PlaceBetResult } from '@bolt-types/index'
 import { killSwitch } from '../../src/execution/killSwitch'
 import { realGate } from '../../src/execution/realGate'
 import { resolvePlacementStatus } from '../../src/execution/placeResultStatus'
@@ -93,6 +95,7 @@ import { FourcastersProvider } from '../../src/fourcasters/FourcastersProvider'
 
 const GAME = 'a'.repeat(24)
 const UREF = 'c'.repeat(32)
+const FC_TOTAL = `${GAME}|total|over||2.5`
 const UUID = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const BDX_ORDER = { id: 'bo1', reference: 'r', walletId: 'app_wallet', stake: 10, remainingStake: 10, price: 2, status: 'Unmatched', side: 'For' }
@@ -101,6 +104,8 @@ beforeEach(() => {
   h.mutations = []
   h.authStatus = 0
   h.betfairBody = '{}'
+  h.magicPrice = 2
+  h.magicStatus = 'open'
   h.onRequest = null
   vi.stubGlobal('fetch', vi.fn(async (input: URL | string, init: { method: string }) => {
     const url = new URL(String(input))
@@ -113,8 +118,8 @@ beforeEach(() => {
     }
     if (path.endsWith('/sessions')) return json(200, { sessions: [{ accessToken: 't', accessExpiresAt: '2099-01-01T00:00:00Z' }] })
     if (path.endsWith('/betslips/')) return json(200, { status: 'ok', data: { betslip_id: 'bs1' } })
-    if (path.includes('/betslips/')) return json(200, { status: 'ok', data: { betslip_id: 'bs1', price_list: [{ effective: { price: 2, min: '1', max: '100' } }] } })
-    if (path.endsWith('/v2/orders/') || path.includes('/v2/orders/')) return json(200, { status: 'ok', data: { order_id: 7, status: 'open' } })
+    if (path.includes('/betslips/')) return json(200, { status: 'ok', data: { betslip_id: 'bs1', price_list: [{ effective: { price: h.magicPrice, min: '1', max: '100' } }] } })
+    if (path.endsWith('/v2/orders/') || path.includes('/v2/orders/')) return json(200, { status: 'ok', data: { order_id: 7, status: h.magicStatus } })
     if (path.includes('getBetByUserReference')) {
       return json(200, { data: { unmatched: [{ userReference: UREF, gameID: GAME, bet: 10, odds: 100 }], matched: [], graded: [] } })
     }
@@ -123,6 +128,7 @@ beforeEach(() => {
   }))
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
@@ -133,14 +139,16 @@ const order = (over: Partial<PlaceBetRequest>): PlaceBetRequest =>
   ({ marketId: '1.2', selectionId: '3', eventId: 'e', side: 'BACK', odds: 2, stake: 10, orderType: 'LIMIT', ...over }) as PlaceBetRequest
 
 const fc = () => connected(new FourcastersProvider('fourcasters', { sleep }))
-const placements: Array<[string, () => Promise<unknown>]> = [
-  ['Betfair placeBet', () => new BetfairProvider().placeBet(order({ clientReference: 'a'.repeat(32) }))],
-  ['96EX placeBet', () => new Ex96Provider({ sleep }).placeBet(order({}))],
-  ['Betional placeBet', () => new BetionalProvider({ sleep }).placeBet(order({ marketId: 'ev1|mk1', selectionId: 'r1', persistenceType: 'PERSIST' }))],
-  ['Magic Markets placeBet', () => connected(new MagicMarketsProvider({ sleep })).placeBet(order({ marketId: 'fb|ev1|for,ml,h', selectionId: 'for,ml,h', clientReference: UUID }))],
-  ['BetDEX placeBet', () => connected(new BetdexProvider()).placeBet(order({ marketId: 'betdex|ev|mk|oc', selectionId: 'oc', clientReference: 'ref' }))],
-  ['4casters placeBet', () => fc().placeBet(order({ selectionId: `${GAME}|moneyline|home`, clientReference: `${GAME}/${UREF}` }))]
+type Place = (over?: Partial<PlaceBetRequest>) => Promise<PlaceBetResult>
+const placing: Array<[string, Place]> = [
+  ['Betfair placeBet', (over) => new BetfairProvider().placeBet(order({ clientReference: 'a'.repeat(32), ...over }))],
+  ['96EX placeBet', (over) => new Ex96Provider({ sleep }).placeBet(order({ ...over }))],
+  ['Betional placeBet', (over) => new BetionalProvider({ sleep }).placeBet(order({ marketId: 'ev1|mk1', selectionId: 'r1', persistenceType: 'PERSIST', ...over }))],
+  ['Magic Markets placeBet', (over) => connected(new MagicMarketsProvider({ sleep })).placeBet(order({ marketId: 'fb|ev1|for,ml,h', selectionId: 'for,ml,h', clientReference: UUID, ...over }))],
+  ['BetDEX placeBet', (over) => connected(new BetdexProvider()).placeBet(order({ marketId: 'betdex|ev|mk|oc', selectionId: 'oc', clientReference: 'ref', ...over }))],
+  ['4casters placeBet', (over) => fc().placeBet(order({ selectionId: `${GAME}|moneyline|home`, clientReference: `${GAME}/${UREF}`, ...over }))]
 ]
+const placements: Array<[string, () => Promise<unknown>]> = placing.map(([name, place]) => [name, () => place()])
 const cancellations: Array<[string, () => Promise<unknown>]> = [
   ['96EX cancelBet', () => new Ex96Provider({ sleep }).cancelBet('of1')],
   ['Betional cancelBet', () => new BetionalProvider({ sleep }).cancelBet('o1')],
@@ -344,5 +352,51 @@ describe('RC-B02 — census of the HTTP write calls in src/ (a new one must be c
       expect(read(file).match(/mutation: 'create'/g)).toHaveLength(1)
       expect(read(file).match(/mutation: 'cancel'/g)).toHaveLength(1)
     }
+  })
+})
+
+// RC-B04: the engine gives each adapter the risk still allowed; the adapter compares the price it will send.
+describe('RC-B04 — the adapter refuses an order riskier than the limits allow', () => {
+  const refused = { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'RISK_LIMIT' } }
+
+  it.each(placing)('%s: LAY at the maximum risk is sent, one cent above is not', async (_name, place) => {
+    ;(betdexApi as unknown as { session?: unknown }).session = undefined
+    await place({ side: 'LAY', odds: 3, maxLiability: 20 })
+    expect(h.mutations.length).toBeGreaterThan(0)
+    h.mutations = []
+    expect(await place({ side: 'LAY', odds: 3, maxLiability: 19.99 })).toMatchObject(refused)
+    expect(h.mutations).toEqual([])
+  })
+
+  it.each(placing)('%s: BACK risks its stake', async (_name, place) => {
+    expect(await place({ maxLiability: 9.99 })).toMatchObject(refused)
+    expect(h.mutations).toEqual([])
+    await place({ maxLiability: 10 })
+    expect(h.mutations.length).toBeGreaterThan(0)
+  })
+
+  it.each(['Betfair placeBet', '96EX placeBet', 'Betional placeBet'])('%s: the risk is that of the price rounded to the ladder', async (name) => {
+    const place = placing.find(([item]) => item === name)![1]
+    // 3.04 is not a price of these ladders: 3.05 is sent, 20.50 at risk instead of 20.40.
+    expect(await place({ side: 'LAY', odds: 3.04, maxLiability: 20.4 })).toMatchObject(refused)
+    expect(h.mutations).toEqual([])
+    await place({ side: 'LAY', odds: 3.04, maxLiability: 20.5 })
+    expect(h.mutations.length).toBeGreaterThan(0)
+  })
+
+  it.each(['Magic Markets placeBet', 'BetDEX placeBet', '4casters placeBet'])('%s, take_only: a live quote worse than the signal is checked, not the signal', async (name) => {
+    const place = placing.find(([item]) => item === name)![1]
+    h.magicPrice = 5
+    h.magicStatus = 'done' // nothing left to wait for
+    vi.spyOn(betdexApi, 'prices').mockResolvedValue([{ prices: [{ outcomeId: 'oc', side: 'For', price: 5, amount: 100 }] }] as never)
+    // -400 for who takes = 1.25 on the opposite side = LAY @ 5.
+    vi.spyOn(FourcastersProvider.prototype as unknown as { loadBook(): Promise<unknown> }, 'loadBook').mockResolvedValue({
+      game: { id: GAME, over: { '2.5': [{ odds: -400, sumUntaken: 1000 }] } }
+    })
+    const over = { side: 'LAY' as const, odds: 2, exchangeMode: 'take_only' as const, ...(name.startsWith('4casters') ? { selectionId: FC_TOTAL } : {}) }
+    expect(await place({ ...over, maxLiability: 39.99 })).toMatchObject(refused)
+    expect(h.mutations).toEqual([])
+    await place({ ...over, maxLiability: 40 })
+    expect(h.mutations.length).toBeGreaterThan(0)
   })
 })

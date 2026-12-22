@@ -220,9 +220,11 @@ export class BotEngine {
 
       logger.info(`Ciclo concluído: ${signals.length} oportunidade(s) encontrada(s)`, 'BotEngine')
 
-      let openExposure = await storageManager.getOpenExposure()
+      // Early filter only: ExecutionEngine applies the limits again, from the database, under the order lock.
+      const cycleMode = executionEngine.getMode()
+      let openExposure = await storageManager.getOpenExposure(cycleMode)
       const currency = currencyLabel(getActiveBookmaker())
-      const betsToday = await storageManager.getBetsTodayCount()
+      const betsToday = await storageManager.getBetsTodayCount(cycleMode)
       const openBetsByStrategy = new Map<string, number>()
 
       for (const signal of signals) {
@@ -237,18 +239,20 @@ export class BotEngine {
           [scopeKey]: await storageManager.getBetsCountByScope(
             signal.strategyId,
             signal.eventId,
-            signal.marketId
+            signal.marketId,
+            cycleMode
           )
         }
 
         if (!openBetsByStrategy.has(signal.strategyId)) {
           openBetsByStrategy.set(
             signal.strategyId,
-            await storageManager.getOpenBetsCount(signal.strategyId)
+            await storageManager.getOpenBetsCount(signal.strategyId, cycleMode)
           )
         }
 
-        const checkedMode = executionEngine.getMode()
+        // A mode changed during the cycle is refused by execute().
+        const checkedMode = cycleMode
         const riskResult = riskManager.check(signal, this.settings, {
           balance,
           openExposure,

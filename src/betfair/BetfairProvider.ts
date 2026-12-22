@@ -1,4 +1,5 @@
-import { isInvalidStake, notSentRejection } from '@execution/notSent'
+import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
+import { snapToOddsLadder } from './betfairOddsLadder'
 import type {
   BetRecord,
   BettingProvider,
@@ -317,6 +318,8 @@ export class BetfairProvider implements BettingProvider {
 
     const eventPrefix = formatEventLogPrefix(request.eventName, request.eventId)
 
+    const tooRisky = refuseAboveMaxLiability(request, snapToOddsLadder(request.odds))
+    if (tooRisky) return tooRisky
     logger.info(
       `${eventPrefix}Betfair: enviando ordem ${request.side} @ ${request.odds} stake ${request.stake}`,
       'BetfairProvider'
