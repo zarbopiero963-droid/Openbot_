@@ -1,4 +1,4 @@
-import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidence'
+import { closedWithoutMatchedAmount, type OrderEvidence, type OrderEvidenceSource } from '@execution/orderEvidence'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { snapToOddsLadder } from './betfairOddsLadder'
 import type {
@@ -335,10 +335,11 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
     const order = position.ok ? findBetfairPositionOrder(position.data, bet.marketId, externalBetId) : null
     if (!order) return undefined
     const status = { UNMATCHED: 'UNMATCHED', MATCHED: 'ACCEPTED', SETTLED: 'ACCEPTED', CANCELLED: 'CANCELLED', LAPSED: 'LAPSED', VOIDED: 'VOIDED', UNKNOWN: undefined }[order.snapshot.lifecycle] as OrderEvidence['status'] | undefined
-    if (!status) return undefined
-    const partlyMatched = (order.snapshot.matchedStake ?? 0) > 0 && (status === 'CANCELLED' || status === 'LAPSED')
+    if (!status || closedWithoutMatchedAmount(status, order.matchedStake)) return undefined
+    const partlyMatched = (order.matchedStake ?? 0) > 0 && (status === 'CANCELLED' || status === 'LAPSED')
     return {
-      externalBetId,
+      // The number as Betfair gives it: the operator may have typed its other form (with or without "1:").
+      externalBetId: bet.externalBetId ?? order.snapshot.betId ?? externalBetId,
       bookmaker: 'betfair',
       status: partlyMatched ? 'ACCEPTED' : status,
       marketId: bet.marketId,
@@ -346,7 +347,7 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
       side: order.side,
       requestedStake: order.size,
       requestedOdds: order.price,
-      matchedStake: order.snapshot.matchedStake,
+      matchedStake: order.matchedStake,
       matchedOdds: order.snapshot.matchedOdds
     }
   }

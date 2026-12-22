@@ -11,6 +11,14 @@ export type OrderEvidence = Omit<ProviderOrderMatch, 'clientReference' | 'accoun
   createdAt?: number
 }
 
+/**
+ * A closed order leaves the exposure only when the provider itself says how much was matched: the amount that is
+ * missing from its answer may be a real position.
+ */
+export function closedWithoutMatchedAmount(status: OrderEvidence['status'], matchedStake: number | undefined): boolean {
+  return matchedStake === undefined && (status === 'CANCELLED' || status === 'LAPSED' || status === 'REJECTED')
+}
+
 /** RC-R02: read-only evidence about one uncertain order. An implementation never sends, changes or closes an order. */
 export interface OrderEvidenceSource {
   /** REFERENCE: found by our own reference (an order number also works where the API has it). ORDER_ID: only by its number. */

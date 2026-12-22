@@ -1,4 +1,4 @@
-import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidence'
+import { closedWithoutMatchedAmount, type OrderEvidence, type OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
@@ -57,6 +57,7 @@ import {
   buildPlaceBetsBody,
   mapOfferState,
   parseCancelBetsResponse,
+  hasAmount,
   parseCurrentBets,
   parseEventDetails,
   parsePlaceBetsResponse,
@@ -834,6 +835,10 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     const side = open ? rows.map((row) => String(row.side ?? '').trim().toUpperCase()).find((value) => value === 'BACK' || value === 'LAY') : offer.side
     const state = mapOfferState({ offerState: offer.offerState, sizeMatched: offer.sizeMatched, sizeRemaining: open?.sizeRemaining ?? 0 })
     if (state === 'UNKNOWN' || state === 'PENDING') return undefined
+    const given = open ? rows.every((row) => hasAmount(row.sizeMatched))
+      : !('sizeMatchedMissing' in offer && offer.sizeMatchedMissing)
+    const matchedStake = given ? offer.sizeMatched : undefined
+    if (state !== 'SETTLED' && closedWithoutMatchedAmount(state, matchedStake)) return undefined
     return {
       externalBetId,
       bookmaker: 'ex96',
@@ -844,7 +849,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       side: side as BetRecord['side'] | undefined,
       requestedStake: offer.sizePlaced,
       requestedOdds: offer.price,
-      matchedStake: offer.sizeMatched,
+      matchedStake,
       matchedOdds: offer.averagePrice || undefined,
       ...(offer.placedDate ? { createdAt: offer.placedDate } : {})
     }

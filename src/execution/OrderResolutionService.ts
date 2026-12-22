@@ -10,6 +10,7 @@ import { betLiability } from './RiskManager'
 import { StorageBackedSimulationProvider } from './SimulationOrderAdapter'
 
 const PROPOSAL_LIFETIME_MS = 5 * 60_000
+const MAX_PROPOSALS_KEPT = 200
 const LOOKUP_TIMEOUT_MS = 30_000
 const MIN_REASON_LENGTH = 10
 const MAX_REASON_LENGTH = 1_000
@@ -41,6 +42,8 @@ interface Proposal {
   matchedOdds?: number
   evidence: Record<string, unknown>
   expiresAt: number
+  /** Why its token no longer works. A spent proposal is kept only to record the refusal of a late confirmation. */
+  spent?: string
 }
 
 export interface OrderResolutionContext {
@@ -51,7 +54,7 @@ export interface OrderResolutionContext {
   source(): OrderEvidenceSource | null
 }
 
-type Lookup = { answer: 'found'; order: OrderEvidence } | { answer: 'not-found' | 'unavailable' | 'timeout' | 'other-account' }
+type Lookup = { answer: 'found'; order: OrderEvidence } | { answer: 'not-found' | 'unavailable' | 'timeout' | 'other-account' | 'account-changed' }
 
 class Refused extends Error {}
 
@@ -87,8 +90,9 @@ export class OrderResolutionService {
     try {
       const proposal = await this.check(request, current)
       const token = randomUUID()
-      for (const [key, item] of this.proposals) if (item.betId === betId) this.proposals.delete(key)
+      for (const item of this.proposals.values()) if (item.betId === betId) item.spent ??= 'proposta substituída por outra mais recente: repita a primeira etapa'
       this.proposals.set(token, proposal)
+      for (const key of this.proposals.keys()) if (this.proposals.size > MAX_PROPOSALS_KEPT) this.proposals.delete(key)
       const { decision, toStatus, externalBetId, result } = proposal
       return { ok: true, token, betId, decision, fromStatus: current.bet.status, toStatus, externalBetId, result, evidence: String(proposal.evidence.summary) }
     } catch (error) {
@@ -102,12 +106,13 @@ export class OrderResolutionService {
   async confirm(token: string): Promise<OrderResolutionResult> {
     const { storage } = this.context
     const proposal = this.proposals.get(token)
-    if (!proposal) return { ok: false, error: 'Confirmação desconhecida ou já usada: repita a primeira etapa.' }
-    this.proposals.delete(token)
+    if (!proposal) return { ok: false, error: 'Confirmação desconhecida: repita a primeira etapa.' }
+    const { spent } = proposal
+    proposal.spent ??= 'confirmação já usada: repita a primeira etapa'
     const refused = await storage.withOrderExecutionLock(async () => {
-      const refusal = this.now() > proposal.expiresAt
+      const refusal = spent ?? (this.now() > proposal.expiresAt
         ? 'confirmação expirada: repita a primeira etapa'
-        : proposal.mode !== this.context.mode() ? 'o modo de operação mudou desde a primeira etapa' : undefined
+        : proposal.mode !== this.context.mode() ? 'o modo de operação mudou desde a primeira etapa' : undefined)
       return storage.resolveOrder({ ...proposal, refusal, author: author() })
     })
     return refused ? { ok: false, error: refused } : { ok: true, status: proposal.toStatus }
@@ -126,7 +131,7 @@ export class OrderResolutionService {
     request: OrderResolutionRequest,
     current: NonNullable<ReturnType<StorageManager['getOrderForResolution']>>
   ): Promise<Proposal> {
-    const { bet, version, reopenTo, accountKey } = current
+    const { bet, version, reopenTo, accountKey, accountChangedAt } = current
     const { decision } = request
     if (!DECISIONS.has(decision)) throw new Refused('decisão ausente ou desconhecida')
     const reason = typeof request.reason === 'string' ? request.reason.trim() : ''
@@ -138,7 +143,7 @@ export class OrderResolutionService {
 
     if (decision === 'REOPEN') {
       if (!reopenTo) throw new Refused('não há resolução manual a reabrir, ou a casa já atualizou a ordem')
-      return { ...base, toStatus: reopenTo, evidence: { summary: 'reabertura: a ordem volta ao estado anterior à resolução' } }
+      return { ...base, toStatus: reopenTo, evidence: { summary: reopenTo === 'UNKNOWN' || reopenTo === 'PENDING' ? 'reabertura: a ordem volta a incerta e conta na exposição' : 'reabertura: a ordem volta ao estado anterior à resolução' } }
     }
     const legacy = bet.status === 'REJECTED' && bet.reviewMark === 'LEGACY_REJECTED'
     if (bet.status !== 'PENDING' && bet.status !== 'UNKNOWN' && !legacy) throw new Refused(`a ordem não está incerta (${bet.status})`)
@@ -152,7 +157,9 @@ export class OrderResolutionService {
     if (mode === 'SIMULATION' && decision !== 'EVIDENCE' && decision !== 'NOT_PLACED') {
       throw new Refused('em SIMULATION a ordem só pode ser lida no registro simulado ou declarada não registrada')
     }
-    const lookup = await this.lookup(bet, externalBetId, accountKey)
+    const lookup = await this.lookup(bet, externalBetId, accountKey, accountChangedAt)
+    // The answer may be of another bookmaker, selected while this one was being asked.
+    if (!this.context.storage.getOrderForResolution(bet.id)) throw new Refused('a casa selecionada mudou durante a consulta')
 
     if (decision === 'EVIDENCE') {
       if (lookup.answer !== 'found') throw new Refused(EVIDENCE_REFUSAL[lookup.answer])
@@ -177,7 +184,7 @@ export class OrderResolutionService {
     if (mode === 'SIMULATION' && bet.clientReference && lookup.answer === 'unavailable') throw new Refused('registro simulado ambíguo')
     const contradicts = lookup.answer === 'found' && !COMPATIBLE[decision]?.includes(lookup.order.status)
     if (contradicts) throw new Refused(`a casa responde outra coisa: ${describe(lookup.order)}. Use a evidência da casa`)
-    const result = decision === 'SETTLED' ? checkedResult(bet, request.result) : undefined
+    const result = decision === 'SETTLED' ? checkedResult(bet, request.result, lookup.answer === 'found' ? lookup.order.matchedOdds : undefined) : undefined
     const seen = lookup.answer === 'found' ? describe(lookup.order) : LOOKUP_SUMMARY[lookup.answer]
     return {
       ...base, externalBetId, result,
@@ -195,7 +202,7 @@ export class OrderResolutionService {
     return Boolean(accountKey && source?.isConnected() && source.accountKey && source.accountKey !== accountKey)
   }
 
-  private async lookup(bet: BetRecord, externalBetId: string | undefined, accountKey: string | undefined): Promise<Lookup> {
+  private async lookup(bet: BetRecord, externalBetId: string | undefined, accountKey: string | undefined, accountChangedAt: string | undefined): Promise<Lookup> {
     const source = this.source(bet)
     if (!source?.isConnected() || (source.evidenceBy === 'ORDER_ID' && !externalBetId)) return { answer: 'unavailable' }
     // "Not found" in an account that did not send the order means nothing.
@@ -207,7 +214,7 @@ export class OrderResolutionService {
         new Promise<'timeout'>((resolve) => { timer = setTimeout(() => resolve('timeout'), LOOKUP_TIMEOUT_MS) })
       ])
       if (order === 'timeout') return { answer: 'timeout' }
-      if (order === null) return { answer: 'not-found' }
+      if (order === null) return { answer: bet.mode === 'REAL' && accountChangedAt && bet.placedAt < accountChangedAt ? 'account-changed' : 'not-found' }
       return order ? { answer: 'found', order } : { answer: 'unavailable' }
     } catch {
       return { answer: 'unavailable' }
@@ -221,14 +228,16 @@ const LOOKUP_SUMMARY: Record<Exclude<Lookup['answer'], 'found'>, string> = {
   'not-found': 'a casa não encontra a ordem pela nossa referência',
   unavailable: 'consulta à casa não disponível',
   timeout: 'a casa não respondeu à consulta',
-  'other-account': 'a conta conectada não é a que enviou a ordem'
+  'other-account': 'a conta conectada não é a que enviou a ordem',
+  'account-changed': 'a casa não encontra a ordem, mas a chave ou conta mudou desde o envio: não prova nada'
 }
 
 const EVIDENCE_REFUSAL: Record<Exclude<Lookup['answer'], 'found'>, string> = {
   'not-found': 'a casa não encontra a ordem (isso não prova que ela não existe)',
   unavailable: 'a casa não deu uma resposta utilizável: confira a conexão e o número da ordem',
   timeout: 'a casa não respondeu à consulta',
-  'other-account': 'a conta conectada não é a que enviou a ordem'
+  'other-account': 'a conta conectada não é a que enviou a ordem',
+  'account-changed': 'a casa não encontra a ordem, mas a chave ou conta mudou desde o envio'
 }
 
 function describe(order: OrderEvidence): string {
@@ -236,12 +245,15 @@ function describe(order: OrderEvidence): string {
     order.requestedOdds === undefined ? '' : ` @ ${order.requestedOdds}`}${order.matchedStake === undefined ? '' : `, correspondido ${order.matchedStake}`}`
 }
 
-/** A declared result cannot be a larger loss than the risk of the order, nor a gain the order could not make. */
-function checkedResult(bet: BetRecord, value: unknown): number {
+/**
+ * A declared result cannot be a larger loss than the risk of the order, nor a gain the order could not make. A BACK
+ * may have been matched at a better price than asked: up to half more, or the price the bookmaker gives.
+ */
+function checkedResult(bet: BetRecord, value: unknown, matchedOdds = 0): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) throw new Refused('informe o resultado final (lucro ou prejuízo)')
   const result = Math.round(value * 100) / 100
   const maxLoss = betLiability(bet.side, bet.stake, bet.odds)
-  const maxGain = bet.side === 'LAY' ? bet.stake : bet.stake * 999
+  const maxGain = bet.side === 'LAY' ? bet.stake : bet.stake * (Math.max(bet.odds * 1.5, matchedOdds) - 1)
   if (result < -maxLoss - 0.005 || result > maxGain + 0.005) throw new Refused(`resultado impossível para esta ordem (entre ${(-maxLoss).toFixed(2)} e ${maxGain.toFixed(2)})`)
   return result
 }

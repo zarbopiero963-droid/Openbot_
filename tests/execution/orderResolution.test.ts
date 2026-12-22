@@ -125,15 +125,17 @@ describe('T-R02-01 — nothing without evidence or a reasoned confirmation', () 
     const token = (proposal as { token: string }).token
     expect(await service.confirm(token)).toEqual({ ok: true, status: 'VOIDED' })
     expect(await service.confirm(token)).toMatchObject({ ok: false, error: expect.stringContaining('já usada') })
-    expect(resolutions()).toHaveLength(1)
+    expect(resolutions().map((r) => [r.outcome, r.refusal])).toEqual([['APPLIED', null], ['REFUSED', expect.stringContaining('já usada')]])
+    expect(row('b1').status).toBe('VOIDED')
   })
 
   it('a new first step cancels the previous one of the same order', async () => {
     await storage.saveBet(bet('b1'))
     const first = await service.prepare({ betId: 'b1', decision: 'NOT_PLACED', reason: REASON }) as { token: string }
     await service.prepare({ betId: 'b1', decision: 'CLOSED_UNMATCHED', reason: REASON })
-    expect(await service.confirm(first.token)).toMatchObject({ ok: false })
+    expect(await service.confirm(first.token)).toMatchObject({ ok: false, error: expect.stringContaining('substituída') })
     expect(row('b1').status).toBe('UNKNOWN')
+    expect(resolutions()).toMatchObject([{ outcome: 'REFUSED', decision: 'NOT_PLACED', reason: REASON }])
   })
 
   it('a confirmation that comes too late, or after a change of mode, is refused and recorded', async () => {
@@ -504,6 +506,21 @@ describe('T-R02-06 — REAL rejections stored before the evidence rule', () => {
     expect(readdirSync(dir).filter((name) => name.includes('pre-024'))).toHaveLength(1)
   })
 
+  it.each<[OrderDecision, number]>([['EVIDENCE', 10], ['ACCEPTED', 10], ['UNMATCHED', 10], ['SETTLED', 0]])('%s, then reopened: uncertain, never out of the exposure', async (decision, exposure) => {
+    await seed()
+    await asBefore024()
+    storage = await open()
+    if (decision !== 'SETTLED') answer = found({ status: decision === 'UNMATCHED' ? 'UNMATCHED' : 'ACCEPTED' })
+    expect(await resolveOrder({ betId: 'legacy', decision, externalBetId: 'ext-1', ...(decision === 'SETTLED' ? { result: 5 } : {}) })).toMatchObject({ ok: true })
+    expect(await storage.getOpenExposure('REAL')).toBe(exposure)
+    expect(await resolveOrder({ betId: 'legacy', decision: 'REOPEN' })).toEqual({ ok: true, status: 'UNKNOWN' })
+    expect(await storage.getOpenExposure('REAL')).toBe(10)
+    expect(row('legacy')).toMatchObject({ external_bet_id: null, review_mark: 'LEGACY_REJECTED', status_message: expect.stringContaining('a verificar') })
+    expect(service.list()).toMatchObject([{ kind: 'UNCERTAIN' }])
+    answer = undefined
+    expect(await resolveOrder({ betId: 'legacy' })).toEqual({ ok: true, status: 'VOIDED' })
+  })
+
   it('never sent again, before and after it was checked; the financial data stays the same', async () => {
     await seed()
     await asBefore024()
@@ -520,7 +537,7 @@ describe('T-R02-06 — REAL rejections stored before the evidence rule', () => {
     expect(service.list()).toMatchObject([{ kind: 'RESOLVED' }])
     expect(await resolveOrder({ betId: 'legacy', decision: 'REOPEN' })).toEqual({ ok: true, status: 'REJECTED' })
     expect(row('legacy')).toEqual({ ...before, recovered_at: expect.any(String) })
-    // It was accepted after all: from now on it counts.
+    // It was accepted after all: from now on it counts, and reopening does not take it away.
     expect(await resolveOrder({ betId: 'legacy', decision: 'ACCEPTED', externalBetId: 'x9' })).toMatchObject({ ok: true })
     expect(await storage.getOpenExposure('REAL')).toBe(10)
   })
@@ -543,6 +560,29 @@ describe('T-R02-06 — REAL rejections stored before the evidence rule', () => {
 })
 
 describe('T-R02-07 — two resolutions of the same order', () => {
+  it('two windows of the application share one service: the one that loses is recorded too', async () => {
+    await storage.saveBet(bet('b1'))
+    const [a, b] = [
+      await service.prepare({ betId: 'b1', decision: 'NOT_PLACED', reason: REASON }), await service.prepare({ betId: 'b1', decision: 'CLOSED_UNMATCHED', reason: REASON })
+    ] as Array<{ token: string }>
+    const results = await Promise.all([service.confirm(a.token), service.confirm(b.token)])
+    expect(results.map((result) => result.ok)).toEqual([false, true])
+    expect(resolutions().map((r) => [r.decision, r.outcome])).toEqual([['NOT_PLACED', 'REFUSED'], ['CLOSED_UNMATCHED', 'APPLIED']])
+  })
+
+  it('another bookmaker selected between the two steps, or during the lookup: refused and recorded', async () => {
+    await storage.saveBet(bet('b1'))
+    const proposal = await service.prepare({ betId: 'b1', decision: 'NOT_PLACED', reason: REASON }) as { token: string }
+    storage.setBookmaker('ex96')
+    expect(await service.confirm(proposal.token)).toMatchObject({ ok: false, error: expect.stringContaining('casa selecionada mudou') })
+    storage.setBookmaker('betfair')
+    source!.readOrderEvidence = async () => { storage.setBookmaker('ex96'); return found() }
+    expect(await service.prepare({ betId: 'b1', decision: 'EVIDENCE', externalBetId: 'ext-1', reason: REASON })).toMatchObject({ ok: false, error: expect.stringContaining('casa selecionada mudou') })
+    storage.setBookmaker('betfair')
+    expect(row('b1').status).toBe('UNKNOWN')
+    expect(resolutions().map((r) => r.outcome)).toEqual(['REFUSED', 'REFUSED'])
+  })
+
   it('two windows: one is applied, the other refused and recorded', async () => {
     await storage.saveBet(bet('b1'))
     const other = new OrderResolutionService({ storage, mode: () => 'REAL', source: () => null })
@@ -638,6 +678,49 @@ describe('T-R02-08 — SIMULATION and REAL never mix', () => {
 })
 
 describe('the engine after a resolution', () => {
+  it.each([['betfair', '900', '1:900'], ['betfair', '1:900', '900'], ['betfair', '900', '0900'], ['magicmarkets', '7', '007']] as const)(
+    '%s: %s is already used, so %s is refused as well', async (bookmaker, used, typed) => {
+      storage.setBookmaker(bookmaker)
+      await storage.saveBet(bet('one', { externalBetId: used, status: 'CANCELLED' }))
+      await storage.saveBet(bet('b1'))
+      for (const decision of ['EVIDENCE', 'CLOSED_UNMATCHED', 'ACCEPTED'] as const) await expectRefused({ decision, externalBetId: typed }, /outra aposta/)
+      answer = found({ externalBetId: typed })
+      await expectRefused({ decision: 'EVIDENCE', externalBetId: '55' }, /outra aposta/)
+      expect(await storage.getOpenExposure('REAL')).toBe(10)
+      // Another number that only contains it is another order.
+      await storage.saveBet(bet('longer', { externalBetId: '66123' }))
+      answer = found({ externalBetId: '6612' })
+      expect(await service.prepare({ betId: 'b1', decision: 'EVIDENCE', externalBetId: '6612', reason: REASON })).toMatchObject({ ok: true })
+      answer = found({ externalBetId: typed })
+      expect(await resolveOrder({ decision: 'CLOSED_UNMATCHED', externalBetId: `5${used.replace('1:', '')}` })).toMatchObject({ ok: false })
+      answer = undefined
+      expect(await resolveOrder({ decision: 'CLOSED_UNMATCHED', externalBetId: `5${used.replace('1:', '')}` })).toMatchObject({ ok: true })
+    })
+
+  it('"not found" after a change of key is recorded as proving nothing', async () => {
+    await storage.saveBet(bet('b1'))
+    Object.assign(source!, { evidenceBy: 'REFERENCE' })
+    answer = null
+    const evidence = async (): Promise<string> => (await service.prepare({ betId: 'b1', decision: 'NOT_PLACED', reason: REASON }) as { evidence: string }).evidence
+    expect(await evidence()).toContain('não encontra a ordem pela nossa referência')
+    await storage.recordAccountChange('betfair')
+    expect(await evidence()).toContain('mudou desde o envio: não prova nada')
+    await storage.saveBet(bet('b2', { placedAt: new Date(Date.now() + 60_000).toISOString() }))
+    await expectRefused({ decision: 'EVIDENCE' }, /isso não prova/, 'b2')
+    await expectRefused({ decision: 'EVIDENCE' }, /mudou desde o envio/)
+  })
+
+  it.each([
+    ['a gain far beyond the price', { odds: 3, side: 'BACK' as const }, 1000, undefined, false],
+    ['a better price than asked', { odds: 3, side: 'BACK' as const }, 35, undefined, true],
+    ['just beyond', { odds: 3, side: 'BACK' as const }, 35.02, undefined, false],
+    ['the price the bookmaker gives', { odds: 3, side: 'BACK' as const }, 50, 6, true]
+  ])('declared result: %s', async (_name, order, result, matchedOdds, ok) => {
+    await storage.saveBet(bet('b1', order))
+    if (matchedOdds) answer = found({ matchedOdds })
+    expect(await resolveOrder({ decision: 'SETTLED', result, externalBetId: 'ext-1' })).toMatchObject({ ok })
+  })
+
   it('an old order that is not found is not asked for at every cycle', async () => {
     await storage.saveBet(bet('b1'))
     const engine = new ExecutionEngine()

@@ -207,9 +207,14 @@ export function findNewBetionalOrder(
   return { kind: 'ambiguous' }
 }
 
+/** undefined when Betional did not say it (`classifyBetionalOrder` completes it with zero). */
+export function betionalMatchedStake(offer: Record<string, unknown>): number | undefined {
+  return asNumber(offer.stakeMatched ?? offer['stake-matched']) ?? undefined
+}
+
 export function classifyBetionalOrder(offer: Record<string, unknown>): BetionalOrderState {
   const stake = asNumber(offer.stake) ?? 0
-  const stakeMatched = asNumber(offer.stakeMatched ?? offer['stake-matched']) ?? 0
+  const stakeMatched = betionalMatchedStake(offer) ?? 0
   const matchedRatio = stake > 0 ? Math.min(1, Math.max(0, stakeMatched / stake)) : 0
   const rawStatus = typeof offer.status === 'string' ? offer.status : ''
   const status = rawStatus.toLowerCase()

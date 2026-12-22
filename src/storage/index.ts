@@ -1310,18 +1310,33 @@ export class StorageManager {
       last.to_status === bet.status && (last.to_external_bet_id ?? undefined) === bet.externalBetId)
   }
 
+  /** Of any bookmaker: a refusal is recorded even when another one was selected meanwhile. */
+  private orderRow(betId: string): Record<string, unknown> | undefined {
+    return queryGet<Record<string, unknown>>('SELECT * FROM bets WHERE id = ?', [betId]) ?? undefined
+  }
+
+  /**
+   * Reopening never lowers the exposure. An old rejection that was resolved as an order at risk (or settled) was
+   * contradicted by that resolution: it comes back as uncertain, not as rejected.
+   */
+  private reopenTo(last: ResolutionRow): BetRecord['status'] {
+    const existed = last.to_status === 'ACCEPTED' || last.to_status === 'UNMATCHED' || last.to_status === 'SETTLED'
+    return last.from_status === 'REJECTED' && existed ? 'UNKNOWN' : last.from_status
+  }
+
   /** The row as it is stored now, and a version that changes with its status, its data and every applied resolution. */
-  getOrderForResolution(betId: string): { bet: BetRecord; version: string; reopenTo?: BetRecord['status']; accountKey?: string } | null {
+  getOrderForResolution(betId: string): { bet: BetRecord; version: string; reopenTo?: BetRecord['status']; accountKey?: string; accountChangedAt?: string } | null {
     if (!this.initialized || !this.bookmaker) return null
-    const row = queryGet<Record<string, unknown>>('SELECT * FROM bets WHERE id = ? AND bookmaker = ?', [betId, this.bookmaker])
-    if (!row) return null
+    const row = this.orderRow(betId)
+    if (!row || row.bookmaker !== this.bookmaker) return null
     const bet = this.rowToBet(row)
     const last = this.lastResolution(betId)
     const change = queryGet<{ id: number }>("SELECT MAX(id) AS id FROM order_events WHERE bet_id = ? AND event_type IN ('BASELINE', 'STATUS', 'DATA', 'DELETED')", [betId])?.id
     return {
       bet,
       version: `${change ?? 0}:${last?.id ?? 0}`,
-      reopenTo: this.canReopen(bet, last) ? last?.from_status : undefined,
+      reopenTo: last && this.canReopen(bet, last) ? this.reopenTo(last) : undefined,
+      accountChangedAt: queryGet<{ changed_at: string }>('SELECT changed_at FROM account_changes WHERE bookmaker = ?', [this.bookmaker])?.changed_at,
       accountKey: queryGet<{ account_key: string }>(
         'SELECT account_key FROM order_events WHERE bet_id = ? AND account_key IS NOT NULL ORDER BY id LIMIT 1', [betId])?.account_key
     }
@@ -1329,7 +1344,13 @@ export class StorageManager {
 
   /** Another order of the same bookmaker and mode that already has this number. */
   isExternalBetIdUsed(externalBetId: string, bet: Pick<BetRecord, 'id' | 'mode'>): boolean {
-    return Boolean(queryGet('SELECT id FROM bets WHERE bookmaker = ? AND mode = ? AND external_bet_id = ? AND id <> ?', [this.bookmaker, bet.mode, externalBetId, bet.id]))
+    // One order, several ways to write its number: Betfair's "1:" prefix, leading zeros.
+    const key = (id: string): string => (this.bookmaker === 'betfair' ? id.trim().replace(/^1:/, '') : id.trim()).replace(/^0+(?=\d+$)/, '')
+    const wanted = key(externalBetId)
+    return queryAll<{ external_bet_id: string }>(
+      'SELECT external_bet_id FROM bets WHERE bookmaker = ? AND mode = ? AND id <> ? AND external_bet_id IS NOT NULL AND instr(external_bet_id, ?) > 0',
+      [this.bookmaker, bet.mode, bet.id, wanted]
+    ).some((other) => key(other.external_bet_id) === wanted)
   }
 
   /**
@@ -1341,11 +1362,12 @@ export class StorageManager {
     betId: string; decision: OrderDecision; author: string; reason: string; evidence: unknown; refusal?: string
     version?: string; toStatus?: BetRecord['status']; externalBetId?: string; result?: number; matchedStake?: number; matchedOdds?: number
   }): string | null {
+    const stored = this.initialized && this.bookmaker ? this.orderRow(input.betId) : undefined
+    if (!stored) return 'ordem não encontrada'
+    const bet = this.rowToBet(stored)
     const current = this.getOrderForResolution(input.betId)
-    if (!current || !this.bookmaker) return 'ordem não encontrada'
-    const { bet } = current
     const last = this.lastResolution(bet.id)
-    const refusal = input.refusal ?? (input.version !== current.version
+    const refusal = input.refusal ?? (!current ? 'a casa selecionada mudou desde a primeira etapa' : input.version !== current.version
       ? 'a ordem mudou desde a primeira etapa: outra resolução ou uma leitura da casa já foi aplicada'
       : !input.toStatus ? 'decisão sem estado de destino'
       : input.externalBetId && this.isExternalBetIdUsed(input.externalBetId, bet) ? 'esse número já pertence a outra aposta' : null)
@@ -1376,7 +1398,7 @@ export class StorageManager {
             closed ? 0 : toStatus === 'SETTLED' ? input.result ?? null : keepsResult ? bet.result ?? null : null,
             closed || toStatus === 'SETTLED' ? 1 : 0, keepsResult ? 1 : 0,
             input.matchedStake ?? null, input.matchedOdds ?? null,
-            reopening ? last.from_message : `Resolvida pelo operador (${input.decision})`,
+            reopening ? (toStatus === last.from_status ? last.from_message : 'Reaberta pelo operador: a verificar') : `Resolvida pelo operador (${input.decision})`,
             reopening ? last.from_review_mark : bet.reviewMark ? 'REVIEWED' : null, bet.id]
         )
       }

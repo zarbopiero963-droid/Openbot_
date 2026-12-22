@@ -132,3 +132,4 @@ RC-O01.
 Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-C01-C** — Eventi dei timer di cancellazione scritti fuori dal lock. Test: T-C03-FU-01.
+- **FU-R02-C** — Ordine annullato o scaduto con quantità abbinata parziale o assente nel settlement (aggiunto dalla PR di RC-R02). Test: T-C03-FU-02.

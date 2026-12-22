@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Bookmaker, OperationMode, OrderDecision, OrderResolutionProposal, OrderToReview } from '@bolt-types/index'
 import { formatHouseMoney } from '@bolt-types/houses'
+import { parseTypedAmount } from '../utils/parseTypedAmount'
 import './OrdersToReviewPanel.css'
 
 const DECISION_LABELS: Record<OrderDecision, string> = {
@@ -49,12 +50,13 @@ function ResolutionForm({ item, bookmaker, onDone }: { item: OrderToReview; book
       setBusy(false)
     }
   }
+  const showNumber = !item.bet.externalBetId && item.bet.mode === 'REAL' && decision !== '' && decision !== 'NOT_PLACED' && decision !== 'REOPEN'
   const check = (): Promise<void> => run(async () => {
     if (!decision) return
     const answer = await window.boltAPI.prepareOrderResolution({
       betId: item.bet.id, decision, reason,
-      ...(number.trim() && !item.bet.externalBetId ? { externalBetId: number.trim() } : {}),
-      ...(decision === 'SETTLED' && result.trim() ? { result: Number(result.replace(',', '.')) } : {})
+      ...(showNumber && number.trim() ? { externalBetId: number.trim() } : {}),
+      ...(decision === 'SETTLED' && result.trim() ? { result: parseTypedAmount(result) } : {})
     })
     if (answer.ok) setProposal(answer)
     else setError(answer.error)
@@ -89,7 +91,6 @@ function ResolutionForm({ item, bookmaker, onDone }: { item: OrderToReview; book
     )
   }
 
-  const showNumber = !item.bet.externalBetId && item.bet.mode === 'REAL' && decision !== '' && decision !== 'NOT_PLACED' && decision !== 'REOPEN'
   return (
     <div className="bolt-review__form" role="group" aria-label="Resolver ordem">
       <label htmlFor={id('decision')}>O que você verificou na casa</label>

@@ -97,9 +97,9 @@ async function open(version, dir) {
     await storage.setLiveEnabled(false)
     await storage.close()
     inspect(dir, (rows, db) => {
-      check('every resolution and refusal recorded with author, reason and evidence', JSON.stringify(rows('SELECT outcome, count(*) FROM order_resolutions GROUP BY outcome')) === '[["APPLIED",6],["REFUSED",4]]' &&
+      check('every resolution and refusal recorded with author, reason and evidence', JSON.stringify(rows('SELECT outcome, count(*) FROM order_resolutions GROUP BY outcome')) === '[["APPLIED",6],["REFUSED",5]]' &&
         rows("SELECT count(*) FROM order_resolutions WHERE outcome = 'APPLIED' AND (author = '' OR reason = '' OR evidence = '')")[0][0] === 0, JSON.stringify(rows('SELECT bet_id, decision, outcome, refusal FROM order_resolutions')))
-      check('and in the history of the order', rows("SELECT count(*) FROM order_events WHERE source = 'OPERATOR' AND event_type = 'RECONCILIATION'")[0][0] === 10)
+      check('and in the history of the order', rows("SELECT count(*) FROM order_events WHERE source = 'OPERATOR' AND event_type = 'RECONCILIATION'")[0][0] === 11)
       for (const sql of ["UPDATE order_resolutions SET reason = 'x'", 'DELETE FROM order_resolutions']) check(`refused: ${sql.split(' ').slice(0, 3).join(' ')}`, refused(db, sql))
       check('integrity', rows('PRAGMA integrity_check')[0][0] === 'ok')
     })

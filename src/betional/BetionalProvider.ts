@@ -1,4 +1,4 @@
-import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidence'
+import { closedWithoutMatchedAmount, type OrderEvidence, type OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
@@ -29,6 +29,7 @@ import {
   betionalStakeError,
   betStatusFromBetional,
   buildBetionalOrderBody,
+  betionalMatchedStake,
   classifyBetionalOrder,
   findNewBetionalOrder,
   keepInPlayFromPersistence,
@@ -473,6 +474,8 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
     const status = betStatusFromBetional(classifyBetionalOrder(offer))
     if (status === 'UNKNOWN' || status === 'PENDING' || status === 'SETTLED') return undefined
     const state = classifyBetionalOrder(offer)
+    const matchedStake = betionalMatchedStake(offer)
+    if (closedWithoutMatchedAmount(status, matchedStake)) return undefined
     // Refused and matched contradict each other.
     if (status === 'REJECTED' && state.matchedRatio > 0) return undefined
     const ours = parseBetionalMarketRef(bet.marketId)
@@ -485,7 +488,7 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
       side: described.side,
       requestedStake: described.stake,
       requestedOdds: state.odds,
-      matchedStake: state.stakeMatched,
+      matchedStake,
       matchedOdds: state.matchedRatio > 0 ? state.odds : undefined
     }
   }

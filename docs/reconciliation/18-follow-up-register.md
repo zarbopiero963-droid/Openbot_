@@ -113,8 +113,9 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-C01-D | Margine ridotto del limite di 15 minuti di windows-install-smoke | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-R02-A | Betfair: nomi dei campi di lato e stake nella posizione del mercato non verificati su dati reali | P2 | BLOCKED | RC-P01 | #61 |
 | FU-R02-B | Un ordine REAL si risolve solo in modalità REAL, che con LIVE spento non si può scegliere | P2 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
+| FU-R02-C | Il settlement chiude un ordine annullato senza verificare la quantità abbinata | P2 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
 
-Totale voci: **93**. Per stato: COVERED_BY_EXISTING_CARD 53, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 7, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 42, P3 39.
+Totale voci: **94**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 7, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 43, P3 39.
 
 ## 3. Schede delle voci
 
@@ -2243,7 +2244,7 @@ Totale voci: **93**. Per stato: COVERED_BY_EXISTING_CARD 53, BLOCKED 8, WAITING_
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/103#issuecomment-7942275470
 - **Commit di riferimento:** 56e7de4
 - **Provider o componente:** src/execution/orderAudit.ts, src/storage/index.ts
-- **Descrizione tecnica:** I timer di scadenza (BetDEX, 4casters/Golazo) e il settlement scrivono senza il lock degli ordini: riscrivono il file dalla copia in memoria. Con due processi sullo stesso database potrebbero cancellare dal disco un ordine appena salvato dall'altro. Per il settlement il difetto esisteva già.
+- **Descrizione tecnica:** I timer di scadenza (BetDEX, 4casters/Golazo) e il settlement scrivono senza il lock degli ordini: riscrivono il file dalla copia in memoria. Con due processi sullo stesso database potrebbero cancellare dal disco un ordine appena salvato dall'altro. Per il settlement il difetto esisteva già. Anche in un solo processo il settlement scrive senza ricontrollare lo stato letto prima dell'attesa: può sovrascrivere una risoluzione dell'operatore confermata nel frattempo (revisione della #104, o-4); vince la risposta della casa e l'evento resta.
 - **Impatto funzionale:** Solo con due processi sullo stesso database; l'app ammette una sola istanza
 - **Impatto finanziario potenziale:** Basso: un ordine perso dal disco non sarebbe più riconosciuto come duplicato
 - **Impatto sulla sicurezza:** Nessuno
@@ -2256,7 +2257,7 @@ Totale voci: **93**. Per stato: COVERED_BY_EXISTING_CARD 53, BLOCKED 8, WAITING_
 - **Scheda:** RC-C03
 - **PR prevista:** PR di RC-C03
 - **Test richiesti:** T-C03-FU-01
-- **Criteri di accettazione:** Due processi: la cancellazione di un timer non elimina l'ordine salvato dall'altro processo, e parte senza attendere il lock
+- **Criteri di accettazione:** Due processi: la cancellazione di un timer non elimina l'ordine salvato dall'altro processo, e parte senza attendere il lock; il settlement non sovrascrive una risoluzione applicata dopo la sua lettura
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -2301,9 +2302,9 @@ Totale voci: **93**. Per stato: COVERED_BY_EXISTING_CARD 53, BLOCKED 8, WAITING_
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/89
 - **Commit di riferimento:** 3bbde81
 - **Provider o componente:** src/betfair/responseParser.ts (findBetfairPositionOrder)
-- **Descrizione tecnica:** L'evidenza Betfair richiede mercato, selezione, lato e stake dell'ordine. Le risposte già note al codice portano numero, stato e quantità abbinate; per lato e stake si leggono `side`, `size`, `sizePlaced` e `priceSize`, nomi non confermati da una risposta reale. Se mancano, l'evidenza è rifiutata.
+- **Descrizione tecnica:** L'evidenza Betfair richiede mercato, selezione, lato e stake dell'ordine. Le risposte già note al codice portano numero, stato e quantità abbinate; per lato e stake si leggono `side`, `size`, `sizePlaced` e `priceSize`, nomi non confermati da una risposta reale. Se mancano, l'evidenza è rifiutata. Lo stesso vale per la quantità abbinata (`sizeMatched`, `matchedSize`) di un ordine annullato o scaduto.
 - **Impatto funzionale:** L'operatore Betfair potrebbe dover usare la dichiarazione motivata
-- **Impatto finanziario potenziale:** Nessuno: un campo mancante non è mai accettato
+- **Impatto finanziario potenziale:** Nessuno: un campo mancante non è mai accettato, nemmeno la quantità abbinata di un ordine chiuso (corretto dopo la revisione della #104, B-1)
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P2
@@ -2344,6 +2345,35 @@ Totale voci: **93**. Per stato: COVERED_BY_EXISTING_CARD 53, BLOCKED 8, WAITING_
 - **PR prevista:** PR di RC-Q01
 - **Test richiesti:** T-Q01-FU-04
 - **Criteri di accettazione:** Con LIVE spento un ordine REAL incerto si risolve con un percorso esplicito, separato dalle righe SIM e senza alcuna operazione mutativa
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-R02-C
+
+- **Titolo:** Il settlement chiude un ordine annullato senza verificare la quantità abbinata
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #104, giro 1, B-1 (parte preesistente)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/104#issuecomment-7945873024
+- **Commit di riferimento:** f18a5b6
+- **Provider o componente:** src/execution/SettlementService.ts (Betfair, Betional, 96EX)
+- **Descrizione tecnica:** Il settlement usa per una quantità abbinata assente gli stessi valori predefiniti (zero) che RC-R02 ha tolto dall'evidenza. In più, per Betfair un ordine CANCELLED o LAPSED diventa tale anche quando la risposta riporta una parte abbinata: esce dall'esposizione. Difetto presente prima di RC-R02.
+- **Impatto funzionale:** Un ordine abbinato in parte e poi annullato può risultare chiuso
+- **Impatto finanziario potenziale:** Medio: la parte abbinata non è contata nei limiti
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C03 (settlement e dipendenze)
+- **Dipendenze:** RC-R02
+- **Issue:** #32
+- **Scheda:** RC-C03
+- **PR prevista:** PR di RC-C03
+- **Test richiesti:** T-C03-FU-02
+- **Criteri di accettazione:** Un ordine annullato o scaduto con una parte abbinata resta ACCEPTED; con la quantità assente resta com'è
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -2847,6 +2877,7 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-H08-FU-03 | FU-H05-F | RC-H08 | Durata totale dell'istantanea e dei lookup 96EX limitata e documentata | GET bloccate simulate: placeBet oltre il limite → test rosso |
 | T-N02-FU-07 | FU-C01-D | RC-N02 | windows-install-smoke entro il limite di tempo in dieci esecuzioni consecutive | Con il limite di 15 minuti un runner lento annulla il job |
 | T-Q01-FU-04 | FU-R02-B | RC-Q01 | Ordine REAL incerto risolto con LIVE spento, senza operazioni mutative | Con il codice di RC-R02 la risoluzione chiede la modalità REAL |
+| T-C03-FU-02 | FU-R02-C | RC-C03 | Settlement: ordine annullato con quantità abbinata parziale o assente, per Betfair, Betional e 96EX | Con il codice di RC-R02 l'ordine Betfair abbinato in parte diventa CANCELLED |
 
 ## 5. Manutenzione
 

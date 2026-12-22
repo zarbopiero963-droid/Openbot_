@@ -112,26 +112,28 @@ const CASES: Case[] = [
     name: 'Betfair, by number', provider: () => new BetfairProvider(), bet: bet({}), id: '900',
     reply: (order) => () => [{ marketId: '1.2', selections: [{ selectionId: order.selectionId ?? 3, orders: [{ betId: '900', side: 'BACK', size: 10, price: 2, orderStatus: 'EXECUTABLE', sizeMatched: 0, ...order }] }] }],
     statuses: [[{}, 'UNMATCHED'], [{ orderStatus: 'EXECUTION_COMPLETE', sizeMatched: 10 }, 'ACCEPTED'], [{ orderStatus: 'CANCELLED' }, 'CANCELLED'], [{ orderStatus: 'CANCELLED', sizeMatched: 4 }, 'ACCEPTED'],
-      [{ orderStatus: 'LAPSED' }, 'LAPSED'], [{ orderStatus: 'VOIDED' }, 'VOIDED'], [{ orderStatus: 'WON', sizeMatched: 10 }, 'ACCEPTED']],
+      [{ orderStatus: 'LAPSED' }, 'LAPSED'], [{ orderStatus: 'CANCELLED', sizeMatched: undefined }, undefined], [{ orderStatus: 'LAPSED', sizeMatched: undefined }, undefined],
+      [{ orderStatus: 'VOIDED' }, 'VOIDED'], [{ orderStatus: 'WON', sizeMatched: 10 }, 'ACCEPTED']],
     others: [{ side: 'LAY' }, { side: undefined }, { size: 11 }, { size: undefined }, { selectionId: 4 }]
   },
   {
     name: 'Betional, by number', provider: () => new BetionalProvider(), bet: bet({ marketId: 'ev1|mk1', selectionId: 'r1' }), id: 'o1',
     reply: (order) => () => [{ id: 'o1', eventId: 'ev1', marketId: 'mk1', runnerId: 'r1', side: 'back', odds: 2, stake: 10, stakeMatched: 0, status: 'open', ...order }],
     statuses: [[{}, 'UNMATCHED'], [{ status: 'matched', stakeMatched: 10 }, 'ACCEPTED'], [{ stakeMatched: 3 }, 'ACCEPTED'], [{ status: 'cancelled' }, 'CANCELLED'],
-      [{ status: 'cancelled', stakeMatched: 3 }, 'ACCEPTED'], [{ status: 'failed' }, 'REJECTED'], [{ status: 'failed', stakeMatched: 3 }, undefined]],
+      [{ status: 'cancelled', stakeMatched: 3 }, 'ACCEPTED'], [{ status: 'failed' }, 'REJECTED'], [{ status: 'failed', stakeMatched: 3 }, undefined],
+      [{ status: 'cancelled', stakeMatched: undefined }, undefined], [{ status: 'failed', stakeMatched: undefined }, undefined]],
     others: [{ eventId: 'ev2' }, { marketId: 'mk2' }, { runnerId: 'r2' }, { side: 'lay' }, { stake: 11 }]
   },
   {
     name: '96EX, open offers', provider: () => new Ex96Provider(), bet: bet({}), id: 'of1',
     reply: (order) => (path) => ({ content: path.includes('betsType=won') ? [] : [ex96Row(order)], last: true, totalElements: 1 }),
-    statuses: [[{}, 'UNMATCHED'], [{ offerState: 'MATCHED', sizeMatched: 10, sizeRemaining: 0 }, 'ACCEPTED'], [{ offerState: 'CANCELLED' }, 'CANCELLED'], [{ offerState: 'PENDING' }, undefined], [{ offerState: 'NEW' }, undefined]],
+    statuses: [[{}, 'UNMATCHED'], [{ offerState: 'MATCHED', sizeMatched: 10, sizeRemaining: 0 }, 'ACCEPTED'], [{ offerState: 'CANCELLED' }, 'CANCELLED'], [{ offerState: 'CANCELLED', sizeMatched: undefined }, undefined], [{ offerState: 'LAPSED', sizeMatched: '' }, undefined], [{ offerState: 'PENDING' }, undefined], [{ offerState: 'NEW' }, undefined]],
     others: [{ marketId: '1.3' }, { selectionId: '4' }, { side: 'LAY' }, { side: undefined }, { sizePlaced: 11 }, { placedDate: Date.parse('2026-11-30T00:00:00.000Z') }]
   },
   {
     name: '96EX, settled offers', provider: () => new Ex96Provider(), bet: bet({}), id: 'of1',
     reply: (order) => (path) => ({ content: path.includes('betsType=won') ? [ex96Row({ offerState: 'SETTLED', sizeMatched: 10, profit: 9, ...order })] : [], last: true, totalElements: 1 }),
-    statuses: [[{}, 'ACCEPTED'], [{ offerState: 'LAPSED', sizeMatched: 0 }, 'LAPSED'], [{ offerState: 'LAPSED' }, 'ACCEPTED'], [{ offerState: 'VOIDED' }, 'VOIDED']],
+    statuses: [[{}, 'ACCEPTED'], [{ offerState: 'LAPSED', sizeMatched: 0 }, 'LAPSED'], [{ offerState: 'LAPSED' }, 'ACCEPTED'], [{ offerState: 'LAPSED', sizeMatched: undefined }, undefined], [{ offerState: 'CANCELLED', sizeMatched: '' }, undefined], [{ offerState: 'VOIDED' }, 'VOIDED']],
     others: [{ marketId: '1.3' }, { selectionId: undefined }, { side: undefined }, { sizePlaced: undefined }]
   },
   {
@@ -194,6 +196,21 @@ describe.each(CASES)('$name', ({ provider, bet: record, id, reply, statuses, oth
     const source = Object.assign(provider(), 'connected' in provider() ? { connected: false } : {})
     expect(await source.readOrderEvidence(record, id)).toBeUndefined()
     expect(h.requests).toEqual([])
+  })
+})
+
+describe('what the bookmaker did not say is not shown as said', () => {
+  it.each(CASES.filter(({ name }) => /^(Betfair|Betional|96EX)/.test(name)))('$name: no matched amount', async ({ provider, bet: record, id, reply }) => {
+    h.reply = reply({ sizeMatched: undefined, stakeMatched: undefined })
+    const evidence = await provider().readOrderEvidence(record, id)
+    expect(evidence).toBeTruthy()
+    expect(evidence!.matchedStake).toBeUndefined()
+  })
+
+  it('Betfair: the number is the one it answers with, unless the row already has its own', async () => {
+    h.reply = CASES[0].reply({})
+    expect(await new BetfairProvider().readOrderEvidence(bet({}), '1:900')).toMatchObject({ externalBetId: '900' })
+    expect(await new BetfairProvider().readOrderEvidence(bet({ externalBetId: '1:900' }), '1:900')).toMatchObject({ externalBetId: '1:900' })
   })
 })
 
