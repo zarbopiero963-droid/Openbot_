@@ -43,6 +43,7 @@ echo "== 1. Artifact provenance"
 curl -sSfL -o artifact.zip "$ARTIFACT_URL" || { bad "download artifact"; exit 1; }
 ZIP_SHA=$(sha256sum artifact.zip | cut -d' ' -f1); echo "artifact.zip sha256=$ZIP_SHA"
 check "artifact zip sha256 equals GitHub artifact digest" '[ "$ZIP_SHA" = "$EXPECTED_ZIP_SHA256" ]'
+[ "$ZIP_SHA" = "$EXPECTED_ZIP_SHA256" ] || { echo "stopped: nothing extracted or installed"; exit 1; }
 unzip -q artifact.zip -d extracted
 DEB=extracted/openbot_0.1.0_amd64.deb
 check "deb present" '[ -f "$DEB" ]'
@@ -101,18 +102,18 @@ check "installed asar: RC-H01 single-send marker still present (no regression)" 
 echo "== 3b. In-process harness: INSTALLED binary (ELECTRON_RUN_AS_NODE) runs the INSTALLED compiled bundle, sessions and fetch mocked, placeholder keys, no credentials"
 check "harness sha256 equals repository file at HEAD_SHA" '[ "$(sha256sum "$HARN" | cut -d" " -f1)" = "$HARNESS_SHA256" ]'
 HH="$W/harness-home"; mkdir -p "$HH"
-( cd "$HH" && HOME="$HH" timeout 120s env ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" "$ASAR/out/main/index.js" > "$W/harness-new.log" 2>&1 ); RN=$?
+( cd "$HH" && HOME="$HH" timeout 120s env -u XDG_CONFIG_HOME ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" "$ASAR/out/main/index.js" > "$W/harness-new.log" 2>&1 ); RN=$?
 sed 's/^/  harness-new| /' harness-new.log
 check "installed bundle: harness exit 0" '[ "$RN" = 0 ]'
 check "installed bundle: IN-PROCESS TOTAL PASS=28 FAIL=0" 'grep -q "IN-PROCESS TOTAL PASS=28 FAIL=0" harness-new.log'
-( cd "$HH" && HOME="$HH" timeout 120s env ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" /opt/OpenBot/resources/app.asar/out/main/index.js > "$W/harness-old.log" 2>&1 ); RO=$?
+( cd "$HH" && HOME="$HH" timeout 120s env -u XDG_CONFIG_HOME ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" /opt/OpenBot/resources/app.asar/out/main/index.js > "$W/harness-old.log" 2>&1 ); RO=$?
 sed 's/^/  harness-old| /' harness-old.log
 check "positive control: same harness on the old host bundle (read-only) fails: with LIVE off and in SIMULATION the provider paths send" '[ "$RO" != 0 ] && grep -q "FAIL  compiled: LIVE off, SIMULATION -> 0 mutative requests on 13 provider paths - sent: Betfair place" harness-old.log && ! grep -q "PASS  compiled: LIVE off" harness-old.log'
 q() { python3 -I -c "import sqlite3,sys;print(*[x[0] for x in sqlite3.connect(sys.argv[1]).execute(sys.argv[2])])" "$1" "$2" 2>&1; }
 SAVED="SELECT value FROM settings WHERE bookmaker='betfair' AND key IN ('autoStartBot','defaultMode') ORDER BY key"
 echo "== 3c. Database written by the old build with defaultMode=REAL and autoStartBot=true (private copy, not the user database)"
 MD="$W/old-db"; mkdir -p "$MD"
-( cd "$HH" && HOME="$HH" timeout 60s env ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" /opt/OpenBot/resources/app.asar/out/main/index.js --confirm-and-exit "$MD" > "$W/old-db.log" 2>&1 )
+( cd "$HH" && HOME="$HH" timeout 60s env -u XDG_CONFIG_HOME ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" /opt/OpenBot/resources/app.asar/out/main/index.js --confirm-and-exit "$MD" > "$W/old-db.log" 2>&1 )
 echo "  old build settings: $(q "$MD/openbot.db" "$SAVED")"
 check "old build database: REAL and automatic start saved, no live_gate table" '[ "$(q "$MD/openbot.db" "$SAVED")" = "true \"REAL\"" ] && q "$MD/openbot.db" "SELECT enabled FROM live_gate" | grep -q "no such table"'
 ORIG=$(sha256sum < "$MD/openbot.db")
@@ -120,7 +121,7 @@ echo "== 4. Installed app, three launches (isolated HOME, no login): new data; L
 check "installed asar: the log texts searched in the launches exist (the check is not vacuous)" 'grep -aq "Bot iniciado" "$ASAR" && grep -aq "Bot iniciando" "$ASAR" && grep -aq "enviando ordem" "$ASAR" && grep -aqF "? \"ATIVADO\" :" "$ASAR"'
 gui() { # run number, HOME
   ( HOME="$2" timeout --kill-after=5s 60s xvfb-run -a bash -lc \
-    "exec env OPENBOT_SMOKE_QUIT_AFTER_MS=15000 '$APP' --no-sandbox --disable-gpu --enable-logging=stderr" >"$W/gui-$1.log" 2>&1 ); RC=$?
+    "exec env -u XDG_CONFIG_HOME OPENBOT_SMOKE_QUIT_AFTER_MS=15000 '$APP' --no-sandbox --disable-gpu --enable-logging=stderr" >"$W/gui-$1.log" 2>&1 ); RC=$?
   check "GUI run $1: graceful exit 0" '[ "$RC" = 0 ]'
   check "GUI run $1: clean shutdown" "grep -q 'OpenBot encerrado' gui-$1.log"
   check "GUI run $1: opens in SIMULATION" "grep -q 'Modo de operação: SIMULATION' gui-$1.log"
@@ -130,7 +131,7 @@ GH="$W/gui-home"; mkdir -p "$GH"
 gui 1 "$GH"
 UD=$(dirname "$(find "$GH" -name openbot.db | head -1)"); echo "  gui data: $UD"
 check "after run 1: LIVE off in the new database" '[ "$(q "$UD/openbot.db" "SELECT enabled FROM live_gate")" = 0 ]'
-( cd "$HH" && HOME="$HH" timeout 60s env ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" "$ASAR/out/main/index.js" --confirm-and-exit "$UD" > "$W/confirm.log" 2>&1 )
+( cd "$HH" && HOME="$HH" timeout 60s env -u XDG_CONFIG_HOME ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" "$ASAR/out/main/index.js" --confirm-and-exit "$UD" > "$W/confirm.log" 2>&1 )
 check "LIVE enabled, REAL confirmed and saved with automatic start, through the compiled IPC handlers on these data" 'grep -q "CONFIRMED REAL true" confirm.log && [ "$(q "$UD/openbot.db" "$SAVED")" = "true \"REAL\"" ]'
 gui 2 "$GH"
 check "after run 2: the choices are kept (LIVE on, REAL saved), no order stored" '[ "$(q "$UD/openbot.db" "SELECT enabled FROM live_gate")" = 1 ] && [ "$(q "$UD/openbot.db" "$SAVED")" = "true \"REAL\"" ] && [ "$(q "$UD/openbot.db" "SELECT COUNT(*) FROM bets")" = 0 ]'
