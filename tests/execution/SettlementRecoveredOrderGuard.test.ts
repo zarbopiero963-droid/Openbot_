@@ -32,8 +32,6 @@ const bet: BetRecord = {
 function storageWith(guard: { exists: boolean; recovered: boolean; uncertain: boolean }) {
   return {
     getStrategy: vi.fn(async () => null),
-    recordProviderRequest: vi.fn(async () => undefined),
-    recordProviderResult: vi.fn(async () => undefined),
     getAutoMutationGuard: vi.fn(() => guard),
     updateBetStatus: vi.fn(async () => undefined)
   }

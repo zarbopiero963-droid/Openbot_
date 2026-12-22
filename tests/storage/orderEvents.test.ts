@@ -14,7 +14,7 @@ import { registerSecret } from '@secrets/index'
 import { StorageManager } from '@storage/index'
 import { queryAll, queryGet, runSql } from '../../src/storage/database'
 import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
-import { settlementService } from '../../src/execution/SettlementService'
+import { orderAudit } from '../../src/execution/orderAudit'
 import { killSwitch } from '../../src/execution/killSwitch'
 import type { OrderReferenceLookup } from '../../src/execution/OrderReconciliationService'
 import { openRealGate } from '../helpers/liveGate'
@@ -74,12 +74,40 @@ describe('T-C01-01 — one event per transition, in the same transaction', () =>
   })
 
   it.each([
-    ['external id', 'external_bet_id', "'z'"], ['stake', 'stake', '3'], ['odds', 'odds', '9'], ['result', 'result', '1'], ['status', 'status', "'UNKNOWN'"]
+    ['external id', 'external_bet_id', "'z'"], ['mode', 'mode', "'SIMULATION'"], ['bookmaker', 'bookmaker', "'betdex'"], ['reference', 'client_reference', "'z'"],
+    ['event', 'event_id', "'z'"], ['market', 'market_id', "'z'"], ['selection', 'selection_id', "'z'"], ['side', 'side', "'LAY'"], ['stake', 'stake', '3'], ['odds', 'odds', '9'], ['result', 'result', '1'], ['status', 'status', "'UNKNOWN'"]
   ])('a statement outside the storage API leaves its event too: %s', async (_name, column, value) => {
     await storage.saveBet(bet('b1'))
     runSql(`UPDATE bets SET ${column} = ${value} WHERE id = 'b1'`)
     expect(events('b1')).toHaveLength(2)
     expect(events('b1')[1].source).toBe('UNSPECIFIED')
+  })
+
+  it('the id cannot change: the order would lose its history', async () => {
+    await storage.saveBet(bet('b1'))
+    expect(() => runSql("UPDATE bets SET id = 'b9' WHERE id = 'b1'")).toThrow('cannot be changed')
+    expect(steps('b1')).toHaveLength(1)
+  })
+
+  it('the account known at the placement stays on every later event', async () => {
+    await storage.saveBet(bet('b1'), undefined, 'acc-1')
+    await storage.updateBetStatus('b1', 'SETTLED', 5)
+    await storage.recordProviderResult('b1', 'X', 'SETTLEMENT', {})
+    await storage.saveBet(bet('b1', { status: 'VOIDED' }))
+    await storage.saveBet(bet('b2', { clientReference: 'ref-b1' }))
+    expect(events('b1').map((e) => e.account_key)).toEqual(['acc-1', 'acc-1', 'acc-1', 'acc-1', 'acc-1'])
+    runSql("DELETE FROM bets WHERE id = 'b2'")
+    expect(events('b2').map((e) => e.account_key)).toEqual([null, null])
+    await storage.saveBet(bet('b3'), undefined, 'acc-3')
+    runSql("DELETE FROM bets WHERE id = 'b3'")
+    expect(events('b3').at(-1)).toMatchObject({ event_type: 'DELETED', account_key: 'acc-3' })
+  })
+
+  it('an order removed and stored again under the same id', async () => {
+    await storage.saveBet(bet('b1', { status: 'ACCEPTED' }))
+    runSql("DELETE FROM bets WHERE id = 'b1'")
+    await storage.saveBet(bet('b1'))
+    expect(steps('b1').slice(1)).toEqual(['DELETED:ACCEPTED>:UNSPECIFIED', 'STATUS:>PENDING:EXECUTION'])
   })
 
   it('reconciliation, history clean-up and replaced rows', async () => {
@@ -103,6 +131,8 @@ describe('T-C01-01 — one event per transition, in the same transaction', () =>
     const state = await storage.activateKillSwitch('MANUAL', 'manual')
     await storage.withOrderExecutionLock(async () => undefined)
     runSql("UPDATE kill_switch SET detail = 'same activation' WHERE id = 1")
+    // Another activation; the next locked operation writes the current one again.
+    runSql("UPDATE kill_switch SET activation_id = 'other' WHERE id = 1")
     await storage.deactivateKillSwitch(state.record!.id)
     await storage.setLiveEnabled(true)
     await storage.setLiveEnabled(true)
@@ -110,7 +140,7 @@ describe('T-C01-01 — one event per transition, in the same transaction', () =>
     await storage.recordModeChange('SIMULATION', 'REAL', 'OPERATOR')
     await storage.recordModeChange('REAL', 'REAL', 'OPERATOR')
     expect(events().map((e) => [e.event_type, e.from_status, e.to_status, e.outcome])).toEqual([
-      ['KILL_SWITCH', 'OFF', 'ON', 'MANUAL'], ['KILL_SWITCH', 'ON', 'OFF', 'MANUAL'],
+      ['KILL_SWITCH', 'OFF', 'ON', 'MANUAL'], ['KILL_SWITCH', 'ON', 'ON', 'MANUAL'], ['KILL_SWITCH', 'ON', 'ON', 'MANUAL'], ['KILL_SWITCH', 'ON', 'OFF', 'MANUAL'],
       ['LIVE', 'OFF', 'ON', null], ['LIVE', 'ON', 'OFF', null], ['MODE', 'SIMULATION', 'REAL', null]
     ])
     expect(events()[0].payload).toContain('manual')
@@ -126,39 +156,37 @@ describe('T-C01-01 — one event per transition, in the same transaction', () =>
 })
 
 describe('automatic cancellation', () => {
-  type Canceller = { cancelRecorded(bet: BetRecord, storage: StorageManager, provider: unknown): Promise<void> }
-  const service = settlementService as unknown as Canceller
+  const cancel = (send: () => Promise<{ ok: boolean; error?: string }>) => orderAudit.forOrder('b1', 'SETTLEMENT', storage, () => orderAudit.cancel('test', send))
+  beforeEach(async () => {
+    await openRealGate(storage)
+    await storage.saveBet(bet('b1', { status: 'UNMATCHED', externalBetId: 'ext-1' }), undefined, 'acc-1')
+  })
+  const seen = (): unknown[] => events('b1').slice(1).map((e) => [e.event_type, e.outcome, e.source, e.account_key])
 
-  it('recorded before it is sent; repeated attempts add only a new outcome', async () => {
-    const order = bet('b1', { status: 'UNMATCHED', externalBetId: 'ext-1' })
-    await storage.saveBet(order)
-    const seen: number[] = []
-    const answers = [false, false, new Error('timeout'), true]
-    const provider = { accountKey: 'acc-1', cancelIfOpen: vi.fn(async () => {
-      seen.push(events('b1').filter((e) => e.event_type === 'PROVIDER_REQUEST').length)
-      const answer = answers.shift()
-      if (answer instanceof Error) throw answer
-      return answer
-    }) }
-    await service.cancelRecorded(order, storage, provider)
-    await service.cancelRecorded(order, storage, provider)
-    await expect(service.cancelRecorded(order, storage, provider)).rejects.toThrow('timeout')
-    await service.cancelRecorded(order, storage, provider)
-    expect(seen).toEqual([1, 1, 1, 1])
-    expect(provider.cancelIfOpen).toHaveBeenCalledWith('ext-1', expect.any(String))
-    expect(events('b1').slice(1).map((e) => [e.event_type, e.outcome, e.source, e.account_key])).toEqual([
+  it('repeated attempts add only a new outcome', async () => {
+    await cancel(async () => ({ ok: false, error: 'busy' }))
+    await cancel(async () => ({ ok: false, error: 'busy' }))
+    await expect(cancel(async () => { throw new Error('timeout') })).rejects.toThrow('timeout')
+    await cancel(async () => ({ ok: true }))
+    expect(seen()).toEqual([
       ['PROVIDER_REQUEST', 'CANCEL', 'SETTLEMENT', 'acc-1'], ['PROVIDER_RESULT', 'CANCEL_NOT_CONFIRMED', 'SETTLEMENT', 'acc-1'],
       ['PROVIDER_RESULT', 'EXCEPTION', 'SETTLEMENT', 'acc-1'], ['PROVIDER_RESULT', 'CANCEL_CONFIRMED', 'SETTLEMENT', 'acc-1']
     ])
+    expect(events('b1')[2].payload).toContain('busy')
   })
 
-  it('the request cannot be recorded → nothing is cancelled', async () => {
-    const order = bet('b1', { status: 'UNMATCHED', externalBetId: 'ext-1' })
-    await storage.saveBet(order)
-    vi.spyOn(storage, 'recordProviderRequest').mockRejectedValue(new Error('disk full'))
-    const cancelIfOpen = vi.fn()
-    await expect(service.cancelRecorded(order, storage, { cancelIfOpen })).rejects.toThrow('disk full')
-    expect(cancelIfOpen).not.toHaveBeenCalled()
+  it('confirmed, but the outcome cannot be stored: the answer stands and no false outcome is recorded', async () => {
+    let before: Buffer
+    const result = await cancel(async () => {
+      before = readFileSync(path())
+      rmSync(path())
+      mkdirSync(join(path(), 'x'), { recursive: true })
+      return { ok: true }
+    })
+    rmSync(path(), { recursive: true })
+    writeFileSync(path(), before!)
+    expect(result).toEqual({ ok: true })
+    expect(seen()).toEqual([['PROVIDER_REQUEST', 'CANCEL', 'SETTLEMENT', 'acc-1']])
   })
 })
 
@@ -213,6 +241,14 @@ describe('orders placed through the engine', () => {
     await expect(engine.execute(signal, { placeBet } as unknown as BettingProvider, storage, 'Home v Away', 'MO')).rejects.toThrow('disk full')
     expect(placeBet).not.toHaveBeenCalled()
     expect((await storage.getBets()).map((b) => b.status)).toEqual(['PENDING'])
+  })
+
+  it('REAL: the cancellation of the remainder is recorded inside its own placement', async () => {
+    const { list } = await real(async () => {
+      expect((await orderAudit.cancel('test', async () => ({ ok: true }))).ok).toBe(true)
+      return { success: false, status: 'CANCELLED', betId: 'ext-1' } as PlaceBetResult
+    })
+    expect(list.map((e) => e.outcome)).toEqual([null, 'PLACE', 'CANCEL', 'CANCEL_CONFIRMED', 'CANCELLED', null])
   })
 
   it('an order blocked before the call has no request', async () => {
@@ -363,13 +399,14 @@ describe('expiry of the details', () => {
   it('at start-up: only details over a year old, never an event, never an uncertain order', async () => {
     await storage.saveBet(bet('closed', { status: 'SETTLED' }))
     await storage.saveBet(bet('open', { status: 'UNKNOWN' }))
-    insert('closed', age(400)); insert('closed', age(300)); insert('open', age(400))
+    await storage.saveBet(bet('pending'))
+    insert('closed', age(400)); insert('closed', age(300)); insert('open', age(400)); insert('pending', age(400))
     const total = events().length
     await storage.close()
     storage = await open()
     expect(events()).toHaveLength(total)
     expect(events('closed').map((e) => e.payload !== null)).toEqual([true, false, true])
-    expect(events('open').every((e) => e.payload !== null)).toBe(true)
+    for (const id of ['open', 'pending']) expect(events(id).map((e) => e.payload !== null)).toEqual([true, true])
   })
 })
 
@@ -389,10 +426,13 @@ describe('T-C01-04 — payloads without secrets', () => {
     const long = JSON.parse(events('b1').at(-1)!.payload!) as { text: string }
     expect(long.text).toHaveLength(4_000)
     expect(long.text).not.toContain('c01-')
+    // A secret across the limit must be hidden before the text is cut.
+    await storage.recordProviderResult('b1', 'CUT', 'EXECUTION', { note: `${'x'.repeat(3_975)} ${secret} ${'x'.repeat(50)}` })
+    expect(events('b1').at(-1)!.payload).not.toContain('c01-')
   })
 })
 
-const LEGACY_DROP = `DROP TRIGGER order_events_bet_insert; DROP TRIGGER order_events_bet_update; DROP TRIGGER order_events_bet_delete;
+const LEGACY_DROP = `DROP TRIGGER order_events_bet_id; DROP TRIGGER order_events_bet_insert; DROP TRIGGER order_events_bet_update; DROP TRIGGER order_events_bet_delete;
   DROP TRIGGER order_events_bet_replaced; DROP TRIGGER order_events_kill_switch; DROP TRIGGER order_events_live;
   DROP TABLE order_events; DROP TABLE order_event_payloads; DROP TABLE order_event_context;`
 

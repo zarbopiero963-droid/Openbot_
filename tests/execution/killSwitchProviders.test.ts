@@ -83,6 +83,7 @@ import { readdirSync, readFileSync } from 'fs'
 import { join, relative } from 'path'
 import type { PlaceBetRequest, PlaceBetResult } from '@bolt-types/index'
 import { killSwitch } from '../../src/execution/killSwitch'
+import { orderAudit } from '../../src/execution/orderAudit'
 import { realGate } from '../../src/execution/realGate'
 import { resolvePlacementStatus } from '../../src/execution/placeResultStatus'
 import { BetfairProvider } from '../../src/betfair/BetfairProvider'
@@ -398,5 +399,79 @@ describe('RC-B04 — the adapter refuses an order riskier than the limits allow'
     expect(h.mutations).toEqual([])
     await place({ ...over, maxLiability: 40 })
     expect(h.mutations.length).toBeGreaterThan(0)
+  })
+})
+
+describe('RC-C01 — every automatic cancellation is in the history where it is sent', () => {
+  const recorder = () => {
+    const seen: string[] = []
+    return {
+      seen,
+      recordProviderRequest: vi.fn(async (_id: string, action: string) => { seen.push(`${action} after ${h.mutations.length}`) }),
+      recordProviderResult: vi.fn(async (_id: string, outcome: string) => { seen.push(outcome) })
+    }
+  }
+  const timer = (provider: object, id: string) => async () => {
+    const fired = vi.spyOn(provider as { cancelIfOpen(): Promise<boolean> }, 'cancelIfOpen')
+    ;(provider as { scheduleExpiry(id: string, seconds: number): void }).scheduleExpiry(id, 0.02)
+    return fired
+  }
+  /** Placements that cancel their own remainder, and expiry timers left by a placement. */
+  const sending: Array<[string, number, () => Promise<unknown>]> = [
+    ['Betional, remainder of a placement', 1, () => new BetionalProvider({ sleep }).placeBet(order({ marketId: 'ev1|mk1', selectionId: 'r1' }))],
+    ['Magic Markets, remainder of a take_only placement', 1, () => {
+      let now = Date.now()
+      vi.spyOn(Date, 'now').mockImplementation(() => (now += 5_000))
+      return connected(new MagicMarketsProvider({ sleep })).placeBet(order({ marketId: 'fb|ev1|for,ml,h', selectionId: 'for,ml,h', clientReference: UUID, exchangeMode: 'take_only' }))
+    }],
+    ['96EX', 0, () => new Ex96Provider({ sleep }).cancelBet('of1')],
+    ['BetDEX timer', 0, timer(connected(new BetdexProvider()), 'bo1')],
+    ['4casters timer', 0, timer(fc(), `${GAME}/${UREF}`)]
+  ]
+
+  it.each(sending)('%s: request recorded before it is sent, then its outcome', async (_name, before, run) => {
+    const log = recorder()
+    await orderAudit.forOrder('b1', 'EXECUTION', log, run)
+    // 96EX answers without a proof of the cancellation.
+    await vi.waitFor(() => expect(log.seen).toEqual([`CANCEL after ${before}`, expect.stringMatching(_name === '96EX' ? /^CANCEL_NOT_CONFIRMED$/ : /^CANCEL_CONFIRMED$/)]))
+    expect(log.recordProviderRequest).toHaveBeenCalledWith('b1', 'CANCEL', 'EXECUTION', { operation: expect.any(String) })
+    expect(h.mutations).toHaveLength(before + 1)
+  })
+
+  it.each(sending)('%s: request not recordable → no cancellation sent', async (_name, before, run) => {
+    const log = recorder()
+    log.recordProviderRequest.mockRejectedValue(new Error('disk full'))
+    const result = await orderAudit.forOrder('b1', 'EXECUTION', log, run)
+    if (typeof result === 'function') {
+      await vi.waitFor(() => expect(result).toHaveBeenCalledTimes(1))
+      expect(await (result as unknown as { mock: { results: Array<{ value: Promise<boolean> }> } }).mock.results[0].value).toBe(false)
+    }
+    expect(log.recordProviderRequest).toHaveBeenCalled()
+    expect(log.recordProviderResult).not.toHaveBeenCalled()
+    expect(h.mutations).toHaveLength(before)
+  })
+
+  it.each([
+    ['an order already closed', () => { vi.stubGlobal('fetch', vi.fn(async () => json(200, { orders: [{ ...BDX_ORDER, status: 'Cancelled', remainingStake: 0 }] }))) }],
+    ['the kill switch', () => killSwitch.activate('MANUAL', 'test')]
+  ])('%s: nothing sent, nothing recorded', async (_name, prepare) => {
+    prepare()
+    const log = recorder()
+    expect(await orderAudit.forOrder('b1', 'SETTLEMENT', log, () => connected(new BetdexProvider()).cancelIfOpen('bo1', 'test'))).toBe(false)
+    expect(log.seen).toEqual([])
+    expect(h.mutations).toEqual([])
+  })
+})
+
+describe('RC-C01 — account of 4casters', () => {
+  it.each([
+    ['its id', { id: 'fc-7', username: 'mario.rossi' }, /^fc-7$/],
+    ['a fingerprint when there is no id, never the user name', { username: 'mario.rossi' }, /^user-sha256:[0-9a-f]{16}$/],
+    ['empty when unknown', {}, /^$/]
+  ])('%s', async (_name, me, expected) => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(200, { data: { user: me, ...me } })))
+    const provider = new FourcastersProvider('fourcasters', { sleep })
+    await provider.connect({ username: '', password: '' })
+    expect(provider.accountKey).toMatch(expected)
   })
 })

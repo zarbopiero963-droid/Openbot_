@@ -1,3 +1,4 @@
+import { orderAudit } from '../execution/orderAudit'
 import { notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
 import { realGate } from '@execution/realGate'
@@ -782,6 +783,10 @@ export class Ex96Provider implements BettingProvider {
   private async cancelOffer(bet: Ex96CurrentBet): Promise<{ ok: boolean; error?: string }> {
     const blocked = realGate.blockMutation('96EX cancelBets', 'cancel')
     if (blocked) return { ok: false, error: blocked.message }
+    return orderAudit.cancel('96EX cancelBets', () => this.sendCancel(bet))
+  }
+
+  private async sendCancel(bet: Ex96CurrentBet): Promise<{ ok: boolean; error?: string }> {
     const body = buildCancelBetsBody(bet)
     const result = await ex96Session.requestJson('/customer/api/cancelBets', { method: 'POST', body, mutation: 'cancel' })
     killSwitch.tripOnAuthFailure('96EX', result.status)

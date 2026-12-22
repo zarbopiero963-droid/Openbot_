@@ -807,7 +807,6 @@ export class AppOrchestrator {
     logger.info(`Modo alterato per ${mode}`, 'AppOrchestrator')
   }
 
-  /** The change is effective at once; its event waits for an order in progress. */
   private recordModeChange(previous: OperationMode, source: 'OPERATOR' | 'APPLICATION'): void {
     const mode = executionEngine.getMode()
     if (mode === previous) return

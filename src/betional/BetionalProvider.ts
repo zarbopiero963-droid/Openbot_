@@ -1,3 +1,4 @@
+import { orderAudit } from '../execution/orderAudit'
 import { notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
 import { realGate } from '@execution/realGate'
@@ -466,12 +467,14 @@ export class BetionalProvider implements BettingProvider {
 
   async cancelBet(betId: string): Promise<boolean> {
     if (!betId || realGate.blockMutation('Betional DELETE /api/orders', 'cancel')) return false
-    const result = await betionalSession.fetchJson(`/api/orders?ids=${encodeURIComponent(betId)}`, {
-      method: 'DELETE',
-      mutation: 'cancel'
-    })
-    killSwitch.tripOnAuthFailure('Betional', result.status)
-    return result.ok
+    return (await orderAudit.cancel('Betional DELETE /api/orders', async () => {
+      const result = await betionalSession.fetchJson(`/api/orders?ids=${encodeURIComponent(betId)}`, {
+        method: 'DELETE',
+        mutation: 'cancel'
+      })
+      killSwitch.tripOnAuthFailure('Betional', result.status)
+      return { ok: result.ok, error: result.ok ? undefined : result.error ?? `HTTP ${result.status ?? '?'}` }
+    })).ok
   }
 
   async getOpenBets(): Promise<BetRecord[]> {

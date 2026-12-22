@@ -6,6 +6,7 @@ import type { ParsedBetOrderSnapshot } from '@betfair/responseParser'
 import type { StorageManager } from '@storage/index'
 import { getActiveBookmaker } from '@api/activeProvider'
 import { killSwitch } from './killSwitch'
+import { orderAudit } from './orderAudit'
 import { realGate } from './realGate'
 import { magicApi, magicMarketsProvider } from '@magicmarkets/index'
 import { describeMagicCloseReason, mapMagicOrderStatus } from '@magicmarkets/magicOrderStatus'
@@ -658,7 +659,8 @@ export class SettlementService {
 
   /** Garante a duração da ordem mesmo se o app reiniciou e perdeu o timer do provider. */
   private async cancelExpiredBetdexOrder(bet: BetRecord, storage: StorageManager): Promise<void> {
-    if (!bet.externalBetId) return
+    const { externalBetId } = bet
+    if (!externalBetId) return
     // E03 R1: an order restored by the read-only recovery, or still uncertain, is never
     // cancelled automatically; only reads and accounting updates are allowed for it.
     if (!this.mayAutoMutateOrder(bet, storage, true)) return
@@ -666,24 +668,7 @@ export class SettlementService {
     const duration = clampOrderDurationSeconds(strategy?.orderDurationSeconds)
     const ageMs = Date.now() - new Date(bet.placedAt).getTime()
     if (!Number.isFinite(ageMs) || ageMs < (duration + 5) * 1000) return
-    await this.cancelRecorded(bet, storage, betdexProvider)
-  }
-
-  /** RC-C01: the request is in the history before it is sent; if it cannot be written nothing is cancelled. */
-  private async cancelRecorded(
-    bet: BetRecord,
-    storage: StorageManager,
-    provider: { accountKey?: string; cancelIfOpen(orderId: string, why: string): Promise<boolean> }
-  ): Promise<void> {
-    const reason = 'tempo da ordem esgotado'
-    await storage.recordProviderRequest(bet.id, 'CANCEL', 'SETTLEMENT', { externalBetId: bet.externalBetId, reason }, provider.accountKey)
-    try {
-      const cancelled = await provider.cancelIfOpen(bet.externalBetId as string, reason)
-      await storage.recordProviderResult(bet.id, cancelled ? 'CANCEL_CONFIRMED' : 'CANCEL_NOT_CONFIRMED', 'SETTLEMENT', {}, provider.accountKey)
-    } catch (error) {
-      await storage.recordProviderResult(bet.id, 'EXCEPTION', 'SETTLEMENT', { error: error instanceof Error ? error.message : String(error) }, provider.accountKey)
-      throw error
-    }
+    await orderAudit.forOrder(bet.id, 'SETTLEMENT', storage, () => betdexProvider.cancelIfOpen(externalBetId, 'tempo da ordem esgotado'))
   }
 
   /**
@@ -756,8 +741,9 @@ export class SettlementService {
   ): Promise<boolean> {
     const provider = fourcastersProviders[brand]
     const label = FOURCASTERS_BRANDS[brand].label
-    if (!bet.externalBetId) return false
-    const snapshot = await provider.readOrder(bet.externalBetId, bet.side)
+    const { externalBetId } = bet
+    if (!externalBetId) return false
+    const snapshot = await provider.readOrder(externalBetId, bet.side)
     if (!snapshot) return false
 
     if (snapshot.open) {
@@ -765,7 +751,7 @@ export class SettlementService {
       const duration = clampOrderDurationSeconds(strategy?.orderDurationSeconds)
       const ageMs = Date.now() - new Date(bet.placedAt).getTime()
       if (Number.isFinite(ageMs) && ageMs >= (duration + 5) * 1000 && this.mayAutoMutateOrder(bet, storage, false)) {
-        await this.cancelRecorded(bet, storage, provider)
+        await orderAudit.forOrder(bet.id, 'SETTLEMENT', storage, () => provider.cancelIfOpen(externalBetId, 'tempo da ordem esgotado'))
       }
     }
 

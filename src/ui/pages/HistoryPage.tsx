@@ -66,7 +66,7 @@ const EVENT_LABELS: Record<OrderEvent['type'], string> = {
 }
 
 /** RC-C01: append-only history of one order. Read only: no action starts from here. */
-function OrderEvents({ betId, status }: { betId: string; status: string }) {
+function OrderEvents({ bet }: { bet: BetRecord }) {
   const [events, setEvents] = useState<OrderEvent[] | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -74,13 +74,14 @@ function OrderEvents({ betId, status }: { betId: string; status: string }) {
     let current = true
     setFailed(false)
     window.boltAPI
-      .listOrderEvents(betId)
+      .listOrderEvents(bet.id)
       .then((list) => current && setEvents(list))
       .catch(() => current && setFailed(true))
     return () => {
       current = false
     }
-  }, [betId, status])
+    // Every reload of the list brings new objects: the events are read again too.
+  }, [bet])
 
   if (failed) return <p>Não foi possível ler o histórico desta ordem.</p>
   if (!events) return <p>Carregando…</p>
@@ -493,7 +494,7 @@ export function HistoryPage({ bookmaker }: { bookmaker: Bookmaker }) {
                       {openBetId === bet.id ? (
                         <tr>
                           <td colSpan={12}>
-                            <OrderEvents betId={bet.id} status={bet.status} />
+                            <OrderEvents bet={bet} />
                           </td>
                         </tr>
                       ) : null}

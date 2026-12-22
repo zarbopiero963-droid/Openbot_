@@ -86,7 +86,8 @@ function insertEvent(
   // Order events copy the identity of the row they are about.
   runSql(
     `INSERT INTO order_events (event_type, bet_id, client_reference, external_bet_id, mode, bookmaker, account_key, from_status, to_status, outcome, source)
-     SELECT ?, ?, b.client_reference, b.external_bet_id, COALESCE(?, b.mode), COALESCE(?, b.bookmaker), ?, COALESCE(?, b.status), COALESCE(?, b.status), ?, ?
+     SELECT ?, ?, b.client_reference, b.external_bet_id, COALESCE(?, b.mode), COALESCE(?, b.bookmaker),
+       COALESCE(?, (SELECT account_key FROM order_events WHERE bet_id = b.id AND account_key IS NOT NULL ORDER BY id DESC LIMIT 1)), COALESCE(?, b.status), COALESCE(?, b.status), ?, ?
      FROM (SELECT 1) LEFT JOIN bets b ON b.id = ?`,
     [event.type, event.betId ?? null, event.mode ?? null, event.bookmaker ?? null, event.accountKey || null, event.from ?? null, event.to ?? null,
       event.outcome ?? null, event.source, event.betId ?? null]
@@ -374,17 +375,17 @@ export class StorageManager {
    * Written before the provider is called: its absence proves that nothing was sent. An automatic
    * cancellation is attempted at every cycle: only the first request and each new outcome are recorded.
    */
-  async recordProviderRequest(betId: string, action: 'PLACE' | 'CANCEL', source: OrderEventSource, request: unknown, accountKey?: string): Promise<void> {
+  async recordProviderRequest(betId: string, action: 'PLACE' | 'CANCEL', source: OrderEventSource, request: unknown): Promise<void> {
     if (!this.initialized) return
     if (this.lastProviderEvent(betId, "'PROVIDER_REQUEST'")?.outcome === action) return
-    runTransaction(() => insertEvent({ type: 'PROVIDER_REQUEST', source, betId, outcome: action, accountKey }, request))
+    runTransaction(() => insertEvent({ type: 'PROVIDER_REQUEST', source, betId, outcome: action }, request))
   }
 
-  async recordProviderResult(betId: string, outcome: string, source: OrderEventSource, result: unknown, accountKey?: string): Promise<void> {
+  async recordProviderResult(betId: string, outcome: string, source: OrderEventSource, result: unknown): Promise<void> {
     if (!this.initialized) return
     const last = this.lastProviderEvent(betId, "'PROVIDER_REQUEST', 'PROVIDER_RESULT'")
     if (last?.event_type === 'PROVIDER_RESULT' && last.outcome === outcome) return
-    runTransaction(() => insertEvent({ type: 'PROVIDER_RESULT', source, betId, outcome, accountKey }, result))
+    runTransaction(() => insertEvent({ type: 'PROVIDER_RESULT', source, betId, outcome }, result))
   }
 
   /** One event per decision: repeating the same outcome for an order adds nothing. */
@@ -401,10 +402,7 @@ export class StorageManager {
 
   async recordModeChange(from: OperationMode, to: OperationMode, source: OrderEventSource): Promise<void> {
     if (!this.initialized || from === to) return
-    const bookmaker = this.bookmaker
-    await this.withOrderExecutionLock(async () => {
-      runTransaction(() => insertEvent({ type: 'MODE', source, from, to, mode: to, bookmaker }))
-    })
+    runTransaction(() => insertEvent({ type: 'MODE', source, from, to, mode: to, bookmaker: this.bookmaker }))
   }
 
   /** Read-only history of one order of the selected bookmaker, oldest first. */

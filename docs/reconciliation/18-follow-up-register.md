@@ -2210,7 +2210,7 @@ Totale voci: **89**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 52, BLOCKED 
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/31
 - **Commit di riferimento:** 66380ca
 - **Provider o componente:** src/storage/database.ts
-- **Descrizione tecnica:** Gli eventi non scadono mai (requisito di RC-C01) e sql.js riscrive l'intero file a ogni modifica. I dettagli scadono dopo 365 giorni. Con molti ordini al giorno il file cresce e ogni scrittura, anche quella che precede l'invio di un ordine, rallenta.
+- **Descrizione tecnica:** Gli eventi non scadono mai (requisito di RC-C01) e sql.js riscrive l'intero file a ogni modifica. I dettagli scadono dopo 365 giorni. Con molti ordini al giorno il file cresce e ogni scrittura, anche quella che precede l'invio di un ordine, rallenta. Misure della revisione 1 della #103 (una per caso, tre passaggi di stato per ordine): 20.000 ordini 13,5 → 42,1 ms (file 5,2 → 15,9 MB); 60.000 ordini 25,0 → 141,9 ms (15,3 → 47,9 MB). `runTransaction` esporta il database due volte per scrittura.
 - **Impatto funzionale:** Scritture più lente dopo mesi di uso continuo
 - **Impatto finanziario potenziale:** Basso: un invio ritardato usa la stessa quota limite; nessun doppio invio
 - **Impatto sulla sicurezza:** Nessuno

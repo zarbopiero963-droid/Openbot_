@@ -138,3 +138,4 @@ RC-L01, RC-P*, RC-G02.
 - Il payload sta nella tabella `order_event_payloads`, legata a `order_events` dall'ID dell'evento. In una colonna di `order_events` la scadenza dei soli payload (sezione 18) avrebbe richiesto un UPDATE, vietato dalla sezione 10.
 - `order_events` ha due colonne in più: `event_type` e `outcome`.
 - La scadenza dei payload è un valore unico nel codice (365 giorni); il database rifiuta comunque l'eliminazione di quelli degli ultimi 30 giorni.
+- Le cancellazioni automatiche sono registrate negli adattatori, nel punto dell'invio, con `src/execution/orderAudit.ts` (revisione 1 della #103).

@@ -16,6 +16,7 @@ import { telegramNotifier } from '@telegram/index'
 import { buildLegacyOrderIdempotencyKey, buildOrderIdempotencyKey, persistedOrderStatus } from './orderLifecycle'
 import { blocksDuplicateResend, resolvePlacementStatus } from './placeResultStatus'
 import { killSwitch } from './killSwitch'
+import { orderAudit } from './orderAudit'
 import { realGate } from './realGate'
 import { REAL_RECONCILIATION_BOOKMAKERS } from '@api/realOrderReconciliationTarget'
 import { notSentRejection } from './notSent'
@@ -295,7 +296,7 @@ export class ExecutionEngine {
         let result: PlaceBetResult
         try {
           const simulationAdapter = this.simulationAdapterFactory(storage)
-          await storage.recordProviderRequest(betId, 'PLACE', 'EXECUTION', placementRequest, simulationAccount)
+          await storage.recordProviderRequest(betId, 'PLACE', 'EXECUTION', placementRequest)
           result = await simulationAdapter.placeSimulatedOrder(placementRequest, pendingBet, provider)
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error)
@@ -367,11 +368,11 @@ export class ExecutionEngine {
       const lateBlock = await this.rejectIfBlocked('REAL', betId, eventName, storage, notAuthorized)
       if (lateBlock) return lateBlock
       // If this cannot be written nothing is sent: the row stays PENDING and blocks a new order.
-      await storage.recordProviderRequest(betId, 'PLACE', 'EXECUTION', placementRequest, accountKey)
+      await storage.recordProviderRequest(betId, 'PLACE', 'EXECUTION', placementRequest)
 
       let result: PlaceBetResult
       try {
-        result = await realGate.runPlacement(() => provider.placeBet(placementRequest))
+        result = await realGate.runPlacement(() => orderAudit.forOrder(betId, 'EXECUTION', storage, () => provider.placeBet(placementRequest)))
       } catch (error) {
         // A thrown placement (transport, timeout, crash in the adapter) is uncertain: the
         // provider may have accepted the order. Keep the reference for read-only reconciliation.
