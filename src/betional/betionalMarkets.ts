@@ -3,7 +3,8 @@ import {
   isDynamicScoreMarket,
   resolveDynamicScoreMarket
 } from '@betfair/dynamicScoreMarket'
-import type { BetSide, Market, Selection } from '@bolt-types/index'
+import type { BetSide, Market, MarketLiquidityLevel, Selection } from '@bolt-types/index'
+import { executableLevels } from '../execution/bookLevels'
 
 export interface BetionalPriceLevel {
   decimalOdds?: number
@@ -346,6 +347,43 @@ export function resolveBetionalMarketSelection(
     betionalEventId: event.id,
     marketId: market.id,
     runnerId: runner.id
+  }
+}
+
+/**
+ * RC-D04: one market as the simulator needs it, with every published level. Undefined when the answer is not about
+ * that event or does not hold that market exactly once. A state that is not in the answer is not "open".
+ * The signal keeps using bestBetionalOdds.
+ */
+export function buildExecutableBetionalMarket(
+  event: BetionalEvent | null,
+  ref: { eventId: string; marketId: string },
+  localEventId: string
+): Market | undefined {
+  if (event?.id !== ref.eventId) return undefined
+  const found = listBetionalMarkets(event).filter((item) => item?.id === ref.marketId)
+  const market = found.length === 1 ? found[0] : undefined
+  if (!market) return undefined
+  const runners = listBetionalRunners(market).filter(Boolean)
+  const offers = (runner: BetionalRunner, side: BetSide): MarketLiquidityLevel[] => {
+    // The same runner twice: it is not known which one is asked for.
+    if (runners.filter((item) => item.id === runner.id).length > 1) return []
+    if (runner.status !== undefined && !/^(open|active)$/i.test(runner.status)) return []
+    const levels = priceLevels(side === 'BACK' ? runner.backPrices : runner.layPrices).filter(Boolean)
+    return executableLevels(levels.map((level) => ({ odds: levelOdds(level), available: level.availableAmount })), side)
+  }
+  return {
+    id: `${ref.eventId}|${ref.marketId}`,
+    eventId: localEventId,
+    name: market.name,
+    type: market.marketType,
+    status: market.status ?? 'UNKNOWN',
+    selections: runners.map((runner) => ({
+      id: runner.id,
+      name: runner.name,
+      backOffers: offers(runner, 'BACK'),
+      layOffers: offers(runner, 'LAY')
+    }))
   }
 }
 

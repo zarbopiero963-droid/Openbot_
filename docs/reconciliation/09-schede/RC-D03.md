@@ -135,3 +135,4 @@ SIM 4casters/Golazo.
 - L'ordine paper è rifiutato se la partita non è una sola, il mercato non è aperto, mancano le offerte, l'handicap è dal vivo o una lettura fallisce.
 - Prerequisito «host API Golazo»: non verificato qui (G-08, RC-H13). Il codice usa l'host che l'app usa già per Golazo; nessuna nuova equivalenza è dichiarata.
 - Non inclusi: ritardo dal vivo e minimo del book (FU-D03-D), arrotondamento del prezzo del segnale (FU-D03-B).
+- Chiusura: PR #110, merge `d9c0597` (22/12/2026), giro 2 APPROVED su `417de6f`; Agent37 70/70; post-merge PASS (rapporto c7963706203).

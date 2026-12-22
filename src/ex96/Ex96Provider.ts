@@ -53,6 +53,7 @@ import { pollReconcileLookup } from '@execution/uncertainOrderReconcile'
 import { streamScript } from './ex96Stream'
 import {
   buildCancelBetsBody,
+  buildExecutableMarket,
   buildMarkets,
   buildPlaceBetsBody,
   ex96Quantities,
@@ -318,18 +319,16 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       throw new ProviderError('DATA_UNAVAILABLE', `96EX: leitura do mercado ${marketId} falhou: ${error instanceof Error ? error.message : String(error)}`)
     }
     if (!catalogues) throw new ProviderError('DATA_UNAVAILABLE', `96EX: catálogo do mercado ${marketId} não disponível`)
-    if (!catalogues.some((item) => item.marketId === marketId)) {
+    const catalogue = catalogues.find((item) => item.marketId === marketId)
+    if (!catalogue) {
       throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado no catálogo atualizado 96EX`)
     }
-    const prices = await this.readPrices(cachedMarket.eventId, [marketId], false)
-    const freshMarket = buildMarkets(cachedMarket.eventId, catalogues, prices)
-      .find((market) => market.id === marketId)
-    if (!freshMarket || freshMarket.selections.every((selection) =>
-      selection.backAvailable === undefined && selection.layAvailable === undefined
-    )) {
-      throw new ProviderError('DATA_UNAVAILABLE', `Prezzi eseguibili aggiornati non disponibili per il mercato 96EX ${marketId}`)
+    const prices = (await this.readPrices(cachedMarket.eventId, [marketId], false)).get(marketId)
+    const market = prices && buildExecutableMarket(cachedMarket.eventId, catalogue, prices)
+    if (!market?.selections.some((selection) => selection.backOffers?.length || selection.layOffers?.length)) {
+      throw new ProviderError('DATA_UNAVAILABLE', `96EX: preços e quantidades atuais do mercado ${marketId} não disponíveis`)
     }
-    return freshMarket
+    return market
   }
 
   async resolveMarketSelection(

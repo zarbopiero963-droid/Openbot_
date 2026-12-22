@@ -63,6 +63,12 @@ A simulação continua liquidando pelo placar da Futodds.
 
 A comissão da conta é 5,25%. O lucro gravado é o `profitAndLoss` devolvido pela casa. A primeira aposta liquidada deve confirmar se esse valor já vem líquido.
 
+## Preços na simulação
+
+A ordem simulada lê o mercado de novo, sem cache, e usa todos os níveis publicados (até 10, `priceDepth=10`), do melhor para o pior. Níveis sem odd ou sem quantidade não contam.
+
+A ordem é recusada se o evento não corresponder a um único jogo do Futodds, se a resposta for de outro evento, se o estado do mercado não vier ou não for aberto, se não houver preço ou se a leitura falhar. A simulação não aplica o atraso ao vivo (`inPlayDelayMs`). Também não aplica a stake mínima.
+
 ## Configurações
 
 A seção Betional mostra o status da sessão e informa que o login é no Chrome, sem senha gravada pelo OpenBot. Não há mapa Betfair→casa: as dicas CSV já usam as chaves Betfair, e o catálogo da Betional resolve essas chaves.

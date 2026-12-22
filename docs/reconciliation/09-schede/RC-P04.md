@@ -139,3 +139,7 @@ Dalla PR di RC-H05 (#24, DT-008). Voci BLOCKED finché la lettura reale non è a
 
 - **FU-H05-B** — Misura del rischio residuo di adozione di un'offerta identica altrui tra istantanea e lookup (nessun riferimento del cliente su 96EX); accettazione del proprietario nel piano RC-P10 prima di qualsiasi uso REAL. Test: T-P04-01.
 - **FU-H05-C** — Forma, paginazione (`size=50`, `last`, `totalElements`) e filtri (`betsType=unmatched`/`matched`) della lista `myBets` osservati sul servizio reale. Test: T-P04-01, T-P04-02.
+
+Voce aggiunta dalla PR di RC-D04, con le stesse regole.
+
+- **FU-D04-A** — Formato reale dei livelli di prezzo (messaggi completi o parziali, `amount`, `marketDefinition.status`, `bettingEnabled`, `enabled`, `locked`). Test: T-P04-FU-01.

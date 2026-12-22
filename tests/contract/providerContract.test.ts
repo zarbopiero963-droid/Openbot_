@@ -97,7 +97,8 @@ const accepted = (create: () => BettingProvider, over: Partial<PlaceBetRequest>,
 const cancels = (create: () => BettingProvider, betId: string) => async () => expect(await create().cancelBet(betId)).toBe(true)
 
 function executable(market: Market, back: [number, number], lay: [number, number]): void {
-  expect(market.selections[0]).toMatchObject({ backOdds: back[0], backAvailable: back[1], layOdds: lay[0], layAvailable: lay[1] })
+  expect(market).toMatchObject({ eventId: 'g1', status: expect.stringMatching(/^open$/i) })
+  expect(market.selections[0]).toMatchObject({ backOffers: [{ odds: back[0], available: back[1] }], layOffers: [{ odds: lay[0], available: lay[1] }] })
 }
 
 // --- Betfair ---
