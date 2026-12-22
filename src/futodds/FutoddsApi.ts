@@ -40,8 +40,19 @@ export interface FutoddsFetchResult {
 }
 
 export class FutoddsApi {
-  /** RC-A01: after a Retry-After no request with the same token leaves before `until` (polling included). */
+  /** RC-A01: after a Retry-After no request with the same token leaves before `until` (polling included). `until` is monotonic. */
   private pause: { key: string; until: number; statusCode: number } | null = null
+
+  private pausedResult(key: string): FutoddsFetchResult | null {
+    if (this.pause?.key !== key) return null
+    const retryAfterMs = this.pause.until - performance.now()
+    if (retryAfterMs <= 0) {
+      this.pause = null
+      return null
+    }
+    const { statusCode } = this.pause
+    return { ok: false, statusCode, retryAfterMs, error: `HTTP ${statusCode} — nova consulta em ${Math.ceil(retryAfterMs / 1000)}s` }
+  }
 
   async fetchMatches(
     endpoint: string,
@@ -51,16 +62,11 @@ export class FutoddsApi {
     const url = buildFutoddsUrl(endpoint, token, extra)
     let lastError: string | undefined
     const pauseKey = buildFutoddsUrl(new URL(endpoint).origin, token)
-    if (this.pause?.key === pauseKey) {
-      const retryAfterMs = this.pause.until - Date.now()
-      if (retryAfterMs > 0) {
-        const { statusCode } = this.pause
-        return { ok: false, statusCode, retryAfterMs, error: `HTTP ${statusCode} — nova consulta em ${Math.ceil(retryAfterMs / 1000)}s` }
-      }
-      this.pause = null
-    }
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      // Also before an internal retry: another request may have received a Retry-After meanwhile.
+      const paused = this.pausedResult(pauseKey)
+      if (paused) return paused
       const controller = new AbortController()
       // Covers the body too: a reply that never ends must not leave the check pending forever.
       const timeout = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS)
@@ -78,7 +84,7 @@ export class FutoddsApi {
           const retryAfterMs =
             statusCode === 429 || statusCode === 503 ? parseRetryAfterMs(httpResponse.headers?.get('retry-after')) : undefined
           if (retryAfterMs !== undefined) {
-            this.pause = { key: pauseKey, until: Date.now() + retryAfterMs, statusCode }
+            this.pause = { key: pauseKey, until: performance.now() + retryAfterMs, statusCode }
             return { ok: false, statusCode, retryAfterMs, error: lastError }
           }
           if (attempt < MAX_RETRIES && statusCode >= 500) {

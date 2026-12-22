@@ -50,6 +50,7 @@ describe('T-A01-01 — temporary failure: session kept, no new order', () => {
     ['network failure', network], ['HTTP 408', reply(408)], ['HTTP 425', reply(425)], ['HTTP 429', reply(429)],
     ['HTTP 500', reply(500)], ['HTTP 503', reply(503)],
     ['reply that is not JSON', async () => new Response('<html>', { status: 200 })],
+    ['reply without success', reply(200, {}, {})],
     ['reply without the list', reply(200, {}, { success: true })]
   ])('%s → suspended, then resumed by itself', async (_name, answer) => {
     fetchMock.mockImplementation(answer)
@@ -102,6 +103,25 @@ describe('T-A01-02 — waits', () => {
     await vi.advanceTimersByTimeAsync(2_000)
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(auth.isAuthorized()).toBe(true)
+  })
+
+  it('a request already in its internal retries also respects the pause', async () => {
+    fetchMock.mockImplementationOnce(reply(500)).mockImplementationOnce(reply(429, { 'Retry-After': '120' })).mockImplementation(valid)
+    const first = futoddsApi.fetchMatches(URL_, 'token-not-real')
+    await vi.advanceTimersByTimeAsync(0)
+    await futoddsApi.fetchMatches(URL_, 'token-not-real')
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(await first).toMatchObject({ ok: false, statusCode: 429 })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('system clock moved back 2 hours: the pause does not get longer and a refusal is seen', async () => {
+    fetchMock.mockImplementation(reply(429, { 'Retry-After': '30' }))
+    await auth.refreshAuthorization(URL_)
+    vi.setSystemTime(Date.now() - 2 * 60 * 60_000)
+    fetchMock.mockImplementation(reply(401))
+    await vi.advanceTimersByTimeAsync(31_000)
+    expect(auth.getSession()).toMatchObject({ authorized: false, tokenRejected: true })
   })
 
   it('another token is not held back', async () => {
@@ -210,6 +230,17 @@ describe('T-A01-04 — longest suspension', () => {
   })
 })
 
+it.each([-2, 2])('T-A01-04 system clock moved by %s hours: still revoked after 15 minutes', async (hours) => {
+  fetchMock.mockImplementation(reply(429))
+  await auth.refreshAuthorization(URL_)
+  vi.setSystemTime(Date.now() + hours * 60 * 60_000)
+  await vi.advanceTimersByTimeAsync(MAX_SUSPENSION_MS - 1_000)
+  expect(auth.getSession()).toMatchObject(suspended)
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(auth.getSession()).toMatchObject({ authorized: false })
+  expect(auth.getSession().suspended).toBeUndefined()
+})
+
 describe('token or bookmaker changed', () => {
   it.each([
     ['bookmaker', () => auth.setBookmaker('ex96')], ['token removed', () => auth.clearToken()], ['new token', () => auth.storeTokenSecurely('new-token')]
@@ -273,6 +304,17 @@ describe('end of a suspension', () => {
     await refresh()
     expect(auth.getSession()).toMatchObject({ authorized: false })
     expect(auth.getSession().suspended).toBeUndefined()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('shutdown with a check in progress: its answer plans no retry', async () => {
+    let release = () => {}
+    fetchMock.mockImplementation(async () => { await new Promise<void>((resolve) => { release = resolve }); return new Response('{}', { status: 429 }) })
+    const pending = auth.refreshAuthorization(URL_)
+    await vi.advanceTimersByTimeAsync(0)
+    auth.stopPeriodicRefresh()
+    release()
+    await pending
     expect(vi.getTimerCount()).toBe(0)
   })
 

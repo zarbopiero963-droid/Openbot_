@@ -119,6 +119,10 @@ export class AuthManager {
       .fetchMatches(endpoint, token.trim())
       .catch((error: unknown) => ({ ok: false, statusCode: 0, error: error instanceof Error ? error.message : String(error) }) as FutoddsFetchResult)
 
+    if (result.response && typeof result.response.success !== 'boolean') {
+      return { result: { valid: false, transient: true, error: 'Resposta Futodds ilegível' } }
+    }
+
     if (!result.ok || !result.response) {
       const errorMsg = result.error ?? 'Falha na comunicação com Futodds'
       logger.warning(`Validação Futodds falhou: ${errorMsg}`, 'AuthManager')
@@ -285,7 +289,8 @@ export class AuthManager {
    */
   private suspend(endpoint: string, retryAfterMs = 0): boolean {
     if (!this.session.authorized && !this.suspension) return false
-    const now = Date.now()
+    // Monotonic: a change of the system clock must not lengthen the suspension.
+    const now = performance.now()
     const started = this.suspension === null
     const suspension = this.suspension ?? { since: now, attempts: 0 }
     const remaining = suspension.since + MAX_SUSPENSION_MS - now
@@ -330,6 +335,7 @@ export class AuthManager {
   }
 
   stopPeriodicRefresh(): void {
+    this.generation++ // a check still in progress must not plan another retry
     if (this.refreshTimer) {
       clearInterval(this.refreshTimer)
       this.refreshTimer = undefined

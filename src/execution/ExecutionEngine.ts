@@ -139,7 +139,7 @@ export class ExecutionEngine {
     marketName: string,
     /** Mode the caller's risk checks were made for; a different mode now refuses the order. */
     checkedMode?: OperationMode,
-    /** RC-A01: why the caller may no longer place (asked while owning the order lock), or null. */
+    /** RC-A01: why the caller may no longer place (asked while owning the order lock and again just before sending), or null. */
     notAuthorized?: () => string | null
   ): Promise<PlaceBetResult> {
     return storage.withOrderExecutionLock(async () => {
@@ -150,7 +150,7 @@ export class ExecutionEngine {
         ? notSentRejection('NOT_AUTHORIZED', `${unauthorized} — ordem não enviada`)
         : checkedMode && checkedMode !== placementMode
         ? notSentRejection('REAL_DISABLED', 'Modo de operação alterado durante o ciclo; ordem não enviada')
-        : await this.executeLocked(signal, provider, storage, eventName, marketName, placementMode)
+        : await this.executeLocked(signal, provider, storage, eventName, marketName, placementMode, notAuthorized)
       return { ...result, placementMode }
     })
   }
@@ -161,7 +161,8 @@ export class ExecutionEngine {
     storage: StorageManager,
     eventName: string,
     marketName: string,
-    executionMode: OperationMode
+    executionMode: OperationMode,
+    notAuthorized?: () => string | null
   ): Promise<PlaceBetResult> {
     // RC-B02: checked while owning the order lock, before anything is stored or sent (SIM included).
     const blocked = killSwitch.blockMutation(`${eventName} — nova ordem`)
@@ -276,7 +277,7 @@ export class ExecutionEngine {
           tipId: signal.tipId
         }
         await storage.saveBet(pendingBet, dupKey)
-        const lateBlock = await this.rejectIfBlocked('SIMULATION', betId, eventName, storage)
+        const lateBlock = await this.rejectIfBlocked('SIMULATION', betId, eventName, storage, notAuthorized)
         if (lateBlock) return lateBlock
 
         let result: PlaceBetResult
@@ -347,7 +348,7 @@ export class ExecutionEngine {
       }
 
       await storage.saveBet(pendingBet, dupKey)
-      const lateBlock = await this.rejectIfBlocked('REAL', betId, eventName, storage)
+      const lateBlock = await this.rejectIfBlocked('REAL', betId, eventName, storage, notAuthorized)
       if (lateBlock) return lateBlock
 
       let result: PlaceBetResult
@@ -445,11 +446,12 @@ export class ExecutionEngine {
     return { approved: false, reason, maxLiability: 0 }
   }
 
-  /** The switch may have been turned on (even by another process), or REAL left, while the row was being stored. */
-  private async rejectIfBlocked(mode: OperationMode, betId: string, eventName: string, storage: StorageManager): Promise<PlaceBetResult | null> {
+  /** The switch may have been turned on (even by another process), REAL left, or the authorization lost, while the row was being stored. */
+  private async rejectIfBlocked(mode: OperationMode, betId: string, eventName: string, storage: StorageManager, notAuthorized?: () => string | null): Promise<PlaceBetResult | null> {
     const operation = `${eventName} — nova ordem`
     const killed = mode === 'REAL' ? null : killSwitch.blockMutation(operation)
-    const blocked = mode === 'REAL' ? realGate.blockMutation(operation) : killed && { reason: 'KILL_SWITCH' as const, message: killed }
+    const unauthorized = notAuthorized?.()
+    const blocked = unauthorized ? { reason: 'NOT_AUTHORIZED' as const, message: `${unauthorized} — ordem não enviada` } : mode === 'REAL' ? realGate.blockMutation(operation) : killed && { reason: 'KILL_SWITCH' as const, message: killed }
     if (!blocked) return null
     await storage.updateBetStatus(betId, 'REJECTED', undefined, undefined, undefined, blocked.message)
     return notSentRejection(blocked.reason, blocked.message)

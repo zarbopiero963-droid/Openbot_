@@ -862,8 +862,12 @@ export class AppOrchestrator {
     }
     this.refreshRealOrderReconciliation()
     const settings = await this.getSettings()
-    // The login above can take minutes: a start asked for one mode is not valid for another.
-    // Same for LIVE turned off meanwhile. stopBot() also withdraws the automatic re-login enabled above.
+    // The login above can take minutes: the authorization may be gone, and a start asked for one mode is not
+    // valid for another. Same for LIVE turned off meanwhile. stopBot() also withdraws the automatic re-login enabled above.
+    if (!authManager.isAuthorized()) {
+      this.stopBot()
+      throw new Error('Autorização Futodds perdida ou suspensa durante o início. Inicie o bot novamente.')
+    }
     const mode = executionEngine.getMode()
     if (mode !== startedInMode || (mode === 'REAL' && !realGate.getState().operative)) {
       this.stopBot()

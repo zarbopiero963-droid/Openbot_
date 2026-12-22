@@ -3,7 +3,7 @@
 // directory) run against a simulated Futodds endpoint on 127.0.0.1 with real HTTP requests. The betting provider and
 // the strategy signals are fakes; orders are only simulated (mode SIMULATION, LIVE never enabled).
 // Requests to any other address are refused by the harness. No account; the token is a placeholder.
-// Evidence level 1 on the artifact. The clock is moved forward only to reach the maximum suspension.
+// Evidence level 1 on the artifact. The clocks are moved only to reach the maximum suspension.
 // Usage: node rc-a01-inprocess.cjs <path to out/main/index.js>
 // (or, on an installed package: ELECTRON_RUN_AS_NODE=1 <openbot binary> rc-a01-inprocess.cjs <app.asar>/out/main/index.js)
 'use strict'
@@ -32,9 +32,11 @@ globalThis.fetch = (input, init) => {
   if (new URL(String(input)).hostname !== '127.0.0.1') { external++; return Promise.reject(new Error('external address refused by the harness')) }
   return realFetch(input, init)
 }
-const realNow = Date.now
-let offset = 0
-Date.now = () => realNow() + offset
+// `elapsed` moves the monotonic clock, `wall` the system clock.
+const realNow = Date.now, realElapsed = performance.now.bind(performance)
+let elapsed = 0, wall = 0
+Date.now = () => realNow() + wall
+performance.now = () => realElapsed() + elapsed
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 let pass = 0, fail = 0
@@ -108,7 +110,7 @@ async function main() {
   await authorize()
   answer = { status: 429, retryAfter: 8 }; requests = 0
   await b.authManager.refreshAuthorization(endpoint)
-  answer = 'valid'
+  answer = 'valid'; wall -= 3600000
   await b.authManager.refreshAuthorization(endpoint)
   await b.futoddsClient.fetchLiveGames(endpoint, 'harness-placeholder-not-a-token')
   await wait(6000)
@@ -120,9 +122,9 @@ async function main() {
   answer = { status: 429 }
   await b.authManager.refreshAuthorization(endpoint)
   const wasSuspended = isSuspended()
-  offset += 15 * 60000
+  elapsed += 15 * 60000; wall -= 2 * 3600000
   await b.authManager.refreshAuthorization(endpoint)
-  check('T-A01-04 temporary failure for 15 minutes: revoked, bot stopped, kill switch not involved',
+  check('T-A01-04 temporary failure for 15 minutes, system clock moved back 2 hours: revoked, bot stopped, kill switch not involved',
     wasSuspended && !session().authorized && !session().suspended && !b.botEngine.isRunning() && !b.killSwitch.isActive())
 
   await authorize()
