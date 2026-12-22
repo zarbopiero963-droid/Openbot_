@@ -44,7 +44,7 @@ import {
   type FourcastersBrandId
 } from '@fourcasters/index'
 import { telegramCredentialStore, telegramNotifier } from '@telegram/index'
-import { redactError, storageBackend, type SaveResult } from '@secrets/index'
+import { redactError, storageBackend, withRedactedTexts, type SaveResult } from '@secrets/index'
 import {
   BOOKMAKERS,
   HOUSE_SITE_HOST,
@@ -184,7 +184,7 @@ export class AppOrchestrator {
     betfairBrowser.subscribe((status) => {
       for (const win of BrowserWindow.getAllWindows()) {
         if (!win.isDestroyed()) {
-          win.webContents.send('betfair:status', status)
+          win.webContents.send('betfair:status', withRedactedTexts(status))
         }
       }
     })
@@ -192,7 +192,7 @@ export class AppOrchestrator {
     betionalSession.subscribe((status) => {
       for (const win of BrowserWindow.getAllWindows()) {
         if (!win.isDestroyed()) {
-          win.webContents.send('betional:status', status)
+          win.webContents.send('betional:status', withRedactedTexts(status))
         }
       }
     })
@@ -200,7 +200,7 @@ export class AppOrchestrator {
     ex96Session.subscribe((status) => {
       for (const win of BrowserWindow.getAllWindows()) {
         if (!win.isDestroyed()) {
-          win.webContents.send('ex96:status', status)
+          win.webContents.send('ex96:status', withRedactedTexts(status))
         }
       }
     })
@@ -242,7 +242,7 @@ export class AppOrchestrator {
 
   private broadcastKillSwitch(state: KillSwitchState): void {
     for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) win.webContents.send('app:kill-switch-changed', state)
+      if (!win.isDestroyed()) win.webContents.send('app:kill-switch-changed', withRedactedTexts(state))
     }
   }
 
@@ -1175,6 +1175,26 @@ export class AppOrchestrator {
     }
   }
 
+  private readonly credentialWork = new Map<string, Promise<unknown>>()
+
+  /** One change at a time for each credential: a refusal must undo its own save, not a later one. */
+  private changeCredential<T>(name: string, change: () => Promise<T>): Promise<T> {
+    const next = (this.credentialWork.get(name) ?? Promise.resolve()).then(change)
+    this.credentialWork.set(name, next.catch(() => undefined))
+    return next
+  }
+
+  /** The new credential was refused and the previous one is back: the house returns to the state it had. */
+  private async reconnect(provider: { connect(): Promise<unknown>; disconnect(): Promise<unknown> }, wasConnected: boolean): Promise<void> {
+    await provider.disconnect()
+    if (!wasConnected) return
+    try {
+      await provider.connect()
+    } catch (error) {
+      logger.warning(`A credencial anterior foi restaurada, mas a reconexão falhou: ${redactError(error)}`, 'AppOrchestrator')
+    }
+  }
+
   private saved(result: SaveResult): CredentialSaveResult {
     return { valid: true, ...(result.notice ? { notice: result.notice } : {}) }
   }
@@ -1190,21 +1210,26 @@ export class AppOrchestrator {
   async storeMagicApiKey(apiKey: string): Promise<CredentialSaveResult> {
     const trimmed = apiKey.trim()
     if (!trimmed) return { valid: false, error: 'Informe a chave da API Magic Markets.' }
-    const result = magicApiKeyStore.store(trimmed)
-    if (!result.ok) return { valid: false, error: result.error }
-    try {
-      await magicMarketsProvider.connect()
-      return this.saved(result)
-    } catch (err) {
-      magicApiKeyStore.undoStore()
-      await magicMarketsProvider.disconnect()
-      return { valid: false, error: redactError(err) }
-    }
+    return this.changeCredential('magicmarkets', async () => {
+      const wasConnected = magicMarketsProvider.isConnected()
+      const result = magicApiKeyStore.store(trimmed)
+      if (!result.ok) return { valid: false, error: result.error }
+      try {
+        await magicMarketsProvider.connect()
+        return this.saved(result)
+      } catch (err) {
+        magicApiKeyStore.undoStore()
+        await this.reconnect(magicMarketsProvider, wasConnected)
+        return { valid: false, error: redactError(err) }
+      }
+    })
   }
 
   async clearMagicApiKey(): Promise<void> {
-    magicApiKeyStore.clear()
-    await magicMarketsProvider.disconnect()
+    await this.changeCredential('magicmarkets', async () => {
+      magicApiKeyStore.clear()
+      await magicMarketsProvider.disconnect()
+    })
   }
 
   getBetdexApiStatus(): { stored: boolean; connected: boolean; walletId: string | null; credential: CredentialStatus } {
@@ -1232,21 +1257,26 @@ export class AppOrchestrator {
           'O campo API Key está com o Wallet ID / App ID. Cole a API Key (a chave secreta mostrada ao clicar em Generate).'
       }
     }
-    const result = betdexCredentialStore.store({ walletId: wallet, apiKey: key })
-    if (!result.ok) return { valid: false, error: result.error }
-    try {
-      await betdexProvider.connect()
-      return this.saved(result)
-    } catch (err) {
-      betdexCredentialStore.undoStore()
-      await betdexProvider.disconnect()
-      return { valid: false, error: redactError(err) }
-    }
+    return this.changeCredential('betdex', async () => {
+      const wasConnected = betdexProvider.isConnected()
+      const result = betdexCredentialStore.store({ walletId: wallet, apiKey: key })
+      if (!result.ok) return { valid: false, error: result.error }
+      try {
+        await betdexProvider.connect()
+        return this.saved(result)
+      } catch (err) {
+        betdexCredentialStore.undoStore()
+        await this.reconnect(betdexProvider, wasConnected)
+        return { valid: false, error: redactError(err) }
+      }
+    })
   }
 
   async clearBetdexCredentials(): Promise<void> {
-    betdexCredentialStore.clear()
-    await betdexProvider.disconnect()
+    await this.changeCredential('betdex', async () => {
+      betdexCredentialStore.clear()
+      await betdexProvider.disconnect()
+    })
   }
 
   getFourcastersApiStatus(brand: FourcastersBrandId): {
@@ -1278,28 +1308,33 @@ export class AppOrchestrator {
     if (!trimmed) {
       return { valid: false, error: `Informe a API Key da ${FOURCASTERS_BRANDS[brand].label}.` }
     }
-    const result = store.store({ apiKey: trimmed })
-    if (!result.ok) return { valid: false, error: result.error }
-    api.resetSession()
-    const check = await api.checkLogin()
-    if (!check.ok) {
-      store.undoStore()
+    return this.changeCredential(brand, async () => {
+      const wasConnected = provider.isConnected()
+      const result = store.store({ apiKey: trimmed })
+      if (!result.ok) return { valid: false, error: result.error }
       api.resetSession()
-      await provider.disconnect()
-      return { valid: false, error: check.error }
-    }
-    try {
-      await provider.connect()
-      return this.saved(result)
-    } catch (err) {
-      return { valid: false, error: redactError(err) }
-    }
+      const check = await api.checkLogin()
+      if (!check.ok) {
+        store.undoStore()
+        api.resetSession()
+        await this.reconnect(provider, wasConnected)
+        return { valid: false, error: check.error }
+      }
+      try {
+        await provider.connect()
+        return this.saved(result)
+      } catch (err) {
+        return { valid: false, error: redactError(err) }
+      }
+    })
   }
 
   async clearFourcastersCredentials(brand: FourcastersBrandId): Promise<void> {
-    fourcastersCredentialStores[brand].clear()
-    fourcastersApis[brand].resetSession()
-    await fourcastersProviders[brand].disconnect()
+    await this.changeCredential(brand, async () => {
+      fourcastersCredentialStores[brand].clear()
+      fourcastersApis[brand].resetSession()
+      await fourcastersProviders[brand].disconnect()
+    })
   }
 
   getTelegramStatus(): { stored: boolean; enabled: boolean; chatIdConfigured: boolean; credential: CredentialStatus } {

@@ -25,6 +25,12 @@ sudo apt install gnome-keyring
 
 Saia da sessão, entre de novo **digitando a senha** (com login automático o chaveiro fica bloqueado) e reabra o OpenBot. Em Configurações o armazenamento deve aparecer como protegido (`gnome_libsecret` ou `kwallet`).
 
+O sistema escolhe o chaveiro pelo nome da área de trabalho. Em gerenciadores de janelas como i3 ou sway ele não é reconhecido e aparece `basic_text`, mesmo com o GNOME Keyring ativo. Nesse caso, indique-o ao abrir:
+
+```bash
+openbot --password-store=gnome-libsecret
+```
+
 ## VPS sem área de trabalho
 
 Sem chaveiro, o Electron usa `basic_text`, cuja senha é pública: o OpenBot recusa. Forneça as credenciais no início, de uma destas formas.

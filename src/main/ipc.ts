@@ -5,7 +5,7 @@ import { futoddsClient } from '@futodds/index'
 import { logger } from '@logging/index'
 import { isFourcastersBrand, type FourcastersBrandId } from '@fourcasters/brands'
 import type { Bookmaker, OperationMode, Strategy } from '@bolt-types/index'
-import { redact, redactError } from '@secrets/redact'
+import { redactError, withRedactedTexts } from '@secrets/redact'
 import { isTrustedIpcSender } from './security'
 import { getMainWindow } from './window'
 
@@ -24,16 +24,11 @@ function unsubscribeLogs(webContents: WebContents): void {
 
 /** RC-B06: an error of a provider can repeat what it received. The text shown to the user never carries a secret. */
 async function withoutSecrets(run: () => unknown): Promise<unknown> {
-  let result: unknown
   try {
-    result = await run()
+    return withRedactedTexts(await run())
   } catch (error) {
     throw new Error(redactError(error))
   }
-  if (result !== null && typeof result === 'object' && 'error' in result && typeof result.error === 'string') {
-    return { ...result, error: redact(result.error) }
-  }
-  return result
 }
 
 let interfaceSeen = false

@@ -6,17 +6,28 @@ export const MASK = '***MASKED***'
 
 /** Shorter values are not replaced everywhere: they would also hide ordinary text. */
 const MIN_KNOWN_LENGTH = 8
+/** Rotated session tokens must not make every log line slower. The values in use are registered again at each read. */
+const MAX_KNOWN = 300
 const known = new Set<string>()
+let ordered: string[] | null = null
 
 export function registerSecret(value: string | null | undefined): void {
   const text = value?.trim()
   if (!text || text.length < MIN_KNOWN_LENGTH) return
   // toWellFormed: a broken character pasted by mistake must not make the encoding throw.
-  for (const form of [text, encodeURIComponent(text.toWellFormed()), JSON.stringify(text).slice(1, -1)]) known.add(form)
+  for (const form of [text, encodeURIComponent(text.toWellFormed()), JSON.stringify(text).slice(1, -1)]) {
+    if (!known.delete(form)) ordered = null
+    known.add(form)
+  }
+  for (const oldest of known) {
+    if (known.size <= MAX_KNOWN) break
+    known.delete(oldest)
+    ordered = null
+  }
 }
 
 const NAMES =
-  'token|authorization|cookie|passw(?:or)?d|senha|secret|credential|session|sessao|ssoid|jwt|api[_-]?key|chave[_-]?api|x-authentication|x-application'
+  'token|authorization|cookie|passw(?:or)?d|senha|secret|credential|session|sessao|ssoid|jwt|api[ _-]?key|chave[ _-]?api|x-authentication|x-application'
 
 const SENSITIVE_NAME = new RegExp(NAMES, 'i')
 
@@ -27,20 +38,30 @@ export function isSensitiveName(name: string): boolean {
 
 const QUOTE = String.raw`\\{0,8}["']`
 // Bounded repetitions only: network bodies can be long.
-const NAME_AND_SEPARATOR = String.raw`((?:${NAMES})[\w-]{0,40})(?:${QUOTE})?\s{0,5}[:=]\s{0,5}`
+const SEPARATOR = String.raw`(?:${QUOTE})?\s{0,5}(?:[:=]|%3A|%3D)\s{0,5}`
+const NAME_AND_SEPARATOR = String.raw`((?:${NAMES})[\w-]{0,40})${SEPARATOR}`
+const QUOTED = String.raw`(?:"(?:[^"\\]|\\.){0,2000}"|'(?:[^'\\]|\\.){0,2000}')`
 
 const RULES: Array<[RegExp, string]> = [
   // Credentials in the address: https://user:password@host
   [/(\w:\/\/)[^\s/@"']{1,300}@/g, `$1${MASK}@`],
-  // The whole cookie list, not only the first one.
-  [new RegExp(String.raw`\b((?:set-)?cookie)(?:${QUOTE})?\s{0,5}[:=]\s{0,5}(?:${QUOTE})?[^"'\r\n]+`, 'gi'), `$1=${MASK}`],
+  // ["authorization","value"] and {"name":"api_token","value":"value"}
+  [new RegExp(String.raw`(["'](?:[\w-]{0,40})(?:${NAMES})[\w-]{0,40}["']\s{0,5},\s{0,5}(?:["']value["']\s{0,5}:\s{0,5})?)${QUOTED}(?!\s{0,5}:)`, 'gi'), `$1"${MASK}"`],
+  // "tokens":["value", …]
+  [new RegExp(String.raw`${NAME_AND_SEPARATOR}\[[^\]]{0,2000}\]?`, 'gi'), `$1=${MASK}`],
+  // The whole cookie list, not only the first one: a quoted value, else up to the end of the line.
+  [new RegExp(String.raw`\b((?:set-)?cookie)${SEPARATOR}(?:${QUOTED}|(?!\*{3}MASKED)[^\r\n]+)`, 'gi'), `$1=${MASK}`],
+  // Digest: every parameter up to the end of the line.
+  [new RegExp(String.raw`\b(authorization)${SEPARATOR}digest\s[^\r\n]+`, 'gi'), `$1=${MASK}`],
+  // An unquoted password can hold spaces.
+  [new RegExp(String.raw`(passw(?:or)?d|senha)${SEPARATOR}(?!\*{3}MASKED)[^\s"'\\&,;(){}\[\]][^"'\\&,;\r\n]*`, 'gi'), `$1=${MASK}`],
   // Authorization: with or without a scheme (4casters sends the raw key).
   [
-    new RegExp(String.raw`\b(authorization)(?:${QUOTE})?\s{0,5}[:=]\s{0,5}(?:${QUOTE})?(?:(?:bearer|basic|token|apikey)\s+)?[^\s"'\\,;]+`, 'gi'),
+    new RegExp(String.raw`\b(authorization)${SEPARATOR}(?:${QUOTE})?(?:(?:bearer|basic|token|apikey)\s+)?[^\s"'\\,;]+`, 'gi'),
     `$1=${MASK}`
   ],
   // name="value with spaces"
-  [new RegExp(String.raw`${NAME_AND_SEPARATOR}(?:"(?:[^"\\]|\\.){0,2000}"|'(?:[^'\\]|\\.){0,2000}')`, 'gi'), `$1=${MASK}`],
+  [new RegExp(String.raw`${NAME_AND_SEPARATOR}${QUOTED}`, 'gi'), `$1=${MASK}`],
   // name=value
   [new RegExp(String.raw`${NAME_AND_SEPARATOR}(?:${QUOTE})?[^\s"'\\&,;(){}\[\]]+`, 'gi'), `$1=${MASK}`],
   [/\b(bearer)\s+[\w.~+/=-]+/gi, `$1=${MASK}`],
@@ -52,11 +73,29 @@ const RULES: Array<[RegExp, string]> = [
 
 export function redact(text: string): string {
   let result = text
-  for (const value of [...known].sort((a, b) => b.length - a.length)) result = result.replaceAll(value, MASK)
+  ordered ??= [...known].sort((a, b) => b.length - a.length)
+  for (const value of ordered) result = result.replaceAll(value, MASK)
   for (const [pattern, replacement] of RULES) result = result.replace(pattern, replacement)
   return result
 }
 
 export function redactError(error: unknown): string {
   return redact(error instanceof Error ? error.message : String(error))
+}
+
+/** Fields that hold a text written by a program or by a provider. The others are data the user may edit and save again. */
+const TEXT_FIELDS = new Set(['error', 'lastError', 'message', 'statusMessage', 'detail', 'reason', 'notice'])
+
+/** Copy of a value for the interface, with every text field redacted at any depth. */
+export function withRedactedTexts<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((item) => withRedactedTexts<unknown>(item)) as T
+  if (value === null || typeof value !== 'object') return value
+  const prototype: unknown = Object.getPrototypeOf(value)
+  if (prototype !== Object.prototype && prototype !== null) return value
+  return Object.fromEntries(
+    Object.entries(value).map(([name, item]) => [
+      name,
+      typeof item === 'string' ? (TEXT_FIELDS.has(name) ? redact(item) : item) : withRedactedTexts<unknown>(item)
+    ])
+  ) as T
 }

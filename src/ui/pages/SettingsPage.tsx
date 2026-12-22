@@ -217,7 +217,7 @@ function BetfairMarketMapEditor({
   )
 }
 
-function MagicApiKeyFields() {
+function MagicApiKeyFields({ onChange }: { onChange: () => void }) {
   const [apiKey, setApiKey] = useState('')
   const [status, setStatus] = useState<{ stored: boolean; connected: boolean; credential: CredentialStatus } | null>(null)
   const [saving, setSaving] = useState(false)
@@ -226,6 +226,7 @@ function MagicApiKeyFields() {
 
   const loadStatus = async () => {
     setStatus(await window.boltAPI.getMagicApiStatus())
+    onChange()
   }
 
   useEffect(() => {
@@ -246,6 +247,7 @@ function MagicApiKeyFields() {
       const result = await window.boltAPI.storeMagicApiKey(value)
       if (!result.valid) {
         setError(result.error ?? 'Chave inválida.')
+        await loadStatus()
         return
       }
       setApiKey('')
@@ -316,7 +318,7 @@ function MagicApiKeyFields() {
   )
 }
 
-function BetdexCredentialFields() {
+function BetdexCredentialFields({ onChange }: { onChange: () => void }) {
   const [walletId, setWalletId] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [status, setStatus] = useState<{
@@ -331,6 +333,7 @@ function BetdexCredentialFields() {
 
   const loadStatus = async () => {
     setStatus(await window.boltAPI.getBetdexApiStatus())
+    onChange()
   }
 
   useEffect(() => {
@@ -350,6 +353,7 @@ function BetdexCredentialFields() {
       const result = await window.boltAPI.storeBetdexCredentials(walletId.trim(), apiKey.trim())
       if (!result.valid) {
         setError(result.error ?? 'Credenciais inválidas.')
+        await loadStatus()
         return
       }
       setWalletId('')
@@ -439,9 +443,11 @@ function BetdexCredentialFields() {
 
 function TelegramAlertsSection({
   settings,
+  onCredentialChange,
   onSettingsChange
 }: {
   settings: AppSettings
+  onCredentialChange: () => void
   onSettingsChange: (next: AppSettings) => void
 }) {
   const [token, setToken] = useState('')
@@ -488,6 +494,7 @@ function TelegramAlertsSection({
       }
       setToken('')
       setCredential((await window.boltAPI.getTelegramStatus()).credential)
+      onCredentialChange()
       setMessage(result.notice ?? 'Token do bot Telegram salvo (criptografado).')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -503,6 +510,7 @@ function TelegramAlertsSection({
     try {
       await window.boltAPI.clearTelegramBotToken()
       setCredential((await window.boltAPI.getTelegramStatus()).credential)
+      onCredentialChange()
       setMessage('Token do Telegram removido.')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -634,7 +642,7 @@ function TelegramAlertsSection({
   )
 }
 
-function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
+function FourcastersCredentialFields({ brand, onChange }: { brand: FourcastersBrandId; onChange: () => void }) {
   const label = FOURCASTERS_BRANDS[brand].label
   const [apiKey, setApiKey] = useState('')
   const [status, setStatus] = useState<{
@@ -650,6 +658,7 @@ function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
 
   const loadStatus = async () => {
     setStatus(await window.boltAPI.getFourcastersApiStatus(brand))
+    onChange()
   }
 
   useEffect(() => {
@@ -670,6 +679,7 @@ function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
       const result = await window.boltAPI.storeFourcastersCredentials(brand, trimmed)
       if (!result.valid) {
         setError(result.error ?? 'API Key recusada.')
+        await loadStatus()
         return
       }
       setApiKey('')
@@ -919,6 +929,10 @@ export function SettingsPage({
   const [tokenMessage, setTokenMessage] = useState<string | null>(null)
   const [tokenError, setTokenError] = useState<string | null>(null)
   const [savingSite, setSavingSite] = useState(false)
+
+  const loadCredentials = () => {
+    void window.boltAPI.getCredentials().then(setCredentials)
+  }
 
   const loadData = async () => {
     const [s, sess, cfg, bf, bn, ex, cred] = await Promise.all([
@@ -1246,7 +1260,7 @@ export function SettingsPage({
         </section>
       )}
 
-      <TelegramAlertsSection settings={settings} onSettingsChange={setSettings} />
+      <TelegramAlertsSection settings={settings} onCredentialChange={loadCredentials} onSettingsChange={setSettings} />
       <CommissionRateSection bookmaker={bookmaker} settings={settings} onSettingsChange={setSettings} />
 
       {bookmaker === 'magicmarkets' ? (
@@ -1257,7 +1271,7 @@ export function SettingsPage({
             O bot opera pela API: crie a chave em magicmarkets.com → Settings → API.
             Stake é USDT, sem converter real.
           </p>
-          <MagicApiKeyFields />
+          <MagicApiKeyFields onChange={loadCredentials} />
           <BetfairMarketMapEditor
             map={settings.betfairToMagicMarketMap}
             settingKey="betfairToMagicMarketMap"
@@ -1274,7 +1288,7 @@ export function SettingsPage({
             O bot opera pela API: em betdex.com abra o saldo → API → Generate (a conta
             precisa da verificação básica). Copie o Wallet ID e a API Key. Stake é USDC.
           </p>
-          <BetdexCredentialFields />
+          <BetdexCredentialFields onChange={loadCredentials} />
           <BetfairMarketMapEditor
             map={settings.betfairToBetdexMarketMap}
             settingKey="betfairToBetdexMarketMap"
@@ -1293,7 +1307,7 @@ export function SettingsPage({
               : ' O bot autentica com a API Key gerada em 4casters.io (Minha Conta → Segurança → API Keys), sem precisar da senha.'}{' '}
             Stake é em dólar (USD) e quem toma liquidez paga a comissão da conta.
           </p>
-          <FourcastersCredentialFields brand={bookmaker} />
+          <FourcastersCredentialFields brand={bookmaker} onChange={loadCredentials} />
           <div className="bolt-settings__rules">
             <strong>Regras da {FOURCASTERS_BRANDS[bookmaker].label} que afetam a stake</strong>
             <ul>

@@ -17,6 +17,7 @@ import type {
   TipSource
 } from '@bolt-types/index'
 import { getDefaultSettings, mergeSettingsWithDefaults } from '@config/index'
+import { redact } from '@secrets/redact'
 import { normalizeStrategyMarketSelection } from '@betfair/betfairMarketCatalog'
 import { normalizeFixedStake } from '@strategies/stakeCalculator'
 import {
@@ -733,7 +734,7 @@ export class StorageManager {
         bet.placedAt,
         bet.settledAt ?? null,
         bet.tipId ?? null,
-        bet.statusMessage ?? null,
+        bet.statusMessage === undefined ? null : redact(bet.statusMessage),
         this.bookmaker,
         bet.clientReference ?? null
       ]
@@ -751,7 +752,8 @@ export class StorageManager {
     if (!this.initialized || !this.bookmaker) return
 
     const message =
-      status === 'REJECTED' ? statusMessage ?? null : statusMessage === undefined ? null : statusMessage
+      // A provider can repeat the credential it received (RC-B06).
+      statusMessage === undefined || statusMessage === null ? null : redact(statusMessage)
 
     if (status === 'SETTLED' || status === 'CANCELLED' || status === 'LAPSED' || status === 'VOIDED') {
       runSql(
@@ -1460,7 +1462,7 @@ export class StorageManager {
         source.enabled ? 1 : 0,
         source.pollIntervalSeconds,
         source.lastFetchedAt ?? null,
-        source.lastError ?? null,
+        source.lastError ? redact(source.lastError) : null,
         source.lastTipCount,
         this.bookmaker,
         source.createdAt,

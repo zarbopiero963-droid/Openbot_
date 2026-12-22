@@ -30,7 +30,7 @@ let dir: string
 /** Fresh modules = the application restarted. */
 async function start(env: Record<string, string> = {}) {
   vi.resetModules()
-  const { redact, runtimeSecrets } = await import('../../src/secrets')
+  const { redact, registerSecret, runtimeSecrets } = await import('../../src/secrets')
   runtimeSecrets.load(env)
   const { SecureTokenStore } = await import('../../src/auth/SecureTokenStore')
   const { MagicApiKeyStore } = await import('../../src/magicmarkets/MagicApiKeyStore')
@@ -49,7 +49,7 @@ async function start(env: Record<string, string> = {}) {
     golazo: { file: 'golazo_credentials.enc', save: (v: string) => golazo.store({ apiKey: v }), read: () => golazo.retrieve()?.apiKey ?? null, has: () => golazo.hasStoredCredentials(), status: () => golazo.status(), clear: () => golazo.clear(), undo: () => golazo.undoStore() },
     telegram: { file: 'telegram_bot_token.enc', save: (v: string) => telegram.store(v), read: () => telegram.retrieve(), has: () => telegram.hasStoredToken(), status: () => telegram.status(), clear: () => telegram.clear(), undo: null }
   }
-  return { ...all, futoddsStore: futodds, redact }
+  return { ...all, futoddsStore: futodds, redact, registerSecret }
 }
 const NAMES = ['futodds', 'magic', 'betdex', 'fourcasters', 'golazo', 'telegram'] as const
 const RUNTIME: Record<(typeof NAMES)[number], Record<string, string>> = {
@@ -207,6 +207,18 @@ describe('other systems and cases', () => {
     setPlatform('freebsd')
     expect((await start()).magic.save(S)).toMatchObject({ persisted: false })
     expect(readdirSync(dir)).toEqual([])
+  })
+
+  it('a credential in memory or supplied at start-up is masked again at each use', async () => {
+    e.backend = 'basic_text'
+    const app = await start({ ...RUNTIME.telegram })
+    app.magic.save(S)
+    for (const store of [app.magic, app.telegram]) {
+      for (let i = 0; i < 400; i++) app.registerSecret(`other-value-${i}`)
+      expect(app.redact(S)).toBe(S)
+      store.read()
+      expect(app.redact(S)).toBe('***MASKED***')
+    }
   })
 
   it('Futodds: one file and one memory for each house, inventory of all', async () => {

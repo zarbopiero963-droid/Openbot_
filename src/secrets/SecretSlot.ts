@@ -100,8 +100,11 @@ export class SecretSlot {
 
   read(): string | null {
     const state = this.state()
-    if (state === 'runtime') return this.runtimeValue()
-    if (state === 'memory') return this.memory
+    if (state === 'runtime' || state === 'memory') {
+      const value = state === 'runtime' ? this.runtimeValue() : this.memory
+      registerSecret(value)
+      return value
+    }
     if (state !== 'stored' || !this.filePath) return null
     try {
       const value = safeStorage.decryptString(readFileSync(this.filePath))

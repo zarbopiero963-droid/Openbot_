@@ -182,7 +182,8 @@ jobs:
           test -f "$smoke/portable-app/resources/app.asar"
           node scripts/security/scan-secrets.mjs "$RUNNER_TEMP/openbot-smoke/installed"
           node scripts/security/scan-secrets.mjs "$RUNNER_TEMP/openbot-smoke/portable-app"
-          node scripts/security/scan-secrets.mjs "$RUNNER_TEMP/openbot-installed.log" "$RUNNER_TEMP/openbot-portable.log"
+          # The portable step keeps no log: only the installed app writes one.
+          node scripts/security/scan-secrets.mjs "$RUNNER_TEMP/openbot-installed.log" "$RUNNER_TEMP/openbot-installed.stdout.log" "$RUNNER_TEMP/openbot-installed.stderr.log"
       - name: Uninstall OpenBot and verify removal
         if: always()
         shell: pwsh

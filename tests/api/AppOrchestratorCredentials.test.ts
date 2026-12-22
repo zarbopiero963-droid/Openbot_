@@ -1,10 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // RC-B06: what the interface receives. Real stores, orchestrator, IPC wrapper; Electron, providers and Futodds replaced.
-const m = vi.hoisted(() => ({ handlers: new Map<string, (...args: unknown[]) => unknown>(), lines: [] as string[], sender: {} }))
+const m = vi.hoisted(() => ({ handlers: new Map<string, (...args: unknown[]) => unknown>(), lines: [] as string[], sender: {}, windows: [] as unknown[] }))
 vi.mock('electron', () => ({
   app: { getPath: () => '/nonexistent-openbot-test', getVersion: () => '0.0.0' },
-  BrowserWindow: { getAllWindows: () => [] }, BrowserView: class {}, shell: {}, session: { fromPartition: () => ({}) },
+  BrowserWindow: { getAllWindows: () => m.windows }, BrowserView: class {}, shell: {}, session: { fromPartition: () => ({}) },
   ipcMain: { handle: (name: string, fn: (...args: unknown[]) => unknown) => m.handlers.set(name, fn), on: vi.fn() },
   safeStorage: { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => 'basic_text', encryptString: () => { throw new Error('must not be used') }, decryptString: () => '' }
 }))
@@ -23,6 +23,10 @@ import { fourcastersApis, fourcastersCredentialStores } from '../../src/fourcast
 import { magicApiKeyStore, magicMarketsProvider } from '../../src/magicmarkets'
 import { secureTokenStore } from '../../src/auth/SecureTokenStore'
 import { telegramCredentialStore } from '../../src/telegram'
+import { betfairBrowser } from '../../src/browser'
+import { betionalSession } from '../../src/betional/BetionalSession'
+import { ex96Session } from '../../src/ex96/Ex96Session'
+import { storageManager } from '../../src/storage'
 import { registerIpcHandlers } from '../../src/main/ipc'
 import type { CredentialInventory } from '../../src/types'
 
@@ -75,6 +79,69 @@ describe('RC-B06 — credentials seen by the interface', () => {
     expect(magicApiKeyStore.retrieve()).toBe(OLD)
     expect(betdexCredentialStore.retrieve()).toEqual({ walletId: 'APPID12345-User-1', apiKey: OLD })
     expect(fourcastersCredentialStores.fourcasters.retrieve()).toEqual({ apiKey: OLD })
+  })
+
+  it('refused while the house was connected: connected again with the previous credential', async () => {
+    magicApiKeyStore.store(OLD)
+    vi.spyOn(magicMarketsProvider, 'isConnected').mockReturnValue(true)
+    const used: Array<string | null> = []
+    const connect = vi.spyOn(magicMarketsProvider, 'connect').mockImplementation(async () => {
+      used.push(magicApiKeyStore.retrieve())
+      if (used.length === 1) throw new Error('refused')
+    })
+    expect(await call('magic:store-key', S)).toEqual({ valid: false, error: 'refused' })
+    expect(used).toEqual([S, OLD])
+    connect.mockReset().mockRejectedValue(new Error('offline'))
+    expect(await call('magic:store-key', S)).toEqual({ valid: false, error: 'offline' })
+    expect(m.lines.join()).toContain('a reconexão falhou: offline')
+    vi.spyOn(magicMarketsProvider, 'isConnected').mockReturnValue(false)
+    connect.mockClear()
+    await call('magic:store-key', S)
+    expect(connect).toHaveBeenCalledTimes(1)
+  })
+
+  it('two changes at the same time: the refusal of the first does not touch the second', async () => {
+    magicApiKeyStore.store(OLD)
+    const replies: Array<(accepted: boolean) => void> = []
+    vi.spyOn(magicMarketsProvider, 'connect').mockImplementation(() => new Promise<void>((resolve, reject) => {
+      replies.push((accepted) => (accepted ? resolve() : reject(new Error('refused'))))
+    }))
+    const wrong = call('magic:store-key', 'orchestrator-wrong')
+    const good = call('magic:store-key', S)
+    await vi.waitFor(() => expect(replies).toHaveLength(1))
+    replies[0](false)
+    expect(await wrong).toMatchObject({ valid: false })
+    await vi.waitFor(() => expect(replies).toHaveLength(2))
+    replies[1](true)
+    expect(await good).toMatchObject({ valid: true })
+    expect(magicApiKeyStore.retrieve()).toBe(S)
+  })
+
+  it('the history shows no credential, even in a message written before this version', async () => {
+    magicApiKeyStore.store(S)
+    vi.spyOn(storageManager, 'getBets').mockResolvedValue([{ id: 'b', statusMessage: `received ${S}` }] as never)
+    const text = JSON.stringify(await call('bets:list'))
+    expect(text).toContain('received ***MASKED***')
+    expect(text).not.toContain(S)
+  })
+
+  it('the state of the houses, sent directly to the window, carries no credential', async () => {
+    magicApiKeyStore.store(S)
+    const send = vi.fn()
+    m.windows = [{ isDestroyed: () => false, webContents: { send } }]
+    const listeners: Array<(status: never) => void> = []
+    for (const source of [betfairBrowser, betionalSession, ex96Session]) {
+      vi.spyOn(source, 'subscribe').mockImplementation((listener) => { listeners.push(listener as never); return () => {} })
+    }
+    vi.spyOn(betfairBrowser, 'setMainWindow').mockReturnValue(undefined)
+    vi.spyOn(betfairBrowser, 'enableNetworkDebug').mockReturnValue(undefined)
+    await appOrchestrator.setupBetfairBrowser({} as never)
+    for (const listener of listeners) listener({ status: 'error', error: `received ${S}` } as never)
+    ;(appOrchestrator as unknown as { broadcastKillSwitch(state: object): void }).broadcastKillSwitch({ active: true, record: { detail: `received ${S}` } })
+    m.windows = []
+    expect(send.mock.calls.map(([channel]) => channel)).toEqual(['betfair:status', 'betional:status', 'ex96:status', 'app:kill-switch-changed'])
+    expect(JSON.stringify(send.mock.calls)).not.toContain(S)
+    expect(JSON.stringify(send.mock.calls).match(/received \*{3}MASKED/g)).toHaveLength(4)
   })
 
   it('Futodds token: notice, refusal, thrown error without the token', async () => {

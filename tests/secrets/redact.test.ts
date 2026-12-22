@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { maskNetworkPayload } from '../../src/browser/networkPayloadMask'
 import { Logger } from '../../src/logging'
-import { redact, registerSecret } from '../../src/secrets/redact'
+import { redact, registerSecret, withRedactedTexts } from '../../src/secrets/redact'
 
 const S = 'SYNTHETICvalue42'
 const JWT = 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJ0ZXN0In0.c2lnbmF0dXJl'
@@ -28,7 +28,17 @@ describe('T-B06-01 — redaction', () => {
     `Set-Cookie: sid=${S}; Path=/`,
     `ssoid=${S}`,
     `https://user:${S}@h.invalid/x`,
-    `session_id=${S}`
+    `session_id=${S}`,
+    `cookie: a="q"; sess=${S}`,
+    `{\\"cookie\\":\\"a=1; sess=${S}\\"}`,
+    `{"tokens":["${S}","${S}"]}`,
+    `["authorization","${S}"]`,
+    `{"name":"api_token","value":"${S}"}`,
+    `api_token%3D${S}`,
+    `Authorization: Digest username="u", response="${S}"`,
+    `Authorization: Scheme ${S}`.replace('Scheme', 'Token'),
+    `API Key: ${S}`,
+    `password: two words ${S}`
   ])('form %#', (text) => {
     expect(redact(text)).not.toContain(S)
     expect(redact(text)).toContain('***MASKED***')
@@ -71,9 +81,36 @@ describe('T-B06-01 — redaction', () => {
     expect(redact(`GET https://h.invalid/x?api_token=${S}&page=2 [401]`)).toBe('GET https://h.invalid/x?api_token=***MASKED***&page=2 [401]')
   })
 
+  it('hides the value only: the rest of the JSON is still there', () => {
+    expect(redact(`{"cookie":"a=1; b=${S}","page":1}`)).toBe('{"cookie=***MASKED***,"page":1}')
+    expect(redact(`{"name":"api_token","value":"${S}","page":1}`)).toBe('{"name":"api_token","value":"***MASKED***","page":1}')
+    expect(redact('{"type":"token","page":1}')).toBe('{"type":"token","page":1}')
+    expect(redact(`password=${S}&page=2`)).toBe('password=***MASKED***&page=2')
+  })
+
+  it('many rotated tokens: old ones are forgotten, the ones in use are not', () => {
+    registerSecret('value-still-in-use')
+    for (let i = 0; i < 2000; i++) {
+      registerSecret(`rotated-value-${i}`)
+      if (i % 200 === 0) registerSecret('value-still-in-use')
+      if (i % 10 === 0) expect(redact('value-still-in-use'), String(i)).toBe('***MASKED***')
+    }
+    expect(redact('x value-still-in-use rotated-value-1999')).toBe('x ***MASKED*** ***MASKED***')
+    expect(redact('x rotated-value-0 y')).toBe('x rotated-value-0 y')
+  })
+
+  it('answers for the interface: text fields at any depth, data the user edits untouched', () => {
+    const when = new Date(0)
+    const url = `https://h.invalid/a.csv?token=${S}`
+    expect(withRedactedTexts([{ url, when, none: null, list: [{ statusMessage: `token=${S}`, odds: 2 }], error: `token=${S}` }])).toEqual([
+      { url, when, none: null, list: [{ statusMessage: 'token=***MASKED***', odds: 2 }], error: 'token=***MASKED***' }
+    ])
+    expect(withRedactedTexts(undefined)).toBeUndefined()
+  })
+
   it('stays fast on long hostile text', () => {
     const start = performance.now()
-    for (const part of ['token', 'cookie=', 'eyJ', 'a-', '"', '\\', '://', '4ck_', 'password="\\'])
+    for (const part of ['token', 'cookie=', 'eyJ', 'a-', '"', '\\', '://', '4ck_', 'password="\\', '"token', '"token",', 'token:[', 'cookie: ', 'senha: a '])
       redact(part.repeat(Math.ceil(200_000 / part.length)))
     expect(performance.now() - start).toBeLessThan(3000)
   })
