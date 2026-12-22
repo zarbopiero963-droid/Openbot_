@@ -22,14 +22,14 @@ import { REAL_RECONCILIATION_BOOKMAKERS } from '@api/realOrderReconciliationTarg
 import { notSentRejection } from './notSent'
 import { riskManager } from './RiskManager'
 import { StorageBackedSimulationProvider, type SimulationExecutionAdapter } from './SimulationOrderAdapter'
-import { OrderReconciliationService, type OrderReferenceLookup, type ReconciliationReport } from './OrderReconciliationService'
+import { AMBIGUOUS_ORDER_GRACE_MS, NotFoundBackoff, OrderReconciliationService, type OrderReferenceLookup, type ReconciliationReport } from './OrderReconciliationService'
 
-/** REAL order still uncertain after this time despite the read-only lookups: not reconcilable (RC-B02). */
-export const AMBIGUOUS_ORDER_GRACE_MS = 15 * 60 * 1000
+export { AMBIGUOUS_ORDER_GRACE_MS }
 
 export class ExecutionEngine {
   private mode: OperationMode = 'SIMULATION'
   private pendingKeys = new Set<string>()
+  private readonly notFoundBackoff = new NotFoundBackoff(AMBIGUOUS_ORDER_GRACE_MS)
   private simulationAdapterFactory: (storage: StorageManager) => SimulationExecutionAdapter =
     (storage) => new StorageBackedSimulationProvider(storage)
 
@@ -58,7 +58,7 @@ export class ExecutionEngine {
     if (this.mode !== 'REAL') throw new Error('REAL order reconciliation requires explicit REAL mode')
     if (!provider?.accountKey?.trim()) throw new Error('Connected provider account identity is required for REAL reconciliation')
     return storage.withOrderExecutionLock(async () => {
-      const report = await new OrderReconciliationService().reconcile(storage, provider, 'REAL', provider.accountKey)
+      const report = await new OrderReconciliationService().reconcile(storage, provider, 'REAL', provider.accountKey, { backoff: this.notFoundBackoff })
       this.recordReconciliation(storage, report, provider.accountKey)
       await this.tripOnUnreconcilableOrders(storage, report)
       return report
@@ -223,7 +223,7 @@ export class ExecutionEngine {
       this.pendingKeys.delete(dupKey)
       throw error
     }
-    if (existing && blocksDuplicateResend(existing.status, Boolean(existing.externalBetId))) {
+    if (existing && blocksDuplicateResend(existing.status, Boolean(existing.externalBetId), Boolean(existing.reviewMark))) {
       this.pendingKeys.delete(dupKey)
       return {
         success: false,
@@ -371,12 +371,22 @@ export class ExecutionEngine {
       await storage.recordProviderRequest(betId, 'PLACE', 'EXECUTION', placementRequest)
 
       let result: PlaceBetResult
+      const createsBefore = realGate.createCount()
       try {
         result = await realGate.runPlacement(() => orderAudit.forOrder(betId, 'EXECUTION', storage, () => provider.placeBet(placementRequest)))
       } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        if (provider.gatesEveryCreate === true && realGate.createCount() === createsBefore) {
+          // FU-G01-C: no request that can make an order was allowed, and from now on this placement finds
+          // the gate closed: the failure of a read before the order is a certain "not sent".
+          const refused = notSentRejection('PRE_SEND_ERROR', `Ordem não enviada: falha antes do envio (${message})`)
+          await storage.updateBetStatus(betId, 'REJECTED', undefined, undefined, undefined, refused.error,
+            { accountKey, result: { outcome: 'NOT_SENT', data: refused } })
+          logger.warning(`${eventName} — ${refused.error}`, 'ExecutionEngine', { strategyId: signal.strategyId })
+          return refused
+        }
         // A thrown placement (transport, timeout, crash in the adapter) is uncertain: the
         // provider may have accepted the order. Keep the reference for read-only reconciliation.
-        const message = error instanceof Error ? error.message : String(error)
         await storage.updateBetStatus(betId, 'UNKNOWN', undefined, undefined, undefined, message,
           { accountKey, result: { outcome: 'EXCEPTION', data: { error: message } } })
         logger.warning(`${eventName} — resultado incerto (exceção no envio); reinvio bloqueado até reconciliação`, 'ExecutionEngine', { strategyId: signal.strategyId })

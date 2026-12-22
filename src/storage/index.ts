@@ -10,7 +10,9 @@ import type {
   Bookmaker,
   LogEntry,
   OperationMode,
+  OrderDecision,
   OrderEvent,
+  OrderToReview,
   Strategy,
   StrategyCondition,
   StrategyStake,
@@ -52,6 +54,8 @@ export type OrderEventSource = 'EXECUTION' | 'SETTLEMENT' | 'RECONCILIATION' | '
 /** Details of the events (never the events) expire after this time; the database refuses less than 30 days. */
 const EVENT_PAYLOAD_DAYS = 365
 const MAX_PAYLOAD_LENGTH = 4_000
+/** RC-R02: how long an order resolved by hand stays in the list of the orders to check, to be reopened. */
+const RESOLUTION_SHOWN_DAYS = 30
 
 /** Runs `write` in one transaction whose events carry `source`; changes and events are stored together or not at all. */
 function writeAs(source: OrderEventSource, write: () => void, accountKey?: string): void {
@@ -96,6 +100,20 @@ function insertEvent(
   runSql('INSERT INTO order_event_payloads (event_id, payload_sanitized) VALUES (last_insert_rowid(), ?)', [
     sanitizedPayload(payload)
   ])
+}
+
+type ResolutionRow = {
+  id: number
+  decision: OrderDecision
+  author: string
+  reason: string
+  created_at: string
+  from_status: BetRecord['status']
+  to_status: BetRecord['status']
+  from_external_bet_id: string | null
+  to_external_bet_id: string | null
+  from_review_mark: string | null
+  from_message: string | null
 }
 
 /** Ids de dica ganham prefixo por casa para não colidir na tabela `tips`. */
@@ -392,7 +410,7 @@ export class StorageManager {
   recordReconciliation(outcomes: Array<{ betId: string; outcome: string }>, accountKey: string): void {
     if (!this.initialized) return
     const changed = outcomes.filter(({ betId, outcome }) => outcome !== 'skipped' && queryGet<{ outcome: string }>(
-      "SELECT outcome FROM order_events WHERE bet_id = ? AND event_type = 'RECONCILIATION' ORDER BY id DESC LIMIT 1", [betId]
+      "SELECT outcome FROM order_events WHERE bet_id = ? AND event_type = 'RECONCILIATION' AND source = 'RECONCILIATION' ORDER BY id DESC LIMIT 1", [betId]
     )?.outcome !== outcome)
     if (changed.length === 0) return
     runTransaction(() => {
@@ -694,6 +712,7 @@ export class StorageManager {
   /**
    * Clears history rows and returns how many were deleted. RC-B04: orders still open or uncertain, and
    * those placed or settled today (UTC), are kept, because the operating limits are computed from them.
+   * RC-R02: so are the orders the operator has to check or has resolved.
    */
   async deleteBets(ids: string[]): Promise<number> {
     if (!this.initialized || !this.bookmaker) return 0
@@ -704,7 +723,8 @@ export class StorageManager {
     let deleted = 0
     for (let index = 0; index < betIds.length; index += 400) {
       const chunk = betIds.slice(index, index + 400)
-      const where = `bookmaker = ? AND id IN (${chunk.map(() => '?').join(', ')}) AND (
+      const where = `bookmaker = ? AND id IN (${chunk.map(() => '?').join(', ')})
+        AND review_mark IS NULL AND id NOT IN (SELECT bet_id FROM order_resolutions WHERE outcome = 'APPLIED') AND (
           (status = 'REJECTED' AND TRIM(COALESCE(external_bet_id, '')) = '')
           OR (status IN ('SETTLED', 'REJECTED', 'LAPSED', 'CANCELLED', 'VOIDED')
             AND placed_at < date('now') AND COALESCE(settled_at, placed_at) < date('now')))`
@@ -804,6 +824,8 @@ export class StorageManager {
          AND (
            status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED')
            OR (status = 'REJECTED' AND external_bet_id IS NOT NULL AND TRIM(external_bet_id) != '')
+           -- RC-R02: a rejection without evidence may hide an accepted order, reviewed or not.
+           OR review_mark IS NOT NULL
          )
        ORDER BY placed_at DESC
        LIMIT 1`,
@@ -833,7 +855,8 @@ export class StorageManager {
       externalBetId: (row.external_bet_id as string | null) ?? undefined,
       clientReference: (row.client_reference as string | null) ?? undefined,
       tipId: (row.tip_id as string | null) ?? undefined,
-      statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
+      statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined,
+      ...(row.review_mark ? { reviewMark: row.review_mark as BetRecord['reviewMark'] } : {})
     }
   }
 
@@ -1249,6 +1272,150 @@ export class StorageManager {
     }
   }
 
+  /** RC-R02: the orders the operator may have to check, and those resolved by hand that can still be reopened. */
+  getOrdersToReview(): Array<Omit<OrderToReview, 'otherAccount' | 'evidence' | 'blocked'> & { accountChangedAt?: string }> {
+    if (!this.initialized || !this.bookmaker) return []
+    const last = (betId: string, where: string): { outcome: string; at: string } | undefined =>
+      queryGet(`SELECT outcome, created_at AS at FROM order_events WHERE bet_id = ? AND ${where} ORDER BY id DESC LIMIT 1`, [betId])
+    const accountChangedAt = queryGet<{ changed_at: string }>('SELECT changed_at FROM account_changes WHERE bookmaker = ?', [this.bookmaker])?.changed_at
+    return queryAll<Record<string, unknown>>(
+      `SELECT * FROM bets WHERE bookmaker = ? AND (status IN ('PENDING', 'UNKNOWN') OR review_mark = 'LEGACY_REJECTED'
+         OR id IN (SELECT bet_id FROM order_resolutions WHERE outcome = 'APPLIED')) ORDER BY placed_at DESC`,
+      [this.bookmaker]
+    ).flatMap((row) => {
+      const bet = this.rowToBet(row)
+      const uncertain = bet.status === 'PENDING' || bet.status === 'UNKNOWN'
+      const resolved = this.lastResolution(bet.id)
+      const kind = uncertain ? 'UNCERTAIN' as const : bet.reviewMark === 'LEGACY_REJECTED' ? 'LEGACY_REJECTED' as const : 'RESOLVED' as const
+      const shownSince = new Date(Date.now() - RESOLUTION_SHOWN_DAYS * 86_400_000).toISOString()
+      if (kind === 'RESOLVED' && (!this.canReopen(bet, resolved) || resolved!.created_at < shownSince)) return []
+      return [{
+        bet, kind, accountChangedAt,
+        accountKey: queryGet<{ account_key: string }>(
+          'SELECT account_key FROM order_events WHERE bet_id = ? AND account_key IS NOT NULL ORDER BY id LIMIT 1', [bet.id])?.account_key,
+        lastLookup: last(bet.id, "event_type = 'RECONCILIATION' AND source = 'RECONCILIATION'"),
+        lastProviderResult: last(bet.id, "event_type = 'PROVIDER_RESULT'"),
+        ...(resolved ? { resolution: { decision: resolved.decision, author: resolved.author, reason: resolved.reason, at: resolved.created_at } } : {})
+      }]
+    })
+  }
+
+  private lastResolution(betId: string): ResolutionRow | undefined {
+    return queryGet<ResolutionRow>("SELECT * FROM order_resolutions WHERE bet_id = ? AND outcome = 'APPLIED' ORDER BY id DESC LIMIT 1", [betId])
+  }
+
+  /** Only while the row still is what the operator made of it; a SIM order found in its ledger has nothing to reopen. */
+  private canReopen(bet: BetRecord, last: ResolutionRow | undefined): boolean {
+    return Boolean(last && last.decision !== 'REOPEN' && !(bet.mode === 'SIMULATION' && last.decision === 'EVIDENCE') &&
+      last.to_status === bet.status && (last.to_external_bet_id ?? undefined) === bet.externalBetId)
+  }
+
+  /** Of any bookmaker: a refusal is recorded even when another one was selected meanwhile. */
+  private orderRow(betId: string): Record<string, unknown> | undefined {
+    return queryGet<Record<string, unknown>>('SELECT * FROM bets WHERE id = ?', [betId]) ?? undefined
+  }
+
+  /**
+   * Reopening never lowers the exposure. An old rejection that was resolved as an order at risk (or settled) was
+   * contradicted by that resolution: it comes back as uncertain, not as rejected.
+   */
+  private reopenTo(last: ResolutionRow): BetRecord['status'] {
+    const existed = last.to_status === 'ACCEPTED' || last.to_status === 'UNMATCHED' || last.to_status === 'SETTLED'
+    return last.from_status === 'REJECTED' && existed ? 'UNKNOWN' : last.from_status
+  }
+
+  /** The row as it is stored now, and a version that changes with its status, its data and every applied resolution. */
+  getOrderForResolution(betId: string): { bet: BetRecord; version: string; reopenTo?: BetRecord['status']; accountKey?: string; accountChangedAt?: string } | null {
+    if (!this.initialized || !this.bookmaker) return null
+    const row = this.orderRow(betId)
+    if (!row || row.bookmaker !== this.bookmaker) return null
+    const bet = this.rowToBet(row)
+    const last = this.lastResolution(betId)
+    const change = queryGet<{ id: number }>("SELECT MAX(id) AS id FROM order_events WHERE bet_id = ? AND event_type IN ('BASELINE', 'STATUS', 'DATA', 'DELETED')", [betId])?.id
+    return {
+      bet,
+      version: `${change ?? 0}:${last?.id ?? 0}`,
+      reopenTo: last && this.canReopen(bet, last) ? this.reopenTo(last) : undefined,
+      accountChangedAt: queryGet<{ changed_at: string }>('SELECT changed_at FROM account_changes WHERE bookmaker = ?', [this.bookmaker])?.changed_at,
+      accountKey: queryGet<{ account_key: string }>(
+        'SELECT account_key FROM order_events WHERE bet_id = ? AND account_key IS NOT NULL ORDER BY id LIMIT 1', [betId])?.account_key
+    }
+  }
+
+  /** Another order of the same bookmaker and mode that already has this number. */
+  isExternalBetIdUsed(externalBetId: string, bet: Pick<BetRecord, 'id' | 'mode'>): boolean {
+    // One order, several ways to write its number: Betfair's "1:" prefix, leading zeros.
+    const key = (id: string): string => (this.bookmaker === 'betfair' ? id.trim().replace(/^1:/, '') : id.trim()).replace(/^0+(?=\d+$)/, '')
+    const wanted = key(externalBetId)
+    return queryAll<{ external_bet_id: string }>(
+      'SELECT external_bet_id FROM bets WHERE bookmaker = ? AND mode = ? AND id <> ? AND external_bet_id IS NOT NULL AND instr(external_bet_id, ?) > 0',
+      [this.bookmaker, bet.mode, bet.id, wanted]
+    ).some((other) => key(other.external_bet_id) === wanted)
+  }
+
+  /**
+   * RC-R02: stores a decision of the operator with the change it makes, together or not at all; a refusal
+   * (or a row that changed since `version`) changes nothing but is stored too. Call it while owning the
+   * order lock. Returns the refusal, or null when applied.
+   */
+  resolveOrder(input: {
+    betId: string; decision: OrderDecision; author: string; reason: string; evidence: unknown; refusal?: string
+    version?: string; toStatus?: BetRecord['status']; externalBetId?: string; result?: number; matchedStake?: number; matchedOdds?: number
+  }): string | null {
+    const stored = this.initialized && this.bookmaker ? this.orderRow(input.betId) : undefined
+    if (!stored) return 'ordem não encontrada'
+    const bet = this.rowToBet(stored)
+    const current = this.getOrderForResolution(input.betId)
+    const last = this.lastResolution(bet.id)
+    const refusal = input.refusal ?? (!current ? 'a casa selecionada mudou desde a primeira etapa' : input.version !== current.version
+      ? 'a ordem mudou desde a primeira etapa: outra resolução ou uma leitura da casa já foi aplicada'
+      : !input.toStatus ? 'decisão sem estado de destino'
+      : input.externalBetId && this.isExternalBetIdUsed(input.externalBetId, bet) ? 'esse número já pertence a outra aposta' : null)
+    const reopening = input.decision === 'REOPEN' && last
+    const toStatus = refusal ? bet.status : input.toStatus as BetRecord['status']
+    const externalBetId = refusal ? bet.externalBetId : reopening ? last.from_external_bet_id ?? undefined : input.externalBetId ?? bet.externalBetId
+    writeAs('OPERATOR', () => {
+      runSql(
+        `INSERT INTO order_resolutions (bet_id, bookmaker, mode, decision, outcome, refusal, author, reason, evidence,
+           from_status, to_status, from_external_bet_id, to_external_bet_id, from_review_mark, from_message)
+         SELECT id, bookmaker, mode, ?, ?, ?, ?, ?, ?, status, ?, external_bet_id, ?, review_mark, status_message FROM bets WHERE id = ?`,
+        [input.decision, refusal ? 'REFUSED' : 'APPLIED', refusal && redact(refusal), input.author, redact(input.reason), sanitizedPayload(input.evidence),
+          toStatus, externalBetId ?? null, bet.id]
+      )
+      if (!refusal) {
+        const closed = toStatus === 'LAPSED' || toStatus === 'CANCELLED' || toStatus === 'VOIDED'
+        const keepsResult = toStatus === bet.status
+        runSql(
+          `UPDATE bets SET status = ?, external_bet_id = ?, result = ?,
+             settled_at = CASE WHEN ? THEN datetime('now') WHEN ? THEN settled_at END,
+             stake = CASE WHEN mode = 'SIMULATION' THEN COALESCE(?, stake) ELSE stake END,
+             odds = CASE WHEN mode = 'SIMULATION' THEN COALESCE(?, odds) ELSE odds END,
+             status_message = ?, review_mark = ?,
+             -- As after any other recovery: no automatic cancellation of this order from now on.
+             recovered_at = COALESCE(recovered_at, datetime('now'))
+           WHERE id = ?`,
+          [toStatus, externalBetId ?? null,
+            closed ? 0 : toStatus === 'SETTLED' ? input.result ?? null : keepsResult ? bet.result ?? null : null,
+            closed || toStatus === 'SETTLED' ? 1 : 0, keepsResult ? 1 : 0,
+            input.matchedStake ?? null, input.matchedOdds ?? null,
+            reopening ? (toStatus === last.from_status ? last.from_message : 'Reaberta pelo operador: a verificar') : `Resolvida pelo operador (${input.decision})`,
+            reopening ? last.from_review_mark : bet.reviewMark ? 'REVIEWED' : null, bet.id]
+        )
+      }
+      insertEvent({ type: 'RECONCILIATION', source: 'OPERATOR', betId: bet.id, outcome: `OPERATOR_${refusal ? 'REFUSED' : input.decision}`, from: bet.status, to: toStatus },
+        { author: input.author, decision: input.decision, reason: input.reason, ...(refusal ? { refusal } : {}), evidence: input.evidence })
+    })
+    return refusal
+  }
+
+  /** FU-R01-B: from now on the credentials are, or may be, of another account. */
+  async recordAccountChange(bookmaker: Bookmaker): Promise<void> {
+    if (!this.initialized) return
+    await this.withOrderExecutionLock(async () => {
+      runSql('INSERT OR REPLACE INTO account_changes (bookmaker, changed_at) VALUES (?, ?)', [bookmaker, new Date().toISOString()])
+    })
+  }
+
   async getUnsettedBets(): Promise<BetRecord[]> {
     if (!this.initialized || !this.bookmaker) return []
 
@@ -1348,7 +1515,8 @@ export class StorageManager {
       externalBetId: (row.external_bet_id as string | null) ?? undefined,
       clientReference: (row.client_reference as string | null) ?? undefined,
       tipId: (row.tip_id as string | null) ?? undefined,
-      statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
+      statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined,
+      ...(row.review_mark ? { reviewMark: row.review_mark as BetRecord['reviewMark'] } : {})
     }
   }
 

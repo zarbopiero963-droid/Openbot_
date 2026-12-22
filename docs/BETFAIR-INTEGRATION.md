@@ -86,7 +86,7 @@ Todos ficam `UNKNOWN`, sem novo envio. Uma resposta `SUCCESS` **sem betId** fica
 
 **Limite conhecido (site BR):** se o primeiro endpoint BR responder com algo diferente de um erro de protocolo JSON-RPC (por exemplo um 404 HTML), todas as ordens BR ficam `UNKNOWN` e nunca chegam a um endpoint seguinte que funcione. É a escolha fail-closed. Deve ser verificado quando houver evidência autorizada (RC-P01/RC-P02).
 
-**Busca por `customerRef`:** não há endpoint verificado na documentação oficial (HTTP 403 em 19/12/2026) nem no código. Por isso `BetfairProvider` não implementa `findOrdersByClientReference`. A reconciliação mantém `UNKNOWN` (fail-closed, procedimento do operador; FU-G01-M) e o bot não reenvia.
+**Busca por `customerRef`:** não há endpoint verificado na documentação oficial (HTTP 403 em 19/12/2026) nem no código. Por isso `BetfairProvider` não implementa `findOrdersByClientReference`. A reconciliação mantém `UNKNOWN` (fail-closed; o operador resolve em **Histórico → Ordens a verificar**, com o número da aposta ou uma declaração motivada, RC-R02) e o bot não reenvia.
 
 ## Mercados
 

@@ -4,7 +4,7 @@ import { authManager } from '@auth/index'
 import { futoddsClient } from '@futodds/index'
 import { logger } from '@logging/index'
 import { isFourcastersBrand, type FourcastersBrandId } from '@fourcasters/brands'
-import type { Bookmaker, OperationMode, Strategy } from '@bolt-types/index'
+import type { Bookmaker, OperationMode, OrderResolutionRequest, Strategy } from '@bolt-types/index'
 import { redactError, withRedactedTexts } from '@secrets/redact'
 import { isTrustedIpcSender } from './security'
 import { getMainWindow } from './window'
@@ -240,6 +240,9 @@ export function registerIpcHandlers(): void {
 
   handle('bets:list', (_e, filter) => appOrchestrator.getBets(filter))
   handle('bets:events', (_e, id: string) => appOrchestrator.getOrderEvents(id))
+  handle('bets:to-review', () => appOrchestrator.getOrdersToReview())
+  handle('bets:resolve-prepare', (_e, request: OrderResolutionRequest) => appOrchestrator.prepareOrderResolution(request))
+  handle('bets:resolve-confirm', (_e, token: unknown) => appOrchestrator.confirmOrderResolution(String(token ?? '')))
   handle('bets:clear', (_e, ids: string[]) => appOrchestrator.clearBets(ids))
 
   listen('logs:subscribe', (event) => {

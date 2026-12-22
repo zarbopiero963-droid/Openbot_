@@ -1043,6 +1043,35 @@ export function parseOrderSnapshotFromSearchOrders(
   return null
 }
 
+/** One order of a market position with the identity Betfair gives it; what is missing stays undefined. */
+export function findBetfairPositionOrder(
+  data: unknown,
+  marketId: string,
+  betId: string
+): { snapshot: ParsedBetOrderSnapshot; matchedStake?: number; selectionId?: string; side?: 'BACK' | 'LAY'; size?: number; price?: number } | null {
+  for (const market of (Array.isArray(data) ? data : []) as Array<Record<string, unknown> | null>) {
+    if (String(market?.marketId ?? '') !== marketId || !Array.isArray(market?.selections)) continue
+    for (const selection of market.selections as Array<Record<string, unknown> | null>) {
+      for (const order of (Array.isArray(selection?.orders) ? selection.orders : []) as Array<Record<string, unknown>>) {
+        const snapshot = classifyBetfairOrder(order)
+        if (!sameBetId(snapshot.betId, betId)) continue
+        const priceSize = (order.priceSize ?? {}) as Record<string, unknown>
+        const side = String(order.side ?? '').trim().toUpperCase()
+        return {
+          snapshot,
+          // Not the one of the snapshot, which completes a missing amount.
+          matchedStake: parseNonNegativeAmount(order.sizeMatched) ?? parseNonNegativeAmount(order.matchedSize),
+          selectionId: selection?.selectionId === undefined ? undefined : String(selection.selectionId),
+          side: side === 'BACK' || side === 'LAY' ? side : undefined,
+          size: parseNonNegativeAmount(order.size) ?? parseNonNegativeAmount(order.sizePlaced) ?? parseNonNegativeAmount(priceSize.size),
+          price: parsePositiveOdds(order.price) ?? parsePositiveOdds(priceSize.price)
+        }
+      }
+    }
+  }
+  return null
+}
+
 export function parseOrderSnapshotFromMarketPosition(
   data: unknown,
   marketId: string,

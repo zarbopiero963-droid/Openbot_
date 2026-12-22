@@ -1,3 +1,4 @@
+import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { createHash, randomUUID } from 'crypto'
@@ -119,7 +120,9 @@ const CAPABILITIES = declareCapabilities({
   referenceLookup: 'ainda não usada na recuperação automática'
 })
 
-export class FourcastersProvider implements BettingProvider, OrderReferenceLookup {
+export class FourcastersProvider implements BettingProvider, OrderReferenceLookup, OrderEvidenceSource {
+  readonly gatesEveryCreate = true as const
+  readonly evidenceBy = 'REFERENCE' as const
   readonly brand: FourcastersBrandId
   private readonly label: string
   private readonly api: FourcastersApi
@@ -178,6 +181,28 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
       accountKey: this.accountKey,
       status
     }]
+  }
+
+  /** The number of an order is built from our own userReference: there is no other way to ask for it. */
+  async readOrderEvidence(bet: Readonly<BetRecord>, externalBetId?: string): Promise<OrderEvidence | null | undefined> {
+    const reference = bet.clientReference ?? ''
+    const parsed = parseFourcastersBetId(reference)
+    const order = parseFourcastersSelectionId(bet.selectionId)
+    if (!this.connected || !parsed || !order || order.gameID !== parsed.gameID || !this.accountKey) return undefined
+    if (externalBetId && externalBetId !== reference) return undefined
+    const lookup = await this.lookupOwnBets(parsed.userReference, order)
+    if (lookup.kind === 'failed') return undefined
+    if (lookup.kind === 'empty') return null
+    const snapshot = classifyFourcastersBets(lookup.bets, bet.side)
+    return {
+      clientReference: reference,
+      externalBetId: reference,
+      bookmaker: this.bookmaker,
+      accountKey: this.accountKey,
+      status: lookup.bets.unmatched.length > 0 && snapshot.matchedStake <= 0 ? 'UNMATCHED' : 'ACCEPTED',
+      matchedStake: snapshot.matchedStake,
+      matchedOdds: snapshot.matchedOdds
+    }
   }
 
   capabilities(): ProviderCapabilities {

@@ -1,3 +1,4 @@
+import { closedWithoutMatchedAmount, type OrderEvidence, type OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
@@ -56,6 +57,7 @@ import {
   buildPlaceBetsBody,
   mapOfferState,
   parseCancelBetsResponse,
+  hasAmount,
   parseCurrentBets,
   parseEventDetails,
   parsePlaceBetsResponse,
@@ -82,7 +84,9 @@ const CAPABILITIES = declareCapabilities({
   referenceLookup: { status: 'UNSUPPORTED', note: 'consulta por referência não implementada' }
 })
 
-export class Ex96Provider implements BettingProvider {
+export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
+  readonly gatesEveryCreate = true as const
+  readonly evidenceBy = 'ORDER_ID' as const
   private readonly sleep: (ms: number) => Promise<void>
 
   constructor(options: { sleep?: (ms: number) => Promise<void> } = {}) {
@@ -817,11 +821,51 @@ export class Ex96Provider implements BettingProvider {
     return unsupported('ex96', 'orderHistory', this.capabilities())
   }
 
+  /** 96EX carries no reference of ours: open offers first, then the settled ones of the last 7 days. */
+  async readOrderEvidence(bet: Readonly<BetRecord>, externalBetId?: string): Promise<OrderEvidence | null | undefined> {
+    if (!externalBetId || !ex96Session.isConnected()) return undefined
+    const listed = await ex96Session.requestJson(EX96_ORDER_LIST_PATH)
+    const list = listed.ok ? readEx96OfferList(listed.data) : null
+    if (!list) return undefined
+    // The raw row: the parser completes a missing side or price with a default.
+    const rows = list.rows.filter((row) => String(row.offerId ?? '') === externalBetId)
+    const open = rows.length > 0 ? parseCurrentBets(rows)[0] : undefined
+    const offer = open ?? (await this.settledOffers())?.find((item) => item.offerId === externalBetId)
+    if (!offer) return undefined
+    const side = open ? rows.map((row) => String(row.side ?? '').trim().toUpperCase()).find((value) => value === 'BACK' || value === 'LAY') : offer.side
+    const state = mapOfferState({ offerState: offer.offerState, sizeMatched: offer.sizeMatched, sizeRemaining: open?.sizeRemaining ?? 0 })
+    if (state === 'UNKNOWN' || state === 'PENDING') return undefined
+    const given = open ? rows.every((row) => hasAmount(row.sizeMatched))
+      : !('sizeMatchedMissing' in offer && offer.sizeMatchedMissing)
+    const matchedStake = given ? offer.sizeMatched : undefined
+    if (state !== 'SETTLED' && closedWithoutMatchedAmount(state, matchedStake)) return undefined
+    return {
+      externalBetId,
+      bookmaker: 'ex96',
+      // The result of a settled offer is booked by the settlement service.
+      status: state === 'SETTLED' ? 'ACCEPTED' : state,
+      marketId: offer.marketId,
+      selectionId: offer.selectionId,
+      side: side as BetRecord['side'] | undefined,
+      requestedStake: offer.sizePlaced,
+      requestedOdds: offer.price,
+      matchedStake,
+      matchedOdds: offer.averagePrice || undefined,
+      ...(offer.placedDate ? { createdAt: offer.placedDate } : {})
+    }
+  }
+
   async readOfferState(offerId: string): Promise<Ex96CurrentBet | null> {
     return this.findOffer(offerId)
   }
 
   async readSettledProfit(externalBetId: string): Promise<number | null> {
+    const match = (await this.settledOffers())?.find((item) => item.offerId === externalBetId)
+    if (!match) return null
+    return Number.isFinite(match.profit) ? Math.round(match.profit * 100) / 100 : null
+  }
+
+  private async settledOffers(): Promise<Ex96SettledBet[] | null> {
     const sinceMs = Date.now() - 7 * 24 * 60 * 60 * 1000
     const endDate = Date.now() + 24 * 60 * 60 * 1000
     const query =
@@ -829,10 +873,7 @@ export class Ex96Provider implements BettingProvider {
       '&betsType=won&betsType=lost&betsType=cancelled&betsType=lapsed&betsType=voided&sort=sort_date%2Cdesc'
     const result = await ex96Session.requestJson(`/customer/api/myBets?${query}`)
     if (!result.ok) return null
-    const settled: Ex96SettledBet[] = parseSettledMyBets(result.data)
-    const match = settled.find((item) => item.offerId === externalBetId)
-    if (!match) return null
-    return Number.isFinite(match.profit) ? Math.round(match.profit * 100) / 100 : null
+    return parseSettledMyBets(result.data)
   }
 }
 

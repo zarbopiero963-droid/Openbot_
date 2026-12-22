@@ -283,3 +283,39 @@ describe('T-B05-05 — page of a game in the system browser', () => {
     }
   })
 })
+
+describe('RC-R02 — resolution of an uncertain order from the interface', () => {
+  beforeEach(() => registerIpcHandlers())
+  const request = { betId: 'b1', decision: 'NOT_PLACED', reason: 'conferido em Minhas apostas' }
+  const uncertain = () => storageManager.saveBet({
+    id: 'b1', strategyId: 's', strategyName: 'S', eventId: 'e', eventName: 'A v B', marketId: '1.2', marketName: 'MO', selectionId: '3', selectionName: 'A',
+    side: 'BACK', odds: 2, stake: 10, status: 'UNKNOWN', mode: 'REAL', placedAt: '2026-12-01T10:00:00.000Z', clientReference: 'ref-1'
+  })
+
+  it('two steps, with LIVE off, the kill switch ON and REAL only restored: nothing of that opens a mutation', async () => {
+    await uncertain()
+    expect(await invoke('bets:to-review')).toMatchObject([{ kind: 'UNCERTAIN', blocked: expect.stringContaining('REAL'), evidence: 'NONE' }])
+    expect(await invoke('bets:resolve-prepare', request)).toMatchObject({ ok: false, error: expect.stringContaining('SIMULATION') })
+    executionEngine.setMode('REAL', { restore: true })
+    await app.activateKillSwitch()
+    const proposal = (await invoke('bets:resolve-prepare', request)) as { token: string }
+    expect(proposal).toMatchObject({ ok: true, fromStatus: 'UNKNOWN', toStatus: 'VOIDED' })
+    expect((await storageManager.getBets())[0].status).toBe('UNKNOWN')
+    m.sent = []
+    expect(await invoke('bets:resolve-confirm', proposal.token)).toEqual({ ok: true, status: 'VOIDED' })
+    expect(m.sent.map(([channel]) => channel)).toContain('bets:updated')
+    expect(await invoke('bets:to-review')).toMatchObject([{ kind: 'RESOLVED' }])
+    expect(realGate.getState().operative).toBe(false)
+    expect(app.getKillSwitch().active).toBe(true)
+  })
+
+  it('T-R02-05: the interface cannot delete the row, nor confirm without a proposal', async () => {
+    await uncertain()
+    expect(await invoke('bets:clear', ['b1'])).toBe(0)
+    for (const token of [undefined, null, '', 'b1', { token: 1 }]) expect(await invoke('bets:resolve-confirm', token)).toMatchObject({ ok: false })
+    expect((await storageManager.getBets())[0].status).toBe('UNKNOWN')
+    // Every channel about orders: a new one must be classified here.
+    expect([...m.handlers.keys()].filter((name) => name.startsWith('bets:')).sort()).toEqual(
+      ['bets:clear', 'bets:events', 'bets:list', 'bets:resolve-confirm', 'bets:resolve-prepare', 'bets:to-review'])
+  })
+})

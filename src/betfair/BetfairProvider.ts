@@ -1,3 +1,4 @@
+import { closedWithoutMatchedAmount, type OrderEvidence, type OrderEvidenceSource } from '@execution/orderEvidence'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { snapToOddsLadder } from './betfairOddsLadder'
 import type {
@@ -22,7 +23,7 @@ import {
   isDynamicScoreMarket,
   resolveDynamicScoreMarket
 } from './dynamicScoreMarket'
-import { parseMarketsFromResponse, mergeMarketCatalogueWithBook } from './responseParser'
+import { findBetfairPositionOrder, parseMarketsFromResponse, mergeMarketCatalogueWithBook } from './responseParser'
 import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
 import type { ProviderCapabilities } from '@bolt-types/index'
 
@@ -41,7 +42,9 @@ const CAPABILITIES = declareCapabilities({
   referenceLookup: { status: 'BLOCKED', note: 'documentação oficial da consulta por customerRef inacessível' }
 })
 
-export class BetfairProvider implements BettingProvider {
+export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
+  readonly gatesEveryCreate = true as const
+  readonly evidenceBy = 'ORDER_ID' as const
   private connected = false
   private balance = 0
   private balanceFetchedAt = 0
@@ -323,6 +326,30 @@ export class BetfairProvider implements BettingProvider {
     }
     this.resolutionCache.set(cacheKey, resolved)
     return resolved
+  }
+
+  /** Only by bet number, in the positions of the market of our row (a lookup by customerRef is not documented, FU-H01-D). */
+  async readOrderEvidence(bet: Readonly<BetRecord>, externalBetId?: string): Promise<OrderEvidence | null | undefined> {
+    if (!externalBetId || !betfairBrowser.isConnected()) return undefined
+    const position = await betfairApiExecutor.getMarketPositionViews(betfairBrowser.getWebContents(), [bet.marketId], { includeSettledProfit: true })
+    const order = position.ok ? findBetfairPositionOrder(position.data, bet.marketId, externalBetId) : null
+    if (!order) return undefined
+    const status = { UNMATCHED: 'UNMATCHED', MATCHED: 'ACCEPTED', SETTLED: 'ACCEPTED', CANCELLED: 'CANCELLED', LAPSED: 'LAPSED', VOIDED: 'VOIDED', UNKNOWN: undefined }[order.snapshot.lifecycle] as OrderEvidence['status'] | undefined
+    if (!status || closedWithoutMatchedAmount(status, order.matchedStake)) return undefined
+    const partlyMatched = (order.matchedStake ?? 0) > 0 && (status === 'CANCELLED' || status === 'LAPSED')
+    return {
+      // The number as Betfair gives it: the operator may have typed its other form (with or without "1:").
+      externalBetId: bet.externalBetId ?? order.snapshot.betId ?? externalBetId,
+      bookmaker: 'betfair',
+      status: partlyMatched ? 'ACCEPTED' : status,
+      marketId: bet.marketId,
+      selectionId: order.selectionId,
+      side: order.side,
+      requestedStake: order.size,
+      requestedOdds: order.price,
+      matchedStake: order.matchedStake,
+      matchedOdds: order.snapshot.matchedOdds
+    }
   }
 
   async placeBet(request: PlaceBetRequest): Promise<PlaceBetResult> {

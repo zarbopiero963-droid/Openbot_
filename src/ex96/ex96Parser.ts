@@ -15,6 +15,10 @@ function num(value: unknown): number | undefined {
     const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
     return Number.isFinite(parsed) ? parsed : undefined;
 }
+/** The answer carries this amount (`num` reads an empty text as zero). */
+export function hasAmount(value: unknown): boolean {
+    return num(value) !== undefined && String(value).trim() !== '';
+}
 function lineFromCode(code: string): string {
     const digits = code.replace(/\D/g, '');
     if (digits.length < 2)
@@ -376,6 +380,8 @@ export interface Ex96SettledBet {
     profit: number;
     averagePrice: number;
     sizeMatched: number;
+    /** 96EX did not give the matched amount: `sizeMatched` is only a default. */
+    sizeMatchedMissing?: boolean;
     settledDate?: number;
     marketId?: string;
     selectionId?: string;
@@ -421,6 +427,7 @@ export function parseSettledMyBets(payload: unknown): Ex96SettledBet[] {
             profit: num(raw.profit) ?? 0,
             averagePrice: num(raw.averagePrice) ?? num(raw.avgPriceMatched) ?? 0,
             sizeMatched: num(raw.sizeMatched) ?? 0,
+            ...(!hasAmount(raw.sizeMatched) ? { sizeMatchedMissing: true } : {}),
             settledDate: num(raw.settledDate),
             ...(marketId ? { marketId } : {}),
             ...(selectionId ? { selectionId } : {}),

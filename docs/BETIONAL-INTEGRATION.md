@@ -51,7 +51,7 @@ Preços vêm de `GET /api/events/{eventId}?marketIds={marketId}&priceDepth=10`.
 - O bot consulta a lista de novo (até 3 vezes, 1,2 s entre elas, só GET). Adota a ordem apenas se houver **exatamente uma** com o mesmo evento, mercado, runner, lado, stake e odd enviados, e que não existia antes do envio.
 - Uma ordem encontrada pela consulta **nunca é cancelada automaticamente**, mesmo que a estratégia não peça para manter ao vivo: sem referência do cliente não há prova de que a ordem é do bot (pode ser uma ordem idêntica feita à mão ou por outra instância no mesmo segundo). Ela fica registrada como não casada; confira em Minhas apostas.
 - Lista anterior indisponível ou cheia (30 itens), duas ordens compatíveis, ordem sem id ou nenhuma ordem encontrada: o resultado fica **UNKNOWN**. Confira em Minhas apostas; o bot não repete a entrada.
-- Lista vazia não prova que a ordem não existe. A Betional não aceita uma referência do cliente, então depois de reiniciar o bot não reconcilia sozinho: a aposta continua UNKNOWN.
+- Lista vazia não prova que a ordem não existe. A Betional não aceita uma referência do cliente, então depois de reiniciar o bot não reconcilia sozinho: a aposta continua UNKNOWN até o operador resolvê-la em **Histórico → Ordens a verificar** (RC-R02).
 - Testado só com mocks (nível unitário). A leitura real da lista não foi verificada (certificação RC-P03, bloqueada pelos termos da casa).
 - Ao vivo, o mercado pode atrasar a ordem (`inPlayDelayMs`, visto 5000).
 

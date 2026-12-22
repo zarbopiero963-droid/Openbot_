@@ -146,3 +146,7 @@ Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (D
 Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-B06-E** — Raccolta e controllo dei log dell'app portable in CI. Test: T-N02-FU-06.
+
+Voci aggiunte dalla PR di RC-R02; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-C01-D** — Limite di 15 minuti di windows-install-smoke troppo vicino alla durata su un runner lento. Test: T-N02-FU-07.

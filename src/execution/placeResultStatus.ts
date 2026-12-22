@@ -64,7 +64,9 @@ export function resolvePlacementStatus(
 }
 
 /** Rows that still block a new placement for the same order identity. */
-export function blocksDuplicateResend(status: BetStatus, hasExternalBetId: boolean): boolean {
+export function blocksDuplicateResend(status: BetStatus, hasExternalBetId: boolean, reviewMarked = false): boolean {
+  // RC-R02: rejected without evidence before RC-G01.
+  if (reviewMarked) return true
   if (
     status === 'ACCEPTED' || status === 'PENDING' || status === 'UNKNOWN' || status === 'UNMATCHED' ||
     status === 'SETTLED' || status === 'LAPSED' || status === 'CANCELLED' || status === 'VOIDED'

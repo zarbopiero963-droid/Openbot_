@@ -654,3 +654,49 @@ BEGIN
   VALUES ('LIVE', CASE WHEN OLD.enabled = 1 THEN 'ON' ELSE 'OFF' END, CASE WHEN NEW.enabled = 1 THEN 'ON' ELSE 'OFF' END, 'OPERATOR');
 END;
 `
+
+/**
+ * RC-R02: decisions of the operator on uncertain orders, append-only and never expired (the details of
+ * order_events are). `review_mark` marks the REAL rejections stored before the evidence rule (RC-G01) and
+ * found by the 023 baseline: they may hide an accepted order. Nothing else of those rows changes.
+ */
+export const MIGRATION_024 = `
+CREATE TABLE order_resolutions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  bet_id TEXT NOT NULL,
+  bookmaker TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  decision TEXT NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('APPLIED', 'REFUSED')),
+  refusal TEXT,
+  author TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  evidence TEXT NOT NULL,
+  from_status TEXT NOT NULL,
+  to_status TEXT NOT NULL,
+  from_external_bet_id TEXT,
+  to_external_bet_id TEXT,
+  from_review_mark TEXT,
+  from_message TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (outcome = 'REFUSED' OR (TRIM(reason) <> '' AND TRIM(evidence) <> ''))
+);
+CREATE INDEX idx_order_resolutions_bet ON order_resolutions(bet_id, id);
+CREATE TRIGGER order_resolutions_no_update BEFORE UPDATE ON order_resolutions
+BEGIN SELECT RAISE(ABORT, 'order_resolutions is append-only'); END;
+CREATE TRIGGER order_resolutions_no_delete BEFORE DELETE ON order_resolutions
+BEGIN SELECT RAISE(ABORT, 'order_resolutions is append-only'); END;
+CREATE TRIGGER order_resolutions_no_replace BEFORE INSERT ON order_resolutions
+WHEN EXISTS (SELECT 1 FROM order_resolutions WHERE id = NEW.id)
+BEGIN SELECT RAISE(ABORT, 'order_resolutions is append-only'); END;
+
+CREATE TABLE account_changes (
+  bookmaker TEXT PRIMARY KEY,
+  changed_at TEXT NOT NULL
+);
+
+ALTER TABLE bets ADD COLUMN review_mark TEXT;
+UPDATE bets SET review_mark = 'LEGACY_REJECTED'
+WHERE mode = 'REAL' AND status = 'REJECTED' AND TRIM(COALESCE(external_bet_id, '')) = ''
+  AND EXISTS (SELECT 1 FROM order_events e WHERE e.bet_id = bets.id AND e.event_type = 'BASELINE' AND e.to_status = 'REJECTED');
+`

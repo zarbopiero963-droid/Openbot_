@@ -40,6 +40,8 @@ export function betdexAveragePrice(order: BdxOrder, trades: BdxTrade[]): number 
 /** Status do OpenBot a partir da ordem BetDEX. */
 export function classifyBetdexOrder(order: BdxOrder, trades: BdxTrade[]): BetStatus {
   const matched = betdexMatchedStake(order, trades)
+  // Closed with nothing matched only when BetDEX says so: no trade, and quantities that leave nothing.
+  const nothingMatched = matched === 0 && trades.length === 0
   switch (order.status) {
     case 'Pending':
       return 'PENDING'
@@ -57,9 +59,11 @@ export function classifyBetdexOrder(order: BdxOrder, trades: BdxTrade[]): BetSta
     case 'Voided':
       return 'VOIDED'
     case 'Failed':
-      return 'REJECTED'
+      if (nothingMatched) return 'REJECTED'
+      // A trade is a real position whatever the status says; without one a missing or odd quantity proves nothing.
+      return trades.length > 0 && matched > 0 ? 'ACCEPTED' : 'UNKNOWN'
     case 'Cancelled':
-      return matched > 0 ? 'ACCEPTED' : 'LAPSED'
+      return matched > 0 ? 'ACCEPTED' : nothingMatched ? 'LAPSED' : 'UNKNOWN'
     default:
       return 'UNKNOWN'
   }

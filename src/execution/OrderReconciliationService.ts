@@ -43,8 +43,36 @@ export interface ReconciliationStorage {
   ): Promise<boolean>
 }
 
+/** REAL order still uncertain after this time despite the read-only lookups: not reconcilable (RC-B02). */
+export const AMBIGUOUS_ORDER_GRACE_MS = 15 * 60 * 1000
+
 export interface ReconciliationOptions {
   timeoutMs?: number
+  backoff?: NotFoundBackoff
+}
+
+/**
+ * RC-R02 (FU-R01-A): an order the provider keeps answering "not found" for (e.g. purged after some days) is
+ * asked for less and less often, from one minute up to one hour, once older than `graceMs`. It stays
+ * uncertain and is still reported as `not-found`. In memory: a restart asks again at once.
+ */
+export class NotFoundBackoff {
+  private readonly waiting = new Map<string, { misses: number; until: number }>()
+
+  constructor(private readonly graceMs: number, private readonly now: () => number = Date.now) {}
+
+  isWaiting(betId: string): boolean {
+    return (this.waiting.get(betId)?.until ?? 0) > this.now()
+  }
+
+  record(bet: BetRecord, notFound: boolean): void {
+    if (!notFound || this.now() - new Date(bet.placedAt).getTime() < this.graceMs) {
+      this.waiting.delete(bet.id)
+      return
+    }
+    const misses = (this.waiting.get(bet.id)?.misses ?? 0) + 1
+    this.waiting.set(bet.id, { misses, until: this.now() + Math.min(60_000 * 2 ** (misses - 1), 3_600_000) })
+  }
 }
 
 export interface ReconciliationReport {
@@ -145,8 +173,15 @@ export class OrderReconciliationService {
         continue
       }
 
+      if (options.backoff?.isWaiting(bet.id)) {
+        report.unresolved++
+        report.outcomes.push({ betId: bet.id, outcome: 'not-found' })
+        continue
+      }
+
       try {
         const result = await lookupWithTimeout(provider, bet, timeoutMs)
+        options.backoff?.record(bet, result === null || (Array.isArray(result) && result.length === 0))
         if (result === 'timeout') {
           report.unresolved++
           report.outcomes.push({ betId: bet.id, outcome: 'timeout' })

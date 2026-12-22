@@ -26,7 +26,20 @@ describe('classifyBetdexOrder', () => {
     expect(classifyBetdexOrder(order('PartiallyMatched'), [trade(4, 2.5)])).toBe('ACCEPTED')
     expect(classifyBetdexOrder(order('Won'), [trade(10, 2.5)])).toBe('SETTLED')
     expect(classifyBetdexOrder(order('Voided'), [])).toBe('VOIDED')
-    expect(classifyBetdexOrder(order('Failed'), [])).toBe('REJECTED')
+    expect(classifyBetdexOrder(order('Failed', { stakeUnmatched: 10 }), [])).toBe('REJECTED')
+  })
+
+  it.each<[string, string, Partial<BdxOrder>, BdxTrade[], string]>([
+    ['a trade is a position', 'Failed', { stakeUnmatched: 6 }, [trade(4, 2.5)], 'ACCEPTED'],
+    ['everything voided', 'Failed', { stakeUnmatched: 0, stakeVoided: 10 }, [], 'REJECTED'],
+    ['quantities that leave a part', 'Failed', { stakeUnmatched: 6 }, [], 'UNKNOWN'],
+    ['no quantities', 'Failed', {}, [], 'UNKNOWN'],
+    ['a trade without its stake', 'Failed', { stakeUnmatched: 10 }, [trade(undefined as never, 2.5)], 'UNKNOWN'],
+    ['a trade without its stake', 'Cancelled', { stakeUnmatched: 10 }, [trade(undefined as never, 2.5)], 'UNKNOWN'],
+    ['no stake at all', 'Cancelled', { stake: undefined as never }, [], 'UNKNOWN'],
+    ['nothing matched', 'Cancelled', { stakeUnmatched: 10 }, [], 'LAPSED']
+  ])('chiusa solo se nulla è stato abbinato: %s (%s)', (_name, status, extra, trades, expected) => {
+    expect(classifyBetdexOrder(order(status, extra), trades)).toBe(expected)
   })
 
   it('cancelada com parte casada continua valendo', () => {

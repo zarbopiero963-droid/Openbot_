@@ -21,7 +21,8 @@ export class RealGate {
   private live = false
   private mode: OperationMode = 'SIMULATION'
   private confirmed = false
-  private readonly placement = new AsyncLocalStorage<{ open: boolean }>()
+  private readonly placement = new AsyncLocalStorage<{ open: boolean; finished: boolean }>()
+  private creates = 0
 
   getState(): RealGateState {
     return { live: this.live, mode: this.mode, operative: this.closedBecause() === null }
@@ -56,19 +57,29 @@ export class RealGate {
     const killed = killSwitch.blockMutation(operation)
     if (killed) return { reason: 'KILL_SWITCH', message: killed }
     if (kind === 'cancel' && this.live && this.placement.getStore()?.open) return null
-    const closed = this.closedBecause()
-    if (!closed) return null
+    // Whatever a finished placement left running may not send its order any more: its outcome is already decided.
+    const closed = kind === 'create' && this.placement.getStore()?.finished ? 'envio já encerrado' : this.closedBecause()
+    if (!closed) {
+      if (kind === 'create') this.creates++
+      return null
+    }
     logger.warning(`${closed}: ${operation} não enviado`, 'RealGate')
     return { reason: 'REAL_DISABLED', message: `${closed} — operação não enviada` }
   }
 
+  /** Requests that can make an order allowed so far, in the whole process: equal before and after = none left. */
+  createCount(): number {
+    return this.creates
+  }
+
   /** Runs one REAL placement. Timers it leaves behind inherit the context, but find it closed. */
   async runPlacement<T>(place: () => Promise<T>): Promise<T> {
-    const context = { open: this.closedBecause() === null }
+    const context = { open: this.closedBecause() === null, finished: false }
     try {
       return await this.placement.run(context, place)
     } finally {
       context.open = false
+      context.finished = true
     }
   }
 }

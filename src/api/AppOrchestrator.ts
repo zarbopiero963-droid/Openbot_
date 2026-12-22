@@ -14,6 +14,7 @@ import { buildBetfairFootballEventUrl, exchangeUrlForBetfairSite } from '@betfai
 import { futoddsClient } from '@futodds/index'
 import { strategyEngine } from '@strategies/index'
 import { executionEngine, settlementService, MAGIC_UNMATCHED_REFRESH_MS } from '@execution/index'
+import { OrderResolutionService } from '@execution/OrderResolutionService'
 import { killSwitch, type KillSwitchState } from '@execution/killSwitch'
 import { realGate } from '@execution/realGate'
 import { shouldRunSimulationReconciliation } from '../execution/simulationReconciliation'
@@ -70,6 +71,10 @@ import type {
   BetfairSite,
   OperationMode,
   OrderEvent,
+  OrderResolutionProposal,
+  OrderResolutionRequest,
+  OrderResolutionResult,
+  OrderToReview,
   SessionInfo,
   Strategy,
   RealGateState
@@ -1074,6 +1079,30 @@ export class AppOrchestrator {
     return this.historyReconcileInflight
   }
 
+  private readonly orderResolutions = new OrderResolutionService({
+    storage: storageManager,
+    mode: () => executionEngine.getMode(),
+    source: () => (this.bookmaker ? PROVIDERS[this.bookmaker] : null)
+  })
+
+  /** RC-R02: orders the operator may have to check. Read only. */
+  getOrdersToReview(): OrderToReview[] {
+    return this.orderResolutions.list()
+  }
+
+  /** First step of a manual resolution: checks and reads, changes nothing. */
+  async prepareOrderResolution(request: OrderResolutionRequest): Promise<OrderResolutionProposal> {
+    return this.orderResolutions.prepare(request)
+  }
+
+  /** Second step: applies the proposal shown to the operator, or refuses it. Never talks to a bookmaker. */
+  async confirmOrderResolution(token: string): Promise<OrderResolutionResult> {
+    const result = await this.orderResolutions.confirm(token)
+    logger.info(result.ok ? `Ordem resolvida pelo operador: ${result.status}` : `Resolução recusada: ${result.error}`, 'History')
+    this.broadcastBetsUpdated()
+    return result
+  }
+
   /** Append-only history of one order: read only. */
   async getOrderEvents(betId: string): Promise<OrderEvent[]> {
     return storageManager.getOrderEvents(betId)
@@ -1233,10 +1262,13 @@ export class AppOrchestrator {
     if (!trimmed) return { valid: false, error: 'Informe a chave da API Magic Markets.' }
     return this.changeCredential('magicmarkets', async () => {
       const before = { connected: magicMarketsProvider.isConnected(), house: getActiveBookmaker() }
+      const previousKey = magicApiKeyStore.retrieve()
       const result = magicApiKeyStore.store(trimmed)
       if (!result.ok) return { valid: false, error: result.error }
       try {
         await magicMarketsProvider.connect()
+        // The API names no account: a new key may be another one (FU-R01-B).
+        if (previousKey !== trimmed) await storageManager.recordAccountChange('magicmarkets')
         return this.saved(result)
       } catch (err) {
         magicApiKeyStore.undoStore()

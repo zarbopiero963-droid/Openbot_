@@ -168,6 +168,20 @@ export function matchesBetionalOffer(row: Record<string, unknown>, sent: Betiona
   )
 }
 
+/** Identity of an order as Betional lists it; null when any part is missing. */
+export function describeBetionalOffer(
+  row: Record<string, unknown>
+): { id: string; eventId: string; marketId: string; runnerId: string; side: BetSide; stake: number } | null {
+  const id = asId(row.id)
+  const eventId = firstText(row, ['eventId', 'event_id'])
+  const marketId = firstText(row, ['marketId', 'market_id'])
+  const runnerId = firstText(row, ['runnerId', 'runner_id'])
+  const side = typeof row.side === 'string' ? row.side.trim().toUpperCase() : ''
+  const stake = asNumber(row.stake)
+  if (!id || !eventId || !marketId || !runnerId || (side !== 'BACK' && side !== 'LAY') || stake === null) return null
+  return { id, eventId, marketId, runnerId, side, stake }
+}
+
 export type BetionalOrderLookup =
   | { kind: 'found'; offer: Record<string, unknown> }
   | { kind: 'none' }
@@ -193,9 +207,14 @@ export function findNewBetionalOrder(
   return { kind: 'ambiguous' }
 }
 
+/** undefined when Betional did not say it (`classifyBetionalOrder` completes it with zero). */
+export function betionalMatchedStake(offer: Record<string, unknown>): number | undefined {
+  return asNumber(offer.stakeMatched ?? offer['stake-matched']) ?? undefined
+}
+
 export function classifyBetionalOrder(offer: Record<string, unknown>): BetionalOrderState {
   const stake = asNumber(offer.stake) ?? 0
-  const stakeMatched = asNumber(offer.stakeMatched ?? offer['stake-matched']) ?? 0
+  const stakeMatched = betionalMatchedStake(offer) ?? 0
   const matchedRatio = stake > 0 ? Math.min(1, Math.max(0, stakeMatched / stake)) : 0
   const rawStatus = typeof offer.status === 'string' ? offer.status : ''
   const status = rawStatus.toLowerCase()

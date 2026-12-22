@@ -140,6 +140,9 @@ const boltAPI = {
   deleteStrategy: (id: string) => ipcRenderer.invoke('strategies:delete', id),
   listBets: (filter?: Record<string, string>) => ipcRenderer.invoke('bets:list', filter),
   listOrderEvents: (betId: string) => ipcRenderer.invoke('bets:events', betId),
+  listOrdersToReview: () => ipcRenderer.invoke('bets:to-review'),
+  prepareOrderResolution: (request: unknown) => ipcRenderer.invoke('bets:resolve-prepare', request),
+  confirmOrderResolution: (token: string) => ipcRenderer.invoke('bets:resolve-confirm', token),
   clearBets: (ids: string[]) => ipcRenderer.invoke('bets:clear', ids),
   onBetsUpdated: (callback: () => void) => {
     const handler = () => callback()
