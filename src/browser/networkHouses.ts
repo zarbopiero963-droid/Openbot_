@@ -1,9 +1,10 @@
 import type { DiagnosticOperationType, RecordableHouse } from '@bolt-types/index'
+import { isLoginPath } from './networkRedaction'
 import { BETFAIR_DOMAINS, BETIONAL_DOMAINS, EX96_DOMAINS } from './officialLinks'
 
 /** RC-G03: what is recorded of every house used through a browser. Only its own domains: never the other sites its pages call. */
 const DOMAINS: Record<RecordableHouse, readonly string[]> = {
-  betfair: [...BETFAIR_DOMAINS, 'onetrust.com'],
+  betfair: BETFAIR_DOMAINS,
   betional: BETIONAL_DOMAINS,
   ex96: EX96_DOMAINS
 }
@@ -44,7 +45,7 @@ export function operationOf(house: RecordableHouse, url: string, method: string,
 /** A request that carries the credentials of the user: neither it nor its answer is recorded, only that it happened. */
 function sendsPassword(url: string, method: string, body = ''): boolean {
   if (method === 'GET') return false
-  return /\/(login|signin|sign-in|authenticate|register|signup|password|callback)(\/|\?|$)/i.test(url) || /passw|senha|["'&]pwd|^pwd/i.test(body)
+  return isLoginPath(new URL(url).pathname) || /passw|senha|["'&]pwd|^pwd/i.test(body)
 }
 
 function betfairOperation(
@@ -59,7 +60,7 @@ function betfairOperation(
     return 'login'
   }
 
-  if (lower.includes('onetrust') || lower.includes('cookie') || lower.includes('dcc.betfair')) {
+  if (lower.includes('cookie') || lower.includes('dcc.betfair')) {
     return 'cookies'
   }
 

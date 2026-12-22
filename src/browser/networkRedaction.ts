@@ -12,20 +12,55 @@ const READABLE_HEADERS = new Set([
 ])
 const RATE_LIMIT_HEADER = /^(x-)?rate-?limit-[a-z-]{1,30}$/
 
-/** More names of secrets, looked for as whole words of the name: `pin` must not hide `shipping`. */
-const SECRET_WORD = /(^|_)(auth|otp|pin|pwd|cvv|cvc|sid|csrf|xsrf|sig|signature|nonce|captcha|recaptcha|fingerprint|ak|app_?key|access_?key|private_?key|refresh|bearer)(_|$)/
+/** More names of secrets, looked for as whole words of the name: `pin` must not hide `shipping`. English, Portuguese, Spanish. */
+const SECRET_WORD = new RegExp(`(^|_)(${[
+  'auth|authenticate|authentication|authorize|otp|totp|mfa|2fa|two_?factor|pin|pwd|pswd|pw|pass|passcode|passphrase|cvv|cvc|sid|csrf|xsrf|sig|signature|nonce',
+  'captcha|recaptcha|fingerprint|ak|app_?key|access_?key|private_?key|refresh|bearer|segredo|contrasena|clave|chave(?!_(mercado|evento|jogo|partida))',
+  '(verification|verify|security|sms|login|confirmation|confirm|activation|access|backup|recovery|reset|one_time)_?code',
+  'codigo_(de_)?(verificacao|seguranca|acesso|confirmacao|autenticacao|ativacao|sms|email)'
+].join('|')})(_|$)`)
+/** Who the data is about. Followed by `Id` or `Number` also without a separator (`userid`), and in the plural (`/users/7`). */
+const PERSON = '(user|account|customer|client|member|punter|profile|owner|holder|usuario|cliente|conta|titular)s?'
 /** Data of the person or of the account. */
-const PERSONAL_WORD = /(^|_)(user|username|login|nick|nickname|e_?mail|phone|mobile|telefone|celular|fone|(first|last|full|middle|given|family|display|sur)_?name|surname|nome|sobrenome|cpf|cnpj|rg|document|documento|passport|tax_id|ssn|birth|birthday|birthdate|nascimento|dob|address|endereco|street|zip|zipcode|postal|postcode|cep|account|customer|client|member|punter|profile|iban|pix|card|ip|device|latitude|longitude|lat|lng|geolocation)(_|$)/
+const PERSONAL_WORD = new RegExp(`(^|_)(${[
+  `${PERSON}(id|no|number|name|code)?`,
+  'player_?(id|no|number|code|login)|uid|login|loginname|nick|nickname|apelido|e_?mail|phone|mobile|telefone|celular|fone|whatsapp',
+  '(first|last|full|middle|given|family|display|screen|sur)_?name|surname|nome|sobrenome',
+  'cpf|cnpj|rg|document|documento|passport|tax_id|ssn|birth|birthday|birthdate|nascimento|dob|gender|genero|sexo',
+  'address|endereco|street|rua|logradouro|bairro|city|cidade|zip|zipcode|postal|postcode|cep',
+  'iban|agencia|pix|card|ip|device|latitude|longitude|lat|lng|geolocation'
+].join('|')})(_|$)`)
 /** The reference OpenBot gives to its own orders. */
 const NOT_PERSONAL = /^customer_(strategy_)?refs?$/
 /** What stays readable inside the data of an account: it describes the format, not the person. */
-const READABLE_IN_ACCOUNT = /(^|_)(currency|currency_code|status|state|type)$/
-const AMOUNT = /(^|_)(balance|amount|exposure|credit|available|limit|total|bonus|count|retained|commission|discount|rate|points)(_|$)/
-const ID_NAME = /(^|_)(id|ids|uuid|ref|refs|key)$/
+const READABLE_IN_ACCOUNT = /(^|_)(currency|currency_code|moeda|status|situacao|state|type|tipo)$/
+const AMOUNT = /(^|_)(balance|saldo|amount|valor|exposure|credit|available|disponivel|limit|limite|total|bonus|count|retained|commission|comissao|discount|rate|points)(_|$)/
+const ID_NAME = /(^|_)(id|ids|uid|uuid|ref|refs)$/
+/** What sends or receives the credentials: whatever comes with it is taken for one. */
+const LOGIN_WORD = /(^|_)(login|log_in|logon|sign_?in|sign_?on|sign_?up|register|auth|authenticate|authentication|authorize)(_|$)/
+/** `{"op":"login","args":[…]}`, `{"field":"password","val":"…"}`: a field that names what another one holds. */
+const LABEL_FIELD = /^(name|key|header|field|id|op|operation|method|action|event|type|kind|cmd|command|channel|topic|param|nome|campo|tipo)$/
+const LABELLED_FIELD = /^(value|val|values|v|data|args|arguments|params|parameters|payload|content|body|message|msg|text|d|valor|dados)$/
+/** A name, not a sentence: "Red Card" is a market. */
+const IDENTIFIER = /^[\w.-]{1,40}$/
+
+/** What may follow a personal name in an address without being the person: `/account/wallet`. */
+const ROUTE_WORD = new RegExp(`^(${[
+  'api|rest|www|ws|sockjs|websocket|graphql|v\\d+|public|private|secure|static|index|me|self|current|new|all|list|search|by_?id|by',
+  'wallets?|balances?|funds|statements?|transactions?|payments?|deposits?|withdrawals?|bonus(es)?|limits?|exposure|currency|currencies|history|activity',
+  'orders?|bets?|my_?bets|open_?bets|place_?bets?|cancel_?bets?|positions?|markets?|events?|sports?|odds|prices?|multiple_market_prices|favou?rites',
+  'settings|preferences|details?|info|data|summary|status|state|config|notifications?|messages?|limits|verification|verify|check|validate|refresh|logout|logoff|start|end|callback|properties'
+].join('|')})$`)
+/** The status of an answer, not the code of a login. */
+const ERROR_CODE = /^([A-Z]+([_-][A-Z]+)*([_-]\d{1,4})?|[A-Za-z]{1,7}|-?\d{1,4})$/
 
 const EMAIL = /[\w.+-]{1,64}(@|%40)[\w-]{1,63}(\.[\w-]{1,63}){1,4}/g
 const CPF = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g
 const IPV4 = /(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/g
+/** Eleven digits are a CPF only with the right check digits, sixteen a card only with the right one: identifiers are long numbers too. */
+const DIGITS = /(?<![\d.])(\d{11}|\d{16}|(?:\d{4}[ -]){3}\d{4})(?![\d.])/g
+const PHONE = /(?<![\w+])\+\d[\d ()-]{8,18}\d(?!\d)/g
+const IPV6 = /(?<![\w:.])[\da-f:]{7,39}(?![\w:.])/gi
 const UUID = /(?<![\w-])[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}(?![\w-])/gi
 /** A long run of letters and digits that is not made of words. */
 const OPAQUE = /(?<![\w+=-])[\w+=-]{20,}(?![\w+=-])/g
@@ -37,18 +72,66 @@ const EMPTY_FRAME = /^(?:|o|h|\d{1,3}|ping|pong|\r?\n)$/i
 const MAX_TEXT = 20_000
 const MAX_DEPTH = 40
 
-/** `clientIp`, `client-ip` and `CLIENT_IP` are the same name. */
+/** Every secret is at least this long: they are looked for by their beginning. */
+const MIN_SECRET = 6
+/** A recording with more secrets than these ends: none is ever forgotten to make room. */
+const MAX_SEEN = 50_000
+const MAX_SEEN_LENGTH = 10_000_000
+const FILTER_MASK = 0xfffff
+
+/** `clientIp`, `client-ip` and `CLIENT_IP` are the same name. Without accents. */
 function words(name: string): string {
-  return name.replace(/([a-z\d])([A-Z])/g, '$1_$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2').toLowerCase().replace(/[^a-z\d]+/g, '_')
+  return name.normalize('NFD').replace(/\p{M}/gu, '').replace(/([a-z\d])([A-Z])/g, '$1_$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2').toLowerCase().replace(/[^a-z\d]+/g, '_')
 }
 
-function isSecret(name: string): boolean {
-  return isSensitiveName(name) || SECRET_WORD.test(words(name))
+/** The same names come back in every row of an answer. */
+function remembered(test: (name: string) => boolean): (name: string) => boolean {
+  const answers = new Map<string, boolean>()
+  return (name) => {
+    const known = answers.get(name)
+    if (known !== undefined) return known
+    if (answers.size >= 5000) answers.clear()
+    const answer = test(name)
+    if (name.length <= 100) answers.set(name, answer)
+    return answer
+  }
 }
 
-function isPersonal(name: string): boolean {
+const isSecret = remembered((name) => isSensitiveName(name) || SECRET_WORD.test(words(name)))
+
+const isPersonal = remembered((name) => {
   const text = words(name)
   return PERSONAL_WORD.test(text) && !NOT_PERSONAL.test(text)
+})
+
+/** The name written beside a value, when it says that the value is reserved. */
+function reservedLabel(label: unknown): label is string {
+  return typeof label === 'string' && IDENTIFIER.test(label) && (isSecret(label) || isPersonal(label) || LOGIN_WORD.test(words(label)))
+}
+
+/** The address of a request that carries or answers credentials. */
+export function isLoginPath(path: string): boolean {
+  return path.split('/').some((part) => /(^|_)(login|sign_?in|sign_?up|authenticate|register|password|senha|callback|otp|totp|mfa|2fa|two_?factor|oauth\d?|(verify|verification)_(code|email|phone|login)|email_verification)(_|$)/.test(words(part)))
+    || /\/auth\/(.*\/)?(verify|confirm|challenge|token)(\/|$)/i.test(path)
+}
+
+function isCpf(digits: string): boolean {
+  if (/^(\d)\1+$/.test(digits)) return false
+  const check = (length: number): number => {
+    let sum = 0
+    for (let i = 0; i < length; i++) sum += Number(digits[i]) * (length + 1 - i)
+    return ((sum * 10) % 11) % 10
+  }
+  return check(9) === Number(digits[9]) && check(10) === Number(digits[10])
+}
+
+function isCard(digits: string): boolean {
+  let sum = 0
+  for (let i = 0; i < digits.length; i++) {
+    const digit = Number(digits[digits.length - 1 - i]) * (i % 2 ? 2 : 1)
+    sum += digit > 9 ? digit - 9 : digit
+  }
+  return sum % 10 === 0
 }
 
 function isOpaque(text: string): boolean {
@@ -67,7 +150,10 @@ export interface RedactedBody {
 export class NetworkRedactor {
   /** Secrets met during this recording: whatever the name of the field that repeats them, they are never written. */
   private readonly seen = new Set<string>()
-  private ordered: string[] | null = null
+  private seenLength = 0
+  /** The beginnings of the secrets, and the lengths of those that begin so: reading does not depend on how many they are. */
+  private readonly beginnings = new Map<string, number[]>()
+  private filter: Uint8Array | null = null
 
   constructor(private readonly maxBody = 100_000) {}
 
@@ -77,27 +163,84 @@ export class NetworkRedactor {
     const text = String(value).trim()
     if (!text || text.includes(MASK)) return
     const digitsOnly = /^\d+$/.test(text)
-    if (text.length < (sure || digitsOnly ? 6 : 8)) return
+    if (text.length < (sure || digitsOnly ? MIN_SECRET : 8)) return
     if (!sure && !digitsOnly && text.length < 16 && !(/\d/.test(text) && /[a-z]/i.test(text))) return
-    for (const form of [text, encodeURIComponent(text.toWellFormed()), JSON.stringify(text).slice(1, -1)]) this.seen.add(form)
-    this.ordered = null
+    for (const form of [text, encodeURIComponent(text.toWellFormed()), JSON.stringify(text).slice(1, -1)]) this.remember(form)
   }
 
+  /** True: too many secrets for one recording. */
+  get full(): boolean {
+    return this.seen.size > MAX_SEEN || this.seenLength > MAX_SEEN_LENGTH
+  }
+
+  private remember(secret: string): void {
+    if (this.seen.has(secret)) return
+    this.seen.add(secret)
+    this.seenLength += secret.length
+    const beginning = secret.slice(0, MIN_SECRET)
+    const lengths = this.beginnings.get(beginning)
+    if (!lengths) this.beginnings.set(beginning, [secret.length])
+    else if (!lengths.includes(secret.length)) lengths.push(secret.length)
+    this.filter ??= new Uint8Array(FILTER_MASK + 1)
+    let hash = 0
+    for (let i = 0; i < MIN_SECRET; i++) hash = ((hash << 4) ^ secret.charCodeAt(i)) & FILTER_MASK
+    this.filter[hash] = 1
+  }
+
+  /** One pass over the text, whatever the number of secrets. */
   private withoutSeen(text: string): string {
-    let result = text
-    this.ordered ??= [...this.seen].sort((a, b) => b.length - a.length)
-    for (const secret of this.ordered) {
-      if (!result.includes(secret)) continue
-      // Digits alone may be a part of another number.
-      result = /^\d+$/.test(secret) ? result.replace(new RegExp(`(?<![\\d.])${secret}(?![\\d.])`, 'g'), MASK) : result.replaceAll(secret, MASK)
+    const filter = this.filter
+    if (!filter || text.length < MIN_SECRET) return text
+    let result = ''
+    let written = 0
+    let from = -1
+    let to = -1
+    let hash = 0
+    for (let i = 0; i < text.length; i++) {
+      // Of the last five characters only: the older ones are shifted out.
+      hash = ((hash << 4) ^ text.charCodeAt(i)) & FILTER_MASK
+      const at = i - MIN_SECRET + 1
+      if (at < 0 || !filter[hash]) continue
+      const end = this.secretAt(text, at)
+      if (end < 0) continue
+      if (from >= 0 && at < to) to = Math.max(to, end)
+      else {
+        if (from >= 0) {
+          result += text.slice(written, from) + MASK
+          written = to
+        }
+        from = at
+        to = end
+      }
     }
-    return result
+    return from < 0 ? text : result + text.slice(written, from) + MASK + text.slice(to)
+  }
+
+  /** Where the longest secret that begins here ends. */
+  private secretAt(text: string, at: number): number {
+    let end = -1
+    for (const length of this.beginnings.get(text.slice(at, at + MIN_SECRET)) ?? []) {
+      if (at + length <= end || at + length > text.length) continue
+      const secret = text.slice(at, at + length)
+      if (!this.seen.has(secret)) continue
+      // Digits alone may be a part of another number.
+      if (/^\d+$/.test(secret) && (/[\d.]/.test(text[at - 1] ?? '') || /[\d.]/.test(text[at + length] ?? ''))) continue
+      end = at + length
+    }
+    return end
   }
 
   text(text: string, name = ''): string {
     if (text.length > MAX_TEXT) return MASK
     let result = redact(this.withoutSeen(text)).replace(EMAIL, MASK).replace(CPF, MASK).replace(IPV4, MASK)
-    if (!ID_NAME.test(words(name))) result = result.replace(UUID, MASK).replace(OPAQUE, (part) => (isOpaque(part) ? MASK : part))
+      .replace(PHONE, (part) => (/^\D*(\d\D*){10,15}$/.test(part) ? MASK : part))
+      .replace(IPV6, (part) => (/[\da-f]/i.test(part) && (part.includes('::') || part.split(':').length === 8) ? MASK : part))
+    if (!ID_NAME.test(words(name))) {
+      result = result.replace(UUID, MASK).replace(OPAQUE, (part) => (isOpaque(part) ? MASK : part)).replace(DIGITS, (part) => {
+        const digits = part.replace(/\D/g, '')
+        return (digits.length === 11 ? isCpf(digits) : isCard(digits)) ? MASK : part
+      })
+    }
     return result
   }
 
@@ -124,9 +267,21 @@ export class NetworkRedactor {
     } catch {
       return '[endereço inválido]'
     }
+    let before = ''
     const path = parsed.pathname.split('/').map((part) => {
       let plain = part
       try { plain = decodeURIComponent(part) } catch { /* as it is */ }
+      const field = words(plain)
+      const follows = isPersonal(before) || isSecret(before)
+      const route = ROUTE_WORD.test(field) || isPersonal(plain) || isSecret(plain)
+      before = ''
+      // `/users/7`, `/account/name`, `/user-991234`: the same as a field with that name.
+      if ((part && follows && !route) || (route && /\d{4,}/.test(plain))) {
+        this.learn(plain)
+        for (const digits of plain.match(/\d{6,}/g) ?? []) this.learn(digits)
+        return encodeURIComponent(MASK)
+      }
+      before = plain
       const safe = this.text(plain)
       return safe === plain ? part : encodeURIComponent(safe)
     })
@@ -144,9 +299,9 @@ export class NetworkRedactor {
       const name = plain(at < 0 ? pair : pair.slice(0, at))
       const safeName = encodeURIComponent(this.text(name))
       // The code of a login that comes back from another page.
-      if (name === 'code' && at >= 0) {
+      if (/^code(_\d*)?$/.test(words(name)) && at >= 0) {
         this.learn(plain(pair.slice(at + 1)))
-        return `code=${MASK}`
+        return `${safeName}=${MASK}`
       }
       return at < 0 ? safeName : `${safeName}=${encodeURIComponent(String(this.value(plain(pair.slice(at + 1)), name)))}`
     }).join('&')
@@ -162,6 +317,9 @@ export class NetworkRedactor {
     }
     const personal = isPersonal(name)
     if (Array.isArray(value)) {
+      // ["login", "name", "password"], ["email", "value"]
+      const first: unknown = value[0]
+      if (value.length > 1 && reservedLabel(first)) return [this.text(first), ...value.slice(1).map((item) => this.labelled(item, first, account, depth))]
       return value.map((item, index) => {
         const before: unknown = value[index - 1]
         // ["authorization", "value"]
@@ -172,28 +330,39 @@ export class NetworkRedactor {
     }
     if (typeof value === 'object') {
       const fields = value as Record<string, unknown>
-      // {"name": "authorization", "value": "…"}
-      const label = [fields.name, fields.key, fields.header].find((item) => typeof item === 'string' && item.length <= 40 && (isSecret(item) || isPersonal(item)))
+      const label = Object.entries(fields).find(([key, item]) => LABEL_FIELD.test(words(key)) && reservedLabel(item))?.[1]
       return Object.fromEntries(Object.entries(fields).map(([key, item]) => [
         this.text(key),
-        this.value(item, key === 'value' && typeof label === 'string' ? label : key, account || personal, depth + 1)
+        typeof label === 'string' && LABELLED_FIELD.test(words(key)) ? this.labelled(item, label, account, depth) : this.value(item, key, account || personal, depth + 1)
       ]))
     }
     const field = words(name)
+    if (field === 'code' && !ERROR_CODE.test(String(value))) {
+      this.learn(value, true)
+      return MASK
+    }
     if (typeof value === 'number') {
       if (this.seen.has(String(value))) return MASK
-      if (!(personal || (account && /(^|_)(id|number|no)$/.test(field))) || AMOUNT.test(field) || READABLE_IN_ACCOUNT.test(field)) return value
+      if (!(personal || (account && /(^|_)(id|uid|number|no)$/.test(field))) || AMOUNT.test(field) || READABLE_IN_ACCOUNT.test(field)) return value
       this.learn(value)
       return MASK
     }
     const text = String(value)
     if ((personal || account) && text && !READABLE_IN_ACCOUNT.test(field) && !(AMOUNT.test(field) && /^-?[\d.,]+$/.test(text))) {
       // Not the names of the person: a team may have the same.
-      if (ID_NAME.test(field) || /user|login|mail/.test(field)) this.learn(text)
+      if (ID_NAME.test(field) || /user|usuario|login|mail/.test(field)) this.learn(text)
       return MASK
     }
     const nested = this.nested(text, depth)
     return nested ?? this.text(text, name)
+  }
+
+  /** The value of a field named by another one. */
+  private labelled(item: unknown, label: string, account: boolean, depth: number): unknown {
+    if (!LOGIN_WORD.test(words(label))) return this.value(item, label, account, depth + 1)
+    if (item === null || item === undefined || typeof item === 'boolean') return item
+    this.learnAll(item, true)
+    return MASK
   }
 
   /** JSON written inside a text: SockJS and some requests do it more than once. */
@@ -222,8 +391,8 @@ export class NetworkRedactor {
       const form = /x-www-form-urlencoded/i.test(contentType) || /^[\w.[\]%-]{1,100}=[^\s&]*(&[\w.[\]%-]{1,100}=[^\s&]*)*$/.test(raw)
       return form && raw.length <= this.maxBody ? { value: this.form(raw) } : { note: 'omitted' }
     }
-    // A text alone has no name that says what it is: a login token may be answered this way.
-    if (typeof parsed === 'string') return { note: 'omitted' }
+    // A text or a number alone has no name that says what it is: a login token may be answered this way.
+    if (typeof parsed === 'string' || typeof parsed === 'number') return { note: 'omitted' }
     // Shortened before the redaction, which would hold the application for long on a large answer.
     const short = raw.length <= this.maxBody ? parsed : this.shortened(parsed)
     if (short === undefined) return { note: 'omitted' }

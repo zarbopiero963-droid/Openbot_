@@ -232,10 +232,10 @@ export class AppOrchestrator {
       }
     })
 
-    networkRecorder.subscribe((entry) => {
+    networkRecorder.subscribe(() => {
       for (const win of BrowserWindow.getAllWindows()) {
         if (!win.isDestroyed()) {
-          win.webContents.send('diagnostic:entry', entry)
+          win.webContents.send('diagnostic:changed')
         }
       }
     })
@@ -380,6 +380,8 @@ export class AppOrchestrator {
     // A bookmaker switch must never occur between a SIM market read and its ledger/status writes.
     const updateBookmakerScope = async () => {
       this.bookmaker = bookmaker
+      // Again: one may have started while this was waiting for the orders.
+      void networkRecorder.discard()
       setActiveBookmaker(bookmaker)
       storageManager.setBookmaker(bookmaker)
       authManager.setBookmaker(bookmaker)
@@ -1197,11 +1199,11 @@ export class AppOrchestrator {
   }
 
   getDiagnosticEntries() {
-    return networkRecorder.getEntries()
+    return networkRecorder.shownEntries()
   }
 
   addDiagnosticMarker(label: string) {
-    return networkRecorder.addMarker(label)
+    networkRecorder.addMarker(label)
   }
 
   clearDiagnostic() {

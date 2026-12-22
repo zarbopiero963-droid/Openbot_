@@ -17,6 +17,8 @@ const MAX_ENTRIES = 1000
 const MAX_TOTAL = 20_000_000
 /** Longer answers are not read at all. */
 const MAX_RAW_BODY = 5_000_000
+/** What the interface shows. */
+const SHOWN_ENTRIES = 80
 /** Of each connection: a price stream repeats the same format. */
 const MAX_FRAMES = 300
 /** A recording forgotten by the user ends by itself. */
@@ -48,20 +50,30 @@ class Recording {
   private readonly sockets = new Map<string, { url: string; frames: number }>()
   /** Headers added by the browser, cookies included. They may arrive before the request they belong to. */
   private readonly extra = new Map<string, { sent?: Record<string, string>; received?: Record<string, string> }>()
+  /** Requests of the other sites called by the page: nothing of them is read. */
+  private readonly others = new Set<string>()
   private readonly redactor = new NetworkRedactor()
+  private readonly givenLabel: string | undefined
 
-  constructor(
-    readonly house: RecordableHouse,
-    readonly label: string | undefined,
-    private readonly onEntry: (entry: DiagnosticNetworkEntry) => void
-  ) {}
+  constructor(readonly house: RecordableHouse, label: string | undefined, private readonly onEntry: () => void) {
+    this.givenLabel = label ? this.redactor.text(label) : undefined
+  }
+
+  /** Read again as the entries are: what the user wrote may turn out to be a secret. */
+  get label(): string | undefined {
+    return this.redactor.again(this.givenLabel)
+  }
+
+  get full(): boolean {
+    return this.redactor.full
+  }
 
   get count(): number {
     return this.entries.length
   }
 
-  read(): DiagnosticNetworkEntry[] {
-    return this.entries.map(({ entry }) => this.redactor.again(entry))
+  read(last = MAX_ENTRIES): DiagnosticNetworkEntry[] {
+    return this.entries.slice(-last).map(({ entry }) => this.redactor.again(entry))
   }
 
   has(operation: DiagnosticOperationType): boolean {
@@ -88,12 +100,17 @@ class Recording {
       this.total -= this.entries.shift()!.size
       this.dropped++
     }
-    this.onEntry(entry)
+    this.onEntry()
     return entry
   }
 
   event(event: CaptureEvent, params: Record<string, unknown>): void {
+    if (this.endedAt) return
     const id = String(params.requestId ?? '')
+    if (this.others.has(id) && event !== 'Network.requestWillBeSent') {
+      if (event === 'Network.loadingFinished' || event === 'Network.loadingFailed') this.others.delete(id)
+      return
+    }
     switch (event) {
       case 'Network.requestWillBeSent': return this.request(id, params)
       case 'Network.requestWillBeSentExtraInfo': return this.moreHeaders(id, { sent: this.redactor.headers(params.headers as Headers) })
@@ -118,7 +135,13 @@ class Recording {
       this.response(id, params.redirectResponse)
       this.complete(id, { note: 'empty' })
     }
-    if (!isRecordableUrl(this.house, request.url)) return
+    this.others.delete(id)
+    if (!isRecordableUrl(this.house, request.url)) {
+      this.extra.delete(id)
+      this.others.add(id)
+      if (this.others.size > MAX_ENTRIES) this.others.delete(this.others.values().next().value!)
+      return
+    }
     const operationType = operationOf(this.house, request.url, request.method, request.postData)
     const type = Object.entries(request.headers ?? {}).find(([name]) => name.toLowerCase() === 'content-type')?.[1]
     // Always read: what a login sends is not written, but is recognised anywhere else.
@@ -238,10 +261,11 @@ class Recording {
 export class NetworkRecorder {
   private current: Recording | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
-  private starting = false
-  private readonly listeners = new Set<(entry: DiagnosticNetworkEntry) => void>()
+  private starting: Recording | null = null
+  private readonly listeners = new Set<() => void>()
 
-  subscribe(listener: (entry: DiagnosticNetworkEntry) => void): () => void {
+  /** Something was added. Its content is only given by `getEntries`, which reads it again. */
+  subscribe(listener: () => void): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
   }
@@ -252,12 +276,11 @@ export class NetworkRecorder {
 
   async start(house: RecordableHouse, page: Page, label?: string): Promise<void> {
     if (this.isRecording() || this.starting) throw new Error('Já existe uma gravação em andamento')
-    this.starting = true
+    const recording = new Recording(house, label?.trim().slice(0, 80) || undefined, () => {
+      for (const listener of this.listeners) listener()
+    })
+    this.starting = recording
     try {
-      const text = label?.trim().slice(0, 80)
-      const recording = new Recording(house, text ? new NetworkRedactor().text(text) : undefined, (entry) => {
-        for (const listener of this.listeners) listener(entry)
-      })
       recording.capture = await captureNetwork(
         page,
         (event, params) => {
@@ -268,31 +291,35 @@ export class NetworkRecorder {
             recording.dropped++
             logger.debug(`Evento de rede ignorado (${event}): ${error instanceof Error ? error.name : 'erro'}`, 'NetworkRecorder')
           }
+          if (recording.full) void this.finish(recording, 'limite de valores sensíveis')
         },
         () => void this.finish(recording, 'o Chrome da casa foi fechado')
       )
       if (recording.endedAt) {
         await recording.capture.stop()
-        throw new Error(`Gravação não iniciada: ${recording.stoppedBecause}`)
+        throw new Error(`Gravação não iniciada: ${recording.stoppedBecause ?? 'parada antes de começar'}`)
       }
       this.current = recording
       this.timer = setTimeout(() => void this.finish(recording, 'limite de 2 horas'), MAX_RECORDING_MS)
       logger.info(`Gravação de rede iniciada (${house})`, 'NetworkRecorder')
     } finally {
-      this.starting = false
+      this.starting = null
     }
   }
 
+  /** A recording that is still starting ends too: `start` then fails. */
   async stop(): Promise<void> {
-    if (this.current) await this.finish(this.current)
+    for (const recording of [this.current, this.starting]) if (recording) await this.finish(recording)
   }
 
   private async finish(recording: Recording, reason?: string): Promise<void> {
     if (recording.endedAt) return
     recording.endedAt = new Date().toISOString()
     recording.stoppedBecause = reason
-    if (this.timer) clearTimeout(this.timer)
-    this.timer = null
+    if (recording === this.current) {
+      if (this.timer) clearTimeout(this.timer)
+      this.timer = null
+    }
     logger.info(`Gravação de rede encerrada (${recording.house})${reason ? `: ${reason}` : ''} — ${recording.count} registro(s)`, 'NetworkRecorder')
     await recording.capture?.stop()
   }
@@ -307,8 +334,10 @@ export class NetworkRecorder {
 
   /** The house changes: nothing of one is shown in the other. */
   async discard(): Promise<void> {
-    await this.stop()
+    const stopped = this.stop()
+    // At once, without waiting for the browser.
     this.current = null
+    await stopped
   }
 
   addMarker(label: string): DiagnosticNetworkEntry {
@@ -316,8 +345,13 @@ export class NetworkRecorder {
     return this.current!.marker(String(label).slice(0, 80))
   }
 
-  getEntries(): DiagnosticNetworkEntry[] {
-    return this.current?.read() ?? []
+  /** `last`: how many, the newest. */
+  getEntries(last?: number): DiagnosticNetworkEntry[] {
+    return this.current?.read(last) ?? []
+  }
+
+  shownEntries(): DiagnosticNetworkEntry[] {
+    return this.getEntries(SHOWN_ENTRIES)
   }
 
   getStatus(): DiagnosticRecorderStatus {

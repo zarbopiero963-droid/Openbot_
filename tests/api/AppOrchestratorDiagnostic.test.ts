@@ -16,6 +16,7 @@ import { externalChromeSession } from '../../src/browser/externalChrome'
 import { networkRecorder } from '../../src/browser/NetworkRecorder'
 import { betionalSession } from '../../src/betional/BetionalSession'
 import { ex96Session } from '../../src/ex96/Ex96Session'
+import { storageManager } from '@storage/index'
 
 const emitter = { on: () => {}, once: () => {}, off: () => {} }
 const captured: string[] = []
@@ -75,4 +76,29 @@ it('another house: the recording is stopped and forgotten', async () => {
   // What follows needs the whole application: not the subject here.
   await orchestrator.selectBookmaker('betdex').catch(() => undefined)
   expect(orchestrator.getDiagnosticStatus()).toMatchObject({ recording: false, entryCount: 0 })
+})
+
+it('a recording started while the change of house was waiting for the orders does not go on', async () => {
+  vi.spyOn(ex96Session, 'networkPage').mockReturnValue(page('ex96'))
+  const orchestrator = app('ex96')
+  let free = () => {}
+  vi.spyOn(storageManager, 'isInitialized').mockReturnValue(true)
+  vi.spyOn(storageManager, 'withOrderExecutionLock').mockImplementation(async (work) => { await new Promise<void>((resolve) => { free = resolve }); return work() })
+  const change = orchestrator.selectBookmaker('betional').catch(() => undefined)
+  await vi.waitFor(() => expect(storageManager.withOrderExecutionLock).toHaveBeenCalled())
+  await orchestrator.startDiagnostic()
+  expect(networkRecorder.isRecording()).toBe(true)
+  free(); await change
+  expect(orchestrator.getBookmaker()).toBe('betional')
+  expect(orchestrator.getDiagnosticStatus()).toMatchObject({ recording: false, entryCount: 0 })
+})
+
+it('the application closes: the recording ends before the browser', async () => {
+  vi.spyOn(ex96Session, 'networkPage').mockReturnValue(page('ex96'))
+  const orchestrator = Object.assign(app('ex96'), { realOrderReconciliation: { stop: () => {} }, simulationReconciliation: { stop: () => {} } })
+  await orchestrator.startDiagnostic()
+  // Nothing after this step is the subject here.
+  const browser = vi.spyOn(betfairBrowser, 'shutdownBrowser').mockImplementation(async () => { expect(networkRecorder.isRecording()).toBe(false); throw new Error('enough') })
+  await expect(orchestrator.shutdown()).rejects.toThrow('enough')
+  expect(browser).toHaveBeenCalledOnce()
 })

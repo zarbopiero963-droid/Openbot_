@@ -63,21 +63,26 @@ export function NetworkRecorderPanel({
     const currentStatus = await window.boltAPI.getDiagnosticStatus()
     const currentEntries = await window.boltAPI.getDiagnosticEntries()
     setStatus(currentStatus)
-    setEntries(currentEntries.slice(-80))
+    setEntries(currentEntries)
   }, [])
 
   useEffect(() => {
     void refresh()
 
-    const unsub = window.boltAPI.onDiagnosticEntry((entry) => {
-      setEntries((prev) => [...prev.slice(-79), entry])
-      void window.boltAPI.getDiagnosticStatus().then(setStatus)
+    // Every entry is read again, also the older ones: a secret may be recognised after them.
+    let waiting: ReturnType<typeof setTimeout> | null = null
+    const unsub = window.boltAPI.onDiagnosticChanged(() => {
+      waiting ??= setTimeout(() => {
+        waiting = null
+        void refresh()
+      }, 500)
     })
 
     // The recording may end by itself (Chrome closed, time limit).
     const timer = setInterval(() => void window.boltAPI.getDiagnosticStatus().then(setStatus), 5_000)
     return () => {
       unsub()
+      if (waiting) clearTimeout(waiting)
       clearInterval(timer)
     }
   }, [refresh])
@@ -119,8 +124,8 @@ export function NetworkRecorderPanel({
   }
 
   const handleMarker = async (markerLabel: string) => {
-    const entry = await window.boltAPI.addDiagnosticMarker(markerLabel)
-    setEntries((prev) => [...prev.slice(-79), entry])
+    await window.boltAPI.addDiagnosticMarker(markerLabel)
+    await refresh()
     setMessage(`Marcação: ${markerLabel}`)
   }
 

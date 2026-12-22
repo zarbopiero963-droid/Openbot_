@@ -113,15 +113,10 @@ const boltAPI = {
   getDiagnosticReport: () => ipcRenderer.invoke('diagnostic:report'),
   saveDiagnosticReport: () => ipcRenderer.invoke('diagnostic:save'),
   deleteDiagnosticFiles: () => ipcRenderer.invoke('diagnostic:delete-files'),
-  onDiagnosticEntry: (
-    callback: (entry: import('@bolt-types/index').DiagnosticNetworkEntry) => void
-  ) => {
-    const handler = (
-      _e: IpcRendererEvent,
-      entry: import('@bolt-types/index').DiagnosticNetworkEntry
-    ) => callback(entry)
-    ipcRenderer.on('diagnostic:entry', handler)
-    return () => ipcRenderer.removeListener('diagnostic:entry', handler)
+  onDiagnosticChanged: (callback: () => void) => {
+    const handler = () => callback()
+    ipcRenderer.on('diagnostic:changed', handler)
+    return () => ipcRenderer.removeListener('diagnostic:changed', handler)
   },
   getBotStatus: () => ipcRenderer.invoke('app:bot-status'),
   startBot: () => ipcRenderer.invoke('app:start-bot'),

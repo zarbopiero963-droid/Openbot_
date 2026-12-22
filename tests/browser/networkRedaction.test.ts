@@ -8,7 +8,7 @@ describe('what is recorded of a house (RC-G03)', () => {
     expect(isRecordableUrl('betfair', 'https://ero.betfair.com/www/sports/exchange/placeOrders/v1')).toBe(true)
     expect(isRecordableUrl('betfair', 'https://identitysso.betfair.bet.br/api/login')).toBe(true)
     expect(isRecordableUrl('ex96', 'wss://ex.96ex.one/customer/ws/x')).toBe(true)
-    for (const url of ['https://www.betfair.bet.br/static/app.js', 'https://www.betfair.bet.br/logo.png', 'https://x.example/?u=betfair.com', 'https://notbetfair.com/', 'http://www.betfair.com/', 'nothing'])
+    for (const url of ['https://www.betfair.bet.br/static/app.js', 'https://www.betfair.bet.br/logo.png', 'https://x.example/?u=betfair.com', 'https://notbetfair.com/', 'https://geolocation.onetrust.com/x', 'http://www.betfair.com/', 'nothing'])
       expect(isRecordableUrl('betfair', url)).toBe(false)
   })
 
@@ -27,6 +27,9 @@ describe('what is recorded of a house (RC-G03)', () => {
     ['betional', 'https://betional.com/api/orders/1', 'DELETE', undefined, 'cancelBet'],
     ['betional', 'https://betional.com/api/x', 'POST', '{"email":"a","password":"b"}', 'login'],
     ['betional', 'https://betional.com/api/auth/login', 'POST', '{"u":"a","k":"b"}', 'login'],
+    ['betional', 'https://betional.com/api/auth/verify-otp', 'POST', '{"code":"1"}', 'login'],
+    ['betional', 'https://betional.com/api/auth/verify', 'POST', '{"code":"1"}', 'login'],
+    ['betional', 'https://betional.com/api/auth/2fa/verify', 'POST', '{"code":"1"}', 'login'],
     ['ex96', 'https://ex.96ex.one/customer/api/placeBets', 'POST', '{}', 'placeBet'],
     ['ex96', 'https://ex.96ex.one/customer/api/cancelBets', 'POST', '{}', 'cancelBet'],
     ['ex96', 'https://ex.96ex.one/customer/api/myBets?page=0', 'GET', undefined, 'openBets'],
@@ -65,6 +68,88 @@ describe('NetworkRedactor', () => {
     ])
     expect(redactor.value({ accountBalance: 10, accountStatus: 'OPEN', accountId: 5 })).toEqual({ accountBalance: 10, accountStatus: 'OPEN', accountId: MASK })
     expect(redactor.url('https://a.example/x?code=ab&errorCode=E1')).toBe(`https://a.example/x?code=${MASK}&errorCode=E1`)
+  })
+
+  it.each([
+    'usuario', 'cliente', 'cliente_id', 'idCliente', 'conta', 'numeroConta', 'titular', 'apelido', 'agencia', 'rua', 'bairro', 'cidade', 'endereço', 'uid', 'userid', 'playerId', 'ownerId', 'owner', 'holder', 'screenName', 'city',
+    'codigoVerificacao', 'códigoVerificação', 'codigo_seguranca', 'segredo', 'chave', 'contraseña', 'twoFactorCode', 'verificationCode', 'mfaCode', 'totp', '2fa', 'securityCode', 'passcode', 'passphrase'
+  ])('field %s', (name) => {
+    expect(new NetworkRedactor().value({ [name]: 'joao' })).toEqual({ [name]: MASK })
+    expect(new NetworkRedactor().body(`${name.normalize('NFD').replace(/\p{M}/gu, '')}=joao&page=2`).value).toBe(`${name.normalize('NFD').replace(/\p{M}/gu, '')}=${encodeURIComponent(MASK)}&page=2`.replace(encodeURIComponent(MASK), MASK))
+  })
+
+  it('the code of a login, not the code of an error', () => {
+    const redactor = new NetworkRedactor()
+    for (const code of ['482913', 482913, 'aB3dE5fG', '4/0AX4XfWh']) expect(redactor.value({ code })).toEqual({ code: MASK })
+    for (const code of [0, 200, 1001, '404', 'BRL', 'INSUFFICIENT_FUNDS', 'ERR_1001', 'TW-4003']) expect(new NetworkRedactor().value({ code })).toEqual({ code })
+    expect(new NetworkRedactor().value({ errorCode: 'E482913', codigoErro: 'E1', codigoMercado: 'M1', chaveMercado: 'M2' })).toEqual({ errorCode: 'E482913', codigoErro: 'E1', codigoMercado: 'M1', chaveMercado: 'M2' })
+    expect(redactor.url('https://a.example/x?Code=zz&code[]=zz')).toBe(`https://a.example/x?Code=${MASK}&code%5B%5D=${MASK}`)
+  })
+
+  it.each([
+    ['/api/users/9912345/orders', '/api/users/*/orders'], ['/api/account/joaosilva/wallet', '/api/account/*/wallet'], ['/api/accounts/9912345', '/api/accounts/*'],
+    ['/api/clientes/77', '/api/clientes/*'], ['/user-991234/x', '/*/x'], ['/api/users/7/photo', '/api/users/*/photo'], ['/reset/token/abc', '/reset/token/*'],
+    ['/customer/api/placeBets', '/customer/api/placeBets'], ['/api/account/balance', '/api/account/balance'], ['/api/users/me/orders/55', '/api/users/me/orders/55'], ['/api/markets/1.234567890/book', '/api/markets/1.234567890/book']
+  ])('address %s', (path, expected) => {
+    expect(new NetworkRedactor().url(`https://betional.com${path}`)).toBe(`https://betional.com${expected.replace('*', encodeURIComponent(MASK))}`)
+  })
+
+  it('the account of an address is recognised elsewhere; a list of persons too', () => {
+    const redactor = new NetworkRedactor()
+    redactor.url('https://betional.com/api/users/9912345/orders')
+    expect(redactor.text('of 9912345')).toBe(`of ${MASK}`)
+    expect(redactor.text('of 79912345 and 99123457')).toBe('of 79912345 and 99123457')
+    redactor.url('https://betional.com/user-884422/x')
+    expect(redactor.text('of 884422')).toBe(`of ${MASK}`)
+    expect(redactor.value({ users: [{ id: 7, balance: 5 }] })).toEqual({ users: [{ id: MASK, balance: 5 }] })
+  })
+
+  it.each([
+    ['42["login","joaosilva","hunter2"]', `42["login","${MASK}","${MASK}"]`],
+    ['42["authenticate","abc123"]', `42["authenticate","${MASK}"]`],
+    ['42["prices",{"id":"1.5","odds":2.02}]', '42["prices",{"id":"1.5","odds":2.02}]'],
+    ['{"op":"auth","args":["abc123key"]}', { op: 'auth', args: MASK }],
+    ['{"method":"login","params":["joao","hunter2"]}', { method: 'login', params: MASK }],
+    ['{"type":"token","data":"abc123"}', { type: 'token', data: MASK }],
+    ['{"field":"password","val":"hunter2"}', { field: 'password', val: MASK }],
+    ['{"type":"account","data":{"id":5,"balance":7}}', { type: 'account', data: { id: MASK, balance: 7 } }],
+    ['{"name":"Red Card","value":2.5}', { name: 'Red Card', value: 2.5 }],
+    ['{"op":"subscribe","args":["market.1.5"]}', { op: 'subscribe', args: ['market.1.5'] }]
+  ])('message %s', (raw, expected) => {
+    expect(new NetworkRedactor().frame(raw)).toEqual({ value: expected })
+  })
+
+  it('names, pairs in the middle of a list and numbers already seen, at the time of writing', () => {
+    const redactor = new NetworkRedactor()
+    expect(redactor.value({ 'someone@example.com': 1, list: ['x', 'authorization', 'zz', 'y'] })).toEqual({ [MASK]: 1, list: ['x', 'authorization', MASK, 'y'] })
+    redactor.value({ accountId: 991234 })
+    expect(redactor.value({ n: 991234 })).toEqual({ n: MASK })
+  })
+
+  it('what a login message sends is recognised elsewhere', () => {
+    const redactor = new NetworkRedactor()
+    redactor.frame('42["login","joaosilva","hunter2"]')
+    expect(redactor.text('hello joaosilva hunter2')).toBe(`hello ${MASK} ${MASK}`)
+  })
+
+  it('more shapes: telephone, CPF without dots, card, IPv6; what only looks like them stays', () => {
+    const text = (value: string, name?: string) => new NetworkRedactor().text(value, name)
+    for (const personal of ['+5511999998888', '+55 (11) 99999-8888', '12345678909', '4111111111111111', '4111 1111 1111 1111', '2001:db8::ff00:42:8329', '2001:0db8:0000:0000:0000:ff00:0042:8329'])
+      expect(text(`before ${personal} after`)).toBe(`before ${MASK} after`)
+    for (const plain of ['+1.5', '+2', '12345678901', '4111111111111112', '20:00:00', '1766437200000', '2026-12-22T20:00:00.000Z']) expect(text(`before ${plain} after`)).toBe(`before ${plain} after`)
+    expect(text('12345678909', 'betId')).toBe('12345678909')
+    expect(new NetworkRedactor().value({ key: 'cm4xk29qz0001abcd2ef' })).toEqual({ key: MASK })
+    expect(new NetworkRedactor().body('482913')).toEqual({ note: 'omitted' })
+  })
+
+  it('secrets that overlap, that touch or that begin alike', () => {
+    const redactor = new NetworkRedactor()
+    for (const secret of ['abcd1234efgh', 'efgh5678ijkl', 'abcd1234efghLONG9']) redactor.learn(secret)
+    expect(redactor.text('.abcd1234efgh.')).toBe(`.${MASK}.`)
+    expect(redactor.text('.abcd1234efgh5678ijkl.')).toBe(`.${MASK}.`)
+    expect(redactor.text('.abcd1234efghLONG9.')).toBe(`.${MASK}.`)
+    expect(redactor.again('abcd1234efghabcd1234efgh')).toBe(MASK + MASK)
+    expect(redactor.text('.abcd1234efg.')).toBe('.abcd1234efg.')
   })
 
   it('shapes: long opaque values, uuid, e-mail, CPF, address of the network', () => {

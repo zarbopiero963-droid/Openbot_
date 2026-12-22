@@ -162,6 +162,71 @@ describe('recording', () => {
     expect(recorder.getStatus()).toMatchObject({ recording: false, entryCount: 0 })
   })
 
+  it.each(['stop', 'discard'] as const)('%s while starting: the recording does not start', async (how) => {
+    const enable = page.session.send.bind(page.session)
+    let enabled = () => {}
+    page.session.send = async (method, params) => { await new Promise<void>((resolve) => { enabled = resolve }); return enable(method, params) }
+    const starting = expect(start()).rejects.toThrow('Gravação não iniciada: parada antes de começar')
+    await flush()
+    await recorder[how]()
+    enabled(); await starting
+    expect(page.session.detached).toBe(1)
+    expect(recorder.getStatus()).toMatchObject({ recording: false, entryCount: 0 })
+    page.session.send = enable
+    await start()
+    expect(recorder.isRecording()).toBe(true)
+  })
+
+  it('discard takes effect at once, before the browser answers', async () => {
+    await start()
+    page.session.detach = () => new Promise(() => {})
+    void recorder.discard()
+    expect(recorder.getStatus()).toMatchObject({ recording: false, entryCount: 0 })
+    expect(recorder.getStatus().house).toBeUndefined()
+  })
+
+  it('reading does not hold the application, with the most entries and cookies that change at every answer', async () => {
+    await start()
+    const answer = { rows: Array.from({ length: 200 }, (_, i) => ({ id: i, name: `runner ${i} of the market`, price: 2.02, note: 'open for all' })) }
+    for (let i = 0; i < 1000; i++) await http(String(i), 'https://betional.com/api/list', { answer, responseHeaders: { 'Set-Cookie': `a=cookieA${i}x${i * 7919}q\nb=cookieB${i}x${i * 104729}q` } })
+    expect(recorder.getStatus().entryCount).toBe(1000)
+    const from = performance.now()
+    expect(JSON.stringify(recorder.report()).length).toBeGreaterThan(14_000_000)
+    expect(performance.now() - from).toBeLessThan(3000)
+    expect(recorder.shownEntries()).toHaveLength(80)
+    expect(recorder.shownEntries().at(-1)!.seq).toBe(999)
+  }, 60_000)
+
+  it('too many different secrets: the recording ends, and none is forgotten', async () => {
+    await start()
+    const secret = (i: number) => `s${i}ecret${i}`
+    for (let i = 0; i < 18; i++) await http(String(i), 'https://betional.com/api/a', { method: 'POST', postData: JSON.stringify({ tokens: Array.from({ length: 3000 }, (_, k) => secret(i * 3000 + k)) }), answer: { echo: secret(0) } })
+    expect(recorder.getStatus()).toMatchObject({ recording: false, stoppedBecause: 'limite de valores sensíveis' })
+    expect(JSON.stringify(recorder.report())).not.toContain(secret(0))
+  })
+
+  it('a marker and an error are redacted by their shape too', async () => {
+    await start()
+    recorder.addMarker('of someone@example.com')
+    emit('requestWillBeSent', { requestId: 'e', request: { url: 'https://betional.com/api/a', method: 'GET' } })
+    emit('loadingFailed', { requestId: 'e', errorText: 'failed someone@example.com' })
+    expect(recorder.getEntries()).toMatchObject([{ markerLabel: `of ${MASK}` }, { error: `failed ${MASK}` }])
+  })
+
+  it('nothing is learnt from the other sites called by the page', async () => {
+    await start()
+    emit('requestWillBeSent', { requestId: 'ads', request: { url: 'https://ads.example/x', method: 'GET' } })
+    emit('responseReceivedExtraInfo', { requestId: 'ads', headers: { 'set-cookie': 'a=ordinary-text-9' } })
+    emit('loadingFinished', { requestId: 'ads' })
+    await http('1', 'https://betional.com/api/a', { answer: { note: 'ordinary-text-9' } })
+    expect(recorder.getEntries()).toMatchObject([{ responseBody: { note: 'ordinary-text-9' } }])
+    // Another site that sends back to the house, with the same id.
+    emit('requestWillBeSent', { requestId: 'back', request: { url: 'https://pay.example/x', method: 'GET' } })
+    emit('requestWillBeSent', { requestId: 'back', request: { url: 'https://betional.com/api/back', method: 'GET' }, redirectResponse: { status: 302 } })
+    emit('loadingFinished', { requestId: 'back' }); await flush()
+    expect(recorder.getEntries()[1]).toMatchObject({ url: 'https://betional.com/api/back' })
+  })
+
   it('an unexpected event does not stop the recording', async () => {
     await start()
     emit('requestWillBeSent', { requestId: '1' })
@@ -247,12 +312,12 @@ describe('WebSocket', () => {
 
 describe('T-G03-01 — no secret in any output', () => {
   it('in every place where one may be, 100%', async () => {
+    // What the interface is told: only that something was added.
     const live: unknown[] = []
-    recorder.subscribe((entry) => live.push(structuredClone(entry)))
-    await start('betional', `label token=${CANARY.bearer}`)
+    recorder.subscribe((...told: unknown[]) => live.push(told))
+    await start('betional', `label ${CANARY.apiKey}`)
     // Repeated before it is known to be a secret.
     await http('early', 'https://betional.com/api/echo', { answer: { note: `x ${CANARY.cookie} y`, n: Number(CANARY.account) } })
-    const early = live.length
     emit('requestWillBeSentExtraInfo', { requestId: '1', headers: { Cookie: `a=1; sid=${CANARY.cookie}`, 'X-Other': CANARY.csrf } })
     emit('responseReceivedExtraInfo', { requestId: '1', headers: { 'set-cookie': `sid=${CANARY.setCookie}; Path=/\nb=2` } })
     await http('1', `https://user:${CANARY.password}@betional.com/u/${CANARY.email}/x?access_token=${CANARY.query}&email=${encodeURIComponent(CANARY.email)}&page=2&code=${CANARY.query}#id_token=${CANARY.query}`, {
@@ -268,7 +333,7 @@ describe('T-G03-01 — no secret in any output', () => {
     emit('loadingFailed', { requestId: 'f', errorText: `failed ${CANARY.apiKey}` })
     recorder.addMarker(`mine ${CANARY.cookie}`)
     const report = recorder.report()
-    const outputs = [JSON.stringify(report), JSON.stringify(recorder.getEntries()), JSON.stringify(recorder.getStatus()), JSON.stringify(live.slice(early))]
+    const outputs = [JSON.stringify(report), JSON.stringify(recorder.getEntries()), JSON.stringify(recorder.shownEntries()), JSON.stringify(recorder.getStatus()), JSON.stringify(live)]
     for (const output of outputs) for (const secret of Object.values(CANARY)) expect(output).not.toContain(secret)
     // What describes the interface of the house is still there.
     expect(report.entries[1]).toMatchObject({
@@ -277,6 +342,6 @@ describe('T-G03-01 — no secret in any output', () => {
       responseHeaders: { 'x-ratelimit-remaining': '9', 'set-cookie': MASK }, responseBody: { balance: 12.5 }
     })
     expect(report.entries[2]).toMatchObject({ operationType: 'login', requestBodyNote: 'omitted', responseBodyNote: 'omitted', statusCode: 200 })
-    expect(report).toMatchObject({ format: 'openbot-network-recording', version: 1, house: 'betional', label: `label token=${MASK}` })
+    expect(report).toMatchObject({ format: 'openbot-network-recording', version: 1, house: 'betional', label: `label ${MASK}` })
   })
 })

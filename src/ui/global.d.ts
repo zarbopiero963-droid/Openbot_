@@ -127,12 +127,12 @@ export interface BoltAPI {
   stopDiagnostic: () => Promise<DiagnosticRecorderStatus>
   getDiagnosticStatus: () => Promise<DiagnosticRecorderStatus>
   getDiagnosticEntries: () => Promise<DiagnosticNetworkEntry[]>
-  addDiagnosticMarker: (label: string) => Promise<DiagnosticNetworkEntry>
+  addDiagnosticMarker: (label: string) => Promise<void>
   clearDiagnostic: () => Promise<{ success: boolean }>
   getDiagnosticReport: () => Promise<DiagnosticSessionReport>
   saveDiagnosticReport: () => Promise<DiagnosticExportResult>
   deleteDiagnosticFiles: () => Promise<number>
-  onDiagnosticEntry: (callback: (entry: DiagnosticNetworkEntry) => void) => () => void
+  onDiagnosticChanged: (callback: () => void) => () => void
   getBotStatus: () => Promise<boolean>
   startBot: () => Promise<void>
   stopBot: () => Promise<void>

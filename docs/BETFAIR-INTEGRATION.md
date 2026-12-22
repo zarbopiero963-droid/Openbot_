@@ -102,10 +102,10 @@ Em **Configurações**, para a Betfair, a Betional e a 96EX. Desligado até voc�
 2. Navegar e abrir mercados. Para o diagnóstico não é preciso apostar.
 3. Parar e salvar o JSON.
 
-- **Mascarado antes de guardar:** senhas, cookies, tokens, chaves, CSRF, e-mail, CPF, IP, nomes e identificadores da conta. De um login fica só o endereço e o status. Páginas, scripts, textos livres e quadros binários não são gravados.
-- **Limite:** um segredo digitado antes da gravação, que a casa repita depois num texto sem nome, pode não ser reconhecido. Reveja o arquivo antes de enviá-lo a alguém.
-- **Só a casa:** outros sites chamados pela página ficam de fora. Outras abas e janelas não são gravadas.
-- **Duração:** termina sozinha depois de 2 horas ou se o Chrome fechar. Trocar de casa descarta a gravação em memória. Na memória ficam os 1000 registros mais novos.
+- **Mascarado antes de guardar:** senhas, cookies, tokens, chaves, CSRF, e-mail, CPF, IP, nomes e identificadores da conta. De um login fica só o endereço e o status. Páginas, scripts, textos ou números soltos e quadros binários não são gravados.
+- **Limite:** um segredo digitado antes da gravação, que a casa repita depois num texto sem nome ou num campo com nome desconhecido, pode não ser reconhecido. Reveja o arquivo antes de enviá-lo a alguém.
+- **Só a casa:** outros sites chamados pela página ficam de fora. A gravação não começa numa página que mostra uma recusa da casa; uma recusa durante a gravação é gravada. Outras abas e janelas não são gravadas.
+- **Duração:** termina sozinha depois de 2 horas ou se o Chrome fechar. Termina também se houver valores sensíveis demais para reconhecer. Trocar de casa descarta a gravação em memória. Na memória ficam os 1000 registros mais novos.
 - **Arquivos:** em `%APPDATA%/openbot/diagnostics` ficam no máximo 10 gravações, por 14 dias e até 100 MB. "Apagar gravações salvas" apaga todas, também as de versões anteriores. O arquivo de "Download JSON" fica onde você o salvar.
 
 Implementação: `NetworkRecorder.ts`, `networkRedaction.ts` e `recordingFiles.ts` em `src/browser`. Nos testes, `tests/helpers/networkReplay.ts` responde a partir de uma gravação, sem rede.
