@@ -365,6 +365,16 @@ describe('T-C04-FU-04 — file of the database lost while the application is ope
     expect(killSwitch.getState()).toMatchObject({ active: true, record: { reason: 'DB_INTEGRITY', detail: expect.stringContaining('Restaure uma cópia') } })
   })
 
+  it('lost with the kill switch already on: the operator still reads of the empty history', async () => {
+    await save('a')
+    await storage.createBackup('auto')
+    const { record } = await storage.activateKillSwitch('MANUAL', 'my reason')
+    await storage.close()
+    rmSync(db())
+    await start()
+    expect(killSwitch.getState().record).toMatchObject({ id: record!.id, reason: 'MANUAL', detail: expect.stringMatching(/^Arquivo do banco de dados ausente ao iniciar: .* — my reason$/) })
+  })
+
   it('a new installation starts without a warning', () => {
     expect(killSwitch.isActive()).toBe(false)
   })

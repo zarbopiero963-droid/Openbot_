@@ -570,7 +570,7 @@ export class StorageManager {
     }
     // Before the new file exists: if this start is interrupted, the next one finds a database like any other.
     if (isDatabaseFileMissing(path) && listBackups(path).length > 0) {
-      killSwitch.trip('DB_INTEGRITY', 'Arquivo do banco de dados ausente ao iniciar: o histórico está vazio. Restaure uma cópia de segurança em Configurações')
+      killSwitch.tripAlways('DB_INTEGRITY', 'Arquivo do banco de dados ausente ao iniciar: o histórico está vazio. Restaure uma cópia de segurança em Configurações')
     }
     await initDatabase(path, this.hideOldSecrets)
   }
@@ -2065,6 +2065,7 @@ export class StorageManager {
   async saveTipSource(source: TipSource): Promise<void> {
     if (!this.initialized || !this.bookmaker) return
     const shown = source.urlState === 'missing' ? source.url : redactTipUrl(source.url)
+    const before = queryGet<{ url: string }>('SELECT url FROM tip_sources WHERE id = ?', [source.id])?.url
     if (isIncompleteTipUrl(shown)) {
       if (source.urlState !== 'missing') this.tipUrls.save(source.id, shown, source.url)
     }
@@ -2086,8 +2087,8 @@ export class StorageManager {
         source.updatedAt
       ]
     )
-    // The addresses it had before are of no use, now that the new one is written.
-    if (source.urlState !== 'missing') this.tipUrls.keepOnly(source.id, shown)
+    // Only when it changes: after a restore, the data that were replaced may still need another one.
+    if (before !== undefined && before !== shown) this.tipUrls.keepOnly(source.id, shown)
   }
 
   async deleteTipSource(id: string): Promise<void> {

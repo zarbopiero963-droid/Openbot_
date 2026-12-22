@@ -315,6 +315,8 @@ describe('T-C04-FU-01 — keys in the addresses of the tips', () => {
     // Same address without the key: the newer key stays. Another address: both are kept.
     expect((await app.storage.getTipSource('1'))?.url).toBe('https://csv.invalid/feed.csv?token=second-synthetic')
     expect((await app.storage.getTipSource('2'))?.url).toBe('https://csv.invalid/plain2.csv')
+    // An automatic reading writes the source again, without changing its address.
+    for (const id of ['1', '2']) await app.tips.refreshSource(id)
     await again(copy('pre-restore'))
     expect((await app.storage.getTipSource('1'))?.url).toBe('https://csv.invalid/feed.csv?token=second-synthetic')
     expect((await app.storage.getTipSource('2'))?.url).toBe(other)

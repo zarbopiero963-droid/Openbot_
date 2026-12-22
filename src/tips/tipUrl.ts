@@ -3,9 +3,15 @@
  * of several of them. Words, years and `under35` are names: `valuebets-football-2026.csv` is not a key.
  */
 function isKeyInPath(part: string): boolean {
-  const pieces = part.split(/[^a-z\d]+/i)
-  return pieces.some((piece) => (piece.length >= 12 && /\d[a-z]/i.test(piece)) || (piece.length >= 20 && (/\d/.test(piece) || (/[a-z]/.test(piece) && /[A-Z]/.test(piece))))) ||
-    (part.length >= 20 && pieces.some((piece) => piece.length > 3 && /\d[a-z]/i.test(piece)))
+  const pieces = decode(part).split(/[^a-z\d]+/i)
+  const mixed = (piece: string): boolean => /\d[a-z]/i.test(piece)
+  return pieces.some((piece) => (piece.length >= 12 && mixed(piece)) || (piece.length >= 20 && (/\d/.test(piece) || (/[a-z]/.test(piece) && /[A-Z]/.test(piece))))) ||
+    (part.length >= 20 && pieces.some((piece) => piece.length > 3 && mixed(piece)))
+}
+
+/** As it is written, when it is not a valid escape. */
+function decode(text: string): string {
+  try { return decodeURIComponent(text) } catch { return text }
 }
 
 const HIDDEN = '…'
@@ -31,7 +37,6 @@ export function isIncompleteTipUrl(shown: string): boolean {
 export function splitUserInfo(address: string): { url: string; authorization?: string } {
   const url = new URL(address)
   if (!url.username && !url.password) return { url: address }
-  const decode = (text: string): string => { try { return decodeURIComponent(text) } catch { return text } }
   const authorization = `Basic ${Buffer.from(`${decode(url.username)}:${decode(url.password)}`).toString('base64')}`
   url.username = ''
   url.password = ''
