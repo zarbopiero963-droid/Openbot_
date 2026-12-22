@@ -6,7 +6,7 @@ Como o OpenBot opera na BetDEX. Visão geral do produto: [GUIA.md](GUIA.md). Out
 
 A BetDEX é uma **casa separada**, escolhida no `HousePicker` como as outras. Estratégias, histórico, dicas e settings ficam isolados por `bookmaker = 'betdex'` no SQLite. Só futebol, nos mercados principais.
 
-Autenticação: **Wallet ID + API Key**. O app troca as duas por um access token em `POST /sessions` (30 min, renovado sozinho). As credenciais ficam criptografadas com `safeStorage` em `betdex_credentials.enc` (`src/betdex/BetdexCredentialStore.ts`), **não** no `.env`.
+Autenticação: **Wallet ID + API Key**. O app troca as duas por um access token em `POST /sessions` (30 min, renovado sozinho). As credenciais ficam criptografadas com `safeStorage` em `betdex_credentials.enc` (`src/betdex/BetdexCredentialStore.ts`), **não** no `.env`. Sem proteção confiável do sistema não são gravadas: [CREDENCIAIS.md](CREDENCIAIS.md).
 
 REST base: `https://prod.api.btdx.io` (`BETDEX_API_BASE` em `src/betdex/types.ts`). Documentação oficial: [learn.betdex.com](https://learn.betdex.com) (API Guide, FAQ e lista de mercados).
 

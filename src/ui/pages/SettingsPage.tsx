@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { AppSettings, BetfairBrowserStatus, BetfairSite, Bookmaker, RealGateState, SessionInfo } from '@bolt-types/index'
+import type {
+  AppSettings,
+  BetfairBrowserStatus,
+  BetfairSite,
+  Bookmaker,
+  CredentialInventory,
+  CredentialStatus,
+  RealGateState,
+  SessionInfo
+} from '@bolt-types/index'
 import { listMarketOptionsForUi } from '@betfair/betfairMarketCatalog'
 import { listMagicMarketOptionsForUi } from '@magicmarkets/magicMarketCatalog'
 import { listBetdexMarketOptionsForUi } from '@betdex/betdexMarketCatalog'
@@ -12,6 +21,7 @@ import {
   TELEGRAM_TEMPLATE_PLACEHOLDERS
 } from '@telegram/telegramTemplate'
 import { BetfairDiagnosticPanel } from '../components/BetfairDiagnosticPanel'
+import { CredentialHelp, credentialText, hasCredential } from '../components/CredentialInfo'
 import './SettingsPage.css'
 import './BetfairPage.css'
 
@@ -209,7 +219,7 @@ function BetfairMarketMapEditor({
 
 function MagicApiKeyFields() {
   const [apiKey, setApiKey] = useState('')
-  const [status, setStatus] = useState<{ stored: boolean; connected: boolean } | null>(null)
+  const [status, setStatus] = useState<{ stored: boolean; connected: boolean; credential: CredentialStatus } | null>(null)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -240,7 +250,7 @@ function MagicApiKeyFields() {
       }
       setApiKey('')
       await loadStatus()
-      setMessage('Chave salva. O bot já pode operar nesta casa.')
+      setMessage(`Chave verificada. O bot já pode operar nesta casa. ${result.notice ?? ''}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -287,14 +297,15 @@ function MagicApiKeyFields() {
       <div className="bolt-settings__grid">
         <div className="bolt-settings__item">
           <span className="bolt-settings__label">Chave gravada</span>
-          <span className="bolt-settings__value">{status?.stored ? 'Sim (criptografada)' : 'Não'}</span>
+          <span className="bolt-settings__value">{credentialText(status?.credential)}</span>
         </div>
         <div className="bolt-settings__item">
           <span className="bolt-settings__label">API</span>
           <span className="bolt-settings__value">{status?.connected ? 'Conectada' : 'Desconectada'}</span>
         </div>
       </div>
-      {status?.stored && (
+      <CredentialHelp credential={status?.credential} />
+      {hasCredential(status?.credential) && (
         <div className="bolt-settings__actions">
           <button type="button" className="bolt-settings__btn" onClick={() => void handleClear()} disabled={saving}>
             Remover chave
@@ -310,6 +321,7 @@ function BetdexCredentialFields() {
   const [apiKey, setApiKey] = useState('')
   const [status, setStatus] = useState<{
     stored: boolean
+    credential: CredentialStatus
     connected: boolean
     walletId: string | null
   } | null>(null)
@@ -343,7 +355,7 @@ function BetdexCredentialFields() {
       setWalletId('')
       setApiKey('')
       await loadStatus()
-      setMessage('Credenciais verificadas e salvas. O bot já pode operar nesta casa.')
+      setMessage(`Credenciais verificadas. O bot já pode operar nesta casa. ${result.notice ?? ''}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -405,7 +417,7 @@ function BetdexCredentialFields() {
         <div className="bolt-settings__item">
           <span className="bolt-settings__label">Credenciais gravadas</span>
           <span className="bolt-settings__value">
-            {status?.stored ? `Sim (criptografadas)${status.walletId ? ` · ${status.walletId}` : ''}` : 'Não'}
+            {credentialText(status?.credential)}{status?.walletId ? ` · ${status.walletId}` : ''}
           </span>
         </div>
         <div className="bolt-settings__item">
@@ -413,7 +425,8 @@ function BetdexCredentialFields() {
           <span className="bolt-settings__value">{status?.connected ? 'Conectada' : 'Desconectada'}</span>
         </div>
       </div>
-      {status?.stored && (
+      <CredentialHelp credential={status?.credential} />
+      {hasCredential(status?.credential) && (
         <div className="bolt-settings__actions">
           <button type="button" className="bolt-settings__btn" onClick={() => void handleClear()} disabled={saving}>
             Remover credenciais
@@ -437,7 +450,7 @@ function TelegramAlertsSection({
     settings.telegramMessageTemplate || DEFAULT_TELEGRAM_MESSAGE_TEMPLATE
   )
   const [enabled, setEnabled] = useState(Boolean(settings.telegramAlertsEnabled))
-  const [tokenStored, setTokenStored] = useState(false)
+  const [credential, setCredential] = useState<CredentialStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -449,7 +462,7 @@ function TelegramAlertsSection({
   }, [settings.telegramChatId, settings.telegramMessageTemplate, settings.telegramAlertsEnabled])
 
   useEffect(() => {
-    void window.boltAPI.getTelegramStatus().then((status) => setTokenStored(status.stored))
+    void window.boltAPI.getTelegramStatus().then((status) => setCredential(status.credential))
   }, [])
 
   const persist = async (partial: Partial<AppSettings>) => {
@@ -474,8 +487,8 @@ function TelegramAlertsSection({
         return
       }
       setToken('')
-      setTokenStored(true)
-      setMessage('Token do bot Telegram salvo (criptografado).')
+      setCredential((await window.boltAPI.getTelegramStatus()).credential)
+      setMessage(result.notice ?? 'Token do bot Telegram salvo (criptografado).')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -489,7 +502,7 @@ function TelegramAlertsSection({
     setMessage(null)
     try {
       await window.boltAPI.clearTelegramBotToken()
-      setTokenStored(false)
+      setCredential((await window.boltAPI.getTelegramStatus()).credential)
       setMessage('Token do Telegram removido.')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -544,7 +557,7 @@ function TelegramAlertsSection({
       <h3>Telegram</h3>
       <p className="bolt-settings__note">
         Quando o bot registra uma aposta (simulação ou real), envia uma mensagem para o chat
-        configurado. O token do bot fica criptografado no computador; chat id e o modelo da
+        configurado. O token do bot só é gravado com a proteção do sistema; chat id e o modelo da
         mensagem ficam nas configurações da casa ativa.
       </p>
       <label className="bolt-settings__check">
@@ -564,7 +577,7 @@ function TelegramAlertsSection({
           id="telegram-token"
           type="password"
           className="bolt-settings__token-input"
-          placeholder={tokenStored ? 'Token salvo — cole outro para substituir' : 'Token do BotFather'}
+          placeholder={hasCredential(credential) ? 'Token presente — cole outro para substituir' : 'Token do BotFather'}
           value={token}
           onChange={(e) => setToken(e.target.value)}
           disabled={busy}
@@ -572,12 +585,14 @@ function TelegramAlertsSection({
         <button type="button" className="bolt-settings__btn" onClick={handleSaveToken} disabled={busy}>
           Salvar token
         </button>
-        {tokenStored ? (
+        {hasCredential(credential) ? (
           <button type="button" className="bolt-settings__btn" onClick={handleClearToken} disabled={busy}>
             Remover
           </button>
         ) : null}
       </div>
+      <p className="bolt-settings__note">Token gravado: {credentialText(credential)}</p>
+      <CredentialHelp credential={credential} />
       <label className="bolt-settings__label" htmlFor="telegram-chat">
         Chat id
       </label>
@@ -624,6 +639,7 @@ function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
   const [apiKey, setApiKey] = useState('')
   const [status, setStatus] = useState<{
     stored: boolean
+    credential: CredentialStatus
     connected: boolean
     keyId: string | null
     username: string | null
@@ -658,7 +674,7 @@ function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
       }
       setApiKey('')
       await loadStatus()
-      setMessage('API Key verificada e salva. O bot já pode operar nesta casa.')
+      setMessage(`API Key verificada. O bot já pode operar nesta casa. ${result.notice ?? ''}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -708,8 +724,8 @@ function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
         </button>
       </div>
       <p className="bolt-settings__note">
-        Gere a chave em Minha Conta → Segurança → API Keys no site da {label}. A chave fica criptografada
-        neste computador e pode ser revogada a qualquer momento pela conta. Só o Key ID público
+        Gere a chave em Minha Conta → Segurança → API Keys no site da {label}. A chave só é gravada
+        com a proteção do sistema e pode ser revogada a qualquer momento pela conta. Só o Key ID público
         (4ck_XXXXXXXX) é mostrado aqui.
       </p>
       {error && <p className="bolt-settings__feedback bolt-settings__feedback--error">{error}</p>}
@@ -717,14 +733,15 @@ function FourcastersCredentialFields({ brand }: { brand: FourcastersBrandId }) {
       <div className="bolt-settings__grid">
         <div className="bolt-settings__item">
           <span className="bolt-settings__label">Credenciais gravadas</span>
-          <span className="bolt-settings__value">{status?.stored ? `Sim (criptografadas)${storedDetail}` : 'Não'}</span>
+          <span className="bolt-settings__value">{credentialText(status?.credential)}{storedDetail}</span>
         </div>
         <div className="bolt-settings__item">
           <span className="bolt-settings__label">API</span>
           <span className="bolt-settings__value">{status?.connected ? 'Conectada' : 'Desconectada'}</span>
         </div>
       </div>
-      {status?.stored && (
+      <CredentialHelp credential={status?.credential} />
+      {hasCredential(status?.credential) && (
         <div className="bolt-settings__actions">
           <button type="button" className="bolt-settings__btn" onClick={() => void handleClear()} disabled={saving}>
             Remover credenciais
@@ -896,6 +913,7 @@ export function SettingsPage({
   )
   const [refreshing, setRefreshing] = useState(false)
   const [refreshMessage, setRefreshMessage] = useState<string | null>(null)
+  const [credentials, setCredentials] = useState<CredentialInventory | null>(null)
   const [token, setToken] = useState('')
   const [savingToken, setSavingToken] = useState(false)
   const [tokenMessage, setTokenMessage] = useState<string | null>(null)
@@ -903,13 +921,14 @@ export function SettingsPage({
   const [savingSite, setSavingSite] = useState(false)
 
   const loadData = async () => {
-    const [s, sess, cfg, bf, bn, ex] = await Promise.all([
+    const [s, sess, cfg, bf, bn, ex, cred] = await Promise.all([
       window.boltAPI.getSettings(),
       window.boltAPI.getSession(),
       window.boltAPI.getConfig(),
       window.boltAPI.getBetfairStatus(),
       window.boltAPI.getBetionalStatus(),
-      window.boltAPI.getEx96Status()
+      window.boltAPI.getEx96Status(),
+      window.boltAPI.getCredentials()
     ])
     setSettings(s)
     setSession(sess)
@@ -917,6 +936,7 @@ export function SettingsPage({
     setBetfairStatus(bf)
     setBetionalStatus(bn)
     setEx96Status(ex)
+    setCredentials(cred)
   }
 
   useEffect(() => {
@@ -966,10 +986,14 @@ export function SettingsPage({
         setTokenError(result.error ?? 'Token inválido ou não autorizado.')
         return
       }
-      await window.boltAPI.storeToken(value)
+      const saved = await window.boltAPI.storeToken(value)
+      if (!saved.success) {
+        setTokenError(saved.error ?? 'Token não salvo.')
+        return
+      }
       setToken('')
       await loadData()
-      setTokenMessage('Token salvo. O OpenBot já pode buscar os jogos.')
+      setTokenMessage(`Token aceito. O OpenBot já pode buscar os jogos. ${saved.notice ?? ''}`)
     } catch (err) {
       setTokenError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -1165,7 +1189,7 @@ export function SettingsPage({
           <div className="bolt-settings__item">
             <span className="bolt-settings__label">Token armazenado</span>
             <span className="bolt-settings__value">
-              {session.tokenStored ? 'Sim (criptografado)' : 'Não'}
+              {credentialText(credentials?.futodds)}
             </span>
           </div>
           <div className="bolt-settings__item">
@@ -1173,6 +1197,7 @@ export function SettingsPage({
             <span className="bolt-settings__value">{formatDateTime(session.lastValidatedAt)}</span>
           </div>
         </div>
+        <CredentialHelp credential={credentials?.futodds} />
         <div className="bolt-settings__endpoint">
           <span>Jogos ao vivo:</span>
           <code>{config.futoddsApiEndpoint}</code>
@@ -1189,7 +1214,7 @@ export function SettingsPage({
           >
             {refreshing ? 'Atualizando...' : 'Atualizar autorização'}
           </button>
-          {session.tokenStored && (
+          {hasCredential(credentials?.futodds) && (
             <button
               type="button"
               className="bolt-settings__btn"
@@ -1201,6 +1226,25 @@ export function SettingsPage({
           )}
         </div>
       </section>
+
+      {credentials && (
+        <section className="bolt-settings__section">
+          <h3>Credenciais neste computador</h3>
+          <p className="bolt-settings__note">
+            {credentials.protected
+              ? 'As credenciais são gravadas com a proteção do sistema.'
+              : 'Este computador não tem armazenamento seguro: o OpenBot não grava credenciais em disco. Veja docs/CREDENCIAIS.md.'}
+          </p>
+          <div className="bolt-settings__grid">
+            {credentials.items.map((item) => (
+              <div className="bolt-settings__item" key={item.label}>
+                <span className="bolt-settings__label">{item.label}</span>
+                <span className="bolt-settings__value">{credentialText(item)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <TelegramAlertsSection settings={settings} onSettingsChange={setSettings} />
       <CommissionRateSection bookmaker={bookmaker} settings={settings} onSettingsChange={setSettings} />

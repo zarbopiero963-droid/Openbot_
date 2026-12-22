@@ -44,6 +44,7 @@ import {
   type FourcastersBrandId
 } from '@fourcasters/index'
 import { telegramCredentialStore, telegramNotifier } from '@telegram/index'
+import { redactError, storageBackend, type SaveResult } from '@secrets/index'
 import {
   BOOKMAKERS,
   HOUSE_SITE_HOST,
@@ -55,6 +56,9 @@ import {
   type ApiExchange
 } from '@bolt-types/houses'
 import type {
+  CredentialInventory,
+  CredentialSaveResult,
+  CredentialStatus,
   AppSettings,
   BetRecord,
   BetfairLoginResult,
@@ -123,6 +127,7 @@ export class AppOrchestrator {
     betdexCredentialStore.initialize(userDataPath)
     for (const brand of FOURCASTERS_BRAND_IDS) fourcastersCredentialStores[brand].initialize(userDataPath)
     telegramCredentialStore.initialize(userDataPath)
+    this.logCredentialInventory()
     betfairApiExecutor.setSiteUrl(this.config.betfairUrl)
 
     killSwitch.subscribe((state) => {
@@ -1146,24 +1151,54 @@ export class AppOrchestrator {
     logger.info('OpenBot encerrado', 'AppOrchestrator')
   }
 
-  getMagicApiStatus(): { stored: boolean; connected: boolean } {
+  /** RC-B06: existence, backend and permissions of every credential. No value is read. */
+  getCredentialInventory(): CredentialInventory {
+    const backend = storageBackend()
+    const futodds = authManager.getTokenStatus()
+    const items = [
+      ...futodds.all,
+      magicApiKeyStore.status(),
+      betdexCredentialStore.status(),
+      ...FOURCASTERS_BRAND_IDS.map((brand) => fourcastersCredentialStores[brand].status()),
+      telegramCredentialStore.status()
+    ].filter((item) => item.state !== 'none')
+    return { backend: backend.name, protected: backend.protected, futodds: futodds.current, items }
+  }
+
+  private logCredentialInventory(): void {
+    const { backend, protected: isProtected, items } = this.getCredentialInventory()
+    logger.info(`Armazenamento de credenciais: ${backend} (${isProtected ? 'protegido' : 'sem proteção, nada será gravado em disco'})`, 'Secrets')
+    for (const item of items) {
+      const mode = item.fileMode ? `, permissões ${item.fileMode}` : ''
+      if (item.state === 'blocked') logger.warning(`${item.label}${mode} — ${item.help}`, 'Secrets')
+      else logger.info(`${item.label} — ${item.state}${mode}`, 'Secrets')
+    }
+  }
+
+  private saved(result: SaveResult): CredentialSaveResult {
+    return { valid: true, ...(result.notice ? { notice: result.notice } : {}) }
+  }
+
+  getMagicApiStatus(): { stored: boolean; connected: boolean; credential: CredentialStatus } {
     return {
+      credential: magicApiKeyStore.status(),
       stored: magicApiKeyStore.hasStoredKey(),
       connected: magicMarketsProvider.isConnected()
     }
   }
 
-  async storeMagicApiKey(apiKey: string): Promise<{ valid: boolean; error?: string }> {
+  async storeMagicApiKey(apiKey: string): Promise<CredentialSaveResult> {
     const trimmed = apiKey.trim()
     if (!trimmed) return { valid: false, error: 'Informe a chave da API Magic Markets.' }
-    magicApiKeyStore.store(trimmed)
+    const result = magicApiKeyStore.store(trimmed)
+    if (!result.ok) return { valid: false, error: result.error }
     try {
       await magicMarketsProvider.connect()
-      return { valid: true }
+      return this.saved(result)
     } catch (err) {
-      magicApiKeyStore.clear()
+      magicApiKeyStore.undoStore()
       await magicMarketsProvider.disconnect()
-      return { valid: false, error: err instanceof Error ? err.message : String(err) }
+      return { valid: false, error: redactError(err) }
     }
   }
 
@@ -1172,8 +1207,9 @@ export class AppOrchestrator {
     await magicMarketsProvider.disconnect()
   }
 
-  getBetdexApiStatus(): { stored: boolean; connected: boolean; walletId: string | null } {
+  getBetdexApiStatus(): { stored: boolean; connected: boolean; walletId: string | null; credential: CredentialStatus } {
     return {
+      credential: betdexCredentialStore.status(),
       stored: betdexCredentialStore.hasStoredCredentials(),
       connected: betdexProvider.isConnected(),
       walletId: betdexCredentialStore.maskedWalletId()
@@ -1183,7 +1219,7 @@ export class AppOrchestrator {
   async storeBetdexCredentials(
     walletId: string,
     apiKey: string
-  ): Promise<{ valid: boolean; error?: string }> {
+  ): Promise<CredentialSaveResult> {
     const wallet = walletId.trim()
     const key = apiKey.trim()
     if (!wallet || !key) return { valid: false, error: 'Informe o Wallet ID e a API Key da BetDEX.' }
@@ -1196,17 +1232,15 @@ export class AppOrchestrator {
           'O campo API Key está com o Wallet ID / App ID. Cole a API Key (a chave secreta mostrada ao clicar em Generate).'
       }
     }
-    betdexCredentialStore.store({ walletId: wallet, apiKey: key })
-    if (!betdexCredentialStore.hasStoredCredentials()) {
-      return { valid: false, error: 'Criptografia do sistema indisponível — credenciais não salvas.' }
-    }
+    const result = betdexCredentialStore.store({ walletId: wallet, apiKey: key })
+    if (!result.ok) return { valid: false, error: result.error }
     try {
       await betdexProvider.connect()
-      return { valid: true }
+      return this.saved(result)
     } catch (err) {
-      betdexCredentialStore.clear()
+      betdexCredentialStore.undoStore()
       await betdexProvider.disconnect()
-      return { valid: false, error: err instanceof Error ? err.message : String(err) }
+      return { valid: false, error: redactError(err) }
     }
   }
 
@@ -1220,9 +1254,11 @@ export class AppOrchestrator {
     connected: boolean
     keyId: string | null
     username: string | null
+    credential: CredentialStatus
   } {
     const store = fourcastersCredentialStores[brand]
     return {
+      credential: store.status(),
       stored: store.hasStoredCredentials(),
       connected: fourcastersProviders[brand].isConnected(),
       keyId: store.maskedKeyId(),
@@ -1234,7 +1270,7 @@ export class AppOrchestrator {
   async storeFourcastersCredentials(
     brand: FourcastersBrandId,
     apiKey: string
-  ): Promise<{ valid: boolean; error?: string }> {
+  ): Promise<CredentialSaveResult> {
     const store = fourcastersCredentialStores[brand]
     const api = fourcastersApis[brand]
     const provider = fourcastersProviders[brand]
@@ -1242,25 +1278,21 @@ export class AppOrchestrator {
     if (!trimmed) {
       return { valid: false, error: `Informe a API Key da ${FOURCASTERS_BRANDS[brand].label}.` }
     }
-    const previous = store.retrieve()
-    store.store({ apiKey: trimmed })
-    if (!store.hasStoredCredentials()) {
-      return { valid: false, error: 'Criptografia do sistema indisponível — chave não salva.' }
-    }
+    const result = store.store({ apiKey: trimmed })
+    if (!result.ok) return { valid: false, error: result.error }
     api.resetSession()
     const check = await api.checkLogin()
     if (!check.ok) {
-      if (previous) store.store(previous)
-      else store.clear()
+      store.undoStore()
       api.resetSession()
       await provider.disconnect()
       return { valid: false, error: check.error }
     }
     try {
       await provider.connect()
-      return { valid: true }
+      return this.saved(result)
     } catch (err) {
-      return { valid: false, error: err instanceof Error ? err.message : String(err) }
+      return { valid: false, error: redactError(err) }
     }
   }
 
@@ -1270,26 +1302,21 @@ export class AppOrchestrator {
     await fourcastersProviders[brand].disconnect()
   }
 
-  getTelegramStatus(): { stored: boolean; enabled: boolean; chatIdConfigured: boolean } {
+  getTelegramStatus(): { stored: boolean; enabled: boolean; chatIdConfigured: boolean; credential: CredentialStatus } {
     const settings = this.settings ?? getDefaultSettings()
     return {
+      credential: telegramCredentialStore.status(),
       stored: telegramCredentialStore.hasStoredToken(),
       enabled: Boolean(settings.telegramAlertsEnabled),
       chatIdConfigured: Boolean(settings.telegramChatId?.trim())
     }
   }
 
-  storeTelegramBotToken(token: string): { valid: boolean; error?: string } {
+  storeTelegramBotToken(token: string): CredentialSaveResult {
     const value = token.trim()
     if (!value) return { valid: false, error: 'Informe o token do bot Telegram.' }
-    if (!telegramCredentialStore.isAvailable()) {
-      return { valid: false, error: 'Criptografia do sistema indisponível — token não salvo.' }
-    }
-    telegramCredentialStore.store(value)
-    if (!telegramCredentialStore.hasStoredToken()) {
-      return { valid: false, error: 'Não foi possível gravar o token do Telegram.' }
-    }
-    return { valid: true }
+    const result = telegramCredentialStore.store(value)
+    return result.ok ? this.saved(result) : { valid: false, error: result.error }
   }
 
   clearTelegramBotToken(): void {

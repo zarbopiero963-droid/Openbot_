@@ -6,7 +6,7 @@ vi.mock('@logging/index', () => ({ logger: { info: vi.fn(), warning: vi.fn(), de
 vi.mock('../../src/auth/SecureTokenStore', () => ({
   secureTokenStore: {
     retrieve: () => h.token, hasStoredToken: () => h.token !== null, setBookmaker: vi.fn(),
-    store: (token: string) => { h.token = token }, clear: () => { h.token = null }
+    store: (token: string) => { h.token = token; return { ok: true, persisted: true } }, clear: () => { h.token = null }
   }
 }))
 import { AuthManager, isTransientStatus, MAX_SUSPENSION_MS } from '../../src/auth/AuthManager'

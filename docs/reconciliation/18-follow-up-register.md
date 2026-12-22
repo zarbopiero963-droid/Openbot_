@@ -63,10 +63,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-N03-D | Durate di coda del lock sotto carico non riportate nel corpo della PR | P3 | RESOLVED | RC-N03 | #16 |
-| FU-B01-A | Login utente accodato a un auto-relogin in corso → fail-closed | P3 | RESOLVED | RC-B05 | #29 |
-| FU-B01-B | Epoca di beginUserLogin non azzerata (latente) | P2 | RESOLVED | RC-B05 | #29 |
+| FU-B01-A | Login utente accodato a un auto-relogin in corso → fail-closed | P3 | VERIFIED | RC-B05 | #29 |
+| FU-B01-B | Epoca di beginUserLogin non azzerata (latente) | P2 | VERIFIED | RC-B05 | #29 |
 | FU-B01-C | Auto-relogin partito prima del blocco termina senza togliere il blocco | P3 | NOT_APPLICABLE | RC-B01 | #18 |
-| FU-B01-D | Chrome esterno: rimuovere --disable-blink-features=AutomationControlled e l'esclusione di --enable-automation | P2 | RESOLVED | RC-B05 | #78, #29 |
+| FU-B01-D | Chrome esterno: rimuovere --disable-blink-features=AutomationControlled e l'esclusione di --enable-automation | P2 | VERIFIED | RC-B05 | #78, #29 |
 | FU-NP06-A | Validatore Combo per le gambe corsa | P2 | COVERED_BY_EXISTING_CARD | RC-NP06 | #81 |
 | FU-UI-A | Testo Golazo in HousePicker «Usuário e senha» → «API Key» (I-17) | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-CI-NSIS | Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke | P2 | VERIFIED | RC-R03 | #90 |
@@ -84,6 +84,9 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B05-C | Fuse Electron non configurati: il pacchetto accetta --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-B05-D | Motivo del login non confermato attribuito a una richiesta non collegata | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-B05-E | Betfair: richieste da una pagina rifiutata se lo stato è ancora connected | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
+| FU-B06-A | Token negli indirizzi CSV delle dicas salvati in chiaro nel database | P2 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
+| FU-B06-B | Cookie delle sessioni di Chrome su Linux senza portachiavi | P2 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
+| FU-B06-C | Token Futodds nell'intestazione: verifica con il servizio reale | P2 | COVERED_BY_EXISTING_CARD | RC-E01 | #13 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -98,7 +101,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 4, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 32, P3 33.
+Totale voci: **80**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 43, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 35, P3 33.
 
 ## 3. Schede delle voci
 
@@ -1363,19 +1366,19 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto dalla PR di RC-B05; diventa VERIFIED dopo la revisione indipendente sullo SHA unito (§14.3)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da RC-B05 e verificato dalla revisione indipendente prima del merge
 - **Dipendenze:** RC-B01
 - **Issue:** #29
 - **Scheda:** RC-B05
-- **PR prevista:** PR di RC-B05
+- **PR prevista:** #100
 - **Test richiesti:** T-B05-FU-01
 - **Criteri di accettazione:** Login utente durante auto-relogin gestito senza ripetizione o con messaggio chiaro
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** `tests/browser/betfairLoginDuringAutoRelogin.test.ts` (T-B05-FU-01): il login dell'utente attende quello automatico, ne riceve l'esito o un messaggio che invita a riprovare; nessun secondo login parte da solo; DT-015
-- **Commit finale:** PR di RC-B05 (merge da annotare nella PR successiva)
-- **Revisione indipendente:** In attesa: revisione indipendente della PR di RC-B05, obbligatoria prima del merge
+- **Commit finale:** `790080e` (PR #100)
+- **Revisione indipendente:** Giro 4 APPROVED su `dbd1ac2` (c7936413293)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-B01-B
@@ -1392,19 +1395,19 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 - **Impatto sulla sicurezza:** Latente (D-GEO-1)
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto dalla PR di RC-B05; diventa VERIFIED dopo la revisione indipendente sullo SHA unito (§14.3)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da RC-B05 e verificato dalla revisione indipendente prima del merge
 - **Dipendenze:** RC-B01
 - **Issue:** #29
 - **Scheda:** RC-B05
-- **PR prevista:** PR di RC-B05
+- **PR prevista:** #100
 - **Test richiesti:** T-B05-FU-02
 - **Criteri di accettazione:** Login utente fallito + login non-utente → blocco mantenuto
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** `tests/browser/betfairLoginDuringAutoRelogin.test.ts` (T-B05-FU-02): `endUserLogin` azzera l'epoca anche se il login fallisce o solleva un errore; DT-015
-- **Commit finale:** PR di RC-B05 (merge da annotare nella PR successiva)
-- **Revisione indipendente:** In attesa: revisione indipendente della PR di RC-B05, obbligatoria prima del merge
+- **Commit finale:** `790080e` (PR #100)
+- **Revisione indipendente:** Giro 4 APPROVED su `dbd1ac2` (c7936413293)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-B01-C
@@ -1450,19 +1453,19 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 - **Impatto sulla sicurezza:** Conformità
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
-- **Motivazione dello stato:** Corretto dalla PR di RC-B05; diventa VERIFIED dopo la revisione indipendente sullo SHA unito (§14.3)
+- **Stato:** VERIFIED
+- **Motivazione dello stato:** Corretto da RC-B05 e verificato dalla revisione indipendente prima del merge
 - **Dipendenze:** RC-B01
 - **Issue:** #78, #29
 - **Scheda:** RC-B05
-- **PR prevista:** PR di RC-B05
+- **PR prevista:** #100
 - **Test richiesti:** T-B05-*
 - **Criteri di accettazione:** Argomenti di avvio senza flag che nascondono l'automazione, con controprova
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** `tests/browser/houseChrome.test.ts` (argomenti effettivi delle tre case, controprova sul bundle di `c34acad`; rifiuto della casa, corretto dopo la revisione 1 della #100, B-1…B-4) e `scripts/certification/rc-b05-electron.cjs` sull'app pacchettizzata; rimosso anche lo switch dell'app; DT-015
-- **Commit finale:** PR di RC-B05 (merge da annotare nella PR successiva)
-- **Revisione indipendente:** In attesa: revisione indipendente della PR di RC-B05, obbligatoria prima del merge
+- **Commit finale:** `790080e` (PR #100)
+- **Revisione indipendente:** Giro 4 APPROVED su `dbd1ac2` (c7936413293)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-NP06-A
@@ -1817,7 +1820,7 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 
 - **Titolo:** Chrome che segnala l'automazione non propone di salvare la password
 - **Data di individuazione:** 22/12/2026
-- **Fonte originale:** PR di RC-B05 (#29), DT-015
+- **Fonte originale:** PR #100 (RC-B05, #29), DT-015
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/29
 - **Commit di riferimento:** c34acad
 - **Provider o componente:** src/browser/externalChrome.ts, src/betional/BetionalSession.ts, src/ex96/Ex96Session.ts
@@ -1846,7 +1849,7 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 
 - **Titolo:** User agent fisso «Chrome/120 su Windows» nelle pagine Betfair
 - **Data di individuazione:** 22/12/2026
-- **Fonte originale:** PR di RC-B05 (#29), DT-015
+- **Fonte originale:** PR #100 (RC-B05, #29), DT-015
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/29
 - **Commit di riferimento:** c34acad
 - **Provider o componente:** src/browser/externalChrome.ts, src/betfair/betfairSite.ts
@@ -1875,7 +1878,7 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 
 - **Titolo:** Fuse Electron non configurati: il pacchetto accetta --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE
 - **Data di individuazione:** 22/12/2026
-- **Fonte originale:** PR di RC-B05 (#29), DT-015
+- **Fonte originale:** PR #100 (RC-B05, #29), DT-015
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/29
 - **Commit di riferimento:** c34acad
 - **Provider o componente:** package.json (electron-builder), pacchetti Linux e Windows
@@ -1953,6 +1956,93 @@ Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 
 - **Criteri di accettazione:** Nessuna richiesta parte da una pagina rifiutata; l'ordine non partito è NOT_SENT
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-A
+
+- **Titolo:** Token negli indirizzi CSV delle dicas salvati in chiaro nel database
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B06 (#30), DT-016
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/30
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** src/tips, impostazioni nel database
+- **Descrizione tecnica:** L'indirizzo di una fonte di dicas può contenere un token. È già nascosto nei log, ma resta scritto per intero nelle impostazioni nel database locale e quindi nei suoi backup.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Medio: chi copia il database o un backup ottiene il token della fonte
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C04
+- **Dipendenze:** RC-B06
+- **Issue:** #33
+- **Scheda:** RC-C04
+- **PR prevista:** PR di RC-C04
+- **Test richiesti:** T-C04-FU-01
+- **Criteri di accettazione:** Nessun token in chiaro nel database e nei backup; fonti esistenti ancora utilizzabili
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-B
+
+- **Titolo:** Cookie delle sessioni di Chrome su Linux senza portachiavi
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B06 (#30), DT-016
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/30
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** src/browser/chromeLaunch.ts, profili Chrome delle case
+- **Descrizione tecnica:** Senza portachiavi anche Chrome protegge i cookie dei propri profili con una password pubblica. OpenBot non legge né copia quei cookie, ma i profili delle case restano nella cartella dell'utente.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Indiretto: chi copia il profilo può riusare una sessione della casa
+- **Impatto sulla sicurezza:** Medio, solo con accesso ai file dell'utente
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N01
+- **Dipendenze:** RC-B06
+- **Issue:** #56
+- **Scheda:** RC-N01
+- **PR prevista:** PR di RC-N01
+- **Test richiesti:** T-N01-FU-05
+- **Criteri di accettazione:** Permessi dei profili limitati al loro utente e avviso su Linux senza portachiavi
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-C
+
+- **Titolo:** Token Futodds nell'intestazione: verifica con il servizio reale
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B06 (#30), DT-016
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/30
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** src/futodds/FutoddsApi.ts
+- **Descrizione tecnica:** La documentazione di Futodds mostra `Authorization: Bearer` su un endpoint dello stesso servizio; i tre endpoint usati da OpenBot non hanno una scheda dettagliata. Se uno accettasse solo il parametro nell'indirizzo, il token verrebbe rifiutato finché l'operatore non imposta `FUTODDS_TOKEN_IN_URL=true`.
+- **Impatto funzionale:** Possibile rifiuto del token dopo l'aggiornamento, con soluzione documentata
+- **Impatto finanziario potenziale:** Nessuno: senza autorizzazione Futodds il bot non parte
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-E01
+- **Dipendenze:** RC-B06
+- **Issue:** #13
+- **Scheda:** RC-E01
+- **PR prevista:** PR di RC-E01
+- **Test richiesti:** T-E01-FU-01
+- **Criteri di accettazione:** Esito registrato per ciascun endpoint
+- **Certificazione richiesta:** Livello 4 (sola lettura)
+- **Autorizzazioni esterne:** Autorizzazione del proprietario a usare il token reale
 - **Evidenze della risoluzione:** —
 - **Commit finale:** —
 - **Revisione indipendente:** —

@@ -52,7 +52,8 @@ src/main          janela Electron e IPC
 src/preload       ponte window.boltAPI
 src/ui            telas React
 src/api           AppOrchestrator (ciclo de vida) e BotEngine (ciclo de aposta)
-src/auth          token Futodds (safeStorage)
+src/auth          token Futodds
+src/secrets       arquivo único das credenciais, credenciais no início, máscara dos logs
 src/futodds       HTTP, normalização e cache de jogos
 src/strategies    regras, campos de filtro, stake, odd de entrada
 src/execution     risco, envio, liquidação
@@ -174,7 +175,7 @@ Nas casas **Magic**, **BetDEX** e **4casters**, configure o mapeamento Betfair�
 | Auth + jogos ao vivo | `FUTODDS_API_ENDPOINT` | `https://csv.futodds.com/functions/v1/matches-betfair-live` |
 | Jogos futuros | `FUTODDS_UPCOMING_ENDPOINT` | `https://csv.futodds.com/functions/v1/matches-betfair-upcoming` |
 
-O token vai na query `api_token`. Ele é digitado em Configurações e cifrado com `safeStorage` (`src/auth/SecureTokenStore.ts`). Não coloque o token no `.env` nem no repositório. O app abre sem token; sem ele, o bot não inicia.
+O token vai no cabeçalho `Authorization: Bearer`. Ele é digitado em Configurações e cifrado pelo sistema (`src/auth/SecureTokenStore.ts`); sem uma proteção confiável não é gravado: veja [CREDENCIAIS.md](CREDENCIAIS.md). Não coloque o token no `.env` nem no repositório. O app abre sem token; sem ele, o bot não inicia.
 
 ## Betfair
 
@@ -217,7 +218,7 @@ A [Golazo](https://golazo44.com) é a 4casters com outra marca: mesma API, mesmo
 
 Em **Configurações → Telegram** dá para ativar um alerta sempre que o bot **registra** uma aposta (simulação ou real aceita/unmatched). Informe o token do bot (BotFather), o chat id e o modelo da mensagem com placeholders (`{{modo}}`, `{{casa}}`, `{{evento}}`, `{{mercado}}`, `{{selecao}}`, `{{lado}}`, `{{odd}}`, `{{stake}}`, `{{moeda}}`, `{{estrategia}}`, `{{status}}`, `{{horario}}`, `{{betId}}`).
 
-O token fica criptografado (`telegram_bot_token.enc`); chat id e template ficam nas settings da casa ativa. Falha no Telegram não impede a aposta. Código em `src/telegram`.
+O token fica criptografado (`telegram_bot_token.enc`; regras em [CREDENCIAIS.md](CREDENCIAIS.md)); chat id e template ficam nas settings da casa ativa. Falha no Telegram não impede a aposta. Código em `src/telegram`.
 
 ## Banco
 

@@ -1,4 +1,6 @@
 import { logger } from '@logging/index'
+import { withoutToken } from '../config/index'
+import { redactError, registerSecret } from '../secrets/redact'
 import type { FutoddsApiResponse } from './types'
 
 const DEFAULT_TIMEOUT_MS = 30000
@@ -8,18 +10,29 @@ export const MAX_RETRY_AFTER_MS = 60 * 60_000
 
 export function buildFutoddsUrl(
   endpoint: string,
-  token: string,
   extra?: Record<string, string | number>
 ): string {
-  const base = endpoint.replace(/[?&]api_token=[^&]*/, '').replace(/\?$/, '')
-  const url = new URL(base)
-  url.searchParams.set('api_token', token)
+  const url = new URL(withoutToken(endpoint))
   if (extra) {
     for (const [key, value] of Object.entries(extra)) {
       url.searchParams.set(key, String(value))
     }
   }
   return url.toString()
+}
+
+/**
+ * RC-B06: the token goes in the header documented by Futodds (issue #13), not in the address.
+ * FUTODDS_TOKEN_IN_URL=true is only for an endpoint that refuses the header.
+ */
+function authenticate(url: string, token: string): { url: string; headers: Record<string, string> } {
+  registerSecret(token)
+  if (process.env.FUTODDS_TOKEN_IN_URL !== 'true') {
+    return { url, headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } }
+  }
+  const withToken = new URL(url)
+  withToken.searchParams.set('api_token', token)
+  return { url: withToken.toString(), headers: { Accept: 'application/json' } }
 }
 
 /** Retry-After as seconds or HTTP date → ms from now; undefined when missing or not usable. */
@@ -59,9 +72,9 @@ export class FutoddsApi {
     token: string,
     extra?: Record<string, string | number>
   ): Promise<FutoddsFetchResult> {
-    const url = buildFutoddsUrl(endpoint, token, extra)
+    const request = authenticate(buildFutoddsUrl(endpoint, extra), token)
     let lastError: string | undefined
-    const pauseKey = buildFutoddsUrl(new URL(endpoint).origin, token)
+    const pauseKey = `${new URL(endpoint).origin} ${token}`
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       // Also before an internal retry: another request may have received a Retry-After meanwhile.
@@ -71,9 +84,9 @@ export class FutoddsApi {
       // Covers the body too: a reply that never ends must not leave the check pending forever.
       const timeout = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS)
       try {
-        const httpResponse = await fetch(url, {
+        const httpResponse = await fetch(request.url, {
           method: 'GET',
-          headers: { Accept: 'application/json' },
+          headers: request.headers,
           signal: controller.signal
         })
 
@@ -101,7 +114,7 @@ export class FutoddsApi {
             ok: false,
             statusCode,
             response: body,
-            error: body.error ?? 'Resposta de erro da API Futodds'
+            error: body.error ? redactError(body.error) : 'Resposta de erro da API Futodds'
           }
         }
 
@@ -110,7 +123,7 @@ export class FutoddsApi {
         if (err instanceof Error && err.name === 'AbortError') {
           lastError = 'Timeout na consulta Futodds'
         } else {
-          lastError = err instanceof Error ? err.message : String(err)
+          lastError = redactError(err)
         }
 
         if (attempt < MAX_RETRIES) {

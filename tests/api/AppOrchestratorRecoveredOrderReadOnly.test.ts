@@ -36,6 +36,7 @@ vi.mock('electron', () => ({
   session: { fromPartition: () => ({}), defaultSession: {} },
   safeStorage: {
     isEncryptionAvailable: () => true,
+    getSelectedStorageBackend: () => 'gnome_libsecret',
     encryptString: (value: string) => Buffer.from(`test:${value}`, 'utf8'),
     decryptString: (value: Buffer) => value.toString('utf8').replace(/^test:/, '')
   }
@@ -46,6 +47,7 @@ vi.mock('@logging/index', () => ({
 vi.mock('@auth/index', () => ({
   authManager: {
     initialize: () => undefined,
+    getTokenStatus: () => ({ current: { label: 'x', state: 'none', backend: 'x' }, all: [] }),
     subscribe: () => () => undefined,
     setBookmaker: () => undefined,
     isAuthorized: () => true,

@@ -10,6 +10,7 @@ export default defineConfig({
         '@config': resolve('src/config'),
         '@bolt-types': resolve('src/types'),
         '@logging': resolve('src/logging'),
+        '@secrets': resolve('src/secrets'),
         '@storage': resolve('src/storage'),
         '@auth': resolve('src/auth'),
         '@browser': resolve('src/browser'),

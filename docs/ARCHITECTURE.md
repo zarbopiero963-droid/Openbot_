@@ -37,7 +37,8 @@ A UI não acessa Betfair, Magic, BetDEX, 4casters, Futodds nem o banco direto. A
 |--------|-------|-----|---------|
 | AppOrchestrator | `src/api` | Sobe o app, login Betfair ao iniciar o bot, settings | Avaliar estratégia |
 | BotEngine | `src/api/BotEngine.ts` | Poll ao vivo e um ciclo por resposta | Apostar por conta própria |
-| AuthManager | `src/auth` | Valida e guarda o token Futodds com `safeStorage` | Guardar senha Betfair |
+| AuthManager | `src/auth` | Valida e guarda o token Futodds | Guardar senha Betfair |
+| Secrets | `src/secrets` | Único acesso ao armazenamento das credenciais, credenciais fornecidas no início e máscara dos logs ([CREDENCIAIS.md](CREDENCIAIS.md)) | Gravar sem proteção do sistema |
 | FutoddsClient | `src/futodds` | HTTP, normaliza em `Game`, cache live e upcoming | Escolher mercado Betfair |
 | StrategyEngine | `src/strategies` | Lê regras e devolve `Signal` | Chamar `placeBet` |
 | RiskManager | `src/execution` | Stake, exposição, limite do dia, saldo (só no modo real) | Alterar a odd |

@@ -22,7 +22,7 @@ vi.mock('electron', () => ({
 vi.mock('../../src/main/window', () => ({ getMainWindow: () => trusted.window }))
 vi.mock('@auth/index', () => ({
   authManager: {
-    initialize: vi.fn(), isAuthorized: () => m.auth.authorized,
+    initialize: vi.fn(), getTokenStatus: () => ({ current: { label: 'x', state: 'none', backend: 'x' }, all: [] }), isAuthorized: () => m.auth.authorized,
     setBookmaker: vi.fn(), restoreSession: vi.fn(async () => ({ valid: false })), startPeriodicRefresh: vi.fn(),
     subscribe: (listener: (session: object) => void) => { m.auth.listener = listener }
   }

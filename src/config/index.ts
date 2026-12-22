@@ -17,8 +17,17 @@ export const FUTODDS_DEFAULT_LINKS_ENDPOINT =
 
 export const FUTODDS_UPCOMING_POLL_MS = 60 * 60 * 1000
 
+/** The token never travels in the address (RC-B06): one left there by an old configuration is removed. */
+export function withoutToken(endpoint: string): string {
+  return endpoint
+    .replace(/([?&])api_token=[^&#]*/gi, '$1')
+    .replace(/&{2,}/g, '&')
+    .replace('?&', '?')
+    .replace(/[?&]+(?=#|$)/, '')
+}
+
 export function deriveUpcomingEndpoint(liveEndpoint: string): string {
-  const stripped = liveEndpoint.replace(/[?&]api_token=[^&]*/g, '').replace(/\?$/, '')
+  const stripped = withoutToken(liveEndpoint)
   if (stripped.includes('matches-betfair-live')) {
     return stripped.replace('matches-betfair-live', 'matches-betfair-upcoming')
   }
@@ -26,7 +35,7 @@ export function deriveUpcomingEndpoint(liveEndpoint: string): string {
 }
 
 export function deriveLinksEndpoint(liveEndpoint: string): string {
-  const stripped = liveEndpoint.replace(/[?&]api_token=[^&]*/g, '').replace(/\?$/, '')
+  const stripped = withoutToken(liveEndpoint)
   if (stripped.includes('matches-betfair-live')) {
     return stripped.replace('matches-betfair-live', 'matches-links')
   }
@@ -89,9 +98,9 @@ export function loadConfig(): AppConfig {
     FUTODDS_DEFAULT_ENDPOINT
 
   return {
-    futoddsApiEndpoint: endpoint,
+    futoddsApiEndpoint: withoutToken(endpoint),
     futoddsUpcomingEndpoint:
-      process.env.FUTODDS_UPCOMING_ENDPOINT ?? deriveUpcomingEndpoint(endpoint),
+      withoutToken(process.env.FUTODDS_UPCOMING_ENDPOINT ?? deriveUpcomingEndpoint(endpoint)),
     futoddsPollInterval: parseEnvInt(process.env.FUTODDS_POLL_INTERVAL, 60000),
     authRefreshInterval: parseEnvInt(process.env.AUTH_REFRESH_INTERVAL, 300000),
     defaultOperationMode:

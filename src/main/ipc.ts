@@ -5,6 +5,7 @@ import { futoddsClient } from '@futodds/index'
 import { logger } from '@logging/index'
 import { isFourcastersBrand, type FourcastersBrandId } from '@fourcasters/brands'
 import type { Bookmaker, OperationMode, Strategy } from '@bolt-types/index'
+import { redact, redactError } from '@secrets/redact'
 import { isTrustedIpcSender } from './security'
 import { getMainWindow } from './window'
 
@@ -19,6 +20,20 @@ function unsubscribeLogs(webContents: WebContents): void {
   if (!unsubscribe) return
   unsubscribe()
   logSubscriptions.delete(webContents.id)
+}
+
+/** RC-B06: an error of a provider can repeat what it received. The text shown to the user never carries a secret. */
+async function withoutSecrets(run: () => unknown): Promise<unknown> {
+  let result: unknown
+  try {
+    result = await run()
+  } catch (error) {
+    throw new Error(redactError(error))
+  }
+  if (result !== null && typeof result === 'object' && 'error' in result && typeof result.error === 'string') {
+    return { ...result, error: redact(result.error) }
+  }
+  return result
 }
 
 let interfaceSeen = false
@@ -40,7 +55,7 @@ function isAccepted(event: IpcMainEvent | IpcMainInvokeEvent, channel: string): 
 function handle(channel: string, listener: (event: IpcMainInvokeEvent, ...args: any[]) => unknown): void {
   ipcMain.handle(channel, (event, ...args) => {
     if (!isAccepted(event, channel)) throw new Error('Pedido recusado: remetente não autorizado.')
-    return listener(event, ...args)
+    return withoutSecrets(() => listener(event, ...args))
   })
 }
 
@@ -70,6 +85,7 @@ export function registerIpcHandlers(): void {
     return appOrchestrator.saveSettings(partial)
   })
   handle('app:get-session', () => appOrchestrator.getSession())
+  handle('app:get-credentials', () => appOrchestrator.getCredentialInventory())
   handle('app:get-logs', () => appOrchestrator.getLogs())
   handle('app:get-mode', () => appOrchestrator.getOperationMode())
   handle('app:set-mode', (_e, mode: OperationMode, confirmed: unknown) => {
@@ -101,14 +117,15 @@ export function registerIpcHandlers(): void {
   })
 
   handle('auth:store-token', async (_e, token: string) => {
-    await authManager.storeTokenSecurely(token)
+    const saved = await authManager.storeTokenSecurely(token)
+    if (!saved.ok) return { success: false, gamesCount: 0, error: saved.error }
     const config = appOrchestrator.getConfig()
     const pollResult = await futoddsClient.fetchLiveGames(config.futoddsApiEndpoint, token)
     if (!pollResult.success) {
       logger.warning(`Token salvo, falha jogos: ${pollResult.error}`, 'IPC')
     }
     appOrchestrator.startUpcomingCatalog(token)
-    return { success: true, gamesCount: pollResult.games.length }
+    return { success: true, gamesCount: pollResult.games.length, ...(saved.notice ? { notice: saved.notice } : {}) }
   })
 
   handle('auth:clear', async () => {

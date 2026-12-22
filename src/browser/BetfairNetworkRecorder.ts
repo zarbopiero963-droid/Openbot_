@@ -287,7 +287,7 @@ export class BetfairNetworkRecorder {
     const filename = `betfair-diagnostic-${safeLabel}-${Date.now()}.json`
     const filePath = join(dir, filename)
 
-    writeFileSync(filePath, JSON.stringify(report, null, 2), 'utf8')
+    writeFileSync(filePath, JSON.stringify(report, null, 2), { encoding: 'utf8', mode: 0o600 })
     logger.info(`Diagnóstico exportado: ${filePath}`, 'BetfairNetworkRecorder')
 
     return { path: filePath, report }

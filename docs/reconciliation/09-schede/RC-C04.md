@@ -130,3 +130,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 RC-M02.
+
+### Follow-up integrati (registro 18)
+
+Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-B06-A** — Token negli indirizzi CSV delle dicas: nessuna copia in chiaro nel database e nei backup. Test: T-C04-FU-01.

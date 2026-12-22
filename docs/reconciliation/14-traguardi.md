@@ -7,7 +7,7 @@ Stati: Disponibile · Parzialmente disponibile · Implementato ma non certificat
 | Installare OpenBot su Linux | Disponibile (deb/AppImage, CI install-smoke; GUI su desktop fisico non certificata) | RC-M02 per la stabilità prolungata |
 | Installare su Windows con doppio click | Disponibile in CI (NSIS/portable, install-smoke); installazione con GUI su desktop Windows fisico NON certificata | RC-N02 |
 | Aggiornare senza perdere le configurazioni | Parzialmente disponibile (upgrade 0.1.0→0.1.1 testato) | RC-N02 |
-| Collegare Futodds | Disponibile (token cifrato) | RC-A01 (resilienza), RC-B06 (token in header) |
+| Collegare Futodds | Disponibile (token protetto dal sistema o fornito all'avvio, inviato nell'intestazione) | RC-E01 (verifica reale, consumi) |
 | Ricevere dati affidabili in tempo reale | Parzialmente disponibile (polling, nessun controllo di età) | RC-F01, RC-D05 (età massima snapshot operativo 5 s, approvata il 20/12/2026) |
 | Creare e modificare strategie | Disponibile | — |
 | Simulare realisticamente gli ordini | Parziale: Betfair multi-livello; 96EX e Betional top-of-book; BetDEX, Magic, 4casters e Golazo non supportati | RC-D05 (tutti i provider con snapshot), poi RC-O01 |

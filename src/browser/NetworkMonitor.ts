@@ -1,3 +1,4 @@
+import { MASK, isSensitiveName } from '@secrets/redact'
 import { maskSensitiveData } from '@logging/index'
 import type { WebContents } from 'electron'
 
@@ -24,8 +25,6 @@ const BETFAIR_API_PATTERNS = [
   'catalogue',
   'accounts'
 ]
-
-const SENSITIVE_HEADER_KEYS = ['authorization', 'cookie', 'x-authentication', 'x-application']
 
 export class NetworkMonitor {
   private enabled = false
@@ -104,11 +103,7 @@ export class NetworkMonitor {
 
         const masked: Record<string, string> = {}
         for (const [key, value] of Object.entries(details.requestHeaders)) {
-          if (SENSITIVE_HEADER_KEYS.includes(key.toLowerCase())) {
-            masked[key] = '***MASKED***'
-          } else {
-            masked[key] = value
-          }
+          masked[key] = isSensitiveName(key) ? MASK : maskSensitiveData(value)
         }
 
         this.addEntry({

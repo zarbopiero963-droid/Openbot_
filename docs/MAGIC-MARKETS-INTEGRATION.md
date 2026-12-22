@@ -6,7 +6,7 @@ Como o OpenBot opera na Magic Markets. Visão geral do produto: [GUIA.md](GUIA.m
 
 A Magic Markets é uma **casa separada** da Betfair. Na abertura do app o usuário escolhe a casa (`HousePicker`). Estratégias, histórico, dicas e settings ficam isolados por `bookmaker` no SQLite.
 
-Autenticação: **chave de API** no header `X-Api-Key`. Não há login por usuário/senha no bot. A chave é gravada com `safeStorage` (`src/magicmarkets/MagicApiKeyStore.ts`), **não** no `.env`.
+Autenticação: **chave de API** no header `X-Api-Key`. Não há login por usuário/senha no bot. A chave é gravada com `safeStorage` (`src/magicmarkets/MagicApiKeyStore.ts`), **não** no `.env`. Sem proteção confiável do sistema não é gravada: [CREDENCIAIS.md](CREDENCIAIS.md).
 
 REST base: `https://magicmarkets.com/v2/` (`MAGIC_API_BASE` em `src/magicmarkets/types.ts`). Documentação oficial: [magicmarkets.com/docs](https://magicmarkets.com/docs) e [llms-full.txt](https://magicmarkets.com/llms-full.txt).
 

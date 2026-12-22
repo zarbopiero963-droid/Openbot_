@@ -1,3 +1,4 @@
+import { MASK, isSensitiveName } from '@secrets/redact'
 import { maskSensitiveData } from '@logging/index'
 
 export type DiagnosticOperationType =
@@ -30,20 +31,6 @@ const BETFAIR_API_PATTERNS = [
   'facet',
   'onetrust',
   'cookie'
-]
-
-const SENSITIVE_JSON_KEYS = [
-  'password',
-  'username',
-  'token',
-  'cookie',
-  'authorization',
-  'ssoid',
-  'session',
-  'x-authentication',
-  'x-application',
-  'credential',
-  'secret'
 ]
 
 const STATIC_ASSET_PATTERN = /\.(js|css|png|jpg|jpeg|gif|svg|woff2?|ico|map)(\?|$)/i
@@ -82,9 +69,8 @@ export function maskNetworkPayload(data: unknown): unknown {
   if (typeof data === 'object') {
     const result: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-      const lowerKey = key.toLowerCase()
-      if (SENSITIVE_JSON_KEYS.some((sensitive) => lowerKey.includes(sensitive))) {
-        result[key] = '***MASKED***'
+      if (isSensitiveName(key) || key.toLowerCase().includes('username')) {
+        result[key] = MASK
       } else {
         result[key] = maskNetworkPayload(value)
       }
