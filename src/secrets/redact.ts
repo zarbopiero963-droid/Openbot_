@@ -27,7 +27,7 @@ export function registerSecret(value: string | null | undefined): void {
 }
 
 const NAMES =
-  'token|authorization|cookie|passw(?:or)?d|senha|secret|credential|session|sessao|ssoid|jwt|api[ _-]?key|chave[ _-]?api|x-authentication|x-application'
+  'token|authorization|cookie|passw(?:or)?d|senha|secret|credential|session|sessao|ssoid|jwt|api[ _-]?key|chave(?:[ _-]da)?[ _-]?api|x-authentication|x-application'
 
 const SENSITIVE_NAME = new RegExp(NAMES, 'i')
 
@@ -47,17 +47,21 @@ const RULES: Array<[RegExp, string]> = [
   [/(\w:\/\/)[^\s/@"']{1,300}@/g, `$1${MASK}@`],
   // ["authorization","value"] and {"name":"api_token","value":"value"}
   [new RegExp(String.raw`(["'](?:[\w-]{0,40})(?:${NAMES})[\w-]{0,40}["']\s{0,5},\s{0,5}(?:["']value["']\s{0,5}:\s{0,5})?)${QUOTED}(?!\s{0,5}:)`, 'gi'), `$1"${MASK}"`],
+  // {"value":"value","name":"api_token"}
+  [new RegExp(String.raw`(["']value["']\s{0,5}:\s{0,5})${QUOTED}(?=\s{0,5},\s{0,5}["']name["']\s{0,5}:\s{0,5}["'][\w-]{0,40}(?:${NAMES}))`, 'gi'), `$1"${MASK}"`],
+  // token={value}
+  [new RegExp(String.raw`${NAME_AND_SEPARATOR}\{[^\s{}"':]{1,2000}\}`, 'gi'), `$1=${MASK}`],
   // "tokens":["value", …]
   [new RegExp(String.raw`${NAME_AND_SEPARATOR}\[[^\]]{0,2000}\]?`, 'gi'), `$1=${MASK}`],
   // The whole cookie list, not only the first one: a quoted value, else up to the end of the line.
-  [new RegExp(String.raw`\b((?:set-)?cookie)${SEPARATOR}(?:${QUOTED}|(?!\*{3}MASKED)[^\r\n]+)`, 'gi'), `$1=${MASK}`],
+  [new RegExp(String.raw`\b((?:set-)?cookie)${SEPARATOR}(?:${QUOTED}(?:\s{0,5};[^\r\n]*)?|(?!\*{3}MASKED)[^\r\n]+)`, 'gi'), `$1=${MASK}`],
   // Digest: every parameter up to the end of the line.
   [new RegExp(String.raw`\b(authorization)${SEPARATOR}digest\s[^\r\n]+`, 'gi'), `$1=${MASK}`],
   // An unquoted password can hold spaces.
   [new RegExp(String.raw`(passw(?:or)?d|senha)${SEPARATOR}(?!\*{3}MASKED)[^\s"'\\&,;(){}\[\]][^"'\\&,;\r\n]*`, 'gi'), `$1=${MASK}`],
   // Authorization: with or without a scheme (4casters sends the raw key).
   [
-    new RegExp(String.raw`\b(authorization)${SEPARATOR}(?:${QUOTE})?(?:(?:bearer|basic|token|apikey)\s+)?[^\s"'\\,;]+`, 'gi'),
+    new RegExp(String.raw`\b(authorization)${SEPARATOR}(?:${QUOTE})?(?:(?:bearer|basic|token|apikey)\s+|[a-z][\w-]{0,30}\s{1,5}(?=[^\s"'\\,;]{8}))?[^\s"'\\,;]+`, 'gi'),
     `$1=${MASK}`
   ],
   // name="value with spaces"

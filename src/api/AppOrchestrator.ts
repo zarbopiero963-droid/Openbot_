@@ -1185,9 +1185,10 @@ export class AppOrchestrator {
   }
 
   /** The new credential was refused and the previous one is back: the house returns to the state it had. */
-  private async reconnect(provider: { connect(): Promise<unknown>; disconnect(): Promise<unknown> }, wasConnected: boolean): Promise<void> {
+  private async reconnect(provider: { connect(): Promise<unknown>; disconnect(): Promise<unknown> }, before: { connected: boolean; house: Bookmaker | null }): Promise<void> {
     await provider.disconnect()
-    if (!wasConnected) return
+    // The user may have chosen another house during the check.
+    if (!before.connected || getActiveBookmaker() !== before.house) return
     try {
       await provider.connect()
     } catch (error) {
@@ -1211,7 +1212,7 @@ export class AppOrchestrator {
     const trimmed = apiKey.trim()
     if (!trimmed) return { valid: false, error: 'Informe a chave da API Magic Markets.' }
     return this.changeCredential('magicmarkets', async () => {
-      const wasConnected = magicMarketsProvider.isConnected()
+      const before = { connected: magicMarketsProvider.isConnected(), house: getActiveBookmaker() }
       const result = magicApiKeyStore.store(trimmed)
       if (!result.ok) return { valid: false, error: result.error }
       try {
@@ -1219,7 +1220,7 @@ export class AppOrchestrator {
         return this.saved(result)
       } catch (err) {
         magicApiKeyStore.undoStore()
-        await this.reconnect(magicMarketsProvider, wasConnected)
+        await this.reconnect(magicMarketsProvider, before)
         return { valid: false, error: redactError(err) }
       }
     })
@@ -1258,7 +1259,7 @@ export class AppOrchestrator {
       }
     }
     return this.changeCredential('betdex', async () => {
-      const wasConnected = betdexProvider.isConnected()
+      const before = { connected: betdexProvider.isConnected(), house: getActiveBookmaker() }
       const result = betdexCredentialStore.store({ walletId: wallet, apiKey: key })
       if (!result.ok) return { valid: false, error: result.error }
       try {
@@ -1266,7 +1267,7 @@ export class AppOrchestrator {
         return this.saved(result)
       } catch (err) {
         betdexCredentialStore.undoStore()
-        await this.reconnect(betdexProvider, wasConnected)
+        await this.reconnect(betdexProvider, before)
         return { valid: false, error: redactError(err) }
       }
     })
@@ -1309,7 +1310,7 @@ export class AppOrchestrator {
       return { valid: false, error: `Informe a API Key da ${FOURCASTERS_BRANDS[brand].label}.` }
     }
     return this.changeCredential(brand, async () => {
-      const wasConnected = provider.isConnected()
+      const before = { connected: provider.isConnected(), house: getActiveBookmaker() }
       const result = store.store({ apiKey: trimmed })
       if (!result.ok) return { valid: false, error: result.error }
       api.resetSession()
@@ -1317,7 +1318,7 @@ export class AppOrchestrator {
       if (!check.ok) {
         store.undoStore()
         api.resetSession()
-        await this.reconnect(provider, wasConnected)
+        await this.reconnect(provider, before)
         return { valid: false, error: check.error }
       }
       try {

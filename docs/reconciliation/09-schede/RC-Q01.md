@@ -131,3 +131,7 @@ Funzionalità del perimetro di §5 (decisione del 20/12/2026).
 Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-B04-B** — I sei limiti sono mostrati in sola lettura: per cambiarli occorre modificare le impostazioni salvate. La UI deve permetterne la modifica con validazione. Test: T-Q01-FU-01.
+
+Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-B06-G** — Test automatico dell'aggiornamento del riquadro delle credenziali. Test: T-Q01-FU-02.

@@ -136,3 +136,7 @@ Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (D
 - **FU-N03-A** — Notifica dell'avvio fallito per lock (diagnosi principale in RC-N02). Test: T-N02-FU-02 (in RC-N02).
 - **FU-B02-A** — Notifica Telegram dell'attivazione del kill switch (manuale, automatica o da un altro processo) con il motivo, senza segreti e senza ritardare il blocco. Test: T-M01-FU-01.
 - **FU-A01-A** — Avvio senza rete: ripetere la verifica Futodds e, dopo la conferma, l'auto-avvio del bot una sola volta e solo in SIM. Test: T-M01-FU-02.
+
+Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-B06-F** — Tempo massimo delle letture Magic e rimozione della credenziale durante una verifica bloccata. Test: T-M01-FU-03.

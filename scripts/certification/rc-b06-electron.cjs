@@ -72,7 +72,13 @@ async function run(extraEnv, use) {
     if (reply.error || reply.result.exceptionDetails) throw new Error('evaluation failed in the application')
     return reply.result.result.value
   }
-  for (let i = 0; i < 80 && !(await inMain('return Boolean(win && !win.webContents.isLoading())')); i++) await wait(250)
+  // The first evaluations can arrive before Electron is ready: they are repeated, and only these.
+  let ready = false
+  for (let i = 0; i < 80 && !ready; i++) {
+    ready = await inMain('return Boolean(win && !win.webContents.isLoading())').catch(() => false)
+    if (!ready) await wait(250)
+  }
+  if (!ready) throw new Error('the window did not load')
   await wait(1500)
   const api = (code) => inMain(`return win.webContents.executeJavaScript(${JSON.stringify(`(async () => { const api = window.boltAPI; ${code} })()`)})`)
   await use({ inMain, api })

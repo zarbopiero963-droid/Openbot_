@@ -136,3 +136,4 @@ RC-M02.
 Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-B06-A** — Token negli indirizzi CSV delle dicas: nessuna copia in chiaro nel database e nei backup. Test: T-C04-FU-01.
+- **FU-B06-D** — Oscurare i messaggi già scritti nel database dalle versioni precedenti. Test: T-C04-FU-02.

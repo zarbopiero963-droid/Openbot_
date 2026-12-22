@@ -38,7 +38,12 @@ describe('T-B06-01 — redaction', () => {
     `Authorization: Digest username="u", response="${S}"`,
     `Authorization: Scheme ${S}`.replace('Scheme', 'Token'),
     `API Key: ${S}`,
-    `password: two words ${S}`
+    `password: two words ${S}`,
+    `Chave da API: ${S}`,
+    `{"value":"${S}","name":"api_token"}`,
+    `Cookie: "a=1"; sess=${S}`,
+    `token={${S}}`,
+    `Authorization: Unknown-Scheme ${S}`
   ])('form %#', (text) => {
     expect(redact(text)).not.toContain(S)
     expect(redact(text)).toContain('***MASKED***')

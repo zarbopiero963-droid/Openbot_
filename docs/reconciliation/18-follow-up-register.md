@@ -87,6 +87,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B06-A | Token negli indirizzi CSV delle dicas salvati in chiaro nel database | P2 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
 | FU-B06-B | Cookie delle sessioni di Chrome su Linux senza portachiavi | P2 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-B06-C | Token Futodds nell'intestazione: verifica con il servizio reale | P2 | COVERED_BY_EXISTING_CARD | RC-E01 | #13 |
+| FU-B06-D | Messaggi già scritti nel database da versioni precedenti con una credenziale in chiaro | P2 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
+| FU-B06-E | Log dell'app portable Windows non raccolti né controllati per i segreti | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
+| FU-B06-F | La rimozione di una credenziale attende la verifica in corso; richieste Magic senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
+| FU-B06-G | Aggiornamento del riquadro «Credenciais neste computador» senza test automatico dell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -101,7 +105,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **80**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 43, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 35, P3 33.
+Totale voci: **84**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 47, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 36, P3 36.
 
 ## 3. Schede delle voci
 
@@ -2043,6 +2047,122 @@ Totale voci: **80**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 43, BLOCKED 
 - **Criteri di accettazione:** Esito registrato per ciascun endpoint
 - **Certificazione richiesta:** Livello 4 (sola lettura)
 - **Autorizzazioni esterne:** Autorizzazione del proprietario a usare il token reale
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-D
+
+- **Titolo:** Messaggi già scritti nel database da versioni precedenti con una credenziale in chiaro
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #101, giro 2 (R-1)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/101#issuecomment-7938075797
+- **Commit di riferimento:** 39ee6b6
+- **Provider o componente:** src/storage (bets.status_message, tip_sources.last_error, kill switch)
+- **Descrizione tecnica:** Dalla PR di RC-B06 i testi dei provider sono oscurati prima di essere scritti. Le righe scritte prima restano come erano nel database e nei backup; l'interfaccia le mostra oscurate.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Medio: chi copia il database o un backup può leggere una credenziale ripetuta in un vecchio errore
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C04
+- **Dipendenze:** RC-B06
+- **Issue:** #33
+- **Scheda:** RC-C04
+- **PR prevista:** PR di RC-C04
+- **Test richiesti:** T-C04-FU-02
+- **Criteri di accettazione:** Righe esistenti oscurate con una migrazione reversibile e un backup verificato, senza altre modifiche; nessuna copia in chiaro nei backup nuovi
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-E
+
+- **Titolo:** Log dell'app portable Windows non raccolti né controllati per i segreti
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #101, giro 2 (R-1)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/101#issuecomment-7938075797
+- **Commit di riferimento:** 39ee6b6
+- **Provider o componente:** .github/workflows/windows-packages.yml
+- **Descrizione tecnica:** Il passo che avvia l'app portable non ne conserva i log. La ricerca di segreti di T-B06-03 copre i file del portable e i log dell'app installata, che contiene lo stesso codice, ma non i log del portable.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Basso: il codice che scrive i log è lo stesso dell'app installata, controllata
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N02
+- **Dipendenze:** RC-B06
+- **Issue:** #57
+- **Scheda:** RC-N02
+- **PR prevista:** PR di RC-N02
+- **Test richiesti:** T-N02-FU-06
+- **Criteri di accettazione:** Log del portable raccolti nella CI Windows e controllati, oppure motivo tecnico registrato
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-F
+
+- **Titolo:** La rimozione di una credenziale attende la verifica in corso; richieste Magic senza tempo massimo
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #101, giro 2 (R-1, N-2)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/101#issuecomment-7938075797
+- **Commit di riferimento:** 39ee6b6
+- **Provider o componente:** src/api/AppOrchestrator.ts (changeCredential), src/magicmarkets/MagicApi.ts
+- **Descrizione tecnica:** Le modifiche alla stessa credenziale sono eseguite una alla volta. Le richieste Magic Markets non hanno un tempo massimo esplicito: se il servizio resta bloccato durante una verifica, «Remover» attende la fine.
+- **Impatto funzionale:** La rimozione può tardare se il servizio non risponde
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Basso: ritarda la rimozione di una chiave dal dispositivo
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-M01
+- **Dipendenze:** RC-B06
+- **Issue:** #55
+- **Scheda:** RC-M01
+- **PR prevista:** PR di RC-M01
+- **Test richiesti:** T-M01-FU-03
+- **Criteri di accettazione:** Tempo massimo sulle sole letture Magic; la rimozione termina entro quel tempo; per gli ordini nessun nuovo invio e nessun cambio di esito (AGENTS.md §4)
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B06-G
+
+- **Titolo:** Aggiornamento del riquadro «Credenciais neste computador» senza test automatico dell'interfaccia
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #101, giro 2 (R-1)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/101#issuecomment-7938075797
+- **Commit di riferimento:** 39ee6b6
+- **Provider o componente:** src/ui/pages/SettingsPage.tsx
+- **Descrizione tecnica:** Il riquadro ricarica lo stato dopo ogni salvataggio o rimozione nei pannelli delle case e di Telegram. Verificato leggendo il codice: il progetto non ha test dei componenti React.
+- **Impatto funzionale:** Uno stato non aggiornato potrebbe tornare senza essere rilevato
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Nessuno: riguarda solo la visualizzazione
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-Q01
+- **Dipendenze:** RC-B06
+- **Issue:** #71
+- **Scheda:** RC-Q01
+- **PR prevista:** PR di RC-Q01
+- **Test richiesti:** T-Q01-FU-02
+- **Criteri di accettazione:** Un test automatico modifica una credenziale e controlla lo stato mostrato nel riquadro, senza segreti nella pagina
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
 - **Commit finale:** —
 - **Revisione indipendente:** —

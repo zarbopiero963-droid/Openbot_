@@ -26,6 +26,7 @@ import { telegramCredentialStore } from '../../src/telegram'
 import { betfairBrowser } from '../../src/browser'
 import { betionalSession } from '../../src/betional/BetionalSession'
 import { ex96Session } from '../../src/ex96/Ex96Session'
+import { setActiveBookmaker } from '../../src/api/activeProvider'
 import { storageManager } from '../../src/storage'
 import { registerIpcHandlers } from '../../src/main/ipc'
 import type { CredentialInventory } from '../../src/types'
@@ -97,6 +98,18 @@ describe('RC-B06 — credentials seen by the interface', () => {
     vi.spyOn(magicMarketsProvider, 'isConnected').mockReturnValue(false)
     connect.mockClear()
     await call('magic:store-key', S)
+    expect(connect).toHaveBeenCalledTimes(1)
+    // Another house chosen during the check: the previous one is not connected again.
+    vi.spyOn(magicMarketsProvider, 'isConnected').mockReturnValue(true)
+    connect.mockReset().mockImplementation(async () => {
+      setActiveBookmaker('betdex')
+      throw new Error('refused')
+    })
+    try {
+      await call('magic:store-key', S)
+    } finally {
+      setActiveBookmaker(null)
+    }
     expect(connect).toHaveBeenCalledTimes(1)
   })
 
