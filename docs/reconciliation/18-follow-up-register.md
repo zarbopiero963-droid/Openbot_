@@ -120,8 +120,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-C02-B | 96EX: ordine senza parte abbinata all'ultima lettura, poi abbinato e liquidato ad app chiusa, mai liquidato qui | P2 | RESOLVED | RC-C03 | #32 |
 | FU-C02-C | Notifica Telegram: un ordine abbinato in parte mostra solo la stake richiesta | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-C03-A | Scritture diverse dagli ordini fuori dal lock tra processi | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
+| FU-C03-B | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | P3 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
+| FU-C03-C | File del database perso mentre l'app è aperta: ordini persi alla chiusura | P2 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
 
-Totale voci: **100**. Per stato: COVERED_BY_EXISTING_CARD 50, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 6, VERIFIED 34, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 47, P3 41.
+Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 6, VERIFIED 34, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 48, P3 42.
 
 ## 3. Schede delle voci
 
@@ -2561,6 +2563,64 @@ Totale voci: **100**. Per stato: COVERED_BY_EXISTING_CARD 50, BLOCKED 8, WAITING
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
 
+### FU-C03-B
+
+- **Titolo:** Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #106, giro 3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/106#issuecomment-7955358476
+- **Commit di riferimento:** 176bed6
+- **Provider o componente:** src/storage/index.ts (applySettlement, withOrderExecutionLock)
+- **Descrizione tecnica:** `applySettlement` prende il lock senza riconoscere quello già tenuto dal chiamante, come fa invece `underLock`: l'attesa scade dopo 120 s. Oggi nessun chiamante di `settleOpenBets` o `refreshUnmatchedBets` tiene il lock (verificato dal revisore): è un vincolo per le modifiche future.
+- **Impatto funzionale:** Nessuno oggi
+- **Impatto finanziario potenziale:** Nessuno oggi
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C04, che lavora sulla persistenza e sul ripristino del database
+- **Dipendenze:** RC-C03
+- **Issue:** #33
+- **Scheda:** RC-C04
+- **PR prevista:** PR di RC-C04
+- **Test richiesti:** T-C04-FU-03
+- **Criteri di accettazione:** Una scrittura della liquidazione avviata da dentro il lock termina subito, senza rilasciarlo prima del tempo
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-C03-C
+
+- **Titolo:** File del database perso mentre l'app è aperta: ordini persi alla chiusura
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #106, giro 3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/106#issuecomment-7955358476
+- **Commit di riferimento:** 176bed6
+- **Provider o componente:** src/storage/database.ts, src/storage/index.ts
+- **Descrizione tecnica:** Dopo RC-C03 un file assente non è più sostituito da uno vuoto mentre l'app è aperta: ordini ed esposizione restano in memoria, in sola lettura. Alla chiusura però la copia non è salvata, e il riavvio crea un database vuoto. Preesistente: prima la perdita era immediata.
+- **Impatto funzionale:** Storico e ordini aperti persi dopo il riavvio
+- **Impatto finanziario potenziale:** Medio: gli ordini REAL aperti non sarebbero più contati nei limiti né riconosciuti come duplicati
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C04, che lavora sulla persistenza e sul ripristino del database
+- **Dipendenze:** RC-C03
+- **Issue:** #33
+- **Scheda:** RC-C04
+- **PR prevista:** PR di RC-C04
+- **Test richiesti:** T-C04-FU-04
+- **Criteri di accettazione:** Con il file perso, l'operatore è avvisato e può salvare o ripristinare gli ordini; un riavvio non parte da un database vuoto senza avviso
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
 ### FU-G02-A
 
 - **Titolo:** Saldo e mercati: una lettura fallita non si distingue da «nessun dato»
@@ -3064,6 +3124,8 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-C03-FU-05 | FU-C02-B | RC-C03 | 96EX: offerta abbinata e liquidata ad app chiusa | Con il codice di RC-C02 la riga resta UNMATCHED |
 | T-M01-FU-05 | FU-C02-C | RC-M01 | Notifica di un ordine REAL abbinato in parte | Con il codice di RC-C02 il messaggio mostra solo la stake richiesta |
 | T-N02-FU-08 | FU-C03-A | RC-N02 | Scritture diverse dagli ordini con due processi sullo stesso database | Con il codice di RC-C03 l'ordine sparisce dal file |
+| T-C04-FU-03 | FU-C03-B | RC-C04 | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | Con il codice di RC-C03 la liquidazione resta in attesa fino alla scadenza |
+| T-C04-FU-04 | FU-C03-C | RC-C04 | File del database perso mentre l'app è aperta: ordini persi alla chiusura | Con il codice di RC-C03 il riavvio parte da un database vuoto senza avviso |
 
 ## 5. Manutenzione
 

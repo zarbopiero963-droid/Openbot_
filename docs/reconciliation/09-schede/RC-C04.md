@@ -137,3 +137,8 @@ Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accet
 
 - **FU-B06-A** — Token negli indirizzi CSV delle dicas: nessuna copia in chiaro nel database e nei backup. Test: T-C04-FU-01.
 - **FU-B06-D** — Oscurare i messaggi già scritti nel database dalle versioni precedenti. Test: T-C04-FU-02.
+
+Voci aggiunte dalla PR di RC-C03; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-C03-B** — Liquidazione avviata da dentro il lock degli ordini. Test: T-C04-FU-03.
+- **FU-C03-C** — File del database perso mentre l'app è aperta: avviso e recupero degli ordini. Test: T-C04-FU-04.
