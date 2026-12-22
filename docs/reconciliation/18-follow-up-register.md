@@ -1458,7 +1458,7 @@ Totale voci: **75**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 
 - **Criteri di accettazione:** Argomenti di avvio senza flag che nascondono l'automazione, con controprova
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** `tests/browser/houseChrome.test.ts` (argomenti effettivi delle tre case, controprova sul bundle di `c34acad`) e `scripts/certification/rc-b05-electron.cjs` sull'app pacchettizzata; rimosso anche lo switch dell'app; DT-015
+- **Evidenze della risoluzione:** `tests/browser/houseChrome.test.ts` (argomenti effettivi delle tre case, controprova sul bundle di `c34acad`; rifiuto della casa, corretto dopo la revisione 1 della #100, B-1…B-4) e `scripts/certification/rc-b05-electron.cjs` sull'app pacchettizzata; rimosso anche lo switch dell'app; DT-015
 - **Commit finale:** PR di RC-B05 (merge da annotare nella PR successiva)
 - **Revisione indipendente:** In attesa: revisione indipendente della PR di RC-B05, obbligatoria prima del merge
 - **Data di chiusura:** 22/12/2026

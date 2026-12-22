@@ -263,7 +263,9 @@ export class BetionalProvider implements BettingProvider {
     killSwitch.tripOnAuthFailure('Betional', placed.status)
     if (!placed.ok) {
       // Stopped inside the session, before the request was handed to the page.
-      if (placed.blockedReason) return notSentRejection(placed.blockedReason, placed.error ?? 'Operação bloqueada')
+      if (placed.notSent) {
+        return notSentRejection(placed.blockedReason ?? 'SESSION_UNAVAILABLE', `Betional: ${placed.error ?? 'sessão indisponível'}`)
+      }
       // No documented Betional error proves that the order was not created (RC-G01 M-2):
       // any failure after the POST is uncertain, never REJECTED, never resent.
       const detail = typeof placed.data === 'string' ? placed.data.slice(0, 180) : placed.error

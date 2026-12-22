@@ -4,7 +4,16 @@ import { type Browser, type Frame, type Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
 import { realGate, type MutationKind } from '@execution/realGate'
 import { findChromeExecutable } from '../browser/externalChrome'
-import { assertProviderAccess, launchHouseChrome, ProviderAccessDeniedError, watchProviderAccess } from '../browser/chromeLaunch'
+import {
+  assertLoginNotRefused,
+  assertProviderAccess,
+  forgetRefusedWrites,
+  isAccessDenied,
+  launchHouseChrome,
+  openHousePage,
+  ProviderAccessDeniedError,
+  watchProviderAccess
+} from '../browser/chromeLaunch'
 import { EX96_DOMAINS, isOfficialUrl } from '../browser/officialLinks'
 import type { BetfairBrowserStatus, BetfairLoginResult, NotSentReason } from '@bolt-types/index'
 import { isLoginStatusShell } from './ex96AuthGate'
@@ -53,6 +62,11 @@ export class Ex96Session {
     return this.status.status === 'connected'
   }
 
+  /** #78: the house refused the page and the user has not acted yet. */
+  isAccessDenied(): boolean {
+    return this.accessDenied !== undefined
+  }
+
   setAutoReloginEnabled(enabled: boolean): void {
     this.autoReloginEnabled = enabled
     if (!enabled) this.autoReloginInFlight = false
@@ -81,14 +95,19 @@ export class Ex96Session {
     return message
   }
 
-  private isDenied(page: Page): boolean {
+  /** Runs what opens a page: a refusal of the house becomes the status shown to the user; every error is thrown. */
+  private async markingRefusal<T>(open: () => Promise<T>): Promise<T> {
     try {
-      assertProviderAccess(page, '96EX')
-      return false
+      return await open()
     } catch (err) {
-      this.fail(err)
-      return true
+      if (err instanceof ProviderAccessDeniedError) this.fail(err)
+      throw err
     }
+  }
+
+  /** Stops a login as soon as one of its requests met a refusal, keeping the reason. */
+  private stopIfDenied(): void {
+    if (this.accessDenied) throw new ProviderAccessDeniedError(this.accessDenied)
   }
 
   private async ensurePage(): Promise<Page> {
@@ -100,7 +119,7 @@ export class Ex96Session {
     this.browser = await launchHouseChrome(executablePath, profileDir)
     const pages = await this.browser.pages()
     this.page = pages[0] ?? (await this.browser.newPage())
-    watchProviderAccess(this.page)
+    watchProviderAccess(this.page, EX96_DOMAINS)
     this.startPolling()
     return this.page
   }
@@ -122,9 +141,7 @@ export class Ex96Session {
     const page = await this.ensurePage()
     const url = page.url()
     if (!isOfficialUrl(url, EX96_DOMAINS) || !/game_play2\/Exchange/i.test(url)) {
-      await page.goto(EX96_EXCHANGE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
-      await delay(1500)
-      assertProviderAccess(page, '96EX')
+      await openHousePage(page, EX96_EXCHANGE_URL, '96EX', 1500)
     }
     return page
   }
@@ -132,7 +149,10 @@ export class Ex96Session {
   private async getExchangeFrame(mayOpen = true): Promise<Frame> {
     // After a refusal of the house only a user action opens the page again.
     const openIfMissing = mayOpen && !this.accessDenied
-    const page = openIfMissing ? await this.ensureExchangePage() : await this.ensurePage()
+    const page = await this.ensurePage()
+    // Before any other page: opening one would hide the refusal.
+    assertProviderAccess(page, '96EX')
+    if (openIfMissing) await this.ensureExchangePage()
     const deadline = Date.now() + 15000
     while (Date.now() < deadline) {
       const frame =
@@ -148,9 +168,7 @@ export class Ex96Session {
       await delay(400)
     }
     if (openIfMissing) {
-      await page.goto(EX96_EXCHANGE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
-      await delay(1200)
-      assertProviderAccess(page, '96EX')
+      await openHousePage(page, EX96_EXCHANGE_URL, '96EX', 1200)
       const frame = page.frames().find((item) => {
         try {
           return isOfficialUrl(item.url(), [EX96_HOST])
@@ -160,10 +178,12 @@ export class Ex96Session {
       })
       if (frame) return frame
     }
+    if (this.accessDenied) throw new Error(this.accessDenied)
     throw new Error(`Exchange ${EX96_HOST} não encontrada no Chrome — abra a 96EX e faça login`)
   }
 
   async ensureSession(): Promise<BetfairBrowserStatus> {
+    if (this.accessDenied) return this.getStatus() // only the user opens the house again
     try {
       await this.ensureExchangePage()
       await this.checkSession()
@@ -176,27 +196,27 @@ export class Ex96Session {
   async open(): Promise<BetfairBrowserStatus> {
     this.accessDenied = undefined
     const page = await this.ensurePage()
-    await page.goto(EX96_HOME_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
-    await delay(800)
-    await page.goto(EX96_EXCHANGE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
-    await delay(1000)
     try {
-      await page.bringToFront()
-    } catch {
-      // janela já pode estar na frente
+      await this.markingRefusal(async () => {
+        await openHousePage(page, EX96_HOME_URL, '96EX', 800)
+        await openHousePage(page, EX96_EXCHANGE_URL, '96EX', 1000)
+      })
+    } catch (err) {
+      if (err instanceof ProviderAccessDeniedError) return this.getStatus()
+      throw err
+    } finally {
+      await page.bringToFront().catch(() => undefined) // janela já pode estar na frente
     }
-    if (this.isDenied(page)) return this.getStatus()
     await this.checkSession()
     return this.getStatus()
   }
 
   async openEvent(eventId: string): Promise<void> {
     const page = await this.ensurePage()
-    await page.goto(buildEx96EventUrl(eventId), { waitUntil: 'domcontentloaded', timeout: 60000 })
     try {
-      await page.bringToFront()
-    } catch {
-      // janela já pode estar na frente
+      await this.markingRefusal(() => openHousePage(page, buildEx96EventUrl(eventId), '96EX', 800))
+    } finally {
+      await page.bringToFront().catch(() => undefined) // janela já pode estar na frente
     }
   }
 
@@ -291,7 +311,10 @@ export class Ex96Session {
       if (this.status.status !== 'disconnected') this.setStatus('disconnected', { error: undefined })
       return this.status.status
     }
+    // #78: nothing is asked to the house while its refusal is on screen; a page reloaded by the user ends it.
+    if (isAccessDenied(this.page)) return this.status.status
     const result = await this.requestJson('/customer/api/account/login/status', { openIfMissing: true })
+    if (result.notSent && this.accessDenied) return this.status.status
     if (result.ok && (result.data === true || result.data === 'true')) {
       this.setStatus('connected', { error: undefined, url: this.page.url() })
       return 'connected'
@@ -334,16 +357,15 @@ export class Ex96Session {
     this.setStatus('connecting', { error: undefined })
     try {
       const page = await this.ensurePage()
-      await page.goto(EX96_HOME_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
-      await delay(1500)
-      assertProviderAccess(page, '96EX')
+      await openHousePage(page, EX96_HOME_URL, '96EX', 1500)
 
       const already = await this.requestJson('/customer/api/account/login/status')
       if (already.ok && (already.data === true || already.data === 'true')) {
-        await page.goto(EX96_EXCHANGE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
+        await openHousePage(page, EX96_EXCHANGE_URL, '96EX', 800)
         this.setStatus('connected', { error: undefined })
         return { success: true, url: page.url() }
       }
+      this.stopIfDenied()
 
       await page.evaluate(() => {
         type El = { textContent: string | null; click: () => void }
@@ -362,6 +384,7 @@ export class Ex96Session {
         .then(() => true)
         .catch(() => false)
       if (!passwordReady) {
+        assertProviderAccess(page, '96EX')
         this.setStatus('error', { error: 'Formulário de login da 96EX não apareceu' })
         return { success: false, error: 'Formulário de login da 96EX não apareceu no Chrome' }
       }
@@ -417,6 +440,7 @@ export class Ex96Session {
       await page.keyboard.type(creds.password, { delay: 30 })
       await delay(300)
 
+      forgetRefusedWrites(page)
       const submitted = await page.evaluate(() => {
         type El = {
           closest: (sel: string) => El | null
@@ -446,7 +470,7 @@ export class Ex96Session {
         await delay(700)
         const check = await this.requestJson('/customer/api/account/login/status')
         if (check.ok && (check.data === true || check.data === 'true')) {
-          await page.goto(EX96_EXCHANGE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
+          await openHousePage(page, EX96_EXCHANGE_URL, '96EX', 800)
           this.setStatus('connected', { error: undefined })
           logger.info('Sessão 96EX confirmada no Chrome', 'Ex96Session')
           return { success: true, url: page.url() }
@@ -455,12 +479,17 @@ export class Ex96Session {
           openIfMissing: false
         })
         if (probe.ok) {
-          await page.goto(EX96_EXCHANGE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => undefined)
+          // The session is confirmed: only a refusal of the page changes the outcome.
+          await openHousePage(page, EX96_EXCHANGE_URL, '96EX', 800).catch((err) => {
+            if (err instanceof ProviderAccessDeniedError) throw err
+          })
           this.setStatus('connected', { error: undefined })
           return { success: true, url: page.url() }
         }
+        this.stopIfDenied()
       }
 
+      assertLoginNotRefused(page, '96EX')
       this.setStatus('error', { error: 'Login da 96EX não confirmou a sessão' })
       return { success: false, error: 'Login da 96EX não confirmou a sessão. Verifique usuário e senha no Chrome.' }
     } catch (err) {
@@ -486,6 +515,7 @@ export class Ex96Session {
         // cookies podem já ter saído
       }
     }
+    this.accessDenied = undefined
     this.setStatus('disconnected', { error: undefined })
   }
 

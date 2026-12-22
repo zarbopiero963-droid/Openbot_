@@ -47,6 +47,9 @@ describe('T-B05-05 — links opened outside OpenBot', () => {
 describe('T-B05-06 — official links without affiliation (I-14)', () => {
   it('affiliate parameters are removed, the others stay', () => {
     expect(officialUrl('https://www.betdex.com/e?id=7&Ref=abc&btag=1&aff_id=2#top')).toBe('https://www.betdex.com/e?id=7#top')
+    expect(officialUrl('https://www.betdex.com/e?via=a&referral_code=b&ref_code=c&refCode=d&affiliate-id=e&partner_id=f&x=1')).toBe('https://www.betdex.com/e?x=1')
+    // The address that was checked is the one that is opened, not the original text.
+    expect(officialUrl('HTTPS://WWW.Betdex.com\\e')).toBe('https://www.betdex.com/e')
     expect(officialUrl('https://www.betdex.com/e?refresh=1')).toBe('https://www.betdex.com/e?refresh=1')
   })
 

@@ -32,7 +32,6 @@ vi.mock('electron', () => {
     on = vi.fn()
     isDestroyed = () => false
     loadURL = (url: string) => { e.loaded.push(url) }
-    loadFile = (file: string) => { e.loaded.push(file) }
   }
   return {
     app: { get isPackaged() { return e.packaged }, getPath: () => '/tmp/openbot-test-userdata' },
@@ -57,8 +56,9 @@ vi.mock('@api/index', () => ({
 vi.mock('@auth/index', () => ({ authManager: new Proxy({}, { get: (_t, key) => async () => { e.calls.push(String(key)) } }) }))
 vi.mock('@futodds/index', () => ({ futoddsClient: {} }))
 
-import { pathToFileURL } from 'url'
-import { buildAppMenu, isAppUrl, rendererIndexPath } from '../../src/main/security'
+import { resolve } from 'path'
+import { fileURLToPath, pathToFileURL } from 'url'
+import { buildAppMenu, isAppUrl, rendererIndexPath, rendererIndexUrl } from '../../src/main/security'
 import { areDevToolsAllowed } from '../../src/browser/devTools'
 import { createMainWindow } from '../../src/main/window'
 import { registerIpcHandlers } from '../../src/main/ipc'
@@ -131,9 +131,14 @@ describe('main window: only the OpenBot interface', () => {
   it('packaged: loads its own file and ignores ELECTRON_RENDERER_URL', () => {
     vi.stubEnv('ELECTRON_RENDERER_URL', 'http://127.0.0.1:5173')
     createMainWindow()
-    expect(e.loaded).toEqual([rendererIndexPath()])
+    expect(e.loaded).toEqual([APP_URL])
     expect(isAppUrl('http://127.0.0.1:5173/')).toBe(false)
     expect(isAppUrl(APP_URL)).toBe(true)
+  })
+
+  it('the address can be read back also when the installation path has a % (or a space, an accent, a #)', () => {
+    const path = resolve('/x/100% y/é #1/index.html')
+    expect(fileURLToPath(rendererIndexUrl(path))).toBe(path)
   })
 
   it('development: loads the dev server, whose origin is the interface', () => {

@@ -71,6 +71,7 @@ export class BetfairLoginService {
       }
 
       if (!(await externalChromeSession.waitLoginForm())) {
+        externalChromeSession.assertAccess()
         return { success: false, error: 'Formulário de login não encontrado no Chrome' }
       }
 
@@ -87,6 +88,7 @@ export class BetfairLoginService {
         submit = await externalChromeSession.submitLoginSeleniumStyle()
       }
       if (!submit.ok) {
+        externalChromeSession.assertAccess()
         return { success: false, error: this.mapSubmitError(submit.error) }
       }
 

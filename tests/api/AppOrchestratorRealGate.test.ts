@@ -8,7 +8,8 @@ const m = vi.hoisted(() => ({
   auth: { listener: null as null | ((session: object) => void), authorized: true },
   bot: { running: false, starts: 0 },
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
-  login: null as null | (() => void)
+  login: null as null | (() => void),
+  refused: false
 }))
 vi.mock('electron', () => ({
   ipcMain: { handle: (name: string, handler: (...args: unknown[]) => unknown) => { m.handlers.set(name, handler) }, on: vi.fn() },
@@ -32,7 +33,7 @@ vi.mock('../../src/api/BotEngine', () => ({
 vi.mock('@api/index', () => ({ appOrchestrator: new Proxy({}, { get: (_t, key) => (...args: unknown[]) => (app as unknown as Record<PropertyKey, (...a: unknown[]) => unknown>)[key](...args) }) }))
 vi.mock('@browser/index', () => ({
   betfairBrowser: new Proxy({}, { get: (_t, key) => key === 'getStatus' || key === 'checkSession' || key === 'loginWithBrowser' || key === 'login'
-    ? () => { m.login?.(); return { status: 'connected', success: true } } : vi.fn() })
+    ? () => { m.login?.(); return { status: 'connected', success: true } } : key === 'isAccessDenied' ? () => m.refused : vi.fn() })
 }))
 vi.mock('@logging/index', () => ({
   logger: { info: vi.fn(), warning: vi.fn(), debug: vi.fn(), error: vi.fn(), setMinLevel: vi.fn() },
@@ -162,6 +163,38 @@ describe('T-B03-04 / T-B03-06 — saved REAL', () => {
     await save({ defaultMode: 'SIMULATION', autoStartBot: true })
     expect(await select()).toBe('SIMULATION')
     await vi.waitFor(() => expect(m.bot.starts).toBe(1))
+  })
+
+  it('#78: refused by the house while preparing the session: no automatic start, which would log in again; the user can start it', async () => {
+    const { betionalSession } = await import('../../src/betional/BetionalSession')
+    const { ex96Session } = await import('../../src/ex96/Ex96Session')
+    const { betionalProvider } = await import('../../src/betional/BetionalProvider')
+    const { ex96Provider } = await import('../../src/ex96/Ex96Provider')
+    for (const target of [betionalProvider, ex96Provider]) vi.spyOn(target, 'connect').mockResolvedValue(undefined as never)
+    for (const session of [betionalSession, ex96Session]) {
+      vi.spyOn(session, 'ensureSession').mockResolvedValue({ status: 'error', visible: false })
+      vi.spyOn(session, 'isAccessDenied').mockImplementation(() => m.refused)
+    }
+    const starts = vi.spyOn(app, 'startBot').mockResolvedValue()
+    try {
+      for (const refused of [true, false]) {
+        m.refused = refused
+        for (const house of ['betional', 'ex96', 'betfair'] as const) {
+          internals().bookmaker = null
+          storageManager.setBookmaker(house)
+          await app.selectBookmaker(house)
+          await save({ defaultMode: 'SIMULATION', autoStartBot: true })
+          internals().bookmaker = null
+          m.bot.running = false
+          starts.mockClear()
+          await app.selectBookmaker(house)
+          expect([house, refused, starts.mock.calls.length]).toEqual([house, refused, refused ? 0 : 1])
+        }
+      }
+    } finally {
+      m.refused = false
+      vi.restoreAllMocks()
+    }
   })
 
   it('mode changed while startBot is logging in: the bot does not start', async () => {

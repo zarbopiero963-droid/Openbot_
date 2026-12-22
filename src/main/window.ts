@@ -3,7 +3,7 @@ import { join } from 'path'
 import { logger } from '@logging/index'
 import { openOfficialLinkFromPage } from '../browser/officialLinks'
 import { areDevToolsAllowed } from '../browser/devTools'
-import { buildAppMenu, devRendererUrl, isAppUrl, rendererIndexPath } from './security'
+import { buildAppMenu, devRendererUrl, isAppUrl, rendererIndexUrl } from './security'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -49,12 +49,7 @@ export function createMainWindow(): BrowserWindow {
     logger.warning('Navegação da janela principal recusada', 'Main')
   })
 
-  const devUrl = devRendererUrl()
-  if (devUrl) {
-    window.loadURL(devUrl)
-  } else {
-    window.loadFile(rendererIndexPath())
-  }
+  window.loadURL(devRendererUrl() ?? rendererIndexUrl())
 
   return window
 }

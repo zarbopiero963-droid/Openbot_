@@ -119,6 +119,11 @@ export class BetfairBrowser {
     return browserManager.verifySessionByUser()
   }
 
+  /** #78: the house refused the page and the user has not acted yet. */
+  isAccessDenied(): boolean {
+    return browserManager.isAccessDenied()
+  }
+
   isGeolocationBlocked(): boolean {
     return browserManager.isGeolocationBlocked()
   }

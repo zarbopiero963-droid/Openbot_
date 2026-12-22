@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // Deterministic mocks only (evidence level 1): the authenticated browser session is replaced by a
 // router on fetchJson. No network, no real account, LIVE OFF.
 
-type Res = { ok: boolean; status?: number; data?: unknown; error?: string }
+type Res = { ok: boolean; status?: number; data?: unknown; error?: string; notSent?: boolean }
 const m = vi.hoisted(() => ({
   isConnected: vi.fn(() => true),
   fetchJson: vi.fn(),
@@ -112,6 +112,13 @@ describe('RC-H02 — T-H02-01: transport / HTTP error after the POST → UNKNOWN
     expect(result.status).toBe('UNKNOWN')
     expect(result.error).toContain('Resultado incerto da Betional (HTTP 400: Betional recusou)')
     expect(result.error).toContain('o bot não repete esta entrada')
+  })
+
+  it('RC-B05 (#78): no page of the house, so the request never left → certainly not sent, no lookup', async () => {
+    m.post = [{ ok: false, notSent: true, error: 'Betional recusou o acesso (HTTP 403)' }]
+    const result = await provider().placeBet(req())
+    expect(result).toMatchObject({ success: false, status: 'REJECTED', rejectionEvidence: { reason: 'SESSION_UNAVAILABLE' }, error: expect.stringContaining('HTTP 403') })
+    expect(listCalls()).toHaveLength(1)
   })
 
   it('a thrown transmission error propagates (ExecutionEngine stores UNKNOWN) and is never retried', async () => {

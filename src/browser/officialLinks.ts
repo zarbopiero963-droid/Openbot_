@@ -15,7 +15,7 @@ export const OFFICIAL_DOMAINS: readonly string[] = [
 ]
 
 /** Query parameters that attribute a visit to an affiliate (I-14: official direct links only). */
-const AFFILIATE_PARAMS = /^(ref|refid|referral|referrer|aff|affid|aff_id|affiliate|affiliate_id|affiliateid|btag|partner|partnerid)$/i
+const AFFILIATE_PARAMS = /^((ref|referral|aff|affiliate|partner)([_-]?(id|code))?|referrer|via|btag)$/i
 
 /** True for an https page of one of the domains or of their subdomains. */
 export function isOfficialUrl(url: string, domains: readonly string[] = OFFICIAL_DOMAINS): boolean {
@@ -33,7 +33,6 @@ export function officialUrl(url: string, domains: readonly string[] = OFFICIAL_D
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return null
   if (!domains.some((domain) => parsed.hostname === domain || parsed.hostname.endsWith(`.${domain}`))) return null
   const affiliate = [...parsed.searchParams.keys()].filter((key) => AFFILIATE_PARAMS.test(key))
-  if (affiliate.length === 0) return url
   for (const key of affiliate) parsed.searchParams.delete(key)
   return parsed.toString()
 }

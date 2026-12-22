@@ -178,6 +178,11 @@ export class BrowserManager {
     logger.warning('Betfair: capability BLOCKED (geolocation-required) — aguardando ação do usuário', 'BrowserManager')
   }
 
+  /** #78: the house refused the page and the user has not acted yet. */
+  isAccessDenied(): boolean {
+    return this.accessDenied
+  }
+
   isGeolocationBlocked(): boolean {
     return this.geolocationBlocked
   }
@@ -206,6 +211,16 @@ export class BrowserManager {
     this.accessDenied = true
     this.setStatus('error', { error })
     logger.warning(`Betfair: ${error}`, 'BrowserManager')
+  }
+
+  /** Opens a page: a refusal of the house becomes the status shown to the user; every error is thrown. */
+  private async markingRefusal<T>(open: () => Promise<T>): Promise<T> {
+    try {
+      return await open()
+    } catch (err) {
+      if (err instanceof ProviderAccessDeniedError) this.markAccessDenied(err.message)
+      throw err
+    }
   }
 
   /**
@@ -249,7 +264,7 @@ export class BrowserManager {
   async reopenExchangeIfVisible(): Promise<void> {
     if (!externalChromeSession.hasOpenPage()) return
     const epoch = ++this.statusEpoch
-    const opened = await externalChromeSession.openExchange(this.betfairUrl)
+    const opened = await this.markingRefusal(() => externalChromeSession.openExchange(this.betfairUrl))
     if (opened.geolocationBlocked) {
       this.markGeolocationBlocked(opened.url)
       return
@@ -506,7 +521,7 @@ export class BrowserManager {
     if (!externalChromeSession.isAvailable()) {
       throw new Error('Google Chrome não encontrado')
     }
-    await externalChromeSession.openUrl(url)
+    await this.markingRefusal(() => externalChromeSession.openUrl(url))
     if (!this.geolocationBlocked) this.startSessionPolling()
     return this.getStatus()
   }
@@ -638,6 +653,10 @@ export class BrowserManager {
       // BLOCKED: nessuna promozione a `connected` né login automatico.
       return this.status.status
     }
+    // #78: nothing is asked to the house while its refusal is on screen; a page reloaded by the user ends it.
+    if (this.accessDenied && (externalChromeSession.isShowingRefusal() || !externalChromeSession.hasOpenPage())) {
+      return this.status.status
+    }
     const epoch = this.statusEpoch
     const detected = await this.resolveSessionState()
     if (epoch !== this.statusEpoch || this.geolocationBlocked) {
@@ -717,12 +736,16 @@ export class BrowserManager {
     this.lastAutoReloginAt = Date.now()
     logger.info('Sessão Betfair expirada — iniciando login automático', 'BrowserManager')
 
-    this.autoRelogin = this.runAutoRelogin(superseded)
+    const mine = this.runAutoRelogin(superseded)
+    this.autoRelogin = mine
     try {
-      await this.autoRelogin
+      await mine
     } finally {
-      this.autoRelogin = null
-      this.autoReloginInFlight = false
+      // After a disconnection another automatic login may already be running.
+      if (this.autoRelogin === mine) {
+        this.autoRelogin = null
+        this.autoReloginInFlight = false
+      }
     }
   }
 
@@ -799,7 +822,7 @@ export class BrowserManager {
       await ses.clearAuthCache()
       await ses.clearCache()
 
-      this.setStatus('disconnected', { url: resolveBetfairLoginUrl(this.betfairUrl) })
+      this.setStatus('disconnected', { url: resolveBetfairLoginUrl(this.betfairUrl), error: undefined })
       logger.info('Sessão Betfair desconectada', 'BrowserManager')
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
@@ -836,7 +859,7 @@ export class BrowserManager {
       throw new Error('Google Chrome não encontrado — o modo aprendizado grava a rede do Chrome')
     }
     if (!externalChromeSession.hasOpenPage()) {
-      const opened = await externalChromeSession.openExchange(this.betfairUrl)
+      const opened = await this.markingRefusal(() => externalChromeSession.openExchange(this.betfairUrl))
       if (opened.geolocationBlocked) {
         this.markGeolocationBlocked(opened.url)
         throw new Error(GEOLOCATION_BLOCKED_USER_ERROR)

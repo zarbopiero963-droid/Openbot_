@@ -12,8 +12,10 @@ const args = process.argv.slice(2)
 const diagnostics = args[0] === '--diagnostics' && Boolean(args.shift())
 const [binary, ...binaryArgs] = args
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'b05-'))
-const recorder = path.join(work, 'chrome-recorder.sh'), recorded = path.join(work, 'chrome-args.log')
-fs.writeFileSync(recorder, `#!/bin/sh\necho "BEGIN" >> '${recorded}'\nfor a in "$@"; do echo "$a" >> '${recorded}'; done\nexit 1\n`, { mode: 0o755 })
+const recorder = path.join(work, 'chrome-recorder.sh'), recorded = path.join(work, 'chrome-args')
+fs.mkdirSync(recorded)
+// One file for each start: the three houses start together.
+fs.writeFileSync(recorder, `#!/bin/sh\nprintf '%s\\n' "$@" > '${recorded}'/$$\nexit 1\n`, { mode: 0o755 })
 
 let pass = 0, fail = 0
 const check = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : `  ${JSON.stringify(detail)}`}`); ok ? pass++ : fail++ }
@@ -92,7 +94,7 @@ async function main() {
   check('T-B05-01 another window with the same preload: IPC refused', /^refused .*remetente não autorizado/.test(other), other)
 
   await inMain(`await win.webContents.executeJavaScript("Promise.allSettled([window.boltAPI.openBetfairBrowser(), window.boltAPI.openBetionalBrowser(), window.boltAPI.openEx96Browser()]).then(() => true)"); return true`)
-  const starts = (fs.existsSync(recorded) ? fs.readFileSync(recorded, 'utf8') : '').split('BEGIN\n').slice(1).map((text) => text.trim().split('\n'))
+  const starts = fs.readdirSync(recorded).map((name) => fs.readFileSync(path.join(recorded, name), 'utf8').trim().split('\n'))
   const profiles = new Set(starts.map((list) => /chrome-(\w+)-profile/.exec(list.join(' '))?.[1]))
   check('#78 the three houses start Chrome with --enable-automation and nothing that hides it', ['betfair', 'betional', 'ex96'].every((name) => profiles.has(name)) &&
     starts.every((list) => list.includes('--enable-automation') && !list.some((arg) => /AutomationControlled|disable-blink-features/.test(arg))), starts)

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // RC-B05, FU-B01-A and FU-B01-B. The external Chrome and the login steps are fakes (level 1).
 const geo = 'MSG-BLOCKED-GEO'
 const chrome = {
-  isAvailable: () => true, hasOpenPage: () => true, isShowingLoginOrExpired: async () => true,
+  isAvailable: () => true, isShowingRefusal: () => false, hasOpenPage: () => true, isShowingLoginOrExpired: async () => true,
   isShowingGeolocationRequired: vi.fn(() => false), dismissExpiredSessionDialog: vi.fn(async () => false),
   hasExpiredSessionDialog: async () => false, isConfirmedSession: async () => true, close: async () => {},
   openExchange: async () => ({ url: 'x', geolocationBlocked: true }), syncCookiesToElectronPartition: async () => 0
@@ -72,6 +72,29 @@ describe('T-B05-FU-01 (FU-B01-A) — user login while an automatic one is runnin
     finish({ success: true })
     expect(await user).toEqual({ success: false, error: geo })
     expect(browserManager.isGeolocationBlocked()).toBe(true)
+  })
+
+  it('disconnected meanwhile: its end does not release a second automatic login', async () => {
+    void automaticLogin()
+    await vi.waitFor(() => expect(login).toHaveBeenCalledTimes(1))
+    const first = browserManager.getAutoRelogin()!
+    const finishFirst = finish
+    await browserManager.disconnectSession()
+    login.mockImplementationOnce(() => new Promise<Result>((resolve) => { finish = resolve }))
+    internals.lastAutoReloginAt = 0
+    browserManager.setAutoReloginEnabled(true)
+    void internals.maybeAutoRelogin('expired')
+    await vi.waitFor(() => expect(login).toHaveBeenCalledTimes(2))
+    const second = browserManager.getAutoRelogin()
+    finishFirst({ success: false })
+    await first
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(browserManager.getAutoRelogin()).toBe(second)
+    internals.lastAutoReloginAt = 0
+    await internals.maybeAutoRelogin('expired')
+    expect(login).toHaveBeenCalledTimes(2)
+    finish({ success: true })
+    await vi.waitFor(() => expect(browserManager.getAutoRelogin()).toBeNull())
   })
 
   it('cancelled before the login: clear message, no login', async () => {

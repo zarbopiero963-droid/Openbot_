@@ -85,9 +85,11 @@ check "binary is x86-64 ELF" '[ "$(head -c 4 "$APP" | od -An -c | tr -d " ")" = 
 echo "  installed app.asar sha256=$(sha256sum "$ASAR" | cut -d' ' -f1)"
 
 echo "== 3. RC-B05 checks on the INSTALLED bundle (compiled application code)"
-check "installed asar: DevTools flag, IPC sender check, official links and Chrome launch present" 'for m in OPENBOT_DEVTOOLS isTrustedIpcSender openOfficialLink launchHouseChrome; do grep -aq "$m" "$ASAR" || exit 1; done'
+check "installed asar: DevTools flag, IPC sender check, official links and Chrome launch present" '( for m in OPENBOT_DEVTOOLS isTrustedIpcSender openOfficialLink launchHouseChrome; do grep -aq "$m" "$ASAR" || exit 1; done )'
 check "installed asar: no unsandboxed view" '! grep -aq "sandbox: false" "$ASAR"'
-check "installed asar, application code: nothing that hides the automation" '! ELECTRON_RUN_AS_NODE=1 "$APP" -e "process.stdout.write(require(\"fs\").readFileSync(process.argv[1],\"utf8\"))" "$ASAR/out/main/index.js" | grep -qE "AutomationControlled|enable-automation|ignoreDefaultArgs"'
+ELECTRON_RUN_AS_NODE=1 "$APP" -e 'process.stdout.write(require("fs").readFileSync(process.argv[1],"utf8"))' "$ASAR/out/main/index.js" > main.js
+check "installed asar, application code read (the next check is effective)" 'grep -q launchHouseChrome main.js && grep -q openHousePage main.js'
+check "installed asar, application code: nothing that hides the automation" '! grep -qE "AutomationControlled|enable-automation|ignoreDefaultArgs" main.js'
 check "installed asar: suspension, Retry-After and order refusal present" 'grep -aq "Verificação Futodds suspensa" "$ASAR" && grep -aq "parseRetryAfterMs" "$ASAR" && grep -aq "NOT_AUTHORIZED" "$ASAR"'
 check "installed asar: limits in the engine and in the adapters present" 'grep -aq "getRiskSnapshot" "$ASAR" && grep -aq "refuseAboveMaxLiability" "$ASAR" && grep -aq "limites operacionais não verificáveis" "$ASAR"'
 check "installed asar: LIVE phrase and IPC handlers present" 'grep -aq "ATIVAR LIVE" "$ASAR" && grep -aq "app:set-live" "$ASAR" && grep -aq "app:get-real-gate" "$ASAR"'

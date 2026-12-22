@@ -1,6 +1,6 @@
 import { app, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron'
 import { normalize, join } from 'path'
-import { fileURLToPath } from 'url'
+import { fileURLToPath, pathToFileURL } from 'url'
 
 /** Explicit application menu: without it Electron installs its own, with Reload and Toggle Developer Tools. */
 export function buildAppMenu(devTools: boolean, platform: NodeJS.Platform = process.platform): MenuItemConstructorOptions[] {
@@ -49,6 +49,11 @@ export function devRendererUrl(): string | null {
 
 export function rendererIndexPath(): string {
   return join(__dirname, '../renderer/index.html')
+}
+
+/** As a URL: unlike loadFile, it also escapes a `%` in the installation path, so the address can be read back. */
+export function rendererIndexUrl(path = rendererIndexPath()): string {
+  return pathToFileURL(path).href
 }
 
 /** True only for the page of the OpenBot interface. */
