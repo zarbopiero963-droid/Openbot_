@@ -142,3 +142,12 @@ Voci aggiunte dalla PR di RC-C03; fanno parte dell'ambito e dei criteri di accet
 
 - **FU-C03-B** — Liquidazione avviata da dentro il lock degli ordini. Test: T-C04-FU-03.
 - **FU-C03-C** — File del database perso mentre l'app è aperta: avviso e recupero degli ordini. Test: T-C04-FU-04.
+
+## Attuazione (22/12/2026, DT-022)
+
+- Copie in `backups/` nella cartella dati: una automatica al giorno (ultime 7) e su richiesta, ognuna riletta e controllata con `integrity_check`.
+- Ripristino in due tempi: richiesta con la frase «RESTAURAR» a bot fermo, sostituzione al prossimo avvio prima di aprire il database. Prima si copiano i dati attuali; dopo, kill switch attivo e LIVE spento.
+- «Bit-identico»: il file sostituito è identico alla copia. Cambia solo per quanto segue: LIVE spento, se nella copia era acceso, ed evento del kill switch.
+- Log in `logs/`: 5 file, 10 MB ciascuno, 50 MB in tutto. La tabella `logs` resta, senza uso; `saveLog`, senza chiamanti, è rimosso.
+- Scostamento dal punto 15 (nessuna migrazione dello schema): la 026 cambia solo dati e non lo schema; la chiede il criterio di FU-B06-D.
+- Componenti in più rispetto al punto 12, per i follow-up integrati: `src/tips`, `src/secrets`, `src/execution/killSwitch.ts`.

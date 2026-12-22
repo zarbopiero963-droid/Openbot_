@@ -4,7 +4,8 @@ import { storageManager } from '@storage/index'
 import { futoddsClient } from '@futodds/index'
 import type { Tip, TipSource } from '@bolt-types/index'
 import { redactError } from '@secrets/redact'
-import { parseValuebetCsv, redactTipUrl, tipIdentity } from './parseValuebetCsv'
+import { parseValuebetCsv, tipIdentity } from './parseValuebetCsv'
+import { isIncompleteTipUrl, redactTipUrl } from './tipUrl'
 
 export const DEFAULT_TIP_POLL_SECONDS = 60
 export const MIN_TIP_POLL_SECONDS = 15
@@ -112,9 +113,12 @@ export class TipsService {
   }
 
   async saveSource(input: TipSourceInput): Promise<TipSource> {
-    const url = validateUrl(input.url)
-    const now = new Date().toISOString()
     const existing = input.id ? await storageManager.getTipSource(input.id) : null
+    // The key of this address is not known any more: the other fields can be changed without it.
+    const unchanged = existing?.urlState === 'missing' && input.url.trim() === existing.url
+    const url = unchanged ? existing.url : validateUrl(input.url)
+    if (!unchanged && isIncompleteTipUrl(input.url)) throw new Error('Informe a URL completa do CSV, com o token')
+    const now = new Date().toISOString()
     const source: TipSource = {
       id: existing?.id ?? crypto.randomUUID(),
       label: input.label.trim() || defaultLabelFromUrl(url),
@@ -125,7 +129,8 @@ export class TipsService {
       lastError: existing?.lastError,
       lastTipCount: existing?.lastTipCount ?? 0,
       createdAt: existing?.createdAt ?? now,
-      updatedAt: now
+      updatedAt: now,
+      ...(unchanged ? { urlState: 'missing' as const } : {})
     }
     await storageManager.saveTipSource(source)
     this.scheduleSource(source)
@@ -134,7 +139,7 @@ export class TipsService {
     } else {
       broadcastTipsUpdated()
     }
-    return source
+    return (await storageManager.getTipSource(source.id)) ?? source
   }
 
   async deleteSource(id: string): Promise<void> {
@@ -226,6 +231,7 @@ export class TipsService {
 
     this.fetching.add(id)
     try {
+      if (source.urlState === 'missing') throw new Error('URL incompleta: informe de novo a URL do CSV em Editar')
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
       const response = await fetch(source.url, {

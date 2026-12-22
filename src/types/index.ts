@@ -269,7 +269,7 @@ export interface PlaceBetRequest {
  * Without this evidence an unsuccessful placement is persisted as UNKNOWN, never REJECTED.
  */
 /** RC-B02: state of the execution kill switch. */
-export type KillSwitchReason = 'MANUAL' | 'AUTH_INVALID' | 'AMBIGUOUS_UNRESOLVED' | 'DB_INTEGRITY' | 'STATE_UNREADABLE'
+export type KillSwitchReason = 'MANUAL' | 'AUTH_INVALID' | 'AMBIGUOUS_UNRESOLVED' | 'DB_INTEGRITY' | 'DB_RESTORED' | 'STATE_UNREADABLE'
 
 export interface KillSwitchRecord {
   id: string
@@ -472,6 +472,26 @@ export interface LogEntry {
   strategyId?: string
 }
 
+/** RC-C04: `rescue` = what was in memory when the file of the database was lost or damaged; `migration` = before a change of version. */
+export type BackupKind = 'manual' | 'auto' | 'pre-restore' | 'rescue' | 'migration'
+
+export interface BackupInfo {
+  name: string
+  kind: BackupKind
+  createdAt: string
+  size: number
+}
+
+export interface BackupStatus {
+  directory: string
+  logDirectory: string | null
+  backups: BackupInfo[]
+  /** Restore waiting for the next start. */
+  pendingRestore?: string
+  /** What happened to the restore asked before this start. */
+  lastRestore?: { name: string; error?: string }
+}
+
 export interface TipSource {
   id: string
   label: string
@@ -483,6 +503,8 @@ export interface TipSource {
   lastTipCount: number
   createdAt: string
   updatedAt: string
+  /** RC-C04: `memory` = the address is lost when OpenBot is closed; `missing` = `url` has no key, it must be typed again. */
+  urlState?: 'memory' | 'missing'
 }
 
 export interface Tip {

@@ -1,5 +1,6 @@
 import type { LogEntry, LogLevel } from '@bolt-types/index'
 import { redact } from '../secrets/redact'
+import { FileLog } from './FileLog'
 
 export interface LogOptions {
   strategyId?: string
@@ -22,6 +23,7 @@ export class Logger {
   private minLevel: LogLevel = 'INFO'
   private history: LogEntry[] = []
   private maxHistory = 1000
+  private file: FileLog | null = null
 
   setMinLevel(level: LogLevel): void {
     this.minLevel = level
@@ -32,6 +34,22 @@ export class Logger {
     return () => {
       this.listeners = this.listeners.filter((l) => l !== listener)
     }
+  }
+
+  /** RC-C04: from now on every line also goes to a file, starting with the ones already written. */
+  writeTo(directory: string): void {
+    this.file = new FileLog(directory)
+    for (const entry of this.history) this.writeLine(entry)
+  }
+
+  getDirectory(): string | null {
+    return this.file?.directory ?? null
+  }
+
+  /** One line for each entry, whatever the message holds: a message cannot imitate another entry. */
+  private writeLine(entry: LogEntry): void {
+    const text = `${entry.timestamp} ${entry.level} ${entry.context ? `[${entry.context}] ` : ''}${entry.message}`
+    this.file?.write(text.replace(/\\/g, '\\\\').replace(/\r/g, '\\r').replace(/\n/g, '\\n'))
   }
 
   getHistory(): LogEntry[] {
@@ -50,7 +68,7 @@ export class Logger {
       timestamp: new Date().toISOString(),
       level,
       message: safeMessage,
-      context,
+      context: context === undefined ? undefined : redact(context),
       strategyId: options?.strategyId
     }
     if (LEVEL_PRIORITY[level] < LEVEL_PRIORITY[this.minLevel]) return entry
@@ -60,7 +78,8 @@ export class Logger {
       this.history = this.history.slice(-this.maxHistory)
     }
 
-    const prefix = context ? `[${context}]` : ''
+    this.writeLine(entry)
+    const prefix = entry.context ? `[${entry.context}]` : ''
     const consoleFn =
       level === 'ERROR' ? console.error : level === 'WARNING' ? console.warn : console.log
     consoleFn(`${entry.timestamp} ${level} ${prefix} ${safeMessage}`)

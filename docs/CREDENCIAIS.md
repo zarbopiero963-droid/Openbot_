@@ -55,6 +55,7 @@ O arquivo é recusado se for um link, se for de outro usuário, se tiver mais de
 | `FOURCASTERS_API_KEY` | `OPENBOT_SECRET_FOURCASTERS_API_KEY` | 4casters |
 | `GOLAZO_API_KEY` | `OPENBOT_SECRET_GOLAZO_API_KEY` | Golazo |
 | `TELEGRAM_BOT_TOKEN` | `OPENBOT_SECRET_TELEGRAM_BOT_TOKEN` | Telegram |
+| `TIP_URLS` | `OPENBOT_SECRET_TIP_URLS` | URLs completas das fontes de dicas com token, separadas por espaço (abaixo) |
 
 Limite: quem tem acesso de administrador ao servidor, ou à conta que executa o OpenBot, pode ler o arquivo e a memória do processo.
 
@@ -71,10 +72,20 @@ Aparece quando existe um arquivo gravado antes e o armazenamento atual não é c
 
 Um arquivo gravado sem proteção deve ser considerado legível por quem o copiou: revogue essa credencial no site do serviço e crie outra. O botão **Remover** apaga o arquivo antigo, por escolha sua.
 
+## Token na URL das dicas
+
+A URL de uma fonte pode ter um token no usuário, na consulta, no fragmento ou no caminho. O banco e as cópias de segurança guardam só a forma sem o token, com `…` no lugar. A URL completa fica criptografada pelo sistema em `tip-urls/`; sem chaveiro, fica em memória e é preciso informá-la de novo a cada início, em **Gerenciar Dicas → Editar**.
+
+Em uma VPS, cadastre a fonte uma vez e forneça a URL completa em `TIP_URLS`. O OpenBot a associa à fonte pela forma sem o token. Se duas URLs fornecidas tiverem a mesma forma, nenhuma é usada.
+
+## Cópias feitas antes desta versão
+
+Na primeira abertura, os tokens e as credenciais que versões anteriores gravaram no banco são retirados. As cópias já existentes não mudam, nem a que é feita logo antes dessa mudança (`openbot.db.pre-*.bak`): elas ainda podem conter esses valores. Quando tudo estiver funcionando, apague-as se não precisar mais delas. Se alguém pode tê-las copiado, revogue os tokens.
+
 ## Token Futodds nas requisições
 
 O token vai no cabeçalho `Authorization: Bearer`, não no endereço, para não aparecer em logs e históricos. Se o seu plano ainda exigir o parâmetro antigo, `FUTODDS_TOKEN_IN_URL=true` volta a usá-lo; o OpenBot nunca faz essa troca sozinho.
 
 ## Logs
 
-Tokens, chaves, senhas, cookies e os valores das credenciais em uso são substituídos por `***MASKED***` na tela, no console e no relatório de diagnóstico.
+Tokens, chaves, senhas, cookies e os valores das credenciais em uso são substituídos por `***MASKED***` na tela, no console, nos arquivos de `logs/` e no relatório de diagnóstico.

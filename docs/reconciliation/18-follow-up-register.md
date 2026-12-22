@@ -84,16 +84,16 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B05-C | Fuse Electron non configurati: il pacchetto accetta --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-B05-D | Motivo del login non confermato attribuito a una richiesta non collegata | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-B05-E | Betfair: richieste da una pagina rifiutata se lo stato è ancora connected | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
-| FU-B06-A | Token negli indirizzi CSV delle dicas salvati in chiaro nel database | P2 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
+| FU-B06-A | Token negli indirizzi CSV delle dicas salvati in chiaro nel database | P2 | RESOLVED | RC-C04 | #33 |
 | FU-B06-B | Cookie delle sessioni di Chrome su Linux senza portachiavi | P2 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-B06-C | Token Futodds nell'intestazione: verifica con il servizio reale | P2 | COVERED_BY_EXISTING_CARD | RC-E01 | #13 |
-| FU-B06-D | Messaggi già scritti nel database da versioni precedenti con una credenziale in chiaro | P2 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
+| FU-B06-D | Messaggi già scritti nel database da versioni precedenti con una credenziale in chiaro | P2 | RESOLVED | RC-C04 | #33 |
 | FU-B06-E | Log dell'app portable Windows non raccolti né controllati per i segreti | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-B06-F | La rimozione di una credenziale attende la verifica in corso; richieste Magic senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-B06-G | Aggiornamento del riquadro «Credenciais neste computador» senza test automatico dell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-C01-A | Storico degli ordini rimossi, del kill switch, del LIVE e delle modalità non mostrato nell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-C01-B | Crescita del database per lo storico append-only: durata delle scritture nel funzionamento H24 | P2 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
-| FU-C01-C | Eventi scritti dai timer di cancellazione fuori dal lock tra processi | P3 | RESOLVED | RC-C03 | #32 |
+| FU-C01-C | Eventi scritti dai timer di cancellazione fuori dal lock tra processi | P3 | VERIFIED | RC-C03 | #32 |
 | FU-G02-A | Saldo e mercati: una lettura fallita non si distingue da «nessun dato» | P2 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
 | FU-G02-B | Betional: lettura pubblica degli eventi senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
 | FU-G02-C | Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03 | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
@@ -113,17 +113,18 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-C01-D | Margine ridotto del limite di 15 minuti di windows-install-smoke | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-R02-A | Betfair: nomi dei campi di lato e stake nella posizione del mercato non verificati su dati reali | P2 | BLOCKED | RC-P01 | #61 |
 | FU-R02-B | Un ordine REAL si risolve solo in modalità REAL, che con LIVE spento non si può scegliere | P2 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
-| FU-R02-C | Il settlement chiude un ordine anche se la casa non dice quanto è stato abbinato | P2 | RESOLVED | RC-C03 | #32 |
+| FU-R02-C | Il settlement chiude un ordine anche se la casa non dice quanto è stato abbinato | P2 | VERIFIED | RC-C03 | #32 |
 | FU-R02-D | Al piazzamento un esito chiuso è salvato anche se manca la quantità abbinata | P2 | VERIFIED | RC-C02 | #15 |
-| FU-R02-E | Magic Markets: un ordine aperto diventa LAPSED quando la lettura fallisce | P2 | RESOLVED | RC-C03 | #32 |
-| FU-C02-A | Betfair: ordine con residuo aperto non più restituito dalla casa, riga in attesa senza segnalazione | P2 | RESOLVED | RC-C03 | #32 |
-| FU-C02-B | 96EX: ordine senza parte abbinata all'ultima lettura, poi abbinato e liquidato ad app chiusa, mai liquidato qui | P2 | RESOLVED | RC-C03 | #32 |
+| FU-R02-E | Magic Markets: un ordine aperto diventa LAPSED quando la lettura fallisce | P2 | VERIFIED | RC-C03 | #32 |
+| FU-C02-A | Betfair: ordine con residuo aperto non più restituito dalla casa, riga in attesa senza segnalazione | P2 | VERIFIED | RC-C03 | #32 |
+| FU-C02-B | 96EX: ordine senza parte abbinata all'ultima lettura, poi abbinato e liquidato ad app chiusa, mai liquidato qui | P2 | VERIFIED | RC-C03 | #32 |
 | FU-C02-C | Notifica Telegram: un ordine abbinato in parte mostra solo la stake richiesta | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-C03-A | Scritture diverse dagli ordini fuori dal lock tra processi | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
-| FU-C03-B | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | P3 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
-| FU-C03-C | File del database perso mentre l'app è aperta: ordini persi alla chiusura | P2 | COVERED_BY_EXISTING_CARD | RC-C04 | #33 |
+| FU-C03-B | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | P3 | RESOLVED | RC-C04 | #33 |
+| FU-C03-C | File del database perso mentre l'app è aperta: ordini persi alla chiusura | P2 | RESOLVED | RC-C04 | #33 |
+| FU-C04-A | Copie del database fatte prima dell'aggiornamento: contengono ancora token e vecchi messaggi | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 
-Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 6, VERIFIED 34, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 48, P3 42.
+Totale voci: **103**. Per stato: COVERED_BY_EXISTING_CARD 49, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 5, VERIFIED 39, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 48, P3 43.
 
 ## 3. Schede delle voci
 
@@ -1997,8 +1998,8 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Medio: chi copia il database o un backup ottiene il token della fonte
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-C04
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-C04 (DT-022): nel database resta la forma senza token; l'indirizzo intero è cifrato dal sistema, in memoria o fornito all'avvio. Le copie fatte prima dell'aggiornamento non cambiano: FU-C04-A
 - **Dipendenze:** RC-B06
 - **Issue:** #33
 - **Scheda:** RC-C04
@@ -2007,10 +2008,10 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Criteri di accettazione:** Nessun token in chiaro nel database e nei backup; fonti esistenti ancora utilizzabili
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-C04; tests/storage/oldSecrets.test.ts (T-C04-FU-01), harness `rc-c04-inprocess.cjs` 19/19
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-C04 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-B06-B
 
@@ -2084,8 +2085,8 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Medio: chi copia il database o un backup può leggere una credenziale ripetuta in un vecchio errore
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-C04
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-C04 (DT-022): migrazione 026 con copia verificata, file riscritto per intero. Le copie fatte prima dell'aggiornamento non cambiano: FU-C04-A
 - **Dipendenze:** RC-B06
 - **Issue:** #33
 - **Scheda:** RC-C04
@@ -2094,10 +2095,10 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Criteri di accettazione:** Righe esistenti oscurate con una migrazione reversibile e un backup verificato, senza altre modifiche; nessuna copia in chiaro nei backup nuovi
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-C04; tests/storage/oldSecrets.test.ts (T-C04-FU-02), harness `rc-c04-inprocess.cjs` 19/19
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-C04 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-B06-E
 
@@ -2258,19 +2259,19 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C03 (DT-021): settlement ed eventi dei provider scrivono sotto il lock, dopo aver ricaricato il file. Il settlement non scrive se la riga è cambiata dopo la sua lettura. Una cancellazione attende la registrazione al massimo 250 ms, poi parte.
 - **Dipendenze:** RC-C01
 - **Issue:** #32
 - **Scheda:** RC-C03
-- **PR prevista:** PR di RC-C03
+- **PR prevista:** #106
 - **Test richiesti:** T-C03-FU-01
 - **Criteri di accettazione:** Due processi: la cancellazione di un timer non elimina l'ordine salvato dall'altro processo, e parte senza attendere il lock; il settlement non sovrascrive una risoluzione applicata dopo la sua lettura
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C03; tests/execution/settlementLock.test.ts (T-C03-01, T-C03-FU-01, due processi reali), harness `rc-c03-inprocess.cjs` 19/19; controprova su main
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C03 (da annotare nella PR successiva)
+- **Commit finale:** cf5dfc9 (squash della PR #106)
+- **Revisione indipendente:** Giro 4 APPROVED su `05d47cc` (#106, commento 7955942919)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-C01-D
@@ -2374,19 +2375,19 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C03 (DT-021): un ordine REAL chiuso senza quantità abbinata resta com'è, per ogni casa, con un solo avviso; 4casters e Golazo: righe abbinate senza importo → UNKNOWN
 - **Dipendenze:** RC-R02
 - **Issue:** #32
 - **Scheda:** RC-C03
-- **PR prevista:** PR di RC-C03
+- **PR prevista:** #106
 - **Test richiesti:** T-C03-FU-02
 - **Criteri di accettazione:** Con la quantità assente la riga resta com'è, per ogni casa
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C03; tests/execution/settlementLock.test.ts (T-C03-FU-02), harness `rc-c03-inprocess.cjs` 19/19; controprova su main
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C03 (da annotare nella PR successiva)
+- **Commit finale:** cf5dfc9 (squash della PR #106)
+- **Revisione indipendente:** Giro 4 APPROVED su `05d47cc` (#106, commento 7955942919)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-R02-D
@@ -2432,19 +2433,19 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C03 (DT-021): né un errore di lettura né un 404 cambiano la riga; il 404 è distinto dagli altri errori e, come evidenza per l'operatore, vuol dire «non trovato»
 - **Dipendenze:** RC-R02
 - **Issue:** #32
 - **Scheda:** RC-C03
-- **PR prevista:** PR di RC-C03
+- **PR prevista:** #106
 - **Test richiesti:** T-C03-FU-03
 - **Criteri di accettazione:** Un errore di lettura non cambia mai la riga; un 404 è distinto dagli altri errori e la sua gestione è documentata
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C03; tests/execution/settlementLock.test.ts (T-C03-FU-03); controprova su main
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C03 (da annotare nella PR successiva)
+- **Commit finale:** cf5dfc9 (squash della PR #106)
+- **Revisione indipendente:** Giro 4 APPROVED su `05d47cc` (#106, commento 7955942919)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-C02-A
@@ -2461,19 +2462,19 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C03 (DT-021): una riga REAL aperta oltre il termine normale compare in «Ordens a verificar» e l'operatore dice come è finita, con le due fasi di RC-R02. Le quantità contraddittorie non si indovinano.
 - **Dipendenze:** RC-C02
 - **Issue:** #32
 - **Scheda:** RC-C03
-- **PR prevista:** PR di RC-C03
+- **PR prevista:** #106
 - **Test richiesti:** T-C03-FU-04
 - **Criteri di accettazione:** Riga segnalata all'operatore e risolvibile; nessun risultato calcolato su una quantità presunta
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C03; tests/execution/settlementLock.test.ts (T-C03-FU-04), harness `rc-c03-inprocess.cjs` 19/19; controprova su main
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C03 (da annotare nella PR successiva)
+- **Commit finale:** cf5dfc9 (squash della PR #106)
+- **Revisione indipendente:** Giro 4 APPROVED su `05d47cc` (#106, commento 7955942919)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-C02-B
@@ -2490,19 +2491,19 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-C03 (DT-021): le righe UNMATCHED di 96EX entrano nella liquidazione; una voce CANCELLED o LAPSED con abbinato zero chiude la riga
 - **Dipendenze:** RC-C02
 - **Issue:** #32
 - **Scheda:** RC-C03
-- **PR prevista:** PR di RC-C03
+- **PR prevista:** #106
 - **Test richiesti:** T-C03-FU-05
 - **Criteri di accettazione:** Riga liquidata con il risultato e la quantità della casa; un'offerta chiusa senza abbinamento diventa CANCELLED o LAPSED
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-C03; tests/execution/settlementLock.test.ts (T-C03-FU-05); controprova su main
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-C03 (da annotare nella PR successiva)
+- **Commit finale:** cf5dfc9 (squash della PR #106)
+- **Revisione indipendente:** Giro 4 APPROVED su `05d47cc` (#106, commento 7955942919)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-C02-C
@@ -2577,8 +2578,8 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-C04, che lavora sulla persistenza e sul ripristino del database
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-C04 (DT-022): `applySettlement` riconosce il lock già tenuto dal chiamante
 - **Dipendenze:** RC-C03
 - **Issue:** #33
 - **Scheda:** RC-C04
@@ -2587,10 +2588,10 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Criteri di accettazione:** Una scrittura della liquidazione avviata da dentro il lock termina subito, senza rilasciarlo prima del tempo
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** PR di RC-C04; tests/execution/settlementLock.test.ts (T-C04-FU-03)
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-C04 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
 
 ### FU-C03-C
 
@@ -2606,14 +2607,43 @@ Totale voci: **102**. Per stato: COVERED_BY_EXISTING_CARD 52, BLOCKED 8, WAITING
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato nella scheda RC-C04, che lavora sulla persistenza e sul ripristino del database
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Risolto in RC-C04 (DT-022): ad app aperta i dati in memoria sono salvati in una copia e il kill switch è attivato; all'avvio un database assente con copie esistenti attiva il kill switch e avvisa
 - **Dipendenze:** RC-C03
 - **Issue:** #33
 - **Scheda:** RC-C04
 - **PR prevista:** PR di RC-C04
 - **Test richiesti:** T-C04-FU-04
 - **Criteri di accettazione:** Con il file perso, l'operatore è avvisato e può salvare o ripristinare gli ordini; un riavvio non parte da un database vuoto senza avviso
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** PR di RC-C04; tests/storage/backup.test.ts (T-C04-FU-04), harness `rc-c04-inprocess.cjs` 19/19
+- **Commit finale:** da annotare nella PR successiva
+- **Revisione indipendente:** nella PR di RC-C04 (da annotare nella PR successiva)
+- **Data di chiusura:** 22/12/2026
+
+### FU-C04-A
+
+- **Titolo:** Copie del database fatte prima dell'aggiornamento: contengono ancora token e vecchi messaggi
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-C04 (#33), DT-022
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/33
+- **Commit di riferimento:** cf5dfc9
+- **Provider o componente:** src/storage (openbot.db.pre-*.bak)
+- **Descrizione tecnica:** La migrazione 026 toglie token e credenziali dal database, ma non dalle copie già esistenti né da quella verificata che la precede. Eliminarle da sé sarebbe distruttivo (§6). Oggi la guida dice all'utente di farlo; l'interfaccia le elenca, senza offrirne l'eliminazione.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno diretto
+- **Impatto sulla sicurezza:** Basso: chi copia quei file può leggere un token vecchio; prima lo leggeva anche nel database
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N02, che tratta l'aggiornamento senza perdita di dati
+- **Dipendenze:** RC-C04
+- **Issue:** #57
+- **Scheda:** RC-N02
+- **PR prevista:** PR di RC-N02
+- **Test richiesti:** T-N02-FU-09
+- **Criteri di accettazione:** L'utente può eliminare quelle copie dall'interfaccia, con una conferma; nessuna eliminazione automatica
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -3126,6 +3156,7 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-N02-FU-08 | FU-C03-A | RC-N02 | Scritture diverse dagli ordini con due processi sullo stesso database | Con il codice di RC-C03 l'ordine sparisce dal file |
 | T-C04-FU-03 | FU-C03-B | RC-C04 | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | Con il codice di RC-C03 la liquidazione resta in attesa fino alla scadenza |
 | T-C04-FU-04 | FU-C03-C | RC-C04 | File del database perso mentre l'app è aperta: ordini persi alla chiusura | Con il codice di RC-C03 il riavvio parte da un database vuoto senza avviso |
+| T-N02-FU-09 | FU-C04-A | RC-N02 | Copie fatte prima dell'aggiornamento, con testi non oscurati | Con il codice di RC-C04 l'interfaccia non segnala quelle copie |
 
 ## 5. Manutenzione
 

@@ -25,6 +25,7 @@ import { logger } from '@logging/index'
 import { botEngine } from './BotEngine'
 import { PROVIDERS, setActiveBookmaker, getActiveBookmaker } from './activeProvider'
 import { tipsService } from '../tips/TipsService'
+import { tipUrlVault } from '../tips/TipUrlVault'
 import { magicApiKeyStore, magicMarketsProvider } from '@magicmarkets/index'
 import { sanitizeBetfairToMagicMarketMap } from '@tips/betfairMagicMarketMap'
 import { sanitizeBetfairToBetdexMarketMap } from '@tips/betfairBetdexMarketMap'
@@ -45,7 +46,7 @@ import {
   type FourcastersBrandId
 } from '@fourcasters/index'
 import { telegramCredentialStore, telegramNotifier } from '@telegram/index'
-import { redactError, storageBackend, withRedactedTexts, type SaveResult } from '@secrets/index'
+import { redactError, registerStoredSecrets, storageBackend, withRedactedTexts, type SaveResult } from '@secrets/index'
 import {
   BOOKMAKERS,
   HOUSE_SITE_HOST,
@@ -61,6 +62,8 @@ import type {
   CredentialSaveResult,
   CredentialStatus,
   AppSettings,
+  BackupInfo,
+  BackupStatus,
   BetRecord,
   BetfairLoginResult,
   Bookmaker,
@@ -85,6 +88,8 @@ import { openOfficialLink } from '../browser/officialLinks'
 /** How often an activation made by another process is noticed while idle (every mutation checks it anyway). */
 const KILL_SWITCH_POLL_MS = 2000
 const LIVE_CONFIRMATION_PHRASE = 'ATIVAR LIVE'
+const RESTORE_CONFIRMATION_PHRASE = 'RESTAURAR'
+const BACKUP_CHECK_MS = 60 * 60 * 1000
 
 export class AppOrchestrator {
   private config = loadConfig()
@@ -94,6 +99,7 @@ export class AppOrchestrator {
   private unmatchedRefreshTimer: ReturnType<typeof setTimeout> | null = null
   private unmatchedRefreshStarted = false
   private killSwitchTimer: ReturnType<typeof setInterval> | null = null
+  private backupTimer: ReturnType<typeof setInterval> | null = null
   private readonly simulationReconciliation = new SimulationReconciliationScheduler(
     () => shouldRunSimulationReconciliation(this.bookmaker),
     async () => {
@@ -133,6 +139,8 @@ export class AppOrchestrator {
     betdexCredentialStore.initialize(userDataPath)
     for (const brand of FOURCASTERS_BRAND_IDS) fourcastersCredentialStores[brand].initialize(userDataPath)
     telegramCredentialStore.initialize(userDataPath)
+    tipUrlVault.initialize(userDataPath)
+    storageManager.useSecrets(tipUrlVault, registerStoredSecrets)
     this.logCredentialInventory()
     betfairApiExecutor.setSiteUrl(this.config.betfairUrl)
 
@@ -178,6 +186,8 @@ export class AppOrchestrator {
 
     if (dbStatus.initialized) {
       this.startUnmatchedRefresh()
+      void this.backupIfDue()
+      this.backupTimer = setInterval(() => { void this.backupIfDue() }, BACKUP_CHECK_MS)
     }
 
     logger.info('OpenBot inicializado', 'AppOrchestrator')
@@ -222,6 +232,31 @@ export class AppOrchestrator {
     })
 
     logger.info('BetfairBrowser configurado', 'AppOrchestrator')
+  }
+
+  private async backupIfDue(): Promise<void> {
+    try {
+      await storageManager.backupIfDue()
+    } catch (error) {
+      logger.error(`Cópia de segurança automática não feita: ${redactError(error)}`, 'AppOrchestrator')
+    }
+  }
+
+  getBackupStatus(): BackupStatus {
+    return storageManager.getBackupStatus()
+  }
+
+  createBackup(): Promise<BackupInfo> {
+    return storageManager.createBackup('manual')
+  }
+
+  /** RC-C04: only recorded here. OpenBot closes, and the next start replaces the database before opening it. */
+  async restoreBackup(name: string, phrase: string): Promise<void> {
+    if (phrase !== RESTORE_CONFIRMATION_PHRASE) throw new Error(`Para restaurar, digite ${RESTORE_CONFIRMATION_PHRASE}.`)
+    if (botEngine.isRunning()) throw new Error('Pare o bot antes de restaurar uma cópia.')
+    await storageManager.requestRestore(name)
+    // The answer reaches the interface first.
+    setTimeout(() => app.quit(), 1000)
   }
 
   getKillSwitch(): KillSwitchState {
@@ -1180,6 +1215,8 @@ export class AppOrchestrator {
   async shutdown(): Promise<void> {
     if (this.killSwitchTimer) clearInterval(this.killSwitchTimer)
     this.killSwitchTimer = null
+    if (this.backupTimer) clearInterval(this.backupTimer)
+    this.backupTimer = null
     this.stopSimulationReconciliation()
     this.realOrderReconciliation.stop()
     botEngine.stop()

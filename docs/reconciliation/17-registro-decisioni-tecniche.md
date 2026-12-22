@@ -459,7 +459,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #32 / PR di RC-C03 |
+| Issue / PR | #32 / PR #106 (merge `cf5dfc9`) |
 | Origine | AUT (AGENTS.md §13.1–13.2). Lock unico, test con due processi e decisione su N3/N4 sono requisiti della scheda. |
 | Problema | Il settlement leggeva una riga, attendeva la casa e poi scriveva, senza lock e senza ricontrollare. Poteva sovrascrivere una riconciliazione o una decisione dell'operatore e, con due processi, togliere dal disco un ordine dell'altro. |
 | Lock e confronto | Alternative: (a) tenere il lock per tutto il settlement: gli ordini aspetterebbero le risposte delle case; (b) prenderlo solo per scrivere, ricaricare la riga e confrontarla con quella letta. Scelta (b). Se è cambiata non si scrive nulla: la decisione è rifatta al ciclo successivo. Una riga senza novità non prende il lock (o-3 della revisione #106). Anche la pulizia dello storico passa dal lock (o-2). |
@@ -479,3 +479,27 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Test | `tests/execution/settlementLock.test.ts` (T-C03-01, T-C03-FU-01…05); T-C03-02 è la suite E03. `scripts/certification/rc-c03-inprocess.cjs` sul codice compilato: 19/19, con 1000 iterazioni e due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` 4 FAIL. Le 1000 iterazioni passano anche sul bundle di `main`: misurano la stabilità, non distinguono la correzione, che è dimostrata dai test mirati (o-6). Sul codice di `main` falliscono 49 dei 69 test della prima stesura del file nuovo (o-7). Mutazioni: 60 su 60 rilevate, sei solo dopo test aggiunti; un'altra ha mostrato un'opzione superflua, tolta; sulle correzioni del giro 1 altre 30 su 30, quattro solo dopo test aggiunti; sulle osservazioni del giro 2 altre 7 su 7, una solo dopo un test aggiunto. |
 | Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
 | Follow-up | Risolti: FU-C01-C, FU-R02-C, FU-R02-E, FU-C02-A, FU-C02-B. Nuovi: FU-C03-A (P3 → RC-N02), FU-C03-B (P3 → RC-C04), FU-C03-C (P2 → RC-C04). |
+| Chiusura | Giro 4 APPROVED su `05d47cc` (commento 7955942919); Agent37 69/69; post-merge PASS (rapporto c7956576056). |
+
+## DT-022 — RC-C04: copie di sicurezza, ripristino, log su file, credenziali vecchie nel database
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #33 / PR di RC-C04 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Copie, ripristino con conferma e rotazione sono requisiti della scheda; la soglia dei log è del proprietario (20/12/2026). |
+| Problema | Le copie esistevano solo prima di una migrazione, senza ripristino. I log erano solo in memoria. Token e vecchi messaggi restavano in chiaro nel database. Il file del database perso ad app aperta faceva perdere gli ordini alla chiusura. |
+| Dove scrivere i log | Alternative: (a) tabella `logs`: sql.js riscrive tutto il file del database a ogni riga; (b) file ruotati. Scelta (b). La tabella resta, per non cambiare lo schema. Un disco pieno non ferma il bot: si riprova dopo un minuto. |
+| Quando ripristinare | Alternative: (a) sostituire il file ad app aperta: un ordine in corso o la copia in memoria potrebbero riscriverlo; (b) scrivere una richiesta e applicarla al prossimo avvio, prima di aprire il database. Scelta (b). La richiesta contiene l'impronta della copia: se la copia cambia, non si ripristina. Se qualcosa fallisce tornano i dati di prima. |
+| Dopo un ripristino | Gli ordini successivi alla copia non sono più nel database, ma possono essere aperti presso la casa: duplicati ed esposizione non li contano. Perciò kill switch attivo e LIVE spento; è l'operatore a riattivare. |
+| Quante copie | Una automatica al giorno, le ultime 7. Quelle su richiesta, prima di un ripristino e salvate dalla memoria non si eliminano mai. Con il kill switch attivo non si elimina nulla: i dati attuali potrebbero essere quelli sbagliati. |
+| Database perso o danneggiato | Ad app aperta la copia in memoria è salvata e il kill switch attivato. All'avvio un file assente è normale solo in una nuova installazione: se esistono copie, il kill switch è attivo e l'operatore avvisato. Alternativa scartata: ripristinare da sé, perché la copia può essere vecchia. |
+| Token negli indirizzi | Alternative: (a) cifrare solo il token: ogni servizio lo mette in un punto diverso; (b) nel database la forma senza parti segrete, l'indirizzo intero a parte, cifrato dal sistema. Scelta (b). Senza portachiavi vale la regola di DT-016: solo in memoria o fornito all'avvio (`TIP_URLS`). Un indirizzo è usato solo se corrisponde alla fonte: la chiave di un servizio non arriva mai a un altro. |
+| Vecchi messaggi | Migrazione 026, in codice perché le credenziali da riconoscere non sono nel database. Cambia solo dati, dentro una transazione, con copia verificata; poi `VACUUM`, altrimenti i vecchi testi resterebbero nelle pagine libere del file. |
+| Reversibilità | Una versione precedente apre il database aggiornato e legge tutti gli ordini. Le fonti con token vanno reinserite lì, oppure si usa la copia fatta prima dell'aggiornamento. |
+| Lock | Le copie sono fatte con il lock degli ordini. `applySettlement` riconosce il lock già tenuto (FU-C03-B). |
+| Motivazione | §4, §6, §13.4 principi 1–4. |
+| Rischi residui | FU-C04-A. Le copie sono sullo stesso disco dei dati: la guida lo dice. Un token inserito nel percorso è riconosciuto dalla forma (20 o più caratteri, con lettere e cifre): uno più corto, o di sole lettere, resterebbe nel database. |
+| Test | `tests/storage/backup.test.ts` (T-C04-01, T-C04-FU-04), `tests/storage/oldSecrets.test.ts` (T-C04-FU-01, T-C04-FU-02), `tests/logging/fileLog.test.ts` (T-C04-02, T-C04-03), `tests/execution/settlementLock.test.ts` (T-C04-FU-03), `tests/api/AppOrchestratorBackup.test.ts`. `scripts/certification/rc-c04-inprocess.cjs` sul codice compilato: 19/19, con 100 MB scritti e due versioni precedenti reali (`4a9feba` e `aecae35`). Mutazioni rilevate: 58 su 58, due solo dopo test aggiunti (una 59ª, equivalente al codice, è esclusa). Il bundle di `main` non supera nessuna delle quattro parti dell'harness. |
+| Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | Risolti: FU-B06-A, FU-B06-D, FU-C03-B, FU-C03-C. Nuovo: FU-C04-A (P3 → RC-N02). |

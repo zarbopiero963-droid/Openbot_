@@ -268,6 +268,23 @@ describe('T-C03-FU-01 — writes outside the lock', () => {
     expect((await bet()).stake).toBe(9)
   })
 
+  it('T-C04-FU-03 — settlement started by code that owns the lock: ends at once and the lock is not released before its time', async () => {
+    await save({ status: 'ACCEPTED' })
+    const order: string[] = []
+    let other: Promise<unknown> = Promise.resolve()
+    const started = Date.now()
+    await storage.withOrderExecutionLock(async () => {
+      expect(await service.settleOpenBets(storage, [])).toBe(1)
+      other = new Promise((done) => { setImmediate(() => { void storage.withOrderExecutionLock(async () => { order.push('other') }).then(done) }) })
+      await pause(100)
+      order.push('owner')
+    })
+    await other
+    expect(order).toEqual(['owner', 'other'])
+    expect(Date.now() - started).toBeLessThan(3000)
+    expect((await bet()).status).toBe('SETTLED')
+  })
+
   it('the file is missing: no empty database takes its place, orders and exposure stay', async () => {
     await save({ status: 'ACCEPTED' })
     const path = join(dir, 'openbot.db')

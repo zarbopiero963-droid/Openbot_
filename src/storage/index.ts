@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'async_hooks'
 import { randomUUID } from 'crypto'
+import { existsSync, readFileSync, rmSync } from 'fs'
 import { mkdir, open, readFile, stat, unlink } from 'fs/promises'
 import { setTimeout as delay } from 'timers/promises'
 import type { SqlValue } from 'sql.js'
@@ -9,7 +10,8 @@ import type {
   BetRecord,
   BetSide,
   Bookmaker,
-  LogEntry,
+  BackupInfo,
+  BackupStatus,
   OperationMode,
   OrderDecision,
   OrderEvent,
@@ -29,6 +31,7 @@ import {
   normalizeExchangeMode
 } from '@strategies/orderExecutionOptions'
 import { isTipPastRetention } from '@tips/tipRetention'
+import { MemoryTipUrls, isIncompleteTipUrl, redactTipUrl, type TipUrlStore } from '@tips/tipUrl'
 import {
   isKillSwitchReason,
   killSwitch,
@@ -39,8 +42,13 @@ import {
 import { realGate } from '../execution/realGate'
 import type { RiskSnapshot } from '../execution/RiskManager'
 import { logger } from '@logging/index'
-import { isDatabaseOutdated,
+import {
+  databaseProblem,
+  exportDatabase,
+  isDatabaseFileMissing,
+  isDatabaseOutdated,
   initDatabase,
+  loadEngine,
   queryAll,
   queryGet,
   runSql,
@@ -48,6 +56,20 @@ import { isDatabaseOutdated,
   closeDatabase,
   reloadDatabase
 } from './database'
+
+import {
+  AUTO_BACKUP_EVERY_MS,
+  backupDirectory,
+  listBackups,
+  pruneAutoBackups,
+  readBackup,
+  readRestoreRequest,
+  removeRestoreRequest,
+  replaceFile,
+  sha256,
+  writeBackup,
+  writeRestoreRequest
+} from './backup'
 
 /** RC-C01: who writes a change of an order, recorded with its event. */
 export type OrderEventSource = 'EXECUTION' | 'SETTLEMENT' | 'RECONCILIATION' | 'SIM_LEDGER' | 'OPERATOR' | 'APPLICATION'
@@ -360,7 +382,7 @@ async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promis
 /** SQLite messages for a damaged database file (as opposed to a lock, permission or schema error). */
 function isDatabaseIntegrityError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error)
-  return /file is not a database|malformed|integrity_check|disk image/i.test(message)
+  return /file is not a database|malformed|integrity_check|disk image|arquivo do banco de dados ausente/i.test(message)
 }
 
 const MODE_WRITES_CLOSE_MS = 2000
@@ -389,9 +411,11 @@ export class StorageManager {
       await mkdir(userDataPath, { recursive: true })
       const release = await acquireOrderExecutionLock(`${this.dbPath}.order.lock`)
       try {
-        await initDatabase(this.dbPath)
+        await loadEngine()
+        await this.openDatabase(this.dbPath)
         const verdict = queryGet<{ integrity_check: string }>('PRAGMA integrity_check')?.integrity_check
         if (verdict !== 'ok') killSwitch.trip('DB_INTEGRITY', `integrity_check: ${String(verdict)}`)
+        killSwitch.redactDetail()
         this.syncKillSwitch()
         this.loadLive()
         this.expireEventPayloads()
@@ -419,9 +443,10 @@ export class StorageManager {
       // sql.js keeps a process-local in-memory copy. Reload only after owning the
       // inter-process lock, otherwise a second app instance could overwrite newer rows.
       try {
-        await reloadDatabase(this.dbPath)
+        await reloadDatabase(this.dbPath, this.hideOldSecrets)
       } catch (error) {
         if (isDatabaseIntegrityError(error)) {
+          this.rescue()
           killSwitch.trip('DB_INTEGRITY', error instanceof Error ? error.message : String(error))
         }
         throw error
@@ -443,10 +468,150 @@ export class StorageManager {
   /** Set while the calling code runs inside the order lock; a timer started there outlives it, hence `held`. */
   private readonly lockOwner = new AsyncLocalStorage<{ held: boolean }>()
 
-  /** One synchronous write under the order lock, also from code that already owns it. */
-  private async underLock(write: () => void): Promise<void> {
-    if (this.lockOwner.getStore()?.held) write()
-    else await this.withOrderExecutionLock(async () => write())
+  /** One write under the order lock, also from code that already owns it: that code would wait for itself. */
+  private async underLock<T>(write: () => T | Promise<T>): Promise<T> {
+    if (this.lockOwner.getStore()?.held) return write()
+    return this.withOrderExecutionLock(async () => write())
+  }
+
+  private tipUrls: TipUrlStore = new MemoryTipUrls()
+  private registerSecrets: () => void = () => {}
+
+  /** RC-C04: where the addresses of the tips are kept, and how the credentials become known to the redaction. */
+  useSecrets(tipUrls: TipUrlStore, registerSecrets: () => void): void {
+    this.tipUrls = tipUrls
+    this.registerSecrets = registerSecrets
+  }
+
+  /** Migration 026 (FU-B06-A, FU-B06-D): what versions before RC-B06 wrote as it came. Nothing else changes. */
+  private readonly hideOldSecrets = (): void => {
+    this.registerSecrets()
+    const tables = new Set(queryAll<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((row) => row.name))
+    for (const row of tables.has('tip_sources') ? queryAll<{ id: string; url: string }>('SELECT id, url FROM tip_sources') : []) {
+      const shown = redactTipUrl(row.url)
+      if (shown === row.url) continue
+      if (isIncompleteTipUrl(shown)) {
+        try {
+          this.tipUrls.save(row.id, shown, row.url)
+        } catch (error) {
+          logger.warning(`URL de dicas não transferida (${shown}): ${redact(error instanceof Error ? error.message : String(error))}`, 'StorageManager')
+        }
+      }
+      runSql('UPDATE tip_sources SET url = ? WHERE id = ?', [shown, row.id])
+    }
+    for (const [table, column] of [
+      ['bets', 'status_message'], ['tip_sources', 'last_error'], ['kill_switch', 'detail'], ['logs', 'message'], ['logs', 'context']
+    ].filter(([table]) => tables.has(table))) {
+      for (const row of queryAll<{ row: number; text: string }>(`SELECT rowid AS row, ${column} AS text FROM ${table} WHERE ${column} IS NOT NULL`)) {
+        const text = redact(String(row.text))
+        if (text !== row.text) runSql(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`, [text, row.row])
+      }
+    }
+  }
+
+  private lastRestore: BackupStatus['lastRestore']
+
+  /** Call it while owning the order lock. First the restore asked by the operator, if any. */
+  private async openDatabase(path: string): Promise<void> {
+    const request = readRestoreRequest(path)
+    if (request) {
+      this.lastRestore = { name: request.name }
+      const before = existsSync(path) ? readFileSync(path) : null
+      let replaced = false
+      try {
+        const bytes = readBackup(path, request.name)
+        if (sha256(bytes) !== request.sha256) throw new Error('a cópia mudou depois do pedido')
+        const problem = databaseProblem(bytes)
+        if (problem) throw new Error(problem)
+        // Orders sent after the copy was made are not in it: they would count neither for the limits nor as duplicates.
+        killSwitch.trip('DB_RESTORED', `Banco de dados restaurado da cópia ${request.name}: confira na casa as ordens feitas depois dela`)
+        if (before && !before.equals(bytes)) writeBackup(path, 'pre-restore', before)
+        replaced = true
+        replaceFile(path, bytes)
+        await initDatabase(path, this.hideOldSecrets)
+        runSql('UPDATE live_gate SET enabled = 0, changed_at = ? WHERE id = 1 AND enabled <> 0', [new Date().toISOString()])
+        logger.warning(`Banco de dados restaurado da cópia ${request.name}`, 'StorageManager')
+      } catch (error) {
+        this.lastRestore.error = redact(error instanceof Error ? error.message : String(error))
+        logger.error(`Restauração não feita (${request.name}): ${this.lastRestore.error}`, 'StorageManager')
+        if (replaced) {
+          closeDatabase()
+          if (before) replaceFile(path, before)
+          else rmSync(path, { force: true })
+        }
+      }
+      removeRestoreRequest(path)
+      if (!this.lastRestore.error) return
+    }
+    const lost = isDatabaseFileMissing(path) && listBackups(path).length > 0
+    await initDatabase(path, this.hideOldSecrets)
+    if (lost) killSwitch.trip('DB_INTEGRITY', 'Arquivo do banco de dados ausente ao iniciar: o histórico está vazio. Restaure uma cópia de segurança em Configurações')
+  }
+
+  private rescued: string | null = null
+
+  /** FU-C03-C: the file is lost or damaged, but the last good copy is in memory. Once for each content. */
+  private rescue(): void {
+    try {
+      if (!this.dbPath || !this.initialized) return
+      const bytes = exportDatabase()
+      const id = sha256(bytes)
+      if (id === this.rescued || databaseProblem(bytes)) return
+      const { name } = writeBackup(this.dbPath, 'rescue', bytes)
+      this.rescued = id
+      logger.error(`Arquivo do banco de dados perdido ou danificado: dados em memória salvos na cópia ${name}`, 'StorageManager')
+    } catch (error) {
+      logger.error(`Dados em memória não salvos: ${error instanceof Error ? error.message : String(error)}`, 'StorageManager')
+    }
+  }
+
+  /** Under the order lock, so never in the middle of an order; verified before it counts as a copy. */
+  async createBackup(kind: 'manual' | 'auto'): Promise<BackupInfo> {
+    return this.underLock(() => {
+      const bytes = readFileSync(this.dbPath!)
+      const problem = databaseProblem(bytes)
+      if (problem) {
+        killSwitch.trip('DB_INTEGRITY', `Cópia de segurança recusada: ${problem}`)
+        throw new Error(`Cópia de segurança não feita: ${problem}`)
+      }
+      const backup = writeBackup(this.dbPath!, kind, bytes)
+      logger.info(`Cópia de segurança criada: ${backup.name}`, 'StorageManager')
+      // With the switch on, the current data may be the wrong ones: the older copies are not touched.
+      if (kind === 'auto' && !killSwitch.isActive()) pruneAutoBackups(this.dbPath!)
+      return backup
+    })
+  }
+
+  /** Once a day, also if the application was closed at that time. */
+  async backupIfDue(): Promise<BackupInfo | null> {
+    if (!this.initialized || !this.dbPath) return null
+    const last = listBackups(this.dbPath).find((item) => item.kind === 'auto')
+    const age = last ? Date.now() - Date.parse(last.createdAt) : Infinity
+    // A date in the future (clock changed) does not stop the copies.
+    if (age >= 0 && age < AUTO_BACKUP_EVERY_MS) return null
+    return this.createBackup('auto')
+  }
+
+  getBackupStatus(): BackupStatus {
+    if (!this.dbPath) throw new Error('Armazenamento não inicializado')
+    return {
+      directory: backupDirectory(this.dbPath),
+      logDirectory: logger.getDirectory(),
+      backups: listBackups(this.dbPath),
+      pendingRestore: readRestoreRequest(this.dbPath)?.name,
+      lastRestore: this.lastRestore
+    }
+  }
+
+  /** Also when the database cannot be opened. The current data are replaced at the next start, not now. */
+  async requestRestore(name: string): Promise<void> {
+    if (!this.dbPath) throw new Error('Armazenamento não inicializado')
+    await loadEngine()
+    const bytes = readBackup(this.dbPath, name)
+    const problem = databaseProblem(bytes)
+    if (problem) throw new Error(`Esta cópia não pode ser restaurada: ${problem}`)
+    writeRestoreRequest(this.dbPath, { name, sha256: sha256(bytes) })
+    logger.warning(`Restauração pedida pelo operador para o próximo início: ${name}`, 'StorageManager')
   }
 
   /** After a failed reload nothing can be written: tried again at every check, also when no order changed. */
@@ -1023,7 +1188,7 @@ export class StorageManager {
    * is as `seen` (another writer may have resolved it during the read). Returns the row as stored, or null.
    */
   async applySettlement(seen: BetRecord, change: SettlementChange): Promise<BetRecord | null> {
-    return this.withOrderExecutionLock(async () => {
+    return this.underLock(async () => {
       const read = (): BetRecord | null => {
         const row = this.orderRow(seen.id)
         return row && row.bookmaker === this.bookmaker ? this.rowToBet(row) : null
@@ -1795,17 +1960,6 @@ export class StorageManager {
     return row?.count ?? 0
   }
 
-  async saveLog(entry: LogEntry): Promise<void> {
-    if (!this.initialized) return
-    runSql('INSERT OR IGNORE INTO logs (id, timestamp, level, message, context) VALUES (?, ?, ?, ?, ?)', [
-      entry.id,
-      entry.timestamp,
-      entry.level,
-      entry.message,
-      entry.context ?? null
-    ])
-  }
-
   async upsertGames(games: Array<{
     id: string
     homeTeam: string
@@ -1873,6 +2027,11 @@ export class StorageManager {
 
   async saveTipSource(source: TipSource): Promise<void> {
     if (!this.initialized || !this.bookmaker) return
+    const shown = source.urlState === 'missing' ? source.url : redactTipUrl(source.url)
+    const before = queryGet<{ url: string }>('SELECT url FROM tip_sources WHERE id = ?', [source.id])?.url
+    if (isIncompleteTipUrl(shown)) {
+      if (source.urlState !== 'missing') this.tipUrls.save(source.id, shown, source.url)
+    } else if (before && isIncompleteTipUrl(before)) this.tipUrls.remove(source.id, before)
     runSql(
       `INSERT OR REPLACE INTO tip_sources
       (id, label, url, enabled, poll_interval_seconds, last_fetched_at, last_error, last_tip_count, bookmaker, created_at, updated_at)
@@ -1880,7 +2039,7 @@ export class StorageManager {
       [
         source.id,
         source.label,
-        source.url,
+        shown,
         source.enabled ? 1 : 0,
         source.pollIntervalSeconds,
         source.lastFetchedAt ?? null,
@@ -1895,6 +2054,7 @@ export class StorageManager {
 
   async deleteTipSource(id: string): Promise<void> {
     if (!this.initialized || !this.bookmaker) return
+    const shown = queryGet<{ url: string }>('SELECT url FROM tip_sources WHERE id = ? AND bookmaker = ?', [id, this.bookmaker])?.url
     runTransaction(() => {
       runSql('DELETE FROM tip_source_items WHERE source_id = ?', [id])
       runSql(
@@ -1907,6 +2067,7 @@ export class StorageManager {
       )
       runSql('DELETE FROM tip_sources WHERE id = ? AND bookmaker = ?', [id, this.bookmaker])
     })
+    if (shown && isIncompleteTipUrl(shown)) this.tipUrls.remove(id, shown)
   }
 
   async getTips(): Promise<Tip[]> {
@@ -2101,17 +2262,22 @@ export class StorageManager {
   }
 
   private rowToTipSource(row: Record<string, unknown>): TipSource {
+    const id = row.id as string
+    const shown = row.url as string
+    const url = isIncompleteTipUrl(shown) ? this.tipUrls.read(id, shown) : shown
+    const urlState = url === null ? 'missing' : isIncompleteTipUrl(shown) && !this.tipUrls.isDurable(id, shown) ? 'memory' : undefined
     return {
       id: row.id as string,
       label: row.label as string,
-      url: row.url as string,
+      url: url ?? shown,
       enabled: Boolean(row.enabled),
       pollIntervalSeconds: (row.poll_interval_seconds as number) ?? 60,
       lastFetchedAt: (row.last_fetched_at as string | null) ?? undefined,
       lastError: (row.last_error as string | null) ?? undefined,
       lastTipCount: (row.last_tip_count as number) ?? 0,
       createdAt: row.created_at as string,
-      updatedAt: row.updated_at as string
+      updatedAt: row.updated_at as string,
+      ...(urlState ? { urlState } : {})
     }
   }
 
@@ -2120,6 +2286,7 @@ export class StorageManager {
     let timer: ReturnType<typeof setTimeout> | undefined
     await Promise.race([this.modeWrites, new Promise<void>((resolve) => { timer = setTimeout(resolve, MODE_WRITES_CLOSE_MS) })])
     clearTimeout(timer)
+    if (this.initialized && this.dbPath && isDatabaseFileMissing(this.dbPath)) this.rescue()
     closeDatabase()
     this.initialized = false
   }

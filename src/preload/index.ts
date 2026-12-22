@@ -13,6 +13,9 @@ const boltAPI = {
     ipcRenderer.invoke('app:save-settings', partial),
   getSession: () => ipcRenderer.invoke('app:get-session'),
   getLogs: () => ipcRenderer.invoke('app:get-logs'),
+  getBackups: () => ipcRenderer.invoke('app:get-backups'),
+  createBackup: () => ipcRenderer.invoke('app:create-backup'),
+  restoreBackup: (name: string, phrase: string) => ipcRenderer.invoke('app:restore-backup', name, phrase),
   getMode: () => ipcRenderer.invoke('app:get-mode'),
   setMode: (mode: OperationMode, confirmed = false) => ipcRenderer.invoke('app:set-mode', mode, confirmed),
   onModeChange: (callback: (mode: OperationMode) => void) => {

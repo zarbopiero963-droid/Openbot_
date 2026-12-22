@@ -22,7 +22,7 @@ Snapshot: `main` 4a9feba. Gli stati sono verificati nel codice dove è indicato 
 | R4 | MEDIUM | Stake al posto della quantità abbinata | #15 | CORRETTO in `aecae35` (#105, 22/12/2026, livello 1, DT-020) | RC-C02 |
 | R5 | LOW | Lookup BetDEX limitato alla prima pagina (500) | #14 | APERTO | RC-H09 |
 | R6 | LOW | Il salvataggio delle credenziali BetDEX non avvia la riconciliazione | — | APERTO | RC-H10 |
-| R7 | LOW | Settlement e recovery non serializzati | — | CORRETTO dalla PR di RC-C03 (22/12/2026, livello 1, DT-021) | RC-C03 |
+| R7 | LOW | Settlement e recovery non serializzati | — | CORRETTO in `cf5dfc9` (#106, 22/12/2026, livello 1, DT-021) | RC-C03 |
 | R8 | LOW | Guardia di rete dell'harness Agent37 in-process (gVisor) | — | LIMITE DOCUMENTATO | — |
 | N1 | — | Orchestratore E03 | — | CORRETTO in f80954a | — |
 | N2 | MEDIUM | Flake Windows; causa NON DETERMINATA alla data della riconciliazione | #16 | RISOLTO — RC-N03, PR #80, merge `221d3d3` (20/12/2026): cause S1 timeout di 5 s, S2 EPERM su rename, S3 EPERM/EACCES/EBUSY sul lock; T-N03-02 0/500. Residui FU-N03-A…C → RC-N02, RC-O01 (registro 18) | RC-N03 |

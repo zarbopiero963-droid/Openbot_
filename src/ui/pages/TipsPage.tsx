@@ -167,7 +167,7 @@ export function TipsPage() {
   const handleEdit = (source: TipSource) => {
     setEditingId(source.id)
     setLabel(source.label)
-    setUrl(source.url)
+    setUrl(source.urlState === 'missing' ? '' : source.url)
     setIntervalSeconds(source.pollIntervalSeconds)
     setError(null)
   }
@@ -346,6 +346,13 @@ export function TipsPage() {
                     ? `Erro: ${source.lastError}`
                     : `${source.lastTipCount} dica(s) · última leitura ${formatWhen(source.lastFetchedAt)}`}
                 </div>
+                {source.urlState && (
+                  <div className="bolt-tips-source__meta" role="status">
+                    {source.urlState === 'memory'
+                      ? 'URL só em memória: este computador não tem armazenamento seguro, e ela terá de ser informada de novo ao reabrir o OpenBot (docs/CREDENCIAIS.md).'
+                      : 'O token desta URL não está gravado: clique em Editar e informe a URL completa.'}
+                  </div>
+                )}
               </div>
               <div className="bolt-tips-source__actions">
                 <label className="bolt-tips-source__interval">

@@ -154,3 +154,7 @@ Voci aggiunte dalla PR di RC-R02; fanno parte dell'ambito e dei criteri di accet
 Voci aggiunte dalla PR di RC-C03; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-C03-A** — Scritture diverse dagli ordini (impostazioni, strategie, partite) fuori dal lock tra processi. Test: T-N02-FU-08.
+
+Voci aggiunte dalla PR di RC-C04; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-C04-A** — Copie del database fatte prima dell'aggiornamento: eliminarle dall'interfaccia, con conferma. Test: T-N02-FU-09.

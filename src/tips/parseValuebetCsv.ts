@@ -136,12 +136,3 @@ export function parseValuebetCsv(text: string): ParsedTipRow[] {
 export function tipIdentity(tip: Pick<ParsedTipRow, 'provider' | 'eventId' | 'marketType' | 'selectionName'>): string {
   return `${tip.provider}:${tip.eventId}:${tip.marketType}:${tip.selectionName}`
 }
-
-export function redactTipUrl(url: string): string {
-  try {
-    const parsed = new URL(url)
-    return parsed.search ? `${parsed.origin}${parsed.pathname}?…` : `${parsed.origin}${parsed.pathname}`
-  } catch {
-    return 'csv'
-  }
-}

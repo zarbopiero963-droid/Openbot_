@@ -1,5 +1,6 @@
 export { TipsService, tipsService, DEFAULT_TIP_POLL_SECONDS, MIN_TIP_POLL_SECONDS } from './TipsService'
-export { parseValuebetCsv, parseCsv, redactTipUrl, tipIdentity } from './parseValuebetCsv'
+export { parseValuebetCsv, parseCsv, tipIdentity } from './parseValuebetCsv'
+export { redactTipUrl } from './tipUrl'
 export { isTipPastRetention, TIP_RETENTION_AFTER_KICKOFF_MS } from './tipRetention'
 export {
   sanitizeBetfairToMagicMarketMap,
