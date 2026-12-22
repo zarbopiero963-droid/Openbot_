@@ -72,14 +72,22 @@ function fillChanged(bet: BetRecord, fill: OrderFill): boolean {
 
 /**
  * RC-C02: a matched part already read cannot become "nothing matched" (only a void takes it away). The two answers
- * contradict each other: the row, and its exposure, stay as they are.
+ * contradict each other: the row, and its exposure, stay as they are. `neverLess`: nor become a smaller part, for a
+ * bookmaker that has no partial void.
  */
-function erasesMatched(bet: BetRecord, next: BetStatus | null, fill: OrderFill): boolean {
-  if (!((bet.matchedStake ?? 0) > 0) || (fill.matchedStake ?? 0) > 0) return false
-  if (next !== 'UNMATCHED' && next !== 'LAPSED' && next !== 'CANCELLED' && next !== 'REJECTED') return false
-  logger.warning(`Aposta ${bet.id}: a casa informa ${next} sem parte correspondida, mas ${bet.matchedStake} já constava como correspondido; nada foi alterado. Confira em Minhas apostas.`, 'SettlementService')
+function erasesMatched(bet: BetRecord, next: BetStatus | null, fill: OrderFill, neverLess = false): boolean {
+  const before = bet.matchedStake ?? 0
+  const now = fill.matchedStake ?? 0
+  if (!(before > 0) || next === 'VOIDED' || next === 'SETTLED') return false
+  if (now > 0 ? !(neverLess && before - now > 0.0001) : next === 'ACCEPTED') return false
+  if (!contradictionsLogged.has(bet.id)) {
+    contradictionsLogged.add(bet.id)
+    logger.warning(`Aposta ${bet.id}: a casa informa ${next} com ${now} correspondido, mas ${before} já constava como correspondido; nada foi alterado. Confira em Minhas apostas.`, 'SettlementService')
+  }
   return true
 }
+/** One warning for each row: the check is repeated until the bookmaker settles it. */
+const contradictionsLogged = new Set<string>()
 
 export class SettlementService {
   async refreshUnmatchedBets(storage: StorageManager): Promise<number> {
@@ -181,7 +189,7 @@ export class SettlementService {
         const nextStatus = betStatusFromBetional(state)
         const fill = { ...betionalQuantities(state), matchedOdds: state.odds }
         if (nextStatus === bet.status && !state.odds && !fillChanged(bet, fill)) continue
-        if (nextStatus === 'UNKNOWN' || erasesMatched(bet, nextStatus, fill)) continue
+        if (nextStatus === 'UNKNOWN' || erasesMatched(bet, nextStatus, fill, true)) continue
         await storage.updateBetStatus(
           bet.id,
           nextStatus,
@@ -352,10 +360,9 @@ export class SettlementService {
         magicSnapshot?.winlossGrid ?? (await magicApi.getBetTypeWinlossGrid(sport, betType))
       const cell = outcomeFromWinlossGrid(grid, home, away)
       if (cell) {
-        const odds = magicSnapshot?.matchedOdds ?? bet.odds
         const position = this.magicPosition(bet, magicSnapshot)
         if (!position) return null
-        const fromGrid = profitFromWinlossCell(cell, bet.side, odds, position.stake)
+        const fromGrid = profitFromWinlossCell(cell, bet.side, position.odds, position.stake)
         if (fromGrid !== undefined) {
           logger.info(
             `Liquidação via winloss_grid Magic: ${bet.eventName} ${home}x${away} → ${cell} → ${fromGrid.toFixed(2)} USDT`,
@@ -399,9 +406,9 @@ export class SettlementService {
 
   private async resolveFromEx96(bet: BetRecord, storage: StorageManager): Promise<number | null> {
     if (!bet.externalBetId || !ex96Session.isConnected()) return null
-    if (bet.status === 'UNMATCHED') {
+    if (bet.status === 'UNMATCHED' || bet.remainingStake !== 0) {
       const offer = await ex96Provider.readOfferState(bet.externalBetId)
-      if (offer && offer.sizeMatched <= 0 && /CANCEL|LAPSE/i.test(offer.offerState)) {
+      if (offer && ((offer.sizeMatched <= 0 && /CANCEL|LAPSE/i.test(offer.offerState)) || ['UNMATCHED', 'PENDING'].includes(mapOfferState(offer)))) {
         return null
       }
     }
@@ -531,9 +538,11 @@ export class SettlementService {
     return updatedCount
   }
 
-  /** The amounts of the order just read, when it gives them; otherwise the ones of the row. */
+  /** The amounts of the order just read, also when it does not give them; the ones of the row only without an answer. */
   private magicPosition(bet: BetRecord, snapshot: OrderFill | null): { stake: number; odds: number } | null {
-    return settledPosition(bet.mode === 'REAL' && snapshot?.matchedStake ? { ...bet, matchedStake: snapshot.matchedStake, matchedOdds: snapshot.matchedOdds ?? bet.matchedOdds, remainingStake: snapshot.remainingStake } : bet)
+    if (bet.mode !== 'REAL' || !snapshot) return settledPosition(bet)
+    const { matchedStake, matchedOdds, remainingStake } = snapshot
+    return settledPosition({ ...bet, limitOdds: bet.limitOdds ?? bet.odds, matchedStake, matchedOdds, remainingStake })
   }
 
   private resolveMagicSettledProfit(
@@ -555,10 +564,9 @@ export class SettlementService {
         snapshot.finalScore[1]
       )
       if (cell) {
-        const odds = snapshot.matchedOdds ?? bet.odds
         const position = this.magicPosition(bet, snapshot)
         if (!position) return null
-        const fromGrid = profitFromWinlossCell(cell, bet.side, odds, position.stake)
+        const fromGrid = profitFromWinlossCell(cell, bet.side, position.odds, position.stake)
         if (fromGrid !== undefined) return fromGrid
       }
     }
@@ -932,6 +940,8 @@ export class SettlementService {
         await storage.updateBetStatus(bet.id, 'ACCEPTED', undefined, snapshot.betId ?? bet.externalBetId, snapshot.matchedOdds, undefined, undefined, snapshot)
         return 'SKIP'
       }
+      // Betfair answered, and says that a part is open or does not say how much was matched: no result is computed here.
+      if ((snapshot.remainingStake ?? 0) >= 0.01 || (!snapshot.matchedStake && bet.matchedStake === undefined)) return 'SKIP'
     }
 
     return null

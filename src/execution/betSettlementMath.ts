@@ -1,14 +1,16 @@
 import type { BetRecord, BetSide } from '@bolt-types/index'
 
 /**
- * RC-C02: stake and price the result of an order is computed on: what was matched. An older REAL row without
- * quantities keeps the requested stake. null = a part was still open when last read: only the provider knows.
+ * RC-C02: stake and price the result of an order is computed on: what was matched. The requested ones are used only
+ * for a REAL row older than RC-C02 (no sent price stored) without quantities. null = quantity or price not known,
+ * or a part still open when last read: only the provider can give the result.
  */
-export function settledPosition(bet: Pick<BetRecord, 'mode' | 'stake' | 'odds' | 'matchedStake' | 'matchedOdds' | 'remainingStake'>): { stake: number; odds: number } | null {
-  if (bet.mode !== 'REAL' || bet.matchedStake === undefined) return { stake: bet.stake, odds: bet.odds }
+export function settledPosition(bet: Pick<BetRecord, 'mode' | 'stake' | 'odds' | 'matchedStake' | 'matchedOdds' | 'remainingStake' | 'limitOdds'>): { stake: number; odds: number } | null {
+  if (bet.mode !== 'REAL' || (bet.matchedStake === undefined && bet.limitOdds === undefined)) return { stake: bet.stake, odds: bet.odds }
+  if (!bet.matchedStake || !bet.matchedOdds) return null
   // Less than a cent is only rounding.
   if ((bet.remainingStake ?? bet.stake - bet.matchedStake) >= 0.01) return null
-  return { stake: bet.matchedStake, odds: bet.matchedOdds ?? bet.odds }
+  return { stake: bet.matchedStake, odds: bet.matchedOdds }
 }
 
 /** Lucro líquido da aposta (positivo = lucro, negativo = prejuízo). */

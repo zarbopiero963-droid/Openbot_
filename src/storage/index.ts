@@ -469,14 +469,19 @@ export class StorageManager {
     })
   }
 
+  /** The order lock does not serve its waiters in turn: the changes of mode are written one after the other. */
+  private modeWrites: Promise<void> = Promise.resolve()
+
   /** The change is effective at once; its event waits for the order lock, so the time of the change is in its details. */
   async recordModeChange(from: OperationMode, to: OperationMode, source: OrderEventSource): Promise<void> {
     if (!this.initialized || from === to) return
     const bookmaker = this.bookmaker
     const changedAt = new Date().toISOString()
-    await this.withOrderExecutionLock(async () => {
+    const write = this.modeWrites.then(() => this.withOrderExecutionLock(async () => {
       runTransaction(() => insertEvent({ type: 'MODE', source, from, to, mode: to, bookmaker }, { changedAt }))
-    })
+    }))
+    this.modeWrites = write.catch(() => {})
+    await write
   }
 
   /** Read-only history of one order of the selected bookmaker, oldest first. */

@@ -571,7 +571,10 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
       return [row.id, row.offerId, row.orderId].some((value) => String(value ?? '') === String(externalBetId))
     }) as { profitAndLoss?: unknown; profit?: unknown } | undefined
     if (!match) return null
-    const profit = Number(match.profitAndLoss ?? match.profit)
+    const given = match.profitAndLoss ?? match.profit
+    // A result that is missing is not zero.
+    if (given === null || given === undefined || given === '') return null
+    const profit = Number(given)
     return Number.isFinite(profit) ? Math.round(profit * 100) / 100 : null
   }
 

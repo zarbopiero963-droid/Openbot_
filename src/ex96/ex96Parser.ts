@@ -383,6 +383,8 @@ export interface Ex96SettledBet {
     offerId: string;
     offerState: string;
     profit: number;
+    /** 96EX did not give the result: `profit` is only a default. */
+    profitMissing?: boolean;
     averagePrice: number;
     sizeMatched: number;
     /** 96EX did not give the matched amount: `sizeMatched` is only a default. */
@@ -430,6 +432,7 @@ export function parseSettledMyBets(payload: unknown): Ex96SettledBet[] {
             offerId,
             offerState: text(raw.offerState) ?? '',
             profit: num(raw.profit) ?? 0,
+            ...(!hasAmount(raw.profit) ? { profitMissing: true } : {}),
             averagePrice: num(raw.averagePrice) ?? num(raw.avgPriceMatched) ?? 0,
             sizeMatched: num(raw.sizeMatched) ?? 0,
             ...(!hasAmount(raw.sizeMatched) ? { sizeMatchedMissing: true } : {}),

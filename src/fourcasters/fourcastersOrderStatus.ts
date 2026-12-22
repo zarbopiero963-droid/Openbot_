@@ -94,7 +94,9 @@ export function classifyFourcastersBets(bets: FcBetsByReference, side: BetSide):
     if (bets.graded.every(isRefund)) {
       return { status: 'VOIDED', open, matchedStake, matchedOdds, profit: 0, reason: 'aposta reembolsada pela 4casters' }
     }
-    const profit = round2(bets.graded.reduce((sum, row) => sum + num(row.result), 0))
+    // A result that is missing is not zero: settled only when every row gives it.
+    const known = bets.graded.every((row) => isRefund(row) || Number.isFinite(amount(row.result)))
+    const profit = known ? round2(bets.graded.reduce((sum, row) => sum + num(row.result), 0)) : undefined
     return { status: 'SETTLED', open, matchedStake, matchedOdds, profit, reason: '' }
   }
   if (rows.some(isFill)) return { status: 'ACCEPTED', open, matchedStake, remainingStake, matchedOdds, reason: '' }

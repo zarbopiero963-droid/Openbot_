@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import initSqlJs from 'sql.js'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
-import type { BetRecord, BetStatus, BettingProvider, PlaceBetResult, Signal } from '@bolt-types/index'
+import type { BetRecord, BetStatus, BettingProvider, OperationMode, PlaceBetResult, Signal } from '@bolt-types/index'
 import { logger } from '@logging/index'
 import { registerSecret } from '@secrets/index'
 import { StorageManager } from '@storage/index'
@@ -145,6 +145,15 @@ describe('T-C01-01 — one event per transition, in the same transaction', () =>
       ['LIVE', 'OFF', 'ON', null], ['LIVE', 'ON', 'OFF', null], ['MODE', 'SIMULATION', 'REAL', null]
     ])
     expect(events()[0].payload).toContain('manual')
+  })
+
+  it('changes of mode made together are recorded in their order, also after one that fails', async () => {
+    const failing = vi.spyOn(storage, 'withOrderExecutionLock').mockRejectedValueOnce(new Error('lock'))
+    await expect(storage.recordModeChange('SIMULATION', 'REAL', 'APPLICATION')).rejects.toThrow('lock')
+    failing.mockRestore()
+    const changes = Array.from({ length: 12 }, (_, i) => (i % 2 ? ['REAL', 'SIMULATION'] : ['SIMULATION', 'REAL']) as [OperationMode, OperationMode])
+    await Promise.all(changes.map(([from, to]) => storage.recordModeChange(from, to, 'OPERATOR')))
+    expect(events().filter((e) => e.event_type === 'MODE').map((e) => [e.from_status, e.to_status])).toEqual(changes)
   })
 
   it('a change of mode never overwrites what another process stored meanwhile', async () => {
