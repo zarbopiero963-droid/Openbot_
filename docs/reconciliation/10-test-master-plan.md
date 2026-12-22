@@ -391,19 +391,19 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Documentale: 4
 - End-to-end: 4
 - Fault injection: 12
-- Installazione: 4
-- Integrazione: 17
+- Installazione: 5
+- Integrazione: 19
 - LIVE futura (solo pianificata): 1
 - Linux: 2
 - Negativi: 40
 - Performance: 2
-- Persistenza: 7
+- Persistenza: 10
 - REAL read-only: 32
 - Regressione: 40
 - Rollback: 2
 - SIM: 12
 - Sandbox: 4
-- Sicurezza: 27
+- Sicurezza: 28
 - Stabilità: 3
 - Unit: 104
 - Windows: 7
