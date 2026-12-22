@@ -2,6 +2,7 @@ import { closedWithoutMatchedAmount, type OrderEvidence, type OrderEvidenceSourc
 import { orderAudit } from '../execution/orderAudit'
 import { notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { killSwitch } from '@execution/killSwitch'
+import { MAX_SNAPSHOT_AGE_MS } from '../execution/bookLevels'
 import { realGate } from '@execution/realGate'
 import type {
   BetRecord,
@@ -223,7 +224,8 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
   private async readPrices(
     eventId: string,
     marketIds: string[],
-    allowStaleFallback = true
+    allowStaleFallback = true,
+    maxAgeMs = PRICE_MAX_AGE_MS
   ): Promise<Map<string, Ex96MarketPrices>> {
     const prices = new Map<string, Ex96MarketPrices>()
     if (marketIds.length === 0) return prices
@@ -235,7 +237,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         stale: string[]
         alive: boolean
         open: boolean
-      }>(streamScript(targets, PRICE_MAX_AGE_MS, EX96_HOST, false, true), true)
+      }>(streamScript(targets, maxAgeMs, EX96_HOST, false, true), true)
 
       for (const item of raw.fresh ?? []) {
         try {
@@ -258,7 +260,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         }>(
           streamScript(
             pending.map((marketId) => ({ marketId, eventId })),
-            PRICE_MAX_AGE_MS,
+            maxAgeMs,
             EX96_HOST,
             false,
             true
@@ -323,12 +325,12 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     if (!catalogue) {
       throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado no catálogo atualizado 96EX`)
     }
-    const prices = (await this.readPrices(cachedMarket.eventId, [marketId], false)).get(marketId)
+    const prices = (await this.readPrices(cachedMarket.eventId, [marketId], false, MAX_SNAPSHOT_AGE_MS)).get(marketId)
     const market = prices && buildExecutableMarket(cachedMarket.eventId, catalogue, prices)
     if (!market?.selections.some((selection) => selection.backOffers?.length || selection.layOffers?.length)) {
       throw new ProviderError('DATA_UNAVAILABLE', `96EX: preços e quantidades atuais do mercado ${marketId} não disponíveis`)
     }
-    return market
+    return { ...market, minStake: this.minBetSize }
   }
 
   async resolveMarketSelection(

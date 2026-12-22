@@ -141,3 +141,4 @@ Dalla PR di RC-R01 (#88, DT-009). Voce BLOCKED finché la lettura reale non è a
 
 - **FU-R01-C** — Forma reale della risposta di `GET /v2/orders/tracked/{uuid}/` (presenza di `order_type`, `want_stake`, `event_info.event_id`, `bets[].event_id`; valori di `status` e `close_reason`), finestra di conservazione prima della purga e risposta per un `request_uuid` di un altro conto. Test: T-P06-01…04.
 - **FU-D01-C** (dalla PR di RC-D01, BLOCKED per lo stesso motivo) — Significato del prezzo e di `max` per `against` nelle risposte reali. Test: T-P06-FU-01.
+- **FU-D05-B** (dalla PR di RC-D05, BLOCKED per lo stesso motivo) — Ritardo degli ordini dal vivo, oggi non pubblicato. Test: T-P06-FU-02.

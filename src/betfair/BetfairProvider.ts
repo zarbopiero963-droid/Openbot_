@@ -195,6 +195,7 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
     // SIM matching must use a fresh market book, never the older catalogue cache.
     if (!betfairBrowser.isConnected()) throw new ProviderError('NOT_CONNECTED', 'Sessão Betfair não disponível')
 
+    const capturedAt = new Date().toISOString()
     let book: BetfairFetchResult
     try {
       book = await betfairApiExecutor.getMarketBook(betfairBrowser.getWebContents(), [marketId])
@@ -207,7 +208,7 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
     }
     const found = parseMarketsFromResponse(book.data, '').find((market) => market.id === marketId)
     if (!found) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado`)
-    return found
+    return { ...found, capturedAt }
   }
 
   async resolveMarketSelection(

@@ -67,6 +67,8 @@ export interface FcFlatOrder extends FcBookOrder {
 /** Game of the flat book (`/exchange/v2/getOrderbook`). */
 export interface FcFlatGame
   extends Pick<FcGame, 'id' | 'league' | 'start' | 'ended' | 'live' | 'isMarketOpen' | 'participants'> {
+  /** How long an order that matches waits, in play; null = not in play, or not known yet. */
+  liveDelayMs?: number | null
   awayMoneylines?: FcFlatOrder[]
   homeMoneylines?: FcFlatOrder[]
   awaySpreads?: FcFlatOrder[]

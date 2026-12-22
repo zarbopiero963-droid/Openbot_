@@ -41,6 +41,8 @@ export interface BdxMarket {
   marketDiscriminator?: string | null
   currencyId?: string
   inPlayStatus?: 'NotApplicable' | 'PrePlay' | 'InPlay'
+  /** Seconds an order is held in play. */
+  inPlayDelay?: number | null
   published?: boolean
   suspended?: boolean
   status?: BdxMarketStatus | string

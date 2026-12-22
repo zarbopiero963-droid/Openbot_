@@ -13,3 +13,15 @@ export function executableLevels(levels: Array<{ odds?: number; available?: numb
   }
   return [...sizes].map(([odds, available]) => ({ odds, available })).sort((a, b) => (side === 'BACK' ? b.odds - a.odds : a.odds - b.odds))
 }
+
+/** RC-D05: largest age of the prices and sizes a paper order is matched on, limit included. Approved by the owner on 20/12/2026. */
+export const MAX_SNAPSHOT_AGE_MS = 5000
+
+/**
+ * RC-D05: the delay a house publishes, in ms. One that is there but is not a number becomes NaN, which the simulator
+ * refuses: an order must not be matched at once because the delay could not be read. Not in the answer = nothing said.
+ */
+export function publishedOrderDelay(value: unknown, unitMs = 1): { orderDelayMs?: number } {
+  if (value === undefined) return {}
+  return { orderDelayMs: typeof value === 'number' ? value * unitMs : NaN }
+}

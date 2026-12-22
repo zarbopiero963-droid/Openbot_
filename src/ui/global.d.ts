@@ -58,6 +58,7 @@ export interface BoltAPI {
   openMonitoredGame: (gameId: string) => Promise<void>
   getSettings: () => Promise<AppSettings>
   saveSettings: (partial: Partial<AppSettings>) => Promise<AppSettings>
+  getCommissionAccount: () => Promise<string | null>
   getSession: () => Promise<SessionInfo>
   getLogs: () => Promise<LogEntry[]>
   getBackups: () => Promise<BackupStatus>

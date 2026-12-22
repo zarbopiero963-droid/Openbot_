@@ -763,6 +763,62 @@ function FourcastersCredentialFields({ brand, onChange }: { brand: FourcastersBr
   )
 }
 
+/** 0.07 * 100 is 7.000000000000001. */
+const ratePercent = (rate: number): string => String(Number((rate * 100).toFixed(6)))
+const shortAccount = (account: string): string => (account.length > 12 ? `${account.slice(0, 5)}…${account.slice(-5)}` : account)
+
+function SimulationLatencySection({ settings, onSettingsChange }: { settings: AppSettings; onSettingsChange: (next: AppSettings) => void }) {
+  const [value, setValue] = useState(String(settings.simulationLatencyMs))
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => setValue(String(settings.simulationLatencyMs)), [settings.simulationLatencyMs])
+
+  const handleSave = async () => {
+    setMessage(null)
+    setError(null)
+    try {
+      const parsed = Number(value)
+      if (!value.trim() || !Number.isInteger(parsed) || parsed < 0 || parsed > 10000) {
+        throw new Error('La latenza deve essere un numero intero tra 0 e 10000 ms.')
+      }
+      onSettingsChange(await window.boltAPI.saveSettings({ simulationLatencyMs: parsed }))
+      setMessage(`Latenza salvata: ${parsed} ms.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  return (
+    <section className="bolt-settings__section">
+      <h3>Latenza della simulazione</h3>
+      <p className="bolt-settings__note">
+        Attesa fissa prima di abbinare un ordine simulato: i prezzi si rileggono dopo l'attesa. Si somma al ritardo degli ordini dal vivo,
+        quando la casa lo pubblica (Betfair, BetDEX, 4casters, Golazo, Betional). 96EX e Magic Markets non lo pubblicano: lì non è simulato,
+        e l'ordine lo segnala. Se la casa indica un ritardo non leggibile o oltre 30 secondi, l'ordine simulato è rifiutato.
+      </p>
+      <label className="bolt-settings__label" htmlFor="sim-latency">Latenza (ms)</label>
+      <div className="bolt-settings__token">
+        <input
+          id="sim-latency"
+          type="number"
+          min="0"
+          max="10000"
+          step="100"
+          className="bolt-settings__token-input"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+        <button type="button" className="bolt-settings__btn bolt-settings__btn--primary" onClick={() => void handleSave()}>
+          Salva latenza
+        </button>
+      </div>
+      {error && <p className="bolt-settings__feedback bolt-settings__feedback--error">{error}</p>}
+      {message && <p className="bolt-settings__feedback">{message}</p>}
+    </section>
+  )
+}
+
 function CommissionRateSection({
   bookmaker,
   settings,
@@ -772,37 +828,51 @@ function CommissionRateSection({
   settings: AppSettings
   onSettingsChange: (next: AppSettings) => void
 }) {
-  const savedRate = settings.commissionRatesByBookmaker?.[bookmaker]
-  const [percent, setPercent] = useState(savedRate === undefined ? '' : String(savedRate * 100))
+  const [currentAccount, setCurrentAccount] = useState<string | null>(null)
+  /** '' = the rate of the bookmaker, default of every account. */
+  const [account, setAccount] = useState('')
+  const accountRates = settings.commissionRatesByAccount?.[bookmaker] ?? {}
+  const accounts = [...new Set([...(currentAccount ? [currentAccount] : []), ...Object.keys(accountRates)])]
+  const defaultRate = settings.commissionRatesByBookmaker?.[bookmaker]
+  const savedRate = account ? accountRates[account] : defaultRate
+  const [percent, setPercent] = useState(savedRate === undefined ? '' : ratePercent(savedRate))
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    setPercent(savedRate === undefined ? '' : String(savedRate * 100))
-  }, [bookmaker, savedRate])
+    setAccount('')
+    void window.boltAPI.getCommissionAccount().then(setCurrentAccount, () => setCurrentAccount(null))
+  }, [bookmaker])
+
+  useEffect(() => {
+    setPercent(savedRate === undefined ? '' : ratePercent(savedRate))
+  }, [bookmaker, account, savedRate])
 
   const handleSave = async () => {
     setSaving(true)
     setError(null)
     setMessage(null)
     try {
-      const nextRates = { ...(settings.commissionRatesByBookmaker ?? {}) }
+      const nextRates: Record<string, number> = { ...(account ? accountRates : settings.commissionRatesByBookmaker ?? {}) }
+      const key = account || bookmaker
       const value = percent.trim()
       if (!value) {
-        delete nextRates[bookmaker]
+        delete nextRates[key]
       } else {
         const parsed = Number(value)
         if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
           throw new Error('La commissione deve essere compresa tra 0 e 100%.')
         }
-        nextRates[bookmaker] = parsed / 100
+        nextRates[key] = parsed / 100
       }
-      const saved = await window.boltAPI.saveSettings({ commissionRatesByBookmaker: nextRates })
+      const saved = await window.boltAPI.saveSettings(account
+        ? { commissionRatesByAccount: { ...(settings.commissionRatesByAccount ?? {}), [bookmaker]: nextRates } }
+        : { commissionRatesByBookmaker: nextRates })
       onSettingsChange(saved)
       setMessage(value
         ? `Commissione ${bookmakerLabel(bookmaker)} salvata: ${Number(value).toFixed(2)}%.`
-        : 'Commissione rimossa. I profitti SIM positivi resteranno in attesa finché non sarà configurata una percentuale verificata.')
+        : account ? 'Commissione del conto rimossa: vale quella predefinita.' : 'Commissione rimossa. I profitti SIM positivi resteranno in attesa finché non sarà configurata una percentuale verificata.')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -817,7 +887,29 @@ function CommissionRateSection({
         Inserisci la commissione effettiva del conto {bookmakerLabel(bookmaker)}, verificata sul sito o nella documentazione del provider.
         Il valore non viene dedotto automaticamente e non si presume mai 0%: se resta vuoto, i profitti SIM positivi non vengono liquidati come netti.
         Perdite e risultati pari a zero non richiedono una commissione.
+        {bookmaker === 'magicmarkets' && ' Magic Markets dichiara 0% nei Termini (11.1): inseriscilo se vale per il tuo conto.'}
       </p>
+      {accounts.length > 0 && (
+        <>
+          <label className="bolt-settings__label" htmlFor="sim-commission-account">Vale per</label>
+          <div className="bolt-settings__token">
+            <select
+              id="sim-commission-account"
+              className="bolt-settings__token-input"
+              value={account}
+              onChange={(event) => setAccount(event.target.value)}
+              disabled={saving}
+            >
+              <option value="">Tutti i conti (predefinita): {defaultRate === undefined ? 'non impostata' : `${ratePercent(defaultRate)}%`}</option>
+              {accounts.map((item) => (
+                <option key={item} value={item}>
+                  Conto {shortAccount(item)}{item === currentAccount ? ' (in uso)' : ''}: {accountRates[item] === undefined ? 'usa la predefinita' : `${ratePercent(accountRates[item])}%`}
+                </option>
+              ))}
+            </select>
+          </div>
+        </>
+      )}
       <label className="bolt-settings__label" htmlFor="sim-commission-rate">
         Commissione {bookmakerLabel(bookmaker)} (%)
       </label>
@@ -1265,6 +1357,7 @@ export function SettingsPage({
 
       <TelegramAlertsSection settings={settings} onCredentialChange={loadCredentials} onSettingsChange={setSettings} />
       <CommissionRateSection bookmaker={bookmaker} settings={settings} onSettingsChange={setSettings} />
+      <SimulationLatencySection settings={settings} onSettingsChange={setSettings} />
 
       {bookmaker === 'magicmarkets' ? (
         <section className="bolt-settings__section">

@@ -330,9 +330,10 @@ function isTransientWindowsLockError(error: unknown): boolean {
   return code === 'EPERM' || code === 'EACCES' || code === 'EBUSY'
 }
 
-async function acquireOrderExecutionLock(lockPath: string): Promise<() => Promise<void>> {
+const ORDER_LOCK_WAIT_MS = 120_000
+
+async function acquireOrderExecutionLock(lockPath: string, deadline = Date.now() + ORDER_LOCK_WAIT_MS): Promise<() => Promise<void>> {
   const token = randomUUID()
-  const deadline = Date.now() + 120000
   let lastTransientCode: string | undefined
   while (Date.now() < deadline) {
     try {
@@ -447,7 +448,7 @@ export class StorageManager {
 
   async withOrderExecutionLock<T>(operation: () => Promise<T>): Promise<T> {
     if (!this.initialized || !this.dbPath) throw new Error('Storage must be initialized before acquiring the order lock')
-    const release = await acquireOrderExecutionLock(`${this.dbPath}.order.lock`)
+    const { release, leave } = await this.nextTurn(`${this.dbPath}.order.lock`)
     const owner = { held: true }
     try {
       // sql.js keeps a process-local in-memory copy. Reload only after owning the
@@ -471,7 +472,39 @@ export class StorageManager {
       }
     } finally {
       owner.held = false
-      await release()
+      try {
+        await release()
+      } finally {
+        leave()
+      }
+    }
+  }
+
+  private lastTurn: Promise<void> = Promise.resolve()
+
+  /**
+   * RC-D05: in this process the lock goes to who asked first. Without a turn, orders in a row (each with a delay) took it
+   * again before anybody else, who asks only every 25 ms.
+   */
+  private async nextTurn(lockPath: string): Promise<{ release: () => Promise<void>; leave: () => void }> {
+    const deadline = Date.now() + ORDER_LOCK_WAIT_MS
+    const before = this.lastTurn
+    let leave!: () => void
+    const mine = new Promise<void>((resolve) => { leave = resolve })
+    this.lastTurn = before.then(() => mine)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Timed out waiting for cross-process order execution lock (turn)')), ORDER_LOCK_WAIT_MS)
+      })
+      await Promise.race([before, late])
+      if (!this.initialized) throw new Error('Storage closed while waiting for the order lock')
+      return { release: await acquireOrderExecutionLock(lockPath, deadline), leave }
+    } catch (error) {
+      leave()
+      throw error
+    } finally {
+      clearTimeout(timer)
     }
   }
 
@@ -2321,9 +2354,9 @@ export class StorageManager {
   }
 
   async close(): Promise<void> {
-    // The changes of mode still waiting for the order lock; not longer than this, the application is closing.
+    // The changes of mode still waiting for the order lock and who has it now; not longer than this, the application is closing.
     let timer: ReturnType<typeof setTimeout> | undefined
-    await Promise.race([this.modeWrites, new Promise<void>((resolve) => { timer = setTimeout(resolve, MODE_WRITES_CLOSE_MS) })])
+    await Promise.race([Promise.all([this.modeWrites, this.lastTurn]), new Promise<void>((resolve) => { timer = setTimeout(resolve, MODE_WRITES_CLOSE_MS) })])
     clearTimeout(timer)
     if (this.initialized && this.dbPath && this.isFileLost(this.dbPath)) this.rescue()
     closeDatabase()

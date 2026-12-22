@@ -32,7 +32,7 @@ afterEach(async () => {
 
 const marketDataSource = {
   async getMarketData(marketId: string) {
-    return { id: marketId, eventId: 'e2e-event', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
+    return { id: marketId, eventId: 'e2e-event', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN', capturedAt: new Date().toISOString(),
       selections: [{ id: 'home', name: 'Home', backOdds: 2, backAvailable: 5, layOdds: 2.02, layAvailable: 5 }] }
   }
 }
@@ -123,7 +123,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
     engine.setMode('SIMULATION')
     const provider = {
       async getMarketData(marketId: string) {
-        return { id: marketId, eventId: signal.eventId, name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
+        return { id: marketId, eventId: signal.eventId, name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN', capturedAt: new Date().toISOString(),
           selections: [{ id: signal.selectionId, name: signal.selectionName, backOdds: 2, backAvailable: 2, layOdds: 2.02, layAvailable: 5 }] }
       },
       placeBet: vi.fn()
@@ -323,7 +323,7 @@ describe('Order lifecycle E2E — simulation timeout and restart reconciliation'
       strategyId: pending.strategyId, clientReference: pending.clientReference
     }, pending, {
       async getMarketData(marketId: string) {
-        return { id: marketId, eventId: pending.eventId, name: pending.marketName, type: 'MATCH_ODDS', status: 'OPEN',
+        return { id: marketId, eventId: pending.eventId, name: pending.marketName, type: 'MATCH_ODDS', status: 'OPEN', capturedAt: new Date().toISOString(),
           selections: [{ id: pending.selectionId, name: pending.selectionName, backOdds: 2, backAvailable: 5, layOdds: 2.02, layAvailable: 5 }] }
       }
     })

@@ -145,3 +145,7 @@ Estensione dichiarata dalla PR di RC-H04 (#23, DT-007). Le voci sono parte dell'
 - **FU-D03-B** — Prezzo del segnale arrotondato a due decimali: l'ordine limite può non prendere l'offerta da cui nasce; limite di prezzo di «só tomar» diverso tra REAL e SIM. Test: T-H12-FU-07.
 - **FU-D03-C** — Segnale e «só tomar» contano le offerte proprie (`createdBy`) e di prova (`mockOrder`). Test: T-H12-FU-08.
 - **FU-D03-E** — Il segnale di handicap va bloccato anche quando è il gioco del 1° tempo o quello principale a essere dal vivo. Test: T-H12-FU-09.
+
+Voce aggiunta dalla PR di RC-D05, con le stesse regole.
+
+- **FU-D05-D** — Minimo di 10 USD a carico della controparte: arrotondamento al limite nel percorso REAL. Test: T-H12-FU-10.

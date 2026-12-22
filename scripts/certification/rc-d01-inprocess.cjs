@@ -65,7 +65,7 @@ const execute = async (given, provider = magic()) => {
   return { ...result, row }
 }
 /** A house that publishes both sides of the book, as Betfair does. */
-const book = { getMarketData: async (marketId) => ({ id: marketId, eventId: 'g1', name: 'M', type: 'MATCH_ODDS', status: 'OPEN',
+const book = { getMarketData: async (marketId) => ({ capturedAt: new Date().toISOString(), id: marketId, eventId: 'g1', name: 'M', type: 'MATCH_ODDS', status: 'OPEN',
   selections: [{ id: 'x', name: 'X', backOdds: 2, backAvailable: 5, layOdds: 2.02, layAvailable: 100 }] }) }
 
 async function old() {
@@ -92,7 +92,7 @@ async function main() {
   offers = [offer('for,a', [level(5, 1)]), offer('for,h', [level(9, 9)], { event_id: 'other' }), offer('for,h', [level(2, 150, 5), level(1.99, 80)])]
   const market = await attempt(() => magic().getMarketData(id('for,h')))
   check('snapshot: the market asked for, its game, its sizes', market.id === id('for,h') && market.eventId === 'g1' &&
-    JSON.stringify(market.selections[0].backOffers) === JSON.stringify([{ odds: 2, available: 150, minStake: 5 }, { odds: 1.99, available: 80 }]), market)
+    JSON.stringify(market.selections[0].backOffers.map(({ unchangedSince, ...level }) => level)) === JSON.stringify([{ odds: 2, available: 150, minStake: 5 }, { odds: 1.99, available: 80 }]), market)
 
   offers = [offer('for,h', [level(2, 50)])]
   const partial = await execute(signal('BACK', 2, 80))

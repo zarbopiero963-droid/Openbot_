@@ -1,4 +1,4 @@
-import type { BetRecord, BetSide } from '@bolt-types/index'
+import type { AppSettings, BetRecord, BetSide, Bookmaker } from '@bolt-types/index'
 
 /**
  * RC-C02: stake and price the result of an order is computed on: what was matched. The requested ones are used only
@@ -53,6 +53,18 @@ export function calculateNetSettledProfit(
   const grossProfit = calculateSettledProfit(side, odds, stake, won)
   const commission = grossProfit > 0 ? roundMoney(grossProfit * commissionRate) : 0
   return { grossProfit, commission, netProfit: roundMoney(grossProfit - commission) }
+}
+
+/** Rate of the account the order was made with; without one, the rate of the bookmaker. undefined = not known. */
+export function commissionRateFor(
+  settings: Pick<AppSettings, 'commissionRatesByBookmaker'> & Partial<Pick<AppSettings, 'commissionRatesByAccount'>>,
+  house: string | null,
+  account?: string
+): number | undefined {
+  if (!house) return undefined
+  const rates = settings.commissionRatesByAccount?.[house as Bookmaker]
+  if (account && rates && Object.hasOwn(rates, account)) return rates[account]
+  return settings.commissionRatesByBookmaker?.[house as Bookmaker]
 }
 
 /** Returns null when the provider/account commission is unknown; never labels gross as net. */

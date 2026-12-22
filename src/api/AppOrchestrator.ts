@@ -15,6 +15,7 @@ import { futoddsClient } from '@futodds/index'
 import { strategyEngine } from '@strategies/index'
 import { executionEngine, settlementService, MAGIC_UNMATCHED_REFRESH_MS } from '@execution/index'
 import { OrderResolutionService } from '@execution/OrderResolutionService'
+import { setSimulationClosing } from '@execution/SimulationOrderAdapter'
 import { killSwitch, type KillSwitchState } from '@execution/killSwitch'
 import { realGate } from '@execution/realGate'
 import { shouldRunSimulationReconciliation } from '../execution/simulationReconciliation'
@@ -23,6 +24,7 @@ import { selectRealReconciliationLookup, type RealReconciliationCandidate } from
 import { storageManager } from '@storage/index'
 import { logger } from '@logging/index'
 import { botEngine } from './BotEngine'
+import { getActiveProvider } from './activeProvider'
 import { PROVIDERS, setActiveBookmaker, getActiveBookmaker } from './activeProvider'
 import { tipsService } from '../tips/TipsService'
 import { tipUrlVault } from '../tips/TipUrlVault'
@@ -132,6 +134,7 @@ export class AppOrchestrator {
 
   async initialize(): Promise<void> {
     if (this.initialized) return
+    setSimulationClosing(false)
 
     const userDataPath = app.getPath('userData')
     authManager.initialize(userDataPath)
@@ -722,6 +725,11 @@ export class AppOrchestrator {
     return { ...this.settings }
   }
 
+  /** RC-D05: account of the house in use, to give it a commission rate of its own; null where the house gives none. */
+  getCommissionAccount(): string | null {
+    return (this.bookmaker && getActiveProvider().commissionAccount) || null
+  }
+
   getSession(): SessionInfo {
     return authManager.getSession()
   }
@@ -1223,6 +1231,7 @@ export class AppOrchestrator {
     this.stopSimulationReconciliation()
     this.realOrderReconciliation.stop()
     botEngine.stop()
+    setSimulationClosing(true)
     tipsService.stop()
     authManager.stopPeriodicRefresh()
     futoddsClient.stopPolling()

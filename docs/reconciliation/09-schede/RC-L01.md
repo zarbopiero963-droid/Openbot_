@@ -126,3 +126,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Traguardo contabilità.
+
+### Follow-up integrati (registro 18)
+
+Voce aggiunta dalla PR di RC-D05; fa parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-D05-C** — Commissione del conto per Betfair, Betional, 96EX e Magic Markets. Test: T-L01-FU-01.

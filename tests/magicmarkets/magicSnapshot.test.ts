@@ -27,6 +27,8 @@ import { outcomeFromWinlossGrid, profitFromWinlossCell } from '../../src/magicma
 
 const EVENT = '2026-06-15,1001,2002'
 const level = (price: unknown, max: unknown, min: unknown = null) => ({ effective: { price, min, max }, updated_ts: 1781524800 })
+/** What `updated_ts` of these offers becomes: the price stands for months, and is still a valid one. */
+const SINCE = { unchangedSince: '2026-06-15T12:00:00.000Z' }
 const offer = (bet_type: string, price_list: unknown[], over: object = {}) => ({ sport: 'fb', event_id: EVENT, bet_type, market_type: 'wdw', in_running: false, price_list, ...over })
 const id = (betType: string, event = EVENT) => `fb|${event}|${betType}`
 
@@ -47,7 +49,18 @@ beforeEach(() => {
     return new Response(JSON.stringify(h.status === 200 ? { status: 'ok', data: h.offers } : { status: 'error', code: 'x' }), { status: h.status })
   }))
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+/** The answers arrive `ms` later, on a clock moved by the test. */
+function slowAnswers(ms: number): number {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const answer = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const response = await answer(url, init)
+    vi.setSystemTime(Date.now() + ms)
+    return response
+  })
+  return Date.now()
+}
 
 describe('T-D01-01 — getMarketData reads the market it is asked for', () => {
   it('event, bet type and sizes from the offer; the event of the market is the one of the game', async () => {
@@ -58,8 +71,8 @@ describe('T-D01-01 — getMarketData reads the market it is asked for', () => {
       offer('for,h', [level(2, ['USDT', 150], ['USDT', 5]), level(1.99, ['USDT', 80])])
     ]
     expect(await provider().getMarketData(id('for,h'))).toEqual({
-      id: id('for,h'), eventId: 'g1', name: 'for,h', type: 'wdw', status: 'OPEN',
-      selections: [{ id: 'for,h', name: 'for,h', backOffers: [{ odds: 2, available: 150, minStake: 5 }, { odds: 1.99, available: 80 }], layOffers: [] }]
+      id: id('for,h'), eventId: 'g1', name: 'for,h', type: 'wdw', status: 'OPEN', inPlay: false, capturedAt: expect.any(String),
+      selections: [{ id: 'for,h', name: 'for,h', backOffers: [{ odds: 2, available: 150, minStake: 5, ...SINCE }, { odds: 1.99, available: 80, ...SINCE }], layOffers: [] }]
     })
     expect(h.requests).toHaveLength(1)
     const query = h.requests[0].searchParams
@@ -76,7 +89,7 @@ describe('T-D01-01 — getMarketData reads the market it is asked for', () => {
     h.offers = [offer('for,h', [level(2, ['USDT', 150])])]
     await magic.resolveMarketSelection('g1', 'MATCH_ODDS', 'Casa', 'BACK')
     h.offers = [offer('for,h', [level(1.5, ['USDT', 7])])]
-    expect((await magic.getMarketData(id('for,h'))).selections[0].backOffers).toEqual([{ odds: 1.5, available: 7 }])
+    expect((await magic.getMarketData(id('for,h'))).selections[0].backOffers).toEqual([{ odds: 1.5, available: 7, ...SINCE }])
   })
 
   it.each<[string, string, () => void, string]>([
@@ -125,11 +138,11 @@ describe('no size is invented', () => {
     ['another currency', level(2, ['EUR', 50])], ['unreadable maximum', level(2, ['USDT', 'x'])], ['unreadable minimum', level(2, ['USDT', 50], ['EUR', 5])],
     ['price 1', level(1, ['USDT', 50])], ['price below the ladder', level(1.0005, ['USDT', 50])], ['no price', level(null, ['USDT', 50])], ['empty level', {}]
   ])('%s: the level is left out', (_name, bad) => {
-    expect(magicOfferLevels(offer('for,h', [bad, level(1.9, ['USDT', 3])]) as never)).toEqual({ side: 'BACK', levels: [{ odds: 1.9, available: 3 }] })
+    expect(magicOfferLevels(offer('for,h', [bad, level(1.9, ['USDT', 3])]) as never)).toEqual({ side: 'BACK', levels: [{ odds: 1.9, available: 3, ...SINCE }] })
   })
   it('a LAY too long for the ladder is not shortened to 1000', () => {
     expect(magicOfferLevels(offer('against,h', [level(1.0005, ['USDT', 50])]) as never)).toEqual({ side: 'LAY', levels: [] })
-    expect(magicOfferLevels(offer('against,h', [level(1.01, ['USDT', 109])]) as never)!.levels).toEqual([{ odds: 110, available: 1 }])
+    expect(magicOfferLevels(offer('against,h', [level(1.01, ['USDT', 109])]) as never)!.levels).toEqual([{ odds: 110, available: 1, ...SINCE }])
   })
   it('no price list: no level', () => {
     expect(magicOfferLevels({ bet_type: 'for,h' })).toEqual({ side: 'BACK', levels: [] })
@@ -154,7 +167,7 @@ describe('`against` in the convention of the app', () => {
   it('keeps the risk of each level, and the order of the prices is the one of a LAY', () => {
     const { side, levels } = magicOfferLevels(offer('against,h', [level(1.5, ['USDT', 100], ['USDT', 4]), level(1.4, ['USDT', 60])]) as never)!
     expect(side).toBe('LAY')
-    expect(levels).toEqual([{ odds: 3, available: 50, minStake: 2 }, { odds: 3.5, available: 24 }])
+    expect(levels).toEqual([{ odds: 3, available: 50, minStake: 2, ...SINCE }, { odds: 3.5, available: 24, ...SINCE }])
     expect(levels.map((l) => l.available * (l.odds - 1))).toEqual([100, 60])
   })
   it('the signal and the list of markets give the LAY odds; the offer of the other side is never used', async () => {
@@ -195,6 +208,11 @@ describe('paper orders on the Magic Markets snapshot', () => {
   }
   const execution = async () => (await storage.findSimulatedProviderOrdersByReference('sim-d01'))[0]?.execution
 
+  it.each([[1000, 'ACCEPTED'], [1001, 'REJECTED']])('T-D05-FU-01 — answer after %d ms: with the 4 s of the house, at most 5 s → %s', async (ms, status) => {
+    h.offers = [offer('for,h', [level(2, ['USDT', 50])])]
+    slowAnswers(ms)
+    expect((await place('BACK', 2, 10)).status).toBe(status)
+  })
   it('T-D01-04 — size 50, stake 80: 50 matched, 30 left', async () => {
     h.offers = [offer('for,h', [level(2, ['USDT', 50])])]
     expect(await place('BACK', 2, 80)).toMatchObject({ success: true, status: 'UNMATCHED', matchedStake: 50, matchedOdds: 2 })
@@ -224,5 +242,19 @@ describe('paper orders on the Magic Markets snapshot', () => {
   it('a stake below the minimum of the price is not matched there', async () => {
     h.offers = [offer('for,h', [level(2.1, ['USDT', 100], ['USDT', 20]), level(2, ['USDT', 100], ['USDT', 5])])]
     expect(await place('BACK', 2, 10)).toMatchObject({ status: 'ACCEPTED', matchedStake: 10, matchedOdds: 2 })
+  })
+})
+
+describe('T-D05-FU-01 — Magic Markets: age of the prices', () => {
+  it('counted from the request, minus the 4 seconds the house declares; `updated_ts` is another thing', async () => {
+    h.offers = [offer('for,h', [level(2, ['USDT', 150])], { in_running: true })]
+    const asked = slowAnswers(700)
+    const market = await provider().getMarketData(id('for,h'))
+    expect(Date.parse(market.capturedAt!)).toBe(asked - 4000)
+    expect(market.inPlay).toBe(true)
+    expect(market.orderDelayMs).toBeUndefined()
+  })
+  it.each([undefined, null, '1781524800', 0, -1, NaN, 1781524800000])('updated_ts %s: the level stays, without a time', (updated_ts) => {
+    expect(magicOfferLevels(offer('for,h', [{ ...level(2, ['USDT', 3]), updated_ts }]) as never)!.levels).toEqual([{ odds: 2, available: 3 }])
   })
 })

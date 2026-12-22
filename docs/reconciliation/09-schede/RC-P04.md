@@ -143,3 +143,7 @@ Dalla PR di RC-H05 (#24, DT-008). Voci BLOCKED finché la lettura reale non è a
 Voce aggiunta dalla PR di RC-D04, con le stesse regole.
 
 - **FU-D04-A** — Formato reale dei livelli di prezzo (messaggi completi o parziali, `amount`, `marketDefinition.status`, `bettingEnabled`, `enabled`, `locked`). Test: T-P04-FU-01.
+
+Voce aggiunta dalla PR di RC-D05, con le stesse regole.
+
+- **FU-D05-A** — Ritardo degli ordini dal vivo, oggi non pubblicato prima dell'ordine. Test: T-P04-FU-02.

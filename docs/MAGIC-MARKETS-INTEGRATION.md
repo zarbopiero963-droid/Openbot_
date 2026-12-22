@@ -114,6 +114,8 @@ Arquivos: `src/tips/betfairMagicMarketMap.ts`, `src/tips/mapTipMarket.ts`, UI em
 
 `GET /v2/offers/` dá, para cada preço, a stake mínima e máxima em USDT, com até cerca de 4 segundos de atraso. A simulação usa uma leitura nova, os preços do lado da aposta e só as quantidades publicadas: sem preço, sem quantidade legível ou com a leitura falha, a ordem simulada é recusada (`magicOffers.ts`).
 
+Preços com mais de 5 s, ou sem horário confiável, não valem: a ordem simulada é recusada. A idade conta a partir do pedido, com os 4 segundos de atraso declarados pela casa: uma resposta que demora mais de 1 segundo é recusada. `updated_ts` é outra coisa: diz desde quando o preço não muda. Um preço parado há mais de 2 horas vale, e a ordem simulada avisa. A casa não publica um atraso para as ordens ao vivo: ele não é simulado, e a ordem avisa.
+
 `for,…` e `against,…` são dois mercados. O preço dos dois é a odd **da própria aposta**: maior é melhor, e a stake é o que se perde. No OpenBot uma aposta contra (LAY) é escrita com a odd do resultado e a stake de quem aposta a favor. Um preço `against` 1,50 é, portanto, um LAY a 3,00.
 
 **Em REAL a aposta contra ainda não é enviada na Magic:** a ordem é recusada antes do envio, com um aviso nos registros e sem linha no histórico. Funciona na simulação.

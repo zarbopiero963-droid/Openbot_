@@ -123,7 +123,7 @@ async function start() {
 
 
 let calls = []
-const market = { id: 'm', eventId: 'e', name: 'M', type: 'MATCH_ODDS', status: 'OPEN', selections: [{ id: 'x', name: 'X', layOdds: 2, layAvailable: 100, backOdds: 2, backAvailable: 100 }] }
+const market = { get capturedAt() { return new Date().toISOString() }, id: 'm', eventId: 'e', name: 'M', type: 'MATCH_ODDS', status: 'OPEN', selections: [{ id: 'x', name: 'X', layOdds: 2, layAvailable: 100, backOdds: 2, backAvailable: 100 }] }
 const fake = { placeBet: async (request) => { calls.push(request); return { success: true, status: 'ACCEPTED', betId: 'p' + calls.length } }, getMarketData: async (id) => ({ ...market, id }) }
 const execute = async (o) => {
   calls = []

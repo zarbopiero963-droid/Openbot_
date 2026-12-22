@@ -4,7 +4,7 @@ import {
   resolveDynamicScoreMarket
 } from '@betfair/dynamicScoreMarket'
 import type { BetSide, Market, MarketLiquidityLevel, Selection } from '@bolt-types/index'
-import { executableLevels } from '../execution/bookLevels'
+import { executableLevels, publishedOrderDelay } from '../execution/bookLevels'
 
 export interface BetionalPriceLevel {
   decimalOdds?: number
@@ -378,6 +378,7 @@ export function buildExecutableBetionalMarket(
     name: market.name,
     type: market.marketType,
     status: market.status ?? 'UNKNOWN',
+    ...publishedOrderDelay(market.inPlayDelayMs),
     selections: runners.map((runner) => ({
       id: runner.id,
       name: runner.name,

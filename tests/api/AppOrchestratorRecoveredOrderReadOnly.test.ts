@@ -28,6 +28,10 @@ const h = vi.hoisted(() => ({
   offline: false
 }))
 
+vi.mock('@execution/SimulationOrderAdapter', async (importActual) => {
+  const actual = await importActual<typeof import('../../src/execution/SimulationOrderAdapter')>()
+  return { ...actual, setSimulationClosing: vi.fn(actual.setSimulationClosing) }
+})
 vi.mock('electron', () => ({
   app: { getPath: () => h.dir, getVersion: () => '0.0.0-test', isPackaged: false },
   BrowserWindow: { getAllWindows: () => [] },
@@ -108,6 +112,7 @@ vi.mock('../../src/ex96/index', async (importOriginal) => ({
 }))
 
 import type { BetRecord } from '@bolt-types/index'
+import { setSimulationClosing } from '../../src/execution/SimulationOrderAdapter'
 import { AppOrchestrator } from '../../src/api/AppOrchestrator'
 import { PROVIDERS } from '../../src/api/activeProvider'
 import { storageManager } from '@storage/index'
@@ -286,7 +291,10 @@ async function disposeOrchestrator(o: AppOrchestrator) {
   if (internals.unmatchedRefreshTimer) clearTimeout(internals.unmatchedRefreshTimer)
   internals.unmatchedRefreshTimer = null
   expect(pendingWork).toBe(0)
+  vi.mocked(setSimulationClosing).mockClear()
   await drive(o.shutdown())
+  // RC-D05: a paper order still in its delay is closed, not left PENDING.
+  expect(setSimulationClosing).toHaveBeenCalledExactlyOnceWith(true)
   }
 
 /** RC-B03: the saved REAL is confirmed, so zero mutations is due to the recovery guard and not to the gate. */

@@ -1,3 +1,4 @@
+import { publishedOrderDelay } from '../execution/bookLevels'
 import type { Market, Selection } from '@bolt-types/index'
 import { BETFAIR_MATCH_ODDS_DRAW_SELECTION_ID } from './betfairConstants'
 
@@ -26,6 +27,9 @@ interface RawMarket {
   marketType?: string
   marketStatus?: string
   eventId?: string
+  inPlay?: boolean
+  /** Seconds an order is held before it is matched. */
+  betDelay?: unknown
   runners?: RawRunner[]
 }
 
@@ -72,7 +76,10 @@ export function parseMarketsFromResponse(data: unknown, eventId: string): Market
             )
             const inferredMatchOdds = hasDrawRunner || runnerList.length === 3
 
+            const state = marketNode.state as { inplay?: unknown; betDelay?: unknown } | undefined
             fromBook.push({
+              ...(typeof state?.inplay === 'boolean' ? { inPlay: state.inplay } : {}),
+              ...(state?.betDelay === undefined ? {} : { betDelay: state.betDelay }),
               marketId: String(marketNode.marketId ?? ''),
               marketName:
                 description?.marketName ??
@@ -162,6 +169,8 @@ export function parseMarketsFromResponse(data: unknown, eventId: string): Market
       name: raw.marketName ?? 'Market',
       type: raw.marketType ?? 'CUSTOM',
       status: raw.marketStatus ?? 'OPEN',
+      ...(typeof raw.inPlay === 'boolean' ? { inPlay: raw.inPlay } : {}),
+      ...publishedOrderDelay(raw.betDelay, 1000),
       selections
     })
   }

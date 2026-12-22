@@ -14,7 +14,7 @@ import { killSwitch } from '@execution/killSwitch'
 import { storageManager } from '@storage/index'
 import { tipsService } from '@tips/index'
 import { logger } from '@logging/index'
-import type { AppSettings, Bookmaker, Game } from '@bolt-types/index'
+import type { AppSettings, Bookmaker, Game, Signal } from '@bolt-types/index'
 import {
   bookmakerLabel,
   currencyLabel,
@@ -52,8 +52,18 @@ function onlyHouseLinkedGames(games: Game[], house: Bookmaker | null): Game[] {
     .filter((game) => Boolean(houseGameLink(game, house).id))
 }
 
+/**
+ * RC-D05: in play a paper order waits the delay of the house. Past this time the signals not executed yet are left to
+ * the next cycle, which evaluates score and minute again.
+ */
+const MAX_SIMULATED_ORDERS_MS = 30_000
+
 export class BotEngine {
   private running = false
+  /** Changes at every stop: an order asked before it must not leave after a new start. */
+  private stops = 0
+  /** Signals the last cycle had no time for: they go first in the next one. */
+  private leftOver: string[] = []
   private cycleInFlight = false
   private futoddsEndpoint = ''
   private settings: AppSettings | null = null
@@ -93,6 +103,7 @@ export class BotEngine {
 
   stop(): void {
     this.running = false
+    this.stops++
     futoddsClient.stopPolling()
     logger.info('Bot parado', 'BotEngine')
   }
@@ -122,6 +133,8 @@ export class BotEngine {
     }
 
     this.cycleInFlight = true
+    const stops = this.stops
+    const stopped = (): boolean => this.stops !== stops
 
     try {
       if (!authManager.isAuthorized()) {
@@ -228,13 +241,29 @@ export class BotEngine {
 
       // Early filter only: ExecutionEngine applies the limits again, from the database, under the order lock.
       const cycleMode = executionEngine.getMode()
+      const evaluatedAt = Date.now()
       let openExposure = await storageManager.getOpenExposure(cycleMode)
       const currency = currencyLabel(getActiveBookmaker())
       const betsToday = await storageManager.getBetsTodayCount(cycleMode)
       const openBetsByStrategy = new Map<string, number>()
 
-      for (const signal of signals) {
+      const signalKey = (s: Signal): string => [s.strategyId, s.eventId, s.marketId, s.selectionId, s.side].join('|')
+      const waited = cycleMode === 'SIMULATION' ? this.leftOver : []
+      this.leftOver = []
+      const place = (s: Signal): number => (waited.includes(signalKey(s)) ? waited.indexOf(signalKey(s)) : waited.length)
+      const queue = [...signals].sort((a, b) => place(a) - place(b))
+
+      for (const [index, signal] of queue.entries()) {
         if (this.stopOnKillSwitch()) break
+        if (stopped()) {
+          logger.info('Ciclo interrompido — bot parado', 'BotEngine')
+          break
+        }
+        if (cycleMode === 'SIMULATION' && Date.now() - evaluatedAt > MAX_SIMULATED_ORDERS_MS) {
+          this.leftOver = queue.slice(index).map(signalKey)
+          logger.info('Ciclo interrompido — os sinais restantes serão avaliados de novo no próximo ciclo', 'BotEngine')
+          break
+        }
         const unauthorized = this.notAuthorized()
         if (unauthorized) {
           logger.warning(`Ciclo interrompido — ${unauthorized}`, 'BotEngine')
@@ -290,7 +319,8 @@ export class BotEngine {
           eventName,
           signal.marketName,
           checkedMode,
-          () => this.notAuthorized()
+          // Asked again under the order lock and just before sending: the order may have waited for its turn.
+          () => (stopped() ? 'bot parado' : this.notAuthorized())
         )
 
         // Uncertain outcomes (PENDING/UNKNOWN) may have been accepted by the provider: count them

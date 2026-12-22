@@ -91,7 +91,18 @@ beforeEach(() => {
     throw new Error(`unexpected request ${url.pathname}`)
   }))
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+/** The answers arrive `ms` later, on a clock moved by the test. */
+function slowAnswers(ms: number): number {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const answer = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const response = await answer(url, init)
+    vi.setSystemTime(Date.now() + ms)
+    return response
+  })
+  return Date.now()
+}
 
 describe('T-D03-01 — getMarketData reads prices and sizes', () => {
   it('every outcome of the market, best price first, for BACK and for LAY', async () => {
@@ -304,6 +315,15 @@ describe('T-D03-02 — the signal and the paper order on the same book', () => {
       { ...same, orderType: 'LIMIT', ...over } as PlaceBetRequest, { id: 'b1', mode: 'SIMULATION', bookmaker: 'golazo', ...same } as unknown as BetRecord, provider('golazo'))
   }
   const execution = async () => (await storage.findSimulatedProviderOrdersByReference('sim-d03'))[0]?.execution
+  it.each<[string, Json, string, string]>([
+    ['not a number', { liveDelayMs: '5000' }, 'REJECTED', 'not readable'], ['not known yet', { liveDelayMs: null }, 'REJECTED', 'not readable'],
+    ['not in the answer', {}, 'ACCEPTED', 'not known, not simulated']
+  ])('T-D05-FU-03 — in play, delay %s → %s', async (_name, over, status, text) => {
+    h.flat[ROOT] = { ...(h.flat[ROOT] as Json), live: true, ...over }
+    const placed = await place('BACK', 2, 10, homeYes())
+    expect(placed.status).toBe(status)
+    expect(placed.error ?? placed.message).toContain(text)
+  })
 
   it.each<[string, string, BetSide, string]>([
     ['MATCH_ODDS', '{TEAM_A}', 'BACK', homeYes()], ['MATCH_ODDS', '{TEAM_A}', 'LAY', homeNo()], ['OVER_UNDER_2.5_GOALS', 'Mais de 2,5 gols', 'LAY', `${ROOT}|total|under||2.5`],
@@ -348,5 +368,34 @@ describe('T-D03-02 — the signal and the paper order on the same book', () => {
       expect(await place('BACK', 2, 10, homeYes())).toMatchObject({ success: false, status: 'REJECTED' })
     }
     expect(await execution()).toBeUndefined()
+  })
+})
+
+describe('T-D05-FU-03 — 4casters: delay in play and least amount to rest in the book', () => {
+  it.each<[string, Json, object]>([
+    ['in play with a delay', { live: true, liveDelayMs: 4000 }, { inPlay: true, orderDelayMs: 4000 }],
+    ['in play, delay not known yet', { live: true, liveDelayMs: null }, { inPlay: true, orderDelayMs: NaN }],
+    ['in play, delay not a number', { live: true, liveDelayMs: '5000' }, { inPlay: true, orderDelayMs: NaN }],
+    ['in play, nothing said', { live: true }, { inPlay: true, orderDelayMs: undefined }],
+    ['not in play', { live: false, liveDelayMs: null }, { inPlay: false, orderDelayMs: undefined }],
+    ['not in play, delay given anyway', { live: false, liveDelayMs: 4000 }, { inPlay: false, orderDelayMs: undefined }]
+  ])('%s', async (_name, over, expected) => {
+    h.flat[ROOT] = { ...(h.flat[ROOT] as Json), ...over }
+    const market = await provider().getMarketData(FT)
+    expect({ inPlay: market.inPlay, orderDelayMs: market.orderDelayMs }).toEqual(expected)
+    expect(market).toMatchObject({ minRestingCounterpart: 10, capturedAt: expect.any(String) })
+  })
+  it('in play when any of the answers says it', async () => {
+    h.root = nested({ game: game(ROOT, { live: true }) })
+    h.flat[ROOT] = { ...(h.flat[ROOT] as Json), live: false, liveDelayMs: 4000 }
+    expect(await provider().getMarketData(FT)).toMatchObject({ inPlay: true, orderDelayMs: 4000 })
+  })
+  it('the time of the prices is the one before their request', async () => {
+    const asked = slowAnswers(700)
+    // The first answer (which games) takes 700 ms; the prices are asked for after it.
+    expect(Date.parse((await provider().getMarketData(FT)).capturedAt!)).toBe(asked + 700)
+  })
+  it('the account of the commission is the one of the house', () => {
+    expect(Object.assign(provider(), { accountIdentity: 'fc-user-7' }).commissionAccount).toBe('fc-user-7')
   })
 })
