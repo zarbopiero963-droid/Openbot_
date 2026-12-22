@@ -60,11 +60,11 @@ function mapOrderSnapshotToStatus(snapshot: ParsedBetOrderSnapshot): BetStatus {
   }
 }
 
-/** RC-C02: true when the provider gives quantities that are not the ones of the row. */
 /** Nothing new to store: a row that did not change must not take the order lock at every check. */
 function sameOdds(bet: BetRecord, odds: number | undefined): boolean {
   return !odds || Math.abs(odds - bet.odds) <= 0.0001
 }
+/** RC-C02: true when the provider gives quantities that are not the ones of the row. */
 function fillChanged(bet: BetRecord, fill: OrderFill): boolean {
   if (fill.matchedStake === undefined) return false
   // "Matched for zero" contradicts itself: the storage does not use it, so it would differ at every check.

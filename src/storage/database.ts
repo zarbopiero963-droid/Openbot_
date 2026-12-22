@@ -14,6 +14,11 @@ let dbNeedsInitializationRetry = false
 /** The last reload failed: this copy may be older than the file. It can be read, never written to the file. */
 let outdated = false
 
+/** True after a failed reload, until one succeeds. */
+export function isDatabaseOutdated(): boolean {
+  return outdated
+}
+
 function refuseOutdated(): void {
   if (outdated) throw new Error('Banco de dados não relido: escrita recusada até a próxima leitura correta do arquivo')
 }
@@ -444,6 +449,8 @@ export async function reloadDatabase(path: string): Promise<void> {
   db = null
   outdated = false
   try {
+    // Not a new installation: an empty database would forget every order and its exposure.
+    if (previous && !existsSync(path)) throw new Error('Arquivo do banco de dados ausente')
     // Without a pause when sql.js is loaded: nobody finds the database closed.
     await initDatabase(path)
   } catch (error) {

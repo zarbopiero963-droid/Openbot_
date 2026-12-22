@@ -1,5 +1,5 @@
 import { spawn } from 'child_process'
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -264,6 +264,41 @@ describe('T-C03-FU-01 — writes outside the lock', () => {
     expect(readFileSync(path).equals(bytes)).toBe(true)
     expect(await service.settleOpenBets(storage, [])).toBe(1)
     expect(await bet()).toMatchObject({ status: 'SETTLED', stake: 8 })
+    runSql('UPDATE bets SET stake = 9')
+    expect((await bet()).stake).toBe(9)
+  })
+
+  it('the file is missing: no empty database takes its place, orders and exposure stay', async () => {
+    await save({ status: 'ACCEPTED' })
+    const path = join(dir, 'openbot.db')
+    renameSync(path, `${path}.away`)
+    await expect(storage.withOrderExecutionLock(async () => undefined)).rejects.toThrow('ausente')
+    expect(existsSync(path)).toBe(false)
+    expect(await storage.getOpenExposure('REAL')).toBe(8)
+    expect(() => runSql('DELETE FROM bets')).toThrow('escrita recusada')
+    renameSync(`${path}.away`, path)
+    await storage.withOrderExecutionLock(async () => undefined)
+    expect(await storage.getOpenExposure('REAL')).toBe(8)
+  })
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['the check of the open orders', () => service.refreshUnmatchedBets(storage)],
+    ['the check of the open orders of Betfair, Betional and 96EX', () => storage.getOpenRealBets()],
+    ['the settlement', () => service.settleOpenBets(storage, [])],
+    ['the start of a cycle', () => storage.upsertGames([game])]
+  ])('readable again and nothing changed: %s allows the writes again', async (_name, check) => {
+    await save({ status: 'ACCEPTED' })
+    vi.mocked(betdexProvider.readOrder).mockResolvedValue(null as never)
+    const path = join(dir, 'openbot.db')
+    renameSync(path, `${path}.away`)
+    await storage.withOrderExecutionLock(async () => undefined).catch(() => undefined)
+    // Still missing: the check goes on with the copy it has.
+    await check().catch(() => undefined)
+    expect(await storage.getOpenRealBets()).toHaveLength(1)
+    expect(await storage.getOpenExposure('REAL')).toBe(8)
+    expect(() => runSql('UPDATE bets SET stake = 9')).toThrow('escrita recusada')
+    renameSync(`${path}.away`, path)
+    await check()
     runSql('UPDATE bets SET stake = 9')
     expect((await bet()).stake).toBe(9)
   })

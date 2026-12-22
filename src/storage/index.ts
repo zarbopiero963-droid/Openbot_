@@ -39,7 +39,7 @@ import {
 import { realGate } from '../execution/realGate'
 import type { RiskSnapshot } from '../execution/RiskManager'
 import { logger } from '@logging/index'
-import {
+import { isDatabaseOutdated,
   initDatabase,
   queryAll,
   queryGet,
@@ -447,6 +447,17 @@ export class StorageManager {
   private async underLock(write: () => void): Promise<void> {
     if (this.lockOwner.getStore()?.held) write()
     else await this.withOrderExecutionLock(async () => write())
+  }
+
+  /** After a failed reload nothing can be written: tried again at every check, also when no order changed. */
+  private async rereadIfOutdated(): Promise<void> {
+    if (!isDatabaseOutdated()) return
+    try {
+      await this.underLock(() => undefined)
+      logger.info('Banco de dados relido: escrita liberada', 'StorageManager')
+    } catch (error) {
+      logger.warning(`Banco de dados ainda não relido, escrita recusada: ${error instanceof Error ? error.message : String(error)}`, 'StorageManager')
+    }
   }
 
   /** Details of old events, except those of orders still uncertain. A failure only postpones the clean-up. */
@@ -1508,6 +1519,7 @@ export class StorageManager {
   }
 
   async getUnsettedBets(): Promise<BetRecord[]> {
+    await this.rereadIfOutdated()
     if (!this.initialized || !this.bookmaker) return []
 
     // status é a fonte da verdade: ACCEPTED com settled_at/result=0 residual
@@ -1528,6 +1540,7 @@ export class StorageManager {
   }
 
   async getOpenRealBets(): Promise<BetRecord[]> {
+    await this.rereadIfOutdated()
     if (!this.initialized || !this.bookmaker) return []
 
     const rows = queryAll<Record<string, unknown>>(
@@ -1543,6 +1556,7 @@ export class StorageManager {
   }
 
   async getRealBetsToReconcile(): Promise<BetRecord[]> {
+    await this.rereadIfOutdated()
     if (!this.initialized || !this.bookmaker) return []
 
     const rows = queryAll<Record<string, unknown>>(
@@ -1803,6 +1817,7 @@ export class StorageManager {
     minute?: number
     kickoffAt?: string
   }>): Promise<void> {
+    await this.rereadIfOutdated()
     if (!this.initialized || games.length === 0) return
     runTransaction(() => {
       for (const game of games) {
