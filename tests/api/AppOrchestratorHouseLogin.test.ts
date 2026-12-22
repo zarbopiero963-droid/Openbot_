@@ -50,3 +50,17 @@ describe.each([
     expect(await start('expired', false)).toEqual({ calls: ['check', 'login', 'automatic false'], error: 'recusou' })
   })
 })
+
+describe('RC-D05: account of the commission', () => {
+  it('the one of the house in use; null without a house or without an account', () => {
+    const account = (bookmaker: string | null) => AppOrchestrator.prototype.getCommissionAccount.call({ bookmaker } as never)
+    const house = betfairProvider as unknown as { commissionAccount?: string }
+    expect(account('betfair')).toBeNull()
+    house.commissionAccount = 'conta-1'
+    try {
+      expect([account('betfair'), account(null)]).toEqual(['conta-1', null])
+    } finally {
+      delete house.commissionAccount
+    }
+  })
+})

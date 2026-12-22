@@ -15,6 +15,27 @@ const MAX_ORDER_DELAY_MS = 30_000
 /** A price that stands for longer is used, and the order says so. */
 const UNCHANGED_PRICE_NOTE_MS = 2 * 60 * 60_000
 
+const waiting = new Set<() => void>()
+
+/** False when the wait was cut short: the order was never matched. */
+function waitForDelay(ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const end = (completed: boolean): void => {
+      clearTimeout(timer)
+      waiting.delete(cancel)
+      resolve(completed)
+    }
+    const cancel = (): void => end(false)
+    const timer = setTimeout(() => end(true), ms)
+    waiting.add(cancel)
+  })
+}
+
+/** The application is closing: a paper order still in its delay ends as REJECTED, instead of staying PENDING. */
+export function cancelSimulatedDelays(): void {
+  for (const cancel of [...waiting]) cancel()
+}
+
 /** The house whose prices are read: `commissionAccount` is its account, where it gives one. */
 export type SimulationMarketSource = Pick<BettingProvider, 'getMarketData' | 'commissionAccount'>
 
@@ -62,7 +83,7 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
 
   constructor(
     private readonly storage: StorageManager,
-    private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    private readonly sleep: (ms: number) => Promise<boolean> = waitForDelay
   ) {
     const bookmaker = storage.getBookmaker()
     if (!bookmaker) throw new Error('A bookmaker scope is required for simulation')
@@ -124,12 +145,14 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
     if ('status' in book) return book
     const houseDelayMs = book.market.orderDelayMs ?? 0
     if (!(houseDelayMs >= 0 && houseDelayMs <= MAX_ORDER_DELAY_MS)) {
-      return { success: false, status: 'REJECTED', error: `SIM order delay of ${this.bookmaker} not usable: ${houseDelayMs} ms` }
+      return { success: false, status: 'REJECTED', error: `SIM order delay of ${this.bookmaker} not usable: ${Number.isNaN(houseDelayMs) ? 'not readable' : `${houseDelayMs} ms`}` }
     }
     const delayMs = houseDelayMs + latencyMs
     if (delayMs > 0) {
       // The house holds the order before matching it: what counts is the book it finds then.
-      await this.sleep(delayMs)
+      if (!(await this.sleep(delayMs))) {
+        return { success: false, status: 'REJECTED', error: `SIM order cancelled during its delay of ${delayMs} ms: the application is closing` }
+      }
       book = await this.readBook(request, marketDataSource)
       if ('status' in book) return { ...book, error: `${book.error} (after a delay of ${delayMs} ms)` }
     }
@@ -163,7 +186,9 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
     const taken = request.side === 'BACK' ? backOffers : layOffers
     const notes = [
       ...(delayMs > 0 ? [`matched on the prices after a delay of ${delayMs} ms`] : []),
-      ...(market.inPlay && market.orderDelayMs === undefined ? ['in-play delay of the house not published, not simulated'] : []),
+      ...(market.orderDelayMs === undefined && market.inPlay !== false
+        ? [market.inPlay ? 'in-play delay of the house not known, not simulated' : 'not known whether the game is in play: a delay of the house would not be simulated']
+        : []),
       ...(match.fills.some((fill) => taken.some((level) => level.odds === fill.odds &&
         Date.now() - Date.parse(level.unchangedSince ?? '') > UNCHANGED_PRICE_NOTE_MS))
         ? ['a price taken has not changed for over 2 hours and may no longer be available'] : [])

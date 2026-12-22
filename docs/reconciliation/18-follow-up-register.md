@@ -142,8 +142,9 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-D05-A | 96EX: ritardo degli ordini dal vivo non pubblicato prima dell'ordine | P2 | BLOCKED | RC-P04 | #64 |
 | FU-D05-B | Magic Markets: ritardo degli ordini dal vivo non pubblicato | P2 | BLOCKED | RC-P06 | #66 |
 | FU-D05-C | Commissione per conto non distinguibile su Betfair, Betional, 96EX e Magic Markets | P2 | COVERED_BY_EXISTING_CARD | RC-L01 | #54 |
+| FU-D05-D | 4casters/Golazo: ordine REAL di 10 USD esatti trattato come sotto il minimo del book | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 
-Totale voci: **122**. Per stato: COVERED_BY_EXISTING_CARD 56, BLOCKED 15, WAITING_EXTERNAL 1, RESOLVED 5, VERIFIED 44, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 63, P3 46.
+Totale voci: **123**. Per stato: COVERED_BY_EXISTING_CARD 57, BLOCKED 15, WAITING_EXTERNAL 1, RESOLVED 5, VERIFIED 44, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 63, P3 47.
 
 ## 3. Schede delle voci
 
@@ -2830,7 +2831,7 @@ Totale voci: **122**. Per stato: COVERED_BY_EXISTING_CARD 56, BLOCKED 15, WAITIN
 - **Gravità:** MEDIA
 - **Priorità:** P2
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Risolto in RC-D05 (DT-027): l'età si conta dalla risposta, con i 4 s dichiarati dalla casa; `updated_ts` non rifiuta un prezzo, e l'ordine segnala un prezzo fermo da oltre 2 ore
+- **Motivazione dello stato:** Risolto in RC-D05 (DT-027): l'età si conta dalla richiesta, con i 4 s dichiarati dalla casa; `updated_ts` non rifiuta un prezzo, e l'ordine segnala un prezzo fermo da oltre 2 ore
 - **Dipendenze:** RC-D01
 - **Issue:** #39
 - **Scheda:** RC-D05
@@ -2897,7 +2898,7 @@ Totale voci: **122**. Per stato: COVERED_BY_EXISTING_CARD 56, BLOCKED 15, WAITIN
 - **Criteri di accettazione:** Dal vivo l'ordine paper è valutato dopo il ritardo pubblicato dal mercato, oppure il limite è dichiarato all'utente
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** PR di RC-D05; tests/betdex/betdexSnapshot.test.ts e tests/execution/simulationRealism.test.ts (T-D05-FU-02), harness `rc-d05-inprocess.cjs` 20/20
+- **Evidenze della risoluzione:** PR di RC-D05; tests/betdex/betdexSnapshot.test.ts e tests/execution/simulationRealism.test.ts (T-D05-FU-02), harness `rc-d05-inprocess.cjs` 22/22
 - **Commit finale:** da annotare nella PR successiva
 - **Revisione indipendente:** nella PR di RC-D05 (da annotare nella PR successiva)
 - **Data di chiusura:** 22/12/2026
@@ -3004,7 +3005,7 @@ Totale voci: **122**. Per stato: COVERED_BY_EXISTING_CARD 56, BLOCKED 15, WAITIN
 - **Gravità:** MEDIA
 - **Priorità:** P2
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Risolto in RC-D05 (DT-027): dal vivo l'ordine paper aspetta `liveDelayMs`; sotto i 10 USD a carico della controparte il resto non resta nel book
+- **Motivazione dello stato:** Risolto in RC-D05 (DT-027): dal vivo l'ordine paper aspetta `liveDelayMs`; se la controparte rischierebbe meno di 10 USD sull'intero ordine, il resto non resta nel book
 - **Dipendenze:** RC-D03
 - **Issue:** #39
 - **Scheda:** RC-D05
@@ -3200,7 +3201,7 @@ Totale voci: **122**. Per stato: COVERED_BY_EXISTING_CARD 56, BLOCKED 15, WAITIN
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/39
 - **Commit di riferimento:** 71d1940
 - **Provider o componente:** src/betfair, src/betional, src/ex96, src/magicmarkets (commissionAccount)
-- **Descrizione tecnica:** La commissione per conto usa l'identificativo che l'adapter conosce: il wallet di BetDEX, l'id dell'utente di 4casters e Golazo. Per le altre quattro case l'app non legge un identificativo del conto: vale la commissione della casa.
+- **Descrizione tecnica:** La commissione per conto usa l'identificativo che l'adapter conosce: un'impronta del wallet di BetDEX, l'id dell'utente di 4casters e Golazo. Per le altre quattro case l'app non legge un identificativo del conto: vale la commissione della casa.
 - **Impatto funzionale:** Con due conti della stessa casa e commissioni diverse, il P&L simulato usa per entrambi quella della casa
 - **Impatto finanziario potenziale:** Nessuno diretto: riguarda la simulazione
 - **Impatto sulla sicurezza:** Nessuno
@@ -3214,6 +3215,35 @@ Totale voci: **122**. Per stato: COVERED_BY_EXISTING_CARD 56, BLOCKED 15, WAITIN
 - **PR prevista:** PR di RC-L01
 - **Test richiesti:** T-L01-FU-01
 - **Criteri di accettazione:** Ogni ordine è liquidato con la commissione del suo conto, oppure il limite è dichiarato all'utente
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D05-D
+
+- **Titolo:** 4casters/Golazo: ordine REAL di 10 USD esatti trattato come sotto il minimo del book
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #112 (RC-D05), o-5
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/112#issuecomment-7965739755
+- **Commit di riferimento:** d92c814
+- **Provider o componente:** src/fourcasters/FourcastersProvider.ts (rischio e quota americana arrotondati per difetto)
+- **Descrizione tecnica:** Il percorso REAL arrotonda per difetto il rischio e la quota americana prima di confrontare il minimo di 10 USD a carico della controparte. Al limite, per esempio LAY 10 a 2,16, l'ordine diventa «só tomar», benché la guida dichiari valido `stake ≥ 10`. Il simulatore non arrotonda. Su 540.000 combinazioni provate dal revisore ne differiscono 372, quasi tutte LAY con stake 10.
+- **Impatto funzionale:** Al limite del minimo il resto di un ordine REAL non resta nel book, mentre nella simulazione sì
+- **Impatto finanziario potenziale:** Nessuna perdita: il resto non viene abbinato
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H12, che riguarda gli ordini 4casters; il percorso REAL è fuori dall'ambito di RC-D05
+- **Dipendenze:** RC-D05
+- **Issue:** #48
+- **Scheda:** RC-H12
+- **PR prevista:** PR di RC-H12
+- **Test richiesti:** T-H12-FU-10
+- **Criteri di accettazione:** REAL e simulazione danno lo stesso esito al limite del minimo, e la guida lo descrive
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -3746,6 +3776,7 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-P04-FU-02 | FU-D05-A | RC-P04 | Ritardo degli ordini dal vivo di 96EX | Con il codice di RC-D05 l'ordine è abbinato senza ritardo, con l'avviso |
 | T-P06-FU-02 | FU-D05-B | RC-P06 | Ritardo degli ordini dal vivo di Magic Markets | Con il codice di RC-D05 l'ordine è abbinato senza ritardo, con l'avviso |
 | T-L01-FU-01 | FU-D05-C | RC-L01 | Commissione del conto per Betfair, Betional, 96EX e Magic Markets | Con il codice di RC-D05 vale la commissione della casa per entrambi i conti |
+| T-H12-FU-10 | FU-D05-D | RC-H12 | Minimo di 10 USD 4casters al limite, REAL e simulazione | Con il codice di RC-D05 LAY 10 a 2,16 è «só tomar» in REAL e resta nel book in simulazione |
 
 ## 5. Manutenzione
 

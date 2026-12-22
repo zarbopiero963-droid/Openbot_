@@ -96,7 +96,7 @@ Em **Simulação**, vale a liquidação por placar Futodds, como nas outras casa
 
 A ordem simulada usa uma leitura nova do mercado (`GET /markets?ids=…`) e do livro (`GET /market-prices?marketIds=…`), nunca o cache. A favor toma as ofertas `Against`; contra toma as ofertas `For`; `amount` é a stake do apostador a favor. Sem jogo ligado ao evento, sem preço, sem quantidade, com o mercado suspenso ou em outra moeda, ou com a leitura falha, a ordem simulada é recusada (`BetdexProvider.getMarketData`).
 
-Preços com mais de 5 s, ou sem horário confiável, não valem: a ordem simulada é recusada. Com o mercado `InPlay`, a ordem espera o atraso publicado (`inPlayDelay`, em segundos) e casa com os preços lidos depois dele.
+Preços com mais de 5 s, ou sem horário confiável, não valem: a ordem simulada é recusada. Com o mercado `InPlay`, a ordem espera o atraso publicado (`inPlayDelay`, em segundos) e casa com os preços lidos depois dele. Um atraso ilegível ou acima de 30 s faz a ordem simulada ser recusada.
 
 A cada 10 s o `SettlementService.refreshBetdexOrders` atualiza as ordens abertas (UNMATCHED, PENDING, ACCEPTED) e cancela o que passou da duração.
 

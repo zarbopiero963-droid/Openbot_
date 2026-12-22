@@ -6,7 +6,7 @@ import type { BetRecord, BetSide, Bookmaker, Market, PlaceBetRequest } from '@bo
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp/openbot-d05-test', isPackaged: false, on: vi.fn() }, BrowserWindow: vi.fn(), session: {}, safeStorage: { isEncryptionAvailable: () => false }, shell: {} }))
 
 import { MAX_SIMULATION_LATENCY_MS, mergeSettingsWithDefaults } from '../../src/config/index'
-import { StorageBackedSimulationProvider } from '../../src/execution/SimulationOrderAdapter'
+import { cancelSimulatedDelays, StorageBackedSimulationProvider } from '../../src/execution/SimulationOrderAdapter'
 import { commissionRateFor } from '../../src/execution/betSettlementMath'
 import { killSwitch } from '../../src/execution/killSwitch'
 import { SettlementService } from '../../src/execution/SettlementService'
@@ -38,13 +38,13 @@ afterEach(async () => {
 })
 
 const book = (over: Partial<Market> = {}, backOffers = [{ odds: 2, available: 100 }]): Market => ({
-  id: 'm', eventId: 'e', name: 'M', type: 'T', status: 'OPEN', capturedAt: new Date(Date.now()).toISOString(),
+  id: 'm', eventId: 'e', name: 'M', type: 'T', status: 'OPEN', inPlay: false, capturedAt: new Date(Date.now()).toISOString(),
   selections: [{ id: 's', name: 'S', backOffers, layOffers: [{ odds: 2.02, available: 100 }] }], ...over
 })
 /** Each read takes the next book; the last one stays. */
 async function place(books: Array<() => Market>, over: Partial<PlaceBetRequest> = {}, account?: string) {
   const same = { eventId: 'e', marketId: 'm', selectionId: 's', side: 'BACK' as BetSide, odds: 2, stake: 10, clientReference: 'ref', ...over }
-  const sim = new StorageBackedSimulationProvider(storage, async (ms) => { slept.push(ms); vi.setSystemTime(Date.now() + ms) })
+  const sim = new StorageBackedSimulationProvider(storage, async (ms) => { slept.push(ms); vi.setSystemTime(Date.now() + ms); return true })
   return sim.placeSimulatedOrder(
     { orderType: 'LIMIT', ...same } as PlaceBetRequest,
     { id: 'b', mode: 'SIMULATION', ...same } as unknown as BetRecord,
@@ -94,7 +94,7 @@ describe('delay of the orders', () => {
   it('T-D05-FU-02: in play the order meets the prices of after the delay', async () => {
     const placed = await place([live({}, [{ odds: 2.2, available: 100 }]), live({}, [{ odds: 2, available: 4 }])])
     expect(placed).toMatchObject({ status: 'UNMATCHED', matchedStake: 4, matchedOdds: 2, message: expect.stringContaining('delay of 5000 ms') })
-    expect(placed.message).not.toContain('not published')
+    expect(placed.message).not.toContain('not known')
     expect([slept, reads]).toEqual([[5000], 2])
     expect((await order()).execution).toMatchObject({ bookSnapshot: { delayMs: 5000 }, snapshotAt: new Date(START + 5000).toISOString() })
   })
@@ -131,8 +131,52 @@ describe('delay of the orders', () => {
     expect(slept).toEqual([])
   })
   it('in play without a published delay: matched at once, and the order says it', async () => {
-    expect(await place([live({ orderDelayMs: undefined })])).toMatchObject({ status: 'ACCEPTED', message: expect.stringContaining('not published') })
+    expect(await place([live({ orderDelayMs: undefined })])).toMatchObject({ status: 'ACCEPTED', message: expect.stringContaining('delay of the house not known, not simulated') })
     expect(slept).toEqual([])
+  })
+})
+
+describe('one order at a time, without holding the others', () => {
+  const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+  it('not known whether the game is in play: the order says it', async () => {
+    expect(await place([() => book({ inPlay: undefined })])).toMatchObject({ status: 'ACCEPTED', message: expect.stringContaining('not known whether the game is in play') })
+  })
+  it('the order lock goes to who asked first, not to the next order of a row', async () => {
+    const done: string[] = []
+    const row = (async () => { for (const n of [1, 2, 3, 4]) await storage.withOrderExecutionLock(async () => { await pause(60); done.push(`order ${n}`) }) })()
+    await pause(20)
+    await Promise.all([row, storage.withOrderExecutionLock(async () => { done.push('command') })])
+    expect(done).toEqual(['order 1', 'command', 'order 2', 'order 3', 'order 4'])
+  })
+  it('a failed operation gives its turn', async () => {
+    await expect(storage.withOrderExecutionLock(async () => { throw new Error('x') })).rejects.toThrow('x')
+    expect(await storage.withOrderExecutionLock(async () => 'next')).toBe('next')
+  })
+  it('closed while in the queue: an error, the database is not opened again', async () => {
+    let free!: () => void
+    const holder = storage.withOrderExecutionLock(() => new Promise<void>((resolve) => { free = resolve }))
+    const queued = storage.withOrderExecutionLock(async () => 'ran').catch((error: Error) => error.message)
+    await pause(50)
+    await storage.close()
+    free()
+    await holder.catch(() => undefined)
+    expect(await queued).toContain('Storage closed')
+  })
+  it('closing: the order in its delay ends as REJECTED and the storage waits for it', async () => {
+    const same = { eventId: 'e', marketId: 'm', selectionId: 's', side: 'BACK' as BetSide, odds: 2, stake: 10, clientReference: 'ref' }
+    const sim = new StorageBackedSimulationProvider(storage)
+    let closedWhenDone: boolean | undefined
+    const placed = storage.withOrderExecutionLock(async () => {
+      const result = await sim.placeSimulatedOrder({ orderType: 'LIMIT', ...same } as PlaceBetRequest, { id: 'b', mode: 'SIMULATION', ...same } as unknown as BetRecord, { getMarketData: async () => book({ inPlay: true, orderDelayMs: 20_000 }) })
+      closedWhenDone = !storage.isInitialized()
+      return result
+    })
+    await pause(100)
+    cancelSimulatedDelays()
+    await storage.close()
+    expect(await placed).toMatchObject({ success: false, status: 'REJECTED', error: expect.stringContaining('closing') })
+    expect(closedWhenDone).toBe(false)
+    expect(killSwitch.isActive()).toBe(false)
   })
 })
 

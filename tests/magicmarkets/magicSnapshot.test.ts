@@ -49,7 +49,18 @@ beforeEach(() => {
     return new Response(JSON.stringify(h.status === 200 ? { status: 'ok', data: h.offers } : { status: 'error', code: 'x' }), { status: h.status })
   }))
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+/** The answers arrive `ms` later, on a clock moved by the test. */
+function slowAnswers(ms: number): number {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const answer = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const response = await answer(url, init)
+    vi.setSystemTime(Date.now() + ms)
+    return response
+  })
+  return Date.now()
+}
 
 describe('T-D01-01 — getMarketData reads the market it is asked for', () => {
   it('event, bet type and sizes from the offer; the event of the market is the one of the game', async () => {
@@ -197,6 +208,11 @@ describe('paper orders on the Magic Markets snapshot', () => {
   }
   const execution = async () => (await storage.findSimulatedProviderOrdersByReference('sim-d01'))[0]?.execution
 
+  it.each([[1000, 'ACCEPTED'], [1001, 'REJECTED']])('T-D05-FU-01 — answer after %d ms: with the 4 s of the house, at most 5 s → %s', async (ms, status) => {
+    h.offers = [offer('for,h', [level(2, ['USDT', 50])])]
+    slowAnswers(ms)
+    expect((await place('BACK', 2, 10)).status).toBe(status)
+  })
   it('T-D01-04 — size 50, stake 80: 50 matched, 30 left', async () => {
     h.offers = [offer('for,h', [level(2, ['USDT', 50])])]
     expect(await place('BACK', 2, 80)).toMatchObject({ success: true, status: 'UNMATCHED', matchedStake: 50, matchedOdds: 2 })
@@ -230,13 +246,11 @@ describe('paper orders on the Magic Markets snapshot', () => {
 })
 
 describe('T-D05-FU-01 — Magic Markets: age of the prices', () => {
-  it('counted from the answer, minus the 4 seconds the house declares; `updated_ts` is another thing', async () => {
+  it('counted from the request, minus the 4 seconds the house declares; `updated_ts` is another thing', async () => {
     h.offers = [offer('for,h', [level(2, ['USDT', 150])], { in_running: true })]
-    const before = Date.now()
+    const asked = slowAnswers(700)
     const market = await provider().getMarketData(id('for,h'))
-    const at = Date.parse(market.capturedAt!)
-    expect(at).toBeGreaterThanOrEqual(before - 4000)
-    expect(at).toBeLessThanOrEqual(Date.now() - 4000)
+    expect(Date.parse(market.capturedAt!)).toBe(asked - 4000)
     expect(market.inPlay).toBe(true)
     expect(market.orderDelayMs).toBeUndefined()
   })

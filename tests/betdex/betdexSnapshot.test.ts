@@ -1,3 +1,4 @@
+import { createHash } from 'crypto'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -60,7 +61,18 @@ beforeEach(() => {
     throw new Error(`unexpected request ${url.pathname}`)
   }))
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+/** The answers arrive `ms` later, on a clock moved by the test. */
+function slowAnswers(ms: number): number {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const answer = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const response = await answer(url, init)
+    vi.setSystemTime(Date.now() + ms)
+    return response
+  })
+  return Date.now()
+}
 
 describe('T-D02-01 — getMarketData reads prices and sizes', () => {
   it('BACK takes the Against offers and LAY the For offers, best price first, of the outcome asked for', async () => {
@@ -210,7 +222,11 @@ describe('T-D05-FU-02 — BetDEX: delay in play, in seconds', () => {
   it('only while the market is in play, and only when it is a number', async () => {
     h.market = openMarket({ inPlayStatus: 'InPlay', inPlayDelay: 5 })
     expect(await provider().getMarketData(id)).toMatchObject({ inPlay: true, orderDelayMs: 5000 })
-    h.market = openMarket({ inPlayStatus: 'InPlay', inPlayDelay: null })
+    for (const inPlayDelay of [null, '5']) {
+      h.market = openMarket({ inPlayStatus: 'InPlay', inPlayDelay })
+      expect((await provider().getMarketData(id)).orderDelayMs).toBeNaN()
+    }
+    h.market = openMarket({ inPlayStatus: 'InPlay' })
     expect(await provider().getMarketData(id)).not.toHaveProperty('orderDelayMs')
     h.market = openMarket({ inPlayDelay: 5 })
     const early = await provider().getMarketData(id)
@@ -218,12 +234,12 @@ describe('T-D05-FU-02 — BetDEX: delay in play, in seconds', () => {
     expect(early).not.toHaveProperty('orderDelayMs')
   })
   it('the time of the prices is the one before the request', async () => {
-    const before = Date.now()
-    const at = Date.parse((await provider().getMarketData(id)).capturedAt!)
-    expect(at).toBeGreaterThanOrEqual(before)
-    expect(at).toBeLessThanOrEqual(Date.now())
+    const asked = slowAnswers(700)
+    expect(Date.parse((await provider().getMarketData(id)).capturedAt!)).toBe(asked)
   })
-  it('the wallet is the account of the commission', () => {
-    expect(new BetdexProvider().commissionAccount).toBe(new BetdexProvider().accountKey)
+  it('the account of the commission is a fingerprint of the wallet, not the wallet', () => {
+    const wallet = new BetdexProvider().accountKey
+    expect(wallet).not.toBe('')
+    expect(new BetdexProvider().commissionAccount).toBe(`wallet-sha256:${createHash('sha256').update(wallet).digest('hex').slice(0, 16)}`)
   })
 })

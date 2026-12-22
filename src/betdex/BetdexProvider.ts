@@ -1,7 +1,8 @@
 import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
-import { randomUUID } from 'crypto'
+import { createHash, randomUUID } from 'crypto'
+import { publishedOrderDelay } from '../execution/bookLevels'
 import type {
   BetRecord,
   BetSide,
@@ -98,8 +99,10 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
     return betdexApi.walletId
   }
 
+  /** A fingerprint: the wallet id is shown masked and must not be copied into the settings. */
   get commissionAccount(): string {
-    return this.accountKey
+    const wallet = this.accountKey
+    return wallet ? `wallet-sha256:${createHash('sha256').update(wallet).digest('hex').slice(0, 16)}` : ''
   }
 
   createClientReference(request: PlaceBetRequest): string {
@@ -309,7 +312,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
       eventId,
       capturedAt: readAt,
       inPlay,
-      ...(inPlay && typeof market.inPlayDelay === 'number' ? { orderDelayMs: market.inPlayDelay * 1000 } : {}),
+      ...(inPlay ? publishedOrderDelay(market.inPlayDelay, 1000) : {}),
       name: market.name ?? market.id,
       type: market.marketType?._ids?.[0] ?? 'BETDEX',
       status: open ? 'OPEN' : 'SUSPENDED',

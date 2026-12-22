@@ -52,6 +52,12 @@ function onlyHouseLinkedGames(games: Game[], house: Bookmaker | null): Game[] {
     .filter((game) => Boolean(houseGameLink(game, house).id))
 }
 
+/**
+ * RC-D05: in play a paper order waits the delay of the house. Past this time the signals not executed yet are left to
+ * the next cycle, which evaluates score and minute again.
+ */
+const MAX_SIMULATED_ORDERS_MS = 30_000
+
 export class BotEngine {
   private running = false
   private cycleInFlight = false
@@ -228,6 +234,7 @@ export class BotEngine {
 
       // Early filter only: ExecutionEngine applies the limits again, from the database, under the order lock.
       const cycleMode = executionEngine.getMode()
+      const evaluatedAt = Date.now()
       let openExposure = await storageManager.getOpenExposure(cycleMode)
       const currency = currencyLabel(getActiveBookmaker())
       const betsToday = await storageManager.getBetsTodayCount(cycleMode)
@@ -235,6 +242,14 @@ export class BotEngine {
 
       for (const signal of signals) {
         if (this.stopOnKillSwitch()) break
+        if (!this.running) {
+          logger.info('Ciclo interrompido — bot parado', 'BotEngine')
+          break
+        }
+        if (cycleMode === 'SIMULATION' && Date.now() - evaluatedAt > MAX_SIMULATED_ORDERS_MS) {
+          logger.info('Ciclo interrompido — os sinais restantes serão avaliados de novo no próximo ciclo', 'BotEngine')
+          break
+        }
         const unauthorized = this.notAuthorized()
         if (unauthorized) {
           logger.warning(`Ciclo interrompido — ${unauthorized}`, 'BotEngine')

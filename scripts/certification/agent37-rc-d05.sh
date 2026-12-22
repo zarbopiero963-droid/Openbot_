@@ -120,7 +120,7 @@ check "rc-b02 harness sha256 equals repository file at HEAD_SHA" '[ "$(sha256sum
 HH="$W/harness-home"; mkdir -p "$HH"; LEGACY="$W/legacy.db"
 ( cd "$HH" && HOME="$HH" timeout 400s env -u XDG_CONFIG_HOME ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" "$ASAR/out/main/index.js" /opt/OpenBot/resources/app.asar/out/main/index.js "$LEGACY" > "$W/d05.log" 2>&1 ); RG=$?
 grep -E "^(PASS|FAIL|IN-PROCESS|earlier)" d05.log | sed 's/^/  d05| /'
-check "installed bundle, age, delay and commission of the SIM harness, with upgrade from the pre-existing build and return to it: 20/0" '[ "$RG" = 0 ] && grep -q "IN-PROCESS TOTAL PASS=20 FAIL=0" d05.log'
+check "installed bundle, age, delay and commission of the SIM harness, with upgrade from the pre-existing build and return to it: 22/0" '[ "$RG" = 0 ] && grep -q "IN-PROCESS TOTAL PASS=22 FAIL=0" d05.log'
 ( cd "$HH" && HOME="$HH" timeout 240s env -u XDG_CONFIG_HOME ELECTRON_RUN_AS_NODE=1 "$APP" "$B02" "$ASAR/out/main/index.js" > "$W/b02.log" 2>&1 ); RB=$?
 grep -E "^(PASS|FAIL|IN-PROCESS)" b02.log | sed 's/^/  b02| /'
 check "installed bundle, kill switch harness (no regression): 21/0" '[ "$RB" = 0 ] && grep -q "IN-PROCESS TOTAL PASS=21 FAIL=0" b02.log'

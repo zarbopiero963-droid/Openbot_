@@ -172,7 +172,7 @@ A ordem simulada usa sempre uma leitura nova, nunca o cache: `GET /exchange/getS
 
 A ordem é recusada sem jogo ligado ao Futodds, sem oferta, com o jogo encerrado ou o mercado fechado, com handicap ao vivo ou com a leitura falha.
 
-Preços com mais de 5 s, ou sem horário confiável, não valem: a ordem simulada é recusada. Ao vivo, a ordem espera o atraso publicado (`liveDelayMs`) e casa com os preços lidos depois dele. Se quem tomar a ordem arriscaria menos de US$ 10, ela vale como "só tomar": o restante não fica no livro.
+Preços com mais de 5 s, ou sem horário confiável, não valem: a ordem simulada é recusada. Ao vivo, a ordem espera o atraso publicado (`liveDelayMs`) e casa com os preços lidos depois dele. Se a casa ainda não conhece o atraso (`null`), ou se ele é ilegível ou passa de 30 s, a ordem simulada é recusada. Se quem tomar a ordem arriscaria menos de US$ 10, ela vale como "só tomar": o restante não fica no livro.
 
 A cada ciclo o `SettlementService.refreshFourcastersOrders` atualiza as ordens abertas e as recusadas há menos de 24 h (caso a ordem tenha entrado apesar do erro), cancela o que passou da duração e só marca LAPSED depois de 60 s.
 

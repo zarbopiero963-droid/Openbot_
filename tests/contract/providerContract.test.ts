@@ -27,6 +27,7 @@ vi.mock('@auth/index', () => ({ authManager: { getStoredToken: async () => null 
 vi.mock('@config/index', async (importActual) => ({ ...(await importActual<object>()), deriveLinksEndpoint: vi.fn(), loadConfig: vi.fn(() => ({})) }))
 vi.mock('@futodds/index', () => ({
   futoddsClient: {
+    getCachedGames: () => [],
     getKnownGames: () => [{ id: 'g1', betionalEventId: 'ev1', betdexEventId: 'ev1', magicEventId: 'ev1', fourcastersGameId: 'a'.repeat(24) }]
   }
 }))

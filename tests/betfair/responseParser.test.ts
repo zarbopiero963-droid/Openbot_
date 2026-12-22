@@ -401,9 +401,10 @@ describe('T-D05-FU-02 — delay of the orders and state of the game in the marke
     expect(read({ status: 'OPEN', inplay: true, betDelay: 5 })).toMatchObject({ status: 'OPEN', inPlay: true, orderDelayMs: 5000 })
     expect(read({ status: 'OPEN', inplay: false, betDelay: 0 })).toMatchObject({ inPlay: false, orderDelayMs: 0 })
   })
-  it('nothing is supposed when the house does not say it', () => {
+  it('a delay that cannot be read is not "no delay"; nothing is supposed when the house does not say it', () => {
     const market = read({ status: 'OPEN', inplay: 'yes', betDelay: '5' })
     expect(market).not.toHaveProperty('inPlay')
-    expect(market).not.toHaveProperty('orderDelayMs')
+    expect(market.orderDelayMs).toBeNaN()
+    expect(read({ status: 'OPEN' })).not.toHaveProperty('orderDelayMs')
   })
 })

@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BetRecord, BetSide, PlaceBetRequest } from '@bolt-types/index'
 
 /** RC-D04: every published level of Betional, on the game of the order. `fetch` is replaced: no request leaves the test. */
-const h = vi.hoisted(() => ({ event: null as unknown, requests: [] as string[], games: [] as object[], session: vi.fn() }))
+const h = vi.hoisted(() => ({ event: null as unknown, requests: [] as string[], games: [] as object[], live: [] as object[], session: vi.fn() }))
 vi.mock('../../src/betional/BetionalSession', () => ({
   betionalSession: { isConnected: () => true, getStatus: () => ({ status: 'connected', opened: true }), fetchJson: h.session }
 }))
 vi.mock('@futodds/index', () => ({
-  futoddsClient: { getKnownGames: () => h.games, getBetionalLink: (fixture?: string) => (fixture === 'fx2' ? { eventId: 'linked' } : undefined), enrichHouseLinks: vi.fn() }
+  futoddsClient: { getKnownGames: () => h.games, getCachedGames: () => h.live, getBetionalLink: (fixture?: string) => (fixture === 'fx2' ? { eventId: 'linked' } : undefined), enrichHouseLinks: vi.fn() }
 }))
 vi.mock('@auth/index', () => ({ authManager: { getStoredToken: async () => null } }))
 vi.mock('@config/index', async (importActual) => ({ ...(await importActual<object>()), deriveLinksEndpoint: vi.fn(), loadConfig: vi.fn(() => ({})) }))
@@ -33,6 +33,7 @@ const event = (over: object = {}, id = 'rezc') => ({ id, name: 'Marseille v Celt
 beforeEach(() => {
   h.event = event()
   h.requests = []
+  h.live = []
   h.session.mockReset()
   h.games = [{ id: '1', betionalEventId: 'other' }, { id: GAME, betionalEventId: 'rezc' }, { id: '2', fixtureId: 'fx2' }]
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { method?: string }) => {
@@ -41,7 +42,18 @@ beforeEach(() => {
     return new Response(JSON.stringify(h.event))
   }))
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+/** The answers arrive `ms` later, on a clock moved by the test. */
+function slowAnswers(ms: number): number {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const answer = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const response = await answer(url, init)
+    vi.setSystemTime(Date.now() + ms)
+    return response
+  })
+  return Date.now()
+}
 const read = (id = ID) => new BetionalProvider().getMarketData(id)
 
 describe('T-D04-01 — Betional: every level, best price first', () => {
@@ -146,5 +158,22 @@ describe('T-D05-FU-04 — Betional: delay and smallest stake', () => {
     const early = await read()
     expect(early.inPlay).toBe(false)
     expect(early).not.toHaveProperty('orderDelayMs')
+    h.live = [{ id: GAME }]
+    expect(await read()).toMatchObject({ inPlay: true, orderDelayMs: 5000 })
+    h.live = []
+    for (const unclear of ['2099-01-01T00:00:00', '2099-01-01', 'soon']) {
+      at(unclear)
+      expect(await read(), unclear).toMatchObject({ inPlay: true, orderDelayMs: 5000 })
+    }
+    at('2099-01-01T00:00:00+02:00')
+    expect((await read()).inPlay).toBe(false)
+  })
+  it('a delay that is not a number is not "no delay"', async () => {
+    h.event = event({ inPlayDelayMs: '5000' })
+    expect((await read()).orderDelayMs).toBeNaN()
+  })
+  it('the time of the prices is the one before the request', async () => {
+    const asked = slowAnswers(700)
+    expect(Date.parse((await read()).capturedAt!)).toBe(asked)
   })
 })

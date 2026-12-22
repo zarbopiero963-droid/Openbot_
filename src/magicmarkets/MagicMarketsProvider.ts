@@ -220,9 +220,10 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
     const eventId = this.localEventId(ref.magicEventId)
     if (!eventId) throw new ProviderError('NOT_FOUND', `Magic Markets: jogo do evento ${ref.magicEventId} não identificado`)
 
+    // Before the request: how long the answer travels is part of the age.
+    const capturedAt = new Date(Date.now() - MAGIC_OFFERS_LAG_MS).toISOString()
     const offers = await magicApi.getOffers(ref.sport, ref.magicEventId, ref.betType)
     if (!offers) throw new ProviderError('DATA_UNAVAILABLE', `Magic Markets: leitura do mercado ${marketId} falhou`)
-    const capturedAt = new Date(Date.now() - MAGIC_OFFERS_LAG_MS).toISOString()
     const offer = offers.find((item) => item.sport === ref.sport && item.event_id === ref.magicEventId && item.bet_type === ref.betType)
     if (!offer) throw new ProviderError('NOT_FOUND', `Magic Markets: sem oferta agora para o mercado ${marketId}`)
 

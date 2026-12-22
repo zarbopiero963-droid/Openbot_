@@ -102,19 +102,21 @@ async function main() {
   const refused = (name, result) => check(`${name} -> REJECTED, no order`, result.success === false && result.status === 'REJECTED' && !(result.row && result.row.externalBetId), result)
   /** BetDEX, with the time of its prices moved back (or replaced). */
   const aged = (change) => { const house = betdex(); return { getMarketData: async (marketId) => { const read = await house.getMarketData(marketId); return { ...read, capturedAt: change(read.capturedAt) } } } }
-  const back = (ms) => (at) => new Date(Date.parse(at) - ms).toISOString()
+  const back = (ms) => (at) => at === undefined ? undefined : new Date(Date.parse(at) - ms).toISOString()
 
   const plain = await wait(() => execute(signal('BACK', 2, 10)))
   check('before the game: matched at once', plain.status === 'ACCEPTED' && plain.waited < 900, plain)
   const first = await kept(plain)
-  check('the order keeps the time of the prices and the account', first && first.execution.bookSnapshot.account === 'APP-wallet' && Date.parse(first.execution.bookSnapshot.capturedAt) <= Date.parse(first.execution.snapshotAt), first && first.execution.bookSnapshot)
+  check('the order keeps the time of the prices and the account, without the wallet id', first && /^wallet-sha256:[0-9a-f]{16}$/.test(first.execution.bookSnapshot.account) && Date.parse(first.execution.bookSnapshot.capturedAt) <= Date.parse(first.execution.snapshotAt), first && first.execution.bookSnapshot)
   check('T-D05-03: prices of 4 s ago accepted', (await execute(signal('BACK', 2, 10), aged(back(4000)))).status === 'ACCEPTED')
   refused('T-D05-02: prices of 6 s ago', await execute(signal('BACK', 2, 10), aged(back(6000))))
   refused('T-D05-05: no time', await execute(signal('BACK', 2, 10), aged(() => undefined)))
   refused('T-D05-05: time in the future', await execute(signal('BACK', 2, 10), aged(() => new Date(Date.now() + 60000).toISOString())))
   refused('T-D05-05: time not readable', await execute(signal('BACK', 2, 10), aged(() => 'today')))
   lag = 5200
-  refused('answer of the house slower than 5 s', await execute(signal('BACK', 2, 10)))
+  refused('answer slower than the 3 s the simulator waits', await execute(signal('BACK', 2, 10)))
+  lag = 2000
+  refused('prices of 3.5 s ago, answer after 2 s: 5.5 s', await execute(signal('BACK', 2, 10), aged(back(3500))))
   lag = 0
 
   const live = (over) => openMarket({ inPlayStatus: 'InPlay', inPlayDelay: 1, ...over })
@@ -123,6 +125,8 @@ async function main() {
   check('T-D05-FU-02: in play, 1 s of delay -> the prices of after the delay', inPlay.status === 'UNMATCHED' && inPlay.matchedStake === 4 && inPlay.waited >= 1000, inPlay)
   market = live(); prices = ladder(level('Against', 2, 50)); later = [live({ suspended: true }), prices]
   refused('market suspended during the delay', await execute(signal('BACK', 2, 10)))
+  market = live({ inPlayDelay: '1' })
+  refused('in play, delay not readable', await execute(signal('BACK', 2, 10)))
   market = openMarket(); prices = ladder(level('Against', 2, 50))
   await b.storageManager.saveSettings({ ...(await b.storageManager.getSettings()), simulationLatencyMs: 400 })
   const slow = await wait(() => execute(signal('BACK', 2, 10)))
@@ -136,9 +140,10 @@ async function main() {
     const result = await attempt(() => service.resolveProfit(plain.row, { id: 'g1', homeTeam: 'A', awayTeam: 'B', homeScore: 1, awayScore: 0, status: 'FT' }, b.storageManager, 'betdex'))
     return result && result.profit
   }
+  const wallet = first ? first.execution.bookSnapshot.account || 'none' : 'none'
   const house = await net({ commissionRatesByBookmaker: { betdex: 0.05 } })
   check('T-D05-01: 5% of the bookmaker, 10.00 won -> 9.50', house === 9.5, house)
-  const account = await net({ commissionRatesByAccount: { betdex: { 'APP-wallet': 0.02, other: 0.5 } } })
+  const account = await net({ commissionRatesByAccount: { betdex: { [wallet]: 0.02, other: 0.5 } } })
   check('T-D05-01: 2% of the account -> 9.80, not the rate of another account', account === 9.8, account)
   check('nothing but reads of markets and prices was asked', requests.length > 0 && requests.every((r) => /^GET \/(markets|market-prices)$/.test(r)), requests)
 
@@ -147,7 +152,7 @@ async function main() {
   await start('betdex')
   check('restart: every order still there', before > 0 && (await b.storageManager.getBets()).length === before)
   const settings = await b.storageManager.getSettings()
-  check('restart: latency and commission of the account still there', settings.simulationLatencyMs === 400 && settings.commissionRatesByAccount.betdex['APP-wallet'] === 0.02, settings)
+  check('restart: latency and commission of the account still there', settings.simulationLatencyMs === 400 && settings.commissionRatesByAccount && settings.commissionRatesByAccount.betdex[wallet] === 0.02, settings)
   await b.storageManager.close()
 
   if (earlier) {

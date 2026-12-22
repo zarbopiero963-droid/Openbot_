@@ -795,7 +795,7 @@ function SimulationLatencySection({ settings, onSettingsChange }: { settings: Ap
       <p className="bolt-settings__note">
         Attesa fissa prima di abbinare un ordine simulato: i prezzi si rileggono dopo l'attesa. Si somma al ritardo degli ordini dal vivo,
         quando la casa lo pubblica (Betfair, BetDEX, 4casters, Golazo, Betional). 96EX e Magic Markets non lo pubblicano: lì non è simulato,
-        e l'ordine lo segnala.
+        e l'ordine lo segnala. Se la casa indica un ritardo non leggibile o oltre 30 secondi, l'ordine simulato è rifiutato.
       </p>
       <label className="bolt-settings__label" htmlFor="sim-latency">Latenza (ms)</label>
       <div className="bolt-settings__token">

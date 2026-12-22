@@ -97,3 +97,27 @@ describe('RC-A01 — BotEngine', () => {
     expect(h.execute).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('RC-D05 — a row of paper orders, each with a delay', () => {
+  it('bot stopped during an order → the next signals are not executed', async () => {
+    const engine = new BotEngine() as unknown as { running: boolean; settings: AppSettings; stop(): void; runCycle(games: unknown[]): Promise<void> }
+    engine.running = true
+    engine.settings = settings
+    h.execute.mockImplementationOnce(async () => { engine.stop(); return { success: true, status: 'ACCEPTED' } })
+    await engine.runCycle([])
+    expect(h.execute).toHaveBeenCalledTimes(1)
+  })
+  it.each([[30_000, 3], [30_001, 1]])('%d ms after the evaluation: %d order(s), the rest at the next cycle', async (ms, orders) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      h.execute.mockImplementationOnce(async () => { vi.setSystemTime(Date.now() + ms); return { success: true, status: 'ACCEPTED' } })
+      const bot = await runCycle()
+      expect(h.execute).toHaveBeenCalledTimes(orders)
+      expect(bot.isRunning()).toBe(true)
+      await bot.runCycle([])
+      expect(h.execute).toHaveBeenCalledTimes(orders + 3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

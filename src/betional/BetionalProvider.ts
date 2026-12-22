@@ -195,10 +195,12 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
     if (!event) throw new ProviderError('DATA_UNAVAILABLE', `Betional: evento do mercado ${marketId} não disponível`)
     const market = buildExecutableBetionalMarket(event, ref, eventId)
     if (!market || market.id !== marketId) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado`)
-    // The house publishes the delay but not whether the market is in play: only a kick-off still to come says it is not.
-    const kickoff = futoddsClient.getKnownGames().find((game) => String(game.id) === eventId)?.kickoffAt
+    // The house publishes the delay but not whether the market is in play. It is not only when Futodds gives a kick-off
+    // still to come, with its time zone, and does not list the game among the live ones.
+    const kickoff = futoddsClient.getKnownGames().find((game) => String(game.id) === eventId)?.kickoffAt ?? ''
+    const live = futoddsClient.getCachedGames().some((game) => String(game.id) === eventId)
     const { orderDelayMs, ...rest } = market
-    const inPlay = !(kickoff && Date.parse(kickoff) > Date.now())
+    const inPlay = live || !(/(Z|[+-]\d{2}:?\d{2})$/i.test(kickoff) && Date.parse(kickoff) > Date.now())
     return { ...rest, capturedAt: readAt, inPlay, ...(inPlay && orderDelayMs !== undefined ? { orderDelayMs } : {}), minStake: BETIONAL_MIN_STAKE_USD }
   }
 

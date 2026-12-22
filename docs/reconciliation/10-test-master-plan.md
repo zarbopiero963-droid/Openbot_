@@ -427,6 +427,7 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-P04-FU-02 | REAL read-only | RC-P04 | FU-D05-A | Ritardo degli ordini dal vivo di 96EX | Autorizzazione in sola lettura | Conto reale, solo lettura | Partita dal vivo e regole della casa | Ritardo trovato e applicato nella simulazione, oppure confermato non pubblicato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D05 l'ordine è abbinato senza ritardo, con l'avviso | Sola lettura autorizzata | Messaggi senza segreti + log |
 | T-P06-FU-02 | REAL read-only | RC-P06 | FU-D05-B | Ritardo degli ordini dal vivo di Magic Markets | Autorizzazione in sola lettura | Conto reale, solo GET | Partita dal vivo e regole della casa | Ritardo trovato e applicato nella simulazione, oppure confermato non pubblicato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D05 l'ordine è abbinato senza ritardo, con l'avviso | Sola lettura autorizzata | Risposte senza segreti + log |
 | T-L01-FU-01 | Unit | RC-L01 | FU-D05-C | Commissione del conto per Betfair, Betional, 96EX e Magic Markets | Due conti della stessa casa con commissioni diverse | Mock delle quattro case | Ordini paper con i due conti | Ogni ordine liquidato con la commissione del suo conto, oppure limite dichiarato all'utente | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D05 vale la commissione della casa per entrambi | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-H12-FU-10 | Unit | RC-H12 | FU-D05-D | Minimo di 10 USD 4casters al limite, REAL e simulazione | LAY 10 a 2,16 e valori vicini al minimo | Mock HTTP 4casters | Stesso ordine in REAL e paper | Stesso esito nei due percorsi, come descritto nella guida | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D05 LAY 10 a 2,16 è «só tomar» in REAL e resta nel book in simulazione | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -450,10 +451,10 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Sandbox: 5
 - Sicurezza: 34
 - Stabilità: 3
-- Unit: 118
+- Unit: 119
 - Windows: 8
-- Totale test pianificati: 415 (315 nella tabella principale + 100 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 415/415; con soglia PROPOSTA in attesa di decisione: 0/415; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/415. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 80
+- Totale test pianificati: 416 (315 nella tabella principale + 101 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 416/416; con soglia PROPOSTA in attesa di decisione: 0/416; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/416. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 81
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

@@ -2,6 +2,7 @@ import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidenc
 import { orderAudit } from '../execution/orderAudit'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { createHash, randomUUID } from 'crypto'
+import { publishedOrderDelay } from '../execution/bookLevels'
 import type {
   BetRecord,
   BetSide,
@@ -346,7 +347,7 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
       eventId: String(known.id),
       capturedAt: readAt,
       inPlay,
-      ...(inPlay && typeof game.liveDelayMs === 'number' ? { orderDelayMs: game.liveDelayMs } : {}),
+      ...(inPlay ? publishedOrderDelay(game.liveDelayMs) : {}),
       minRestingCounterpart: FOURCASTERS_MIN_BOOK_COUNTERPART,
       name: marketId,
       type: '4CASTERS',
