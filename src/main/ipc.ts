@@ -239,6 +239,7 @@ export function registerIpcHandlers(): void {
   handle('strategies:delete', (_e, id: string) => appOrchestrator.deleteStrategy(id))
 
   handle('bets:list', (_e, filter) => appOrchestrator.getBets(filter))
+  handle('bets:events', (_e, id: string) => appOrchestrator.getOrderEvents(id))
   handle('bets:clear', (_e, ids: string[]) => appOrchestrator.clearBets(ids))
 
   listen('logs:subscribe', (event) => {

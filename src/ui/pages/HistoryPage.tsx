@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { BetRecord, Bookmaker, OperationMode, Strategy } from '@bolt-types/index'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import type { BetRecord, Bookmaker, OperationMode, OrderEvent, Strategy } from '@bolt-types/index'
 import { formatHouseMoney, isBookmaker } from '@bolt-types/houses'
 import {
   DATE_RANGE_PRESET_LABELS,
@@ -53,6 +53,54 @@ function betStatusClass(status: BetRecord['status']): string {
     default:
       return 'bolt-history__status'
   }
+}
+
+const EVENT_LABELS: Record<OrderEvent['type'], string> = {
+  BASELINE: 'Estado antes do registro',
+  STATUS: 'Status',
+  DATA: 'Dados atualizados',
+  DELETED: 'Removida do histórico visível',
+  PROVIDER_REQUEST: 'Pedido à casa',
+  PROVIDER_RESULT: 'Resposta da casa',
+  RECONCILIATION: 'Reconciliação'
+}
+
+/** RC-C01: append-only history of one order. Read only: no action starts from here. */
+function OrderEvents({ betId, status }: { betId: string; status: string }) {
+  const [events, setEvents] = useState<OrderEvent[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let current = true
+    setFailed(false)
+    window.boltAPI
+      .listOrderEvents(betId)
+      .then((list) => current && setEvents(list))
+      .catch(() => current && setFailed(true))
+    return () => {
+      current = false
+    }
+  }, [betId, status])
+
+  if (failed) return <p>Não foi possível ler o histórico desta ordem.</p>
+  if (!events) return <p>Carregando…</p>
+  if (events.length === 0) return <p>Nenhum evento registrado.</p>
+  return (
+    <ol className="bolt-history__events">
+      {events.map((event) => (
+        <li key={event.id}>
+          <time dateTime={event.createdAt}>{formatDate(event.createdAt)}</time>
+          <strong>{EVENT_LABELS[event.type] ?? event.type}</strong>
+          {event.type === 'STATUS' || event.type === 'DELETED' ? (
+            <span>{[event.fromStatus, event.type === 'STATUS' ? event.toStatus : undefined].filter(Boolean).join(' → ')}</span>
+          ) : (
+            <span>{event.outcome ?? event.toStatus}</span>
+          )}
+          {event.payload ? <code>{event.payload}</code> : null}
+        </li>
+      ))}
+    </ol>
+  )
 }
 
 interface StrategyBetGroup {
@@ -118,6 +166,7 @@ export function HistoryPage({ bookmaker }: { bookmaker: Bookmaker }) {
   const [filterMarket, setFilterMarket] = useState('')
   const [filterSelection, setFilterSelection] = useState('')
   const [clearing, setClearing] = useState(false)
+  const [openBetId, setOpenBetId] = useState('')
 
   const load = useCallback(async () => {
     const filter: Record<string, string> = {}
@@ -389,11 +438,13 @@ export function HistoryPage({ bookmaker }: { bookmaker: Bookmaker }) {
                       <th>Status</th>
                       <th>Bet ID</th>
                       <th>Modo</th>
+                      <th>Histórico</th>
                     </tr>
                   </thead>
                   <tbody>
                     {group.bets.map((bet) => (
-                      <tr key={bet.id}>
+                      <Fragment key={bet.id}>
+                      <tr>
                         <td>{formatDate(bet.placedAt)}</td>
                         <td>{bet.eventName}</td>
                         <td>{bet.marketName}</td>
@@ -428,7 +479,25 @@ export function HistoryPage({ bookmaker }: { bookmaker: Bookmaker }) {
                         >
                           {bet.mode}
                         </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="bolt-btn bolt-btn--small"
+                            aria-expanded={openBetId === bet.id}
+                            onClick={() => setOpenBetId(openBetId === bet.id ? '' : bet.id)}
+                          >
+                            Eventos
+                          </button>
+                        </td>
                       </tr>
+                      {openBetId === bet.id ? (
+                        <tr>
+                          <td colSpan={12}>
+                            <OrderEvents betId={bet.id} status={bet.status} />
+                          </td>
+                        </tr>
+                      ) : null}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>

@@ -360,6 +360,19 @@ export interface RiskCheckResult {
   reason?: string
 }
 
+/** RC-C01: one line of the append-only history of an order. */
+export interface OrderEvent {
+  id: number
+  type: 'BASELINE' | 'STATUS' | 'DATA' | 'DELETED' | 'PROVIDER_REQUEST' | 'PROVIDER_RESULT' | 'RECONCILIATION'
+  fromStatus?: string
+  toStatus?: string
+  outcome?: string
+  source: string
+  createdAt: string
+  /** Sanitized JSON; absent when it expired or never existed. */
+  payload?: string
+}
+
 export interface BetRecord {
   id: string
   strategyId: string

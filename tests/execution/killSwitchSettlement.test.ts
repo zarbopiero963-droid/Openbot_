@@ -33,6 +33,8 @@ const bet = {
 } as BetRecord
 const storage = {
   getStrategy: async () => null,
+  recordProviderRequest: vi.fn(async () => undefined),
+  recordProviderResult: vi.fn(async () => undefined),
   getAutoMutationGuard: () => ({ exists: true, recovered: false, uncertain: false }),
   updateBetStatus: vi.fn(async () => undefined)
 }
@@ -47,6 +49,8 @@ const paths: Array<[string, typeof p.fc, () => Promise<unknown>]> = [
 ]
 
 beforeEach(() => {
+  storage.recordProviderRequest.mockClear()
+  storage.recordProviderResult.mockClear()
   for (const provider of [p.fc, p.bdx]) {
     provider.cancelIfOpen.mockClear()
     provider.readOrder.mockReset().mockResolvedValue({ open: true, status: 'UNMATCHED' })
@@ -57,6 +61,9 @@ describe('T-B02-03 — settlement with open expired orders', () => {
   it.each(paths)('%s: 1 cancelIfOpen when OFF (counter-proof), 0 when ON', async (_name, provider, run) => {
     await run()
     expect(provider.cancelIfOpen).toHaveBeenCalledTimes(1)
+    // RC-C01: the request and its outcome are in the history of the order.
+    expect(storage.recordProviderRequest).toHaveBeenCalledTimes(1)
+    expect(storage.recordProviderResult).toHaveBeenCalledWith('b1', 'CANCEL_CONFIRMED', 'SETTLEMENT', {}, undefined)
     provider.cancelIfOpen.mockClear()
     killSwitch.activate('MANUAL', 'x')
     await run()

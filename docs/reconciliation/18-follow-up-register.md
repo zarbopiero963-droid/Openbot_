@@ -91,6 +91,8 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B06-E | Log dell'app portable Windows non raccolti né controllati per i segreti | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-B06-F | La rimozione di una credenziale attende la verifica in corso; richieste Magic senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-B06-G | Aggiornamento del riquadro «Credenciais neste computador» senza test automatico dell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
+| FU-C01-A | Storico degli ordini rimossi, del kill switch, del LIVE e delle modalità non mostrato nell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
+| FU-C01-B | Crescita del database per lo storico append-only: durata delle scritture nel funzionamento H24 | P2 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-G02-A | Saldo e mercati: una lettura fallita non si distingue da «nessun dato» | P2 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
 | FU-G02-B | Betional: lettura pubblica degli eventi senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
 | FU-G02-C | Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03 | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
@@ -108,7 +110,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **87**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 50, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 38, P3 37.
+Totale voci: **89**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 52, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 39, P3 38.
 
 ## 3. Schede delle voci
 
@@ -2164,6 +2166,64 @@ Totale voci: **87**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 50, BLOCKED 
 - **PR prevista:** PR di RC-Q01
 - **Test richiesti:** T-Q01-FU-02
 - **Criteri di accettazione:** Un test automatico modifica una credenziale e controlla lo stato mostrato nel riquadro, senza segreti nella pagina
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-C01-A
+
+- **Titolo:** Storico degli ordini rimossi, del kill switch, del LIVE e delle modalità non mostrato nell'interfaccia
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-C01 (#31), DT-018
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/31
+- **Commit di riferimento:** 66380ca
+- **Provider o componente:** src/ui/pages/HistoryPage.tsx
+- **Descrizione tecnica:** Il pulsante «Eventos» mostra la storia degli ordini presenti nella pagina. Gli eventi degli ordini rimossi con «Limpar visíveis» e quelli di kill switch, LIVE e modalità restano nel database (`order_events`) ma nessuna pagina li mostra.
+- **Impatto funzionale:** L'operatore deve aprire una copia del database per leggerli
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-Q01
+- **Dipendenze:** RC-C01
+- **Issue:** #71
+- **Scheda:** RC-Q01
+- **PR prevista:** PR di RC-Q01
+- **Test richiesti:** T-Q01-FU-03
+- **Criteri di accettazione:** Una vista di sola lettura elenca questi eventi, con filtro per ordine e per data
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-C01-B
+
+- **Titolo:** Crescita del database per lo storico append-only: durata delle scritture nel funzionamento H24
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-C01 (#31), DT-018
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/31
+- **Commit di riferimento:** 66380ca
+- **Provider o componente:** src/storage/database.ts
+- **Descrizione tecnica:** Gli eventi non scadono mai (requisito di RC-C01) e sql.js riscrive l'intero file a ogni modifica. I dettagli scadono dopo 365 giorni. Con molti ordini al giorno il file cresce e ogni scrittura, anche quella che precede l'invio di un ordine, rallenta.
+- **Impatto funzionale:** Scritture più lente dopo mesi di uso continuo
+- **Impatto finanziario potenziale:** Basso: un invio ritardato usa la stessa quota limite; nessun doppio invio
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-M01
+- **Dipendenze:** RC-C01
+- **Issue:** #55
+- **Scheda:** RC-M01
+- **PR prevista:** PR di RC-M01
+- **Test richiesti:** T-M01-FU-04
+- **Criteri di accettazione:** Durata di una scrittura misurata con lo storico simulato di un anno, soglia dichiarata e avviso o soluzione se superata
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —

@@ -666,7 +666,24 @@ export class SettlementService {
     const duration = clampOrderDurationSeconds(strategy?.orderDurationSeconds)
     const ageMs = Date.now() - new Date(bet.placedAt).getTime()
     if (!Number.isFinite(ageMs) || ageMs < (duration + 5) * 1000) return
-    await betdexProvider.cancelIfOpen(bet.externalBetId, 'tempo da ordem esgotado')
+    await this.cancelRecorded(bet, storage, betdexProvider)
+  }
+
+  /** RC-C01: the request is in the history before it is sent; if it cannot be written nothing is cancelled. */
+  private async cancelRecorded(
+    bet: BetRecord,
+    storage: StorageManager,
+    provider: { accountKey?: string; cancelIfOpen(orderId: string, why: string): Promise<boolean> }
+  ): Promise<void> {
+    const reason = 'tempo da ordem esgotado'
+    await storage.recordProviderRequest(bet.id, 'CANCEL', 'SETTLEMENT', { externalBetId: bet.externalBetId, reason }, provider.accountKey)
+    try {
+      const cancelled = await provider.cancelIfOpen(bet.externalBetId as string, reason)
+      await storage.recordProviderResult(bet.id, cancelled ? 'CANCEL_CONFIRMED' : 'CANCEL_NOT_CONFIRMED', 'SETTLEMENT', {}, provider.accountKey)
+    } catch (error) {
+      await storage.recordProviderResult(bet.id, 'EXCEPTION', 'SETTLEMENT', { error: error instanceof Error ? error.message : String(error) }, provider.accountKey)
+      throw error
+    }
   }
 
   /**
@@ -748,7 +765,7 @@ export class SettlementService {
       const duration = clampOrderDurationSeconds(strategy?.orderDurationSeconds)
       const ageMs = Date.now() - new Date(bet.placedAt).getTime()
       if (Number.isFinite(ageMs) && ageMs >= (duration + 5) * 1000 && this.mayAutoMutateOrder(bet, storage, false)) {
-        await provider.cancelIfOpen(bet.externalBetId, 'tempo da ordem esgotado')
+        await this.cancelRecorded(bet, storage, provider)
       }
     }
 

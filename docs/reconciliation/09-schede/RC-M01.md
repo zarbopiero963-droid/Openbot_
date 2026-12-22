@@ -140,3 +140,7 @@ Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (D
 Voci aggiunte dalla PR di RC-B06; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-B06-F** — Tempo massimo delle letture Magic e rimozione della credenziale durante una verifica bloccata. Test: T-M01-FU-03.
+
+Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-C01-B** — Durata delle scritture con lo storico di un anno. Test: T-M01-FU-04.

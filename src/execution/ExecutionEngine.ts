@@ -44,6 +44,7 @@ export class ExecutionEngine {
       const report = await new OrderReconciliationService().reconcile(
         storage, adapter, 'SIMULATION', adapter.accountKey
       )
+      this.recordReconciliation(storage, report, adapter.accountKey)
       return { ...report, expired }
     })
   }
@@ -57,6 +58,7 @@ export class ExecutionEngine {
     if (!provider?.accountKey?.trim()) throw new Error('Connected provider account identity is required for REAL reconciliation')
     return storage.withOrderExecutionLock(async () => {
       const report = await new OrderReconciliationService().reconcile(storage, provider, 'REAL', provider.accountKey)
+      this.recordReconciliation(storage, report, provider.accountKey)
       await this.tripOnUnreconcilableOrders(storage, report)
       return report
     })
@@ -79,6 +81,15 @@ export class ExecutionEngine {
       return contradictory.has(item.id) || !(ageMs < AMBIGUOUS_ORDER_GRACE_MS)
     })
     if (bet) killSwitch.trip('AMBIGUOUS_UNRESOLVED', `Ordem REAL ${bet.id} (${bet.eventName}) sem reconciliação possível`)
+  }
+
+  /** The changes of the orders already carry their events: a decision that cannot be recorded stops nothing. */
+  private recordReconciliation(storage: StorageManager, report: ReconciliationReport, accountKey: string): void {
+    try {
+      storage.recordReconciliation(report.outcomes, accountKey)
+    } catch (error) {
+      logger.error(`Decisão de reconciliação não registrada: ${error instanceof Error ? error.message : String(error)}`, 'ExecutionEngine')
+    }
   }
 
   async cancelSimulationOrder(externalBetId: string, storage: StorageManager): Promise<boolean> {
@@ -276,17 +287,20 @@ export class ExecutionEngine {
           clientReference,
           tipId: signal.tipId
         }
-        await storage.saveBet(pendingBet, dupKey)
+        const simulationAccount = `simulation:${getActiveBookmaker()}`
+        await storage.saveBet(pendingBet, dupKey, simulationAccount)
         const lateBlock = await this.rejectIfBlocked('SIMULATION', betId, eventName, storage, notAuthorized)
         if (lateBlock) return lateBlock
 
         let result: PlaceBetResult
         try {
           const simulationAdapter = this.simulationAdapterFactory(storage)
+          await storage.recordProviderRequest(betId, 'PLACE', 'EXECUTION', placementRequest, simulationAccount)
           result = await simulationAdapter.placeSimulatedOrder(placementRequest, pendingBet, provider)
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error)
-          await storage.updateBetStatus(betId, 'UNKNOWN', undefined, undefined, undefined, message)
+          await storage.updateBetStatus(betId, 'UNKNOWN', undefined, undefined, undefined, message,
+            { accountKey: simulationAccount, result: { outcome: 'EXCEPTION', data: { error: message } } })
           logger.warning(`${eventName} — simulazione con esito incerto; reference ${clientReference} conservata per riconciliazione`, 'ExecutionEngine', { strategyId: signal.strategyId })
           return { success: false, status: 'UNKNOWN', error: message }
         }
@@ -301,7 +315,8 @@ export class ExecutionEngine {
           undefined,
           result.betId,
           result.matchedOdds,
-          result.message ?? result.error
+          result.message ?? result.error,
+          { accountKey: simulationAccount, result: { outcome: result.status, data: result } }
         )
         const completedBet: BetRecord = {
           ...pendingBet,
@@ -347,9 +362,12 @@ export class ExecutionEngine {
         tipId: signal.tipId
       }
 
-      await storage.saveBet(pendingBet, dupKey)
+      const accountKey = (provider as Partial<OrderReferenceLookup>).accountKey
+      await storage.saveBet(pendingBet, dupKey, accountKey)
       const lateBlock = await this.rejectIfBlocked('REAL', betId, eventName, storage, notAuthorized)
       if (lateBlock) return lateBlock
+      // If this cannot be written nothing is sent: the row stays PENDING and blocks a new order.
+      await storage.recordProviderRequest(betId, 'PLACE', 'EXECUTION', placementRequest, accountKey)
 
       let result: PlaceBetResult
       try {
@@ -358,7 +376,8 @@ export class ExecutionEngine {
         // A thrown placement (transport, timeout, crash in the adapter) is uncertain: the
         // provider may have accepted the order. Keep the reference for read-only reconciliation.
         const message = error instanceof Error ? error.message : String(error)
-        await storage.updateBetStatus(betId, 'UNKNOWN', undefined, undefined, undefined, message)
+        await storage.updateBetStatus(betId, 'UNKNOWN', undefined, undefined, undefined, message,
+          { accountKey, result: { outcome: 'EXCEPTION', data: { error: message } } })
         logger.warning(`${eventName} — resultado incerto (exceção no envio); reinvio bloqueado até reconciliação`, 'ExecutionEngine', { strategyId: signal.strategyId })
         this.tripOnUnreconcilablePlacement(provider, betId, eventName)
         return { success: false, status: 'UNKNOWN', error: message }
@@ -379,7 +398,8 @@ export class ExecutionEngine {
           closedWithoutFill ? 0 : undefined,
           result.betId,
           result.matchedOdds,
-          result.message
+          result.message,
+          { accountKey, result: { outcome: result.status, data: result } }
         )
         logger.info(
           nextStatus === 'UNMATCHED'
@@ -411,7 +431,8 @@ export class ExecutionEngine {
       } else {
         const uncertain = storedStatus === 'PENDING' || storedStatus === 'UNKNOWN'
         await storage.updateBetStatus(betId, storedStatus, undefined,
-          uncertain ? result.betId : undefined, undefined, result.error ?? result.message)
+          uncertain ? result.betId : undefined, undefined, result.error ?? result.message,
+          { accountKey, result: { outcome: result.status, data: result } })
         logger.warning(uncertain
           ? `${eventName} — resultado incerto (${storedStatus}); reinvio bloqueado até reconciliação`
           : `${eventName} — ordem rejeitada — ${result.error}`, 'ExecutionEngine', { strategyId: signal.strategyId })
@@ -453,7 +474,7 @@ export class ExecutionEngine {
     const unauthorized = notAuthorized?.()
     const blocked = unauthorized ? { reason: 'NOT_AUTHORIZED' as const, message: `${unauthorized} — ordem não enviada` } : mode === 'REAL' ? realGate.blockMutation(operation) : killed && { reason: 'KILL_SWITCH' as const, message: killed }
     if (!blocked) return null
-    await storage.updateBetStatus(betId, 'REJECTED', undefined, undefined, undefined, blocked.message)
+    await storage.updateBetStatus(betId, 'REJECTED', undefined, undefined, undefined, blocked.message, {})
     return notSentRejection(blocked.reason, blocked.message)
   }
 

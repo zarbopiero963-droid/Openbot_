@@ -19,6 +19,7 @@ import type {
   KillSwitchState,
   RealGateState,
   OperationMode,
+  OrderEvent,
   SessionInfo,
   Strategy,
   Tip,
@@ -144,6 +145,7 @@ export interface BoltAPI {
     fromDate?: string
     toDate?: string
   }) => Promise<BetRecord[]>
+  listOrderEvents: (betId: string) => Promise<OrderEvent[]>
   clearBets: (ids: string[]) => Promise<number>
   onBetsUpdated: (callback: () => void) => () => void
   subscribeLogs: (callback: (entry: LogEntry) => void) => () => void
