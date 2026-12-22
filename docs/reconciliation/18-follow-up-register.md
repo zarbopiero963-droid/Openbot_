@@ -113,9 +113,11 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-C01-D | Margine ridotto del limite di 15 minuti di windows-install-smoke | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-R02-A | Betfair: nomi dei campi di lato e stake nella posizione del mercato non verificati su dati reali | P2 | BLOCKED | RC-P01 | #61 |
 | FU-R02-B | Un ordine REAL si risolve solo in modalità REAL, che con LIVE spento non si può scegliere | P2 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
-| FU-R02-C | Il settlement chiude un ordine annullato senza verificare la quantità abbinata | P2 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
+| FU-R02-C | Il settlement chiude un ordine anche se la casa non dice quanto è stato abbinato | P2 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
+| FU-R02-D | Al piazzamento un esito chiuso è salvato anche se manca la quantità abbinata | P2 | COVERED_BY_EXISTING_CARD | RC-C02 | #15 |
+| FU-R02-E | Magic Markets: un ordine aperto diventa LAPSED quando la lettura fallisce | P2 | COVERED_BY_EXISTING_CARD | RC-C03 | #32 |
 
-Totale voci: **94**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 7, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 43, P3 39.
+Totale voci: **96**. Per stato: COVERED_BY_EXISTING_CARD 56, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 7, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 45, P3 39.
 
 ## 3. Schede delle voci
 
@@ -2354,14 +2356,14 @@ Totale voci: **94**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 
 ### FU-R02-C
 
-- **Titolo:** Il settlement chiude un ordine annullato senza verificare la quantità abbinata
+- **Titolo:** Il settlement chiude un ordine anche se la casa non dice quanto è stato abbinato
 - **Data di individuazione:** 22/12/2026
-- **Fonte originale:** Revisione indipendente della #104, giro 1, B-1 (parte preesistente)
+- **Fonte originale:** Revisione indipendente della #104, giri 1 (B-1, parte preesistente) e 3 (punto 1)
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/104#issuecomment-7945873024
 - **Commit di riferimento:** f18a5b6
-- **Provider o componente:** src/execution/SettlementService.ts (Betfair, Betional, 96EX, Magic Markets)
-- **Descrizione tecnica:** Il settlement usa per una quantità abbinata assente gli stessi valori predefiniti (zero) che RC-R02 ha tolto dall'evidenza. In più, per Betfair un ordine CANCELLED o LAPSED diventa tale anche quando la risposta riporta una parte abbinata: esce dall'esposizione. Per Magic Markets il settlement (`classifyMagicOrder`) chiude un ordine aperto anche se la risposta non dice quanto è stato abbinato; riconciliazione ed evidenza sono già corrette in RC-R02. BetDEX è corretto anche nel settlement. Difetto presente prima di RC-R02.
-- **Impatto funzionale:** Un ordine abbinato in parte e poi annullato può risultare chiuso
+- **Provider o componente:** src/execution/SettlementService.ts (Betfair, Betional, 96EX, Magic Markets, 4casters, Golazo)
+- **Descrizione tecnica:** Il settlement usa per una quantità abbinata assente gli stessi valori predefiniti (zero) che RC-R02 ha tolto da evidenza e riconciliazione. Eseguito su 4casters: una riga `matched` senza `bet` porta un ordine ACCEPTED a LAPSED (`classifyFourcastersBets`). Per le altre case letto nel codice. BetDEX è già corretto in RC-R02. Le parti abbinate presenti ma ignorate sono in FU-B04-D (Betfair) e FU-R01-D (Magic Markets). Difetto presente prima di RC-R02.
+- **Impatto funzionale:** Un ordine abbinato può risultare chiuso senza abbinamento
 - **Impatto finanziario potenziale:** Medio: la parte abbinata non è contata nei limiti
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
@@ -2373,7 +2375,65 @@ Totale voci: **94**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **Scheda:** RC-C03
 - **PR prevista:** PR di RC-C03
 - **Test richiesti:** T-C03-FU-02
-- **Criteri di accettazione:** Un ordine annullato o scaduto con una parte abbinata resta ACCEPTED; con la quantità assente resta com'è
+- **Criteri di accettazione:** Con la quantità assente la riga resta com'è, per ogni casa
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-R02-D
+
+- **Titolo:** Al piazzamento un esito chiuso è salvato anche se manca la quantità abbinata
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #104, giro 3, punto 2
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/104#issuecomment-7946893920
+- **Commit di riferimento:** 1f5bd0e
+- **Provider o componente:** Adattatori Magic Markets, Betional, 4casters e Golazo (placeBet)
+- **Descrizione tecnica:** Magic Markets (LAPSED o CANCELLED), Betional (cancelled) e 4casters/Golazo (LAPSED se la risposta non ha né `matched` né `unmatched`) restituiscono un esito chiuso con `success: true` anche senza quantità abbinata, e il motore lo salva come chiuso. In Betional, dopo una cancellazione riuscita, la quantità è quella letta prima della cancellazione. Letto nel codice, non eseguito. Difetto presente prima di RC-R02.
+- **Impatto funzionale:** Un ordine abbinato può risultare chiuso senza abbinamento
+- **Impatto finanziario potenziale:** Medio: la parte abbinata non è contata nei limiti
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C02 (quantità abbinata nelle righe REAL)
+- **Dipendenze:** RC-R02
+- **Issue:** #15
+- **Scheda:** RC-C02
+- **PR prevista:** PR di RC-C02
+- **Test richiesti:** T-C02-FU-05
+- **Criteri di accettazione:** Esito chiuso senza quantità utilizzabile: UNKNOWN, riconciliato in sola lettura e mai reinviato; in Betional la quantità è riletta dopo la cancellazione
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-R02-E
+
+- **Titolo:** Magic Markets: un ordine aperto diventa LAPSED quando la lettura fallisce
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #104, giro 3, punto 3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/104#issuecomment-7946893920
+- **Commit di riferimento:** 1f5bd0e
+- **Provider o componente:** src/execution/SettlementService.ts, src/magicmarkets/MagicApi.ts
+- **Descrizione tecnica:** Una riga UNMATCHED più vecchia di 6 minuti diventa LAPSED se `getOrder` non dà risposta. `getOrder` restituisce lo stesso valore per qualunque errore, non solo per il 404. Letto nel codice, non eseguito. Difetto presente prima di RC-R02.
+- **Impatto funzionale:** Un errore di rete può far risultare chiuso un ordine ancora aperto
+- **Impatto finanziario potenziale:** Medio: l'ordine aperto non è contato nei limiti
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C03 (settlement e dipendenze)
+- **Dipendenze:** RC-R02
+- **Issue:** #32
+- **Scheda:** RC-C03
+- **PR prevista:** PR di RC-C03
+- **Test richiesti:** T-C03-FU-03
+- **Criteri di accettazione:** Un errore di lettura non cambia mai la riga; un 404 è distinto dagli altri errori e la sua gestione è documentata
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -2877,7 +2937,9 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-H08-FU-03 | FU-H05-F | RC-H08 | Durata totale dell'istantanea e dei lookup 96EX limitata e documentata | GET bloccate simulate: placeBet oltre il limite → test rosso |
 | T-N02-FU-07 | FU-C01-D | RC-N02 | windows-install-smoke entro il limite di tempo in dieci esecuzioni consecutive | Con il limite di 15 minuti un runner lento annulla il job |
 | T-Q01-FU-04 | FU-R02-B | RC-Q01 | Ordine REAL incerto risolto con LIVE spento, senza operazioni mutative | Con il codice di RC-R02 la risoluzione chiede la modalità REAL |
-| T-C03-FU-02 | FU-R02-C | RC-C03 | Settlement: ordine annullato con quantità abbinata parziale o assente, per Betfair, Betional, 96EX e Magic Markets | Con il codice di RC-R02 l'ordine Betfair abbinato in parte diventa CANCELLED |
+| T-C03-FU-02 | FU-R02-C | RC-C03 | Settlement: ordine chiuso con quantità abbinata assente, per ogni casa | Con il codice di RC-R02 una riga 4casters abbinata senza `bet` diventa LAPSED |
+| T-C02-FU-05 | FU-R02-D | RC-C02 | Piazzamento: esito chiuso senza quantità abbinata, per Magic Markets, Betional, 4casters e Golazo | Con il codice di RC-R02 la riga è salvata come chiusa |
+| T-C03-FU-03 | FU-R02-E | RC-C03 | Magic Markets: lettura fallita di un ordine aperto da più di 6 minuti | Con il codice di RC-R02 la riga diventa LAPSED |
 
 ## 5. Manutenzione
 

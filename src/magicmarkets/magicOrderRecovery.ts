@@ -89,12 +89,15 @@ export function magicExcludesFill(order: MagicOrder): boolean {
  * - no fill: open/pending → UNMATCHED; timed out → LAPSED; user close → CANCELLED; void →
  *   VOIDED; `failed` → REJECTED (the provider's own order record, not an inference);
  * - LAPSED, CANCELLED and REJECTED need an answer that excludes a fill ({@link magicExcludesFill}); otherwise → undefined;
+ * - `partial_void` without a readable fill → undefined: a part of the order may still stand;
  * - an unrecognized status → undefined: the row stays UNKNOWN (fail closed).
  */
 export function magicRecoveryStatus(order: MagicOrder): ProviderOrderMatch['status'] | undefined {
   const raw = (order.status ?? '').trim().toLowerCase()
   if (!raw) return undefined
   if (magicOrderHasFill(order)) return raw === 'full_void' ? 'VOIDED' : 'ACCEPTED'
+  // Voided only in part: the rest may be a position, and the answer does not say how much.
+  if (raw === 'partial_void') return undefined
   const mapped = mapMagicOrderStatus(raw, order.close_reason, order.closed)
   switch (mapped) {
     case 'UNMATCHED':

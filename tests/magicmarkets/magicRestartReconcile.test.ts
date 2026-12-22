@@ -161,6 +161,12 @@ describe('RC-R01 — helpers of the tracked-order recovery (pure)', () => {
     expect(magicRecoveryStatus(trackedOrder({ ...filledBets, status: 'failed', close_reason: null }))).toBe('ACCEPTED')
     expect(magicRecoveryStatus(trackedOrder({ ...filledBets, status: 'failed', close_reason: 'timed_out' }))).toBe('ACCEPTED')
     expect(magicRecoveryStatus(trackedOrder({ status: 'failed', close_reason: null }))).toBe('ACCEPTED')
+    // Voided in part, without the matched amount: a part may still stand. Voided in full: nothing does.
+    for (const silent of [{}, { bets: undefined }, { bets: [{ event_id: 'mev1', status: { code: 'done' } }] }, { stake: ['USDT', 0] as [string, number] }, { close_reason: 'timed_out' }]) {
+      expect(magicRecoveryStatus(trackedOrder({ ...noFill, close_reason: null, status: 'partial_void', ...silent }))).toBeUndefined()
+      expect(magicRecoveryStatus(trackedOrder({ ...noFill, status: 'full_void', ...silent, close_reason: null }))).toBe('VOIDED')
+    }
+    expect(magicRecoveryStatus(trackedOrder({ ...noFill, status: 'partial_void', stake: ['USDT', 5] }))).toBe('ACCEPTED')
     // Closed, but the answer does not say how much was matched: still uncertain.
     const closings = [{ status: 'failed', close_reason: null }, { status: 'closed', close_reason: 'user' }, { status: 'failed', close_reason: 'timed_out' }]
     for (const closed of closings) {

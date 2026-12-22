@@ -100,7 +100,7 @@ const bdxOrder = (order: Record<string, unknown>) => ({
 })
 const magicStatuses: Case['statuses'] = [
   [{}, 'UNMATCHED'], [{ status: 'done', stake: ['USDT', 10], price: 2 }, 'ACCEPTED'], [{ status: 'failed', bets: [] }, 'REJECTED'], [{ status: 'failed' }, undefined],
-  [{ status: 'closed', close_reason: 'user', bets: [] }, 'CANCELLED'], [{ status: 'closed', close_reason: 'user' }, undefined], [{ status: 'something-new' }, undefined]
+  [{ status: 'closed', close_reason: 'user', bets: [] }, 'CANCELLED'], [{ status: 'closed', close_reason: 'user' }, undefined], [{ status: 'full_void' }, 'VOIDED'], [{ status: 'partial_void', bets: [] }, undefined], [{ status: 'something-new' }, undefined]
 ]
 const bdxStatuses: Case['statuses'] = [
   [{}, 'UNMATCHED'], [{ status: 'Matched', stakeUnmatched: 0 }, 'ACCEPTED'], [{ status: 'Won', stakeUnmatched: 0 }, 'ACCEPTED'], [{ status: 'Cancelled' }, 'LAPSED'],

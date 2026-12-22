@@ -398,7 +398,9 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-H08-FU-03 | Fault injection | RC-H08 | FU-H05-F | Durata totale di istantanea e lookup 96EX dopo un esito incerto | Esito incerto del placeBets | GET della lista bloccate o lente simulate | placeBet con esito incerto | UNKNOWN entro il limite documentato, 1 solo POST | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza limite la placeBet supera la soglia (test rosso) | 
 | T-N02-FU-07 | Windows | RC-N02 | FU-C01-D | Durata di windows-install-smoke entro il limite | Workflow Windows packages | GitHub Actions windows | Dieci esecuzioni consecutive | Nessuna annullata per tempo; durata massima sotto l'80% del limite | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il limite di 15 minuti un runner lento annulla il job (run 51006058155, primo tentativo) | GitHub Actions windows-latest | Run CI |
 | T-Q01-FU-04 | Integrazione | RC-Q01 | FU-R02-B | Risoluzione di un ordine REAL con LIVE spento | Riga REAL incerta, LIVE OFF | App con API e provider simulati | Apertura del pannello e risoluzione | Il percorso è spiegato e possibile senza attivare LIVE; nessuna operazione mutativa; righe SIM e REAL mai confuse | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-R02 la risoluzione chiede la modalità REAL (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
-| T-C03-FU-02 | Unit | RC-C03 | FU-R02-C | Settlement di un ordine annullato con quantità abbinata parziale o assente | Riga REAL aperta | Risposte simulate di Betfair, Betional, 96EX e Magic Markets | Aggiornamento degli ordini aperti | Parte abbinata: ACCEPTED ed esposizione contata; quantità assente: riga invariata | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-R02 l'ordine Betfair abbinato in parte diventa CANCELLED (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-C03-FU-02 | Unit | RC-C03 | FU-R02-C | Settlement di un ordine chiuso con quantità abbinata assente | Riga REAL aperta o abbinata | Risposte simulate di ogni casa | Aggiornamento degli ordini | Riga invariata, esposizione contata | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-R02 una riga 4casters abbinata senza `bet` diventa LAPSED (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-C02-FU-05 | Unit | RC-C02 | FU-R02-D | Piazzamento con esito chiuso e quantità abbinata assente | Piazzamento REAL simulato | Risposte simulate di Magic Markets, Betional, 4casters e Golazo | placeBet con risposta chiusa senza quantità | Riga UNKNOWN, un solo invio | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-R02 la riga è salvata come chiusa (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-C03-FU-03 | Fault injection | RC-C03 | FU-R02-E | Magic Markets: lettura fallita di un ordine aperto | Riga UNMATCHED da più di 6 minuti | Errori di rete, 5xx e 404 simulati | Aggiornamento degli ordini | Errore: riga invariata; 404 distinto e documentato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-R02 la riga diventa LAPSED (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -407,7 +409,7 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Crash/restart: 11
 - Documentale: 4
 - End-to-end: 4
-- Fault injection: 12
+- Fault injection: 13
 - Installazione: 5
 - Integrazione: 23
 - LIVE futura (solo pianificata): 1
@@ -422,10 +424,10 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Sandbox: 4
 - Sicurezza: 32
 - Stabilità: 3
-- Unit: 106
+- Unit: 107
 - Windows: 8
-- Totale test pianificati: 387 (315 nella tabella principale + 72 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 387/387; con soglia PROPOSTA in attesa di decisione: 0/387; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/387. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 52
+- Totale test pianificati: 389 (315 nella tabella principale + 74 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 389/389; con soglia PROPOSTA in attesa di decisione: 0/389; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/389. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 54
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta
