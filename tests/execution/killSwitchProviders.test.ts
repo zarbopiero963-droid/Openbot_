@@ -357,6 +357,7 @@ describe('RC-B02 — census of the HTTP write calls in src/ (a new one must be c
     'betional/BetionalSession.ts': { count: 2, gates: 1, note: 'gate on every write but sessionOnly; logout; method default' },
     'browser/betfairDomAutomation.ts': { count: 1, gates: 0, note: 'cookie consent' },
     'browser/externalChrome.ts': { count: 1, gates: 0, note: 'method default' },
+    'browser/networkHouses.ts': { count: 1, gates: 0, note: 'RC-G03: label of a recorded request; sends nothing' },
     'ex96/Ex96Provider.ts': { count: 2, gates: 2, note: 'placeBets, cancelBets' },
     'ex96/Ex96Session.ts': { count: 1, gates: 1, note: 'gate on every write; method default' },
     'fourcasters/FourcastersApi.ts': { count: 4, gates: 1, note: 'place + cancel (gated in request); login; signature' },

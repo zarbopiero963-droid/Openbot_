@@ -1,0 +1,148 @@
+{
+  "format": "openbot-network-recording",
+  "version": 1,
+  "house": "betional",
+  "label": "synthetic",
+  "startedAt": "2026-01-01T00:00:00.000Z",
+  "endedAt": "2026-01-01T00:00:59.000Z",
+  "dropped": 0,
+  "byOperation": {
+    "login": 0,
+    "cookies": 0,
+    "balance": 2,
+    "markets": 0,
+    "marketBook": 0,
+    "placeBet": 0,
+    "cancelBet": 0,
+    "openBets": 3,
+    "navigation": 0,
+    "stream": 0,
+    "marker": 0,
+    "other": 0
+  },
+  "entries": [
+    {
+      "id": "betional-0",
+      "requestId": "0",
+      "seq": 0,
+      "kind": "http",
+      "timestamp": "2026-01-01T00:00:00.000Z",
+      "method": "GET",
+      "url": "https://betional.com/api/wallet/balance",
+      "requestHeaders": {
+        "cookie": "***MASKED***",
+        "accept": "application/json, text/plain, */*"
+      },
+      "statusCode": 200,
+      "responseHeaders": {
+        "content-type": "application/json",
+        "set-cookie": "***MASKED***"
+      },
+      "mimeType": "application/json",
+      "operationType": "balance",
+      "responseBody": {
+        "amount": 120.5,
+        "currency": "USD"
+      },
+      "durationMs": 10
+    },
+    {
+      "id": "betional-1",
+      "requestId": "1",
+      "seq": 1,
+      "kind": "http",
+      "timestamp": "2026-01-01T00:00:01.000Z",
+      "method": "GET",
+      "url": "https://betional.com/api/wallet/balance",
+      "requestHeaders": {
+        "cookie": "***MASKED***",
+        "accept": "application/json, text/plain, */*"
+      },
+      "statusCode": 200,
+      "responseHeaders": {
+        "content-type": "application/json",
+        "set-cookie": "***MASKED***"
+      },
+      "mimeType": "application/json",
+      "operationType": "balance",
+      "responseBody": {
+        "amount": 118.5,
+        "currency": "USD"
+      },
+      "durationMs": 10
+    },
+    {
+      "id": "betional-2",
+      "requestId": "2",
+      "seq": 2,
+      "kind": "http",
+      "timestamp": "2026-01-01T00:00:02.000Z",
+      "method": "GET",
+      "url": "https://betional.com/api/positions",
+      "requestHeaders": {
+        "cookie": "***MASKED***",
+        "accept": "application/json, text/plain, */*"
+      },
+      "statusCode": 200,
+      "responseHeaders": {
+        "content-type": "application/json",
+        "set-cookie": "***MASKED***"
+      },
+      "mimeType": "application/json",
+      "operationType": "openBets",
+      "responseBody": {
+        "settled": [
+          {
+            "offerId": "offer-1",
+            "profitAndLoss": 1.905
+          },
+          {
+            "offerId": "offer-2",
+            "profitAndLoss": null
+          }
+        ]
+      },
+      "durationMs": 10
+    },
+    {
+      "id": "betional-3",
+      "requestId": "3",
+      "seq": 3,
+      "kind": "http",
+      "timestamp": "2026-01-01T00:00:03.000Z",
+      "method": "GET",
+      "url": "https://betional.com/api/orders?ids=offer-3",
+      "requestHeaders": {
+        "cookie": "***MASKED***",
+        "accept": "application/json, text/plain, */*"
+      },
+      "statusCode": 401,
+      "responseHeaders": {
+        "content-type": "application/json",
+        "set-cookie": "***MASKED***"
+      },
+      "mimeType": "application/json",
+      "operationType": "openBets",
+      "responseBody": {
+        "error": "UNAUTHORIZED"
+      },
+      "durationMs": 10
+    },
+    {
+      "id": "betional-4",
+      "requestId": "4",
+      "seq": 4,
+      "kind": "http",
+      "timestamp": "2026-01-01T00:00:04.000Z",
+      "method": "GET",
+      "url": "https://betional.com/api/orders?ids=offer-4",
+      "requestHeaders": {
+        "cookie": "***MASKED***",
+        "accept": "application/json, text/plain, */*"
+      },
+      "operationType": "openBets",
+      "error": "net::ERR_TIMED_OUT",
+      "durationMs": 20000
+    }
+  ]
+}

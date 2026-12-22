@@ -60,6 +60,7 @@ import {
   type ApiExchange
 } from '@bolt-types/houses'
 import type {
+  DiagnosticExportResult,
   CredentialInventory,
   CredentialSaveResult,
   CredentialStatus,
@@ -85,7 +86,11 @@ import type {
   RealGateState
 } from '@bolt-types/index'
 import { app, BrowserWindow } from 'electron'
+import { join } from 'path'
 import { openOfficialLink } from '../browser/officialLinks'
+import { isRecordableHouse } from '../browser/networkHouses'
+import { networkRecorder } from '../browser/NetworkRecorder'
+import { deleteAllRecordings, removeOldRecordings, saveRecording } from '../browser/recordingFiles'
 
 /** How often an activation made by another process is noticed while idle (every mutation checks it anyway). */
 const KILL_SWITCH_POLL_MS = 2000
@@ -144,6 +149,7 @@ export class AppOrchestrator {
     telegramCredentialStore.initialize(userDataPath)
     tipUrlVault.initialize(userDataPath)
     storageManager.useSecrets(tipUrlVault, registerStoredSecrets)
+    removeOldRecordings(this.recordingsDirectory())
     this.logCredentialInventory()
     betfairApiExecutor.setSiteUrl(this.config.betfairUrl)
 
@@ -226,10 +232,10 @@ export class AppOrchestrator {
       }
     })
 
-    betfairBrowser.subscribeDiagnosticEntries((entry) => {
+    networkRecorder.subscribe((entry) => {
       for (const win of BrowserWindow.getAllWindows()) {
         if (!win.isDestroyed()) {
-          win.webContents.send('betfair:diagnostic-entry', entry)
+          win.webContents.send('diagnostic:entry', entry)
         }
       }
     })
@@ -368,6 +374,7 @@ export class AppOrchestrator {
       throw new Error('Casa de apostas inválida')
     }
     if (botEngine.isRunning()) this.stopBot()
+    await networkRecorder.discard()
 
     // Serialize provider-scope changes with placement, cancellation and reconciliation.
     // A bookmaker switch must never occur between a SIM market read and its ledger/status writes.
@@ -1169,36 +1176,54 @@ export class AppOrchestrator {
     return betfairBrowser.getNetworkMonitor().exportReport()
   }
 
-  async startBetfairDiagnostic(label?: string) {
-    return betfairBrowser.startDiagnosticRecording(label)
+  /** RC-G03: only asked by the user, and only for the house in use. */
+  async startDiagnostic(label?: string) {
+    const house = this.bookmaker
+    if (!isRecordableHouse(house)) throw new Error('Esta casa não usa o navegador: não há tráfego para gravar')
+    const page = house === 'betfair' ? await betfairBrowser.pageToRecord() : (house === 'ex96' ? ex96Session : betionalSession).networkPage()
+    // Opening Betfair may take a while.
+    if (this.bookmaker !== house) throw new Error('A casa foi trocada antes de a gravação começar')
+    await networkRecorder.start(house, page, typeof label === 'string' ? label : undefined)
+    return networkRecorder.getStatus()
   }
 
-  async stopBetfairDiagnostic() {
-    return betfairBrowser.stopDiagnosticRecording()
+  async stopDiagnostic() {
+    await networkRecorder.stop()
+    return networkRecorder.getStatus()
   }
 
-  getBetfairDiagnosticStatus() {
-    return betfairBrowser.getDiagnosticRecorderStatus()
+  getDiagnosticStatus() {
+    return networkRecorder.getStatus()
   }
 
-  getBetfairDiagnosticEntries() {
-    return betfairBrowser.getDiagnosticEntries()
+  getDiagnosticEntries() {
+    return networkRecorder.getEntries()
   }
 
-  addBetfairDiagnosticMarker(label: string) {
-    return betfairBrowser.addDiagnosticMarker(label)
+  addDiagnosticMarker(label: string) {
+    return networkRecorder.addMarker(label)
   }
 
-  clearBetfairDiagnostic() {
-    betfairBrowser.clearDiagnosticEntries()
+  clearDiagnostic() {
+    networkRecorder.clear()
   }
 
-  exportBetfairDiagnosticReport() {
-    return betfairBrowser.exportDiagnosticReport()
+  getDiagnosticReport() {
+    return networkRecorder.report()
   }
 
-  exportBetfairDiagnosticToFile() {
-    return betfairBrowser.exportDiagnosticToFile()
+  saveDiagnosticReport(): DiagnosticExportResult {
+    return { path: saveRecording(this.recordingsDirectory(), networkRecorder.report()) }
+  }
+
+  deleteDiagnosticFiles(): number {
+    const deleted = deleteAllRecordings(this.recordingsDirectory())
+    logger.info(`Gravações de rede apagadas do disco: ${deleted}`, 'NetworkRecorder')
+    return deleted
+  }
+
+  private recordingsDirectory(): string {
+    return join(app.getPath('userData'), 'diagnostics')
   }
 
   generateDiagnosticReport(): DiagnosticReport {
@@ -1236,6 +1261,7 @@ export class AppOrchestrator {
     authManager.stopPeriodicRefresh()
     futoddsClient.stopPolling()
     futoddsClient.stopUpcomingPolling()
+    await networkRecorder.stop()
     await betfairBrowser.shutdownBrowser()
     await betionalSession.close()
     await betionalProvider.disconnect()

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { maskNetworkPayload } from '../../src/browser/networkPayloadMask'
+import { NetworkRedactor } from '../../src/browser/networkRedaction'
 import { Logger } from '../../src/logging'
 import { redact, registerSecret, withRedactedTexts } from '../../src/secrets/redact'
 
@@ -125,7 +125,7 @@ describe('T-B06-01 — redaction', () => {
   })
 
   it('network payloads: sensitive fields and text', () => {
-    const masked = JSON.stringify(maskNetworkPayload({ apiKey: S, senha: S, Username: 'me', nested: [{ jwt: S, note: `token=${S}`, odds: 2 }] }))
+    const masked = JSON.stringify(new NetworkRedactor().value({ apiKey: S, senha: S, Username: 'me', nested: [{ jwt: S, note: `token=${S}`, odds: 2 }] }))
     expect(masked).not.toContain(S)
     expect(masked).toContain('"odds":2')
     expect(masked).toContain('"Username":"***MASKED***"')

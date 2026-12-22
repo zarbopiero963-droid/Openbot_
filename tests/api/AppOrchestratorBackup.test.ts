@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -34,6 +34,8 @@ beforeEach(async () => {
   m.running = false
   m.quit.mockClear()
   storageManager.setBookmaker('betfair')
+  mkdirSync(join(m.userData, 'diagnostics'))
+  writeFileSync(join(m.userData, 'diagnostics', 'network-ex96--1600000000000.json'), '{}')
   app = new AppOrchestrator()
   internals().startUnmatchedRefresh = () => {}
   await app.initialize()
@@ -72,4 +74,9 @@ it('restore: exact phrase, bot stopped, then the application closes', async () =
   await expect(app.startBot()).rejects.toThrow('Restauração pedida')
   vi.advanceTimersByTime(1000)
   expect(m.quit).toHaveBeenCalledTimes(1)
+})
+
+it('RC-G03: a network recording older than 14 days is deleted when the application starts', () => {
+  expect(existsSync(join(m.userData, 'diagnostics'))).toBe(true)
+  expect(existsSync(join(m.userData, 'diagnostics', 'network-ex96--1600000000000.json'))).toBe(false)
 })

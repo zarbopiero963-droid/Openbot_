@@ -81,7 +81,8 @@ Lista completa em `src/main/ipc.ts`. Grupos:
 
 - `app:*` — config, dashboard, settings, modo, start/stop do bot
 - `auth:*` — validar, guardar e limpar token Futodds
-- `betfair:*` — sessão, login, abrir evento, modo aprendizado
+- `betfair:*` — sessão, login, abrir evento
+- `diagnostic:*` — modo aprendizado (gravação de rede da casa em uso)
 - `betional:*` — sessão, login e status da Betional no Chrome
 - `magic:*` / settings — chave API Magic Markets
 - `betdex:*` — Wallet ID + API Key da BetDEX (status, salvar, remover)

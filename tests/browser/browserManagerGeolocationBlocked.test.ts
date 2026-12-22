@@ -107,12 +107,11 @@ describe('RC-B01 — BrowserManager con capability BLOCKED (geolocation-required
     expect(bm.getStatus()).toMatchObject({ status: 'error', error: BLOCKED_ERROR })
   })
 
-  it('startDiagnosticRecording: errore con messaggio, nessuna registrazione', async () => {
+  it('pageToRecord: errore con messaggio, nessuna registrazione', async () => {
     const { bm, polling } = manager()
-    await expect(bm.startDiagnosticRecording('x')).rejects.toThrow(BLOCKED_ERROR)
+    await expect(bm.pageToRecord()).rejects.toThrow(BLOCKED_ERROR)
     expect(chrome.openExchange).toHaveBeenCalledTimes(1)
     expect(polling).not.toHaveBeenCalled()
-    expect(bm.getDiagnosticRecorderStatus().recording).toBe(false)
   })
 
   it('controprova: senza BLOCKED il ripristino resta il flusso esistente (connected)', async () => {

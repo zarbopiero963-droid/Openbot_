@@ -127,3 +127,11 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 RC-G04, RC-H06..H08.
+
+## Attuazione (22/12/2026, DT-028)
+
+- **Registratore:** uno solo per Betfair, Betional e 96EX, disattivo finché l'utente non lo avvia. HTTP e WebSocket della scheda della casa, solo sui suoi domini ufficiali. Ascolta soltanto: nessuna richiesta è modificata, ripetuta o inviata.
+- **Redazione:** quella di RC-B06, più severa: dati personali e del conto, valori opachi, e segreti già visti nella stessa registrazione. Degli header si conserva il nome; il valore solo per un elenco chiuso. Di un login restano indirizzo e stato.
+- **Conservazione:** 10 file, 14 giorni, 100 MB; cancellazione dall'interfaccia. In memoria 1000 voci e 20 MB; durata massima 2 ore.
+- **Replay:** `tests/helpers/networkReplay.ts` risponde dalle registrazioni; una richiesta non registrata è un errore. Tre fixture sintetiche, con scansione dei segreti nella suite.
+- **REAL read-only (sezione 28):** NOT EXECUTED, nessuna autorizzazione (FU-G03-A).

@@ -1,0 +1,107 @@
+{
+  "format": "openbot-network-recording",
+  "version": 1,
+  "house": "betfair",
+  "label": "synthetic",
+  "startedAt": "2026-01-01T00:00:00.000Z",
+  "endedAt": "2026-01-01T00:00:59.000Z",
+  "dropped": 0,
+  "byOperation": {
+    "login": 1,
+    "cookies": 0,
+    "balance": 0,
+    "markets": 0,
+    "marketBook": 1,
+    "placeBet": 0,
+    "cancelBet": 0,
+    "openBets": 0,
+    "navigation": 0,
+    "stream": 0,
+    "marker": 0,
+    "other": 0
+  },
+  "entries": [
+    {
+      "id": "betfair-0",
+      "requestId": "0",
+      "seq": 0,
+      "kind": "http",
+      "timestamp": "2026-01-01T00:00:00.000Z",
+      "method": "POST",
+      "url": "https://identitysso.betfair.bet.br/api/login",
+      "requestHeaders": {
+        "cookie": "***MASKED***",
+        "accept": "application/json, text/plain, */*"
+      },
+      "requestBodyNote": "omitted",
+      "statusCode": 200,
+      "responseHeaders": {
+        "content-type": "application/json",
+        "set-cookie": "***MASKED***"
+      },
+      "mimeType": "text/html",
+      "operationType": "login",
+      "responseBodyNote": "omitted",
+      "durationMs": 10
+    },
+    {
+      "id": "betfair-1",
+      "requestId": "1",
+      "seq": 1,
+      "kind": "http",
+      "timestamp": "2026-01-01T00:00:01.000Z",
+      "method": "GET",
+      "url": "https://ero.betfair.bet.br/www/sports/exchange/readonly/v1/bymarket?_ak=***MASKED***&marketIds=1.234&types=EX_BEST_OFFERS",
+      "requestHeaders": {
+        "cookie": "***MASKED***",
+        "accept": "application/json, text/plain, */*"
+      },
+      "statusCode": 200,
+      "responseHeaders": {
+        "content-type": "application/json",
+        "set-cookie": "***MASKED***"
+      },
+      "mimeType": "application/json",
+      "operationType": "marketBook",
+      "responseBody": {
+        "eventTypes": [
+          {
+            "eventNodes": [
+              {
+                "marketNodes": [
+                  {
+                    "marketId": "1.234",
+                    "state": {
+                      "status": "OPEN",
+                      "inplay": false
+                    },
+                    "runners": [
+                      {
+                        "selectionId": 47972,
+                        "exchange": {
+                          "availableToBack": [
+                            {
+                              "price": 2.02,
+                              "size": 50
+                            }
+                          ],
+                          "availableToLay": [
+                            {
+                              "price": 2.04,
+                              "size": 20
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "durationMs": 10
+    }
+  ]
+}

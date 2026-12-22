@@ -1,0 +1,181 @@
+{
+  "format": "openbot-network-recording",
+  "version": 1,
+  "house": "ex96",
+  "label": "synthetic",
+  "startedAt": "2026-01-01T00:00:00.000Z",
+  "endedAt": "2026-01-01T00:00:59.000Z",
+  "dropped": 0,
+  "byOperation": {
+    "login": 0,
+    "cookies": 0,
+    "balance": 1,
+    "markets": 1,
+    "marketBook": 0,
+    "placeBet": 0,
+    "cancelBet": 1,
+    "openBets": 0,
+    "navigation": 0,
+    "stream": 6,
+    "marker": 0,
+    "other": 0
+  },
+  "entries": [
+    {
+      "id": "ex96-0",
+      "requestId": "0",
+      "seq": 0,
+      "kind": "http",
+      "timestamp": "2026-01-01T00:00:00.000Z",
+      "method": "GET",
+      "url": "https://ex.96ex.one/customer/api/currency",
+      "requestHeaders": {
+        "cookie": "***MASKED***",
+        "accept": "application/json, text/plain, */*"
+      },
+      "statusCode": 200,
+      "responseHeaders": {
+        "content-type": "application/json",
+        "set-cookie": "***MASKED***"
+      },
+      "mimeType": "application/json",
+      "operationType": "markets",
+      "responseBody": {
+        "currencyCode": "USD",
+        "minBetSize": 4
+      },
+      "durationMs": 10
+    },
+    {
+      "id": "ex96-1",
+      "requestId": "1",
+      "seq": 1,
+      "kind": "http",
+      "timestamp": "2026-01-01T00:00:01.000Z",
+      "method": "GET",
+      "url": "https://ex.96ex.one/customer/api/account/balance",
+      "requestHeaders": {
+        "cookie": "***MASKED***",
+        "accept": "application/json, text/plain, */*"
+      },
+      "statusCode": 200,
+      "responseHeaders": {
+        "content-type": "application/json",
+        "set-cookie": "***MASKED***"
+      },
+      "mimeType": "application/json",
+      "operationType": "balance",
+      "responseBody": {
+        "balance": 50,
+        "avBalance": 42.25
+      },
+      "durationMs": 10
+    },
+    {
+      "id": "ex96-2",
+      "requestId": "ws",
+      "seq": 2,
+      "kind": "websocket",
+      "timestamp": "2026-01-01T00:00:02.000Z",
+      "method": "WS",
+      "url": "wss://ex.96ex.one/customer/ws/multiple-market-prices/001/***MASKED***/websocket",
+      "operationType": "stream",
+      "frame": "open",
+      "statusCode": 101
+    },
+    {
+      "id": "ex96-3",
+      "requestId": "ws",
+      "seq": 3,
+      "kind": "websocket",
+      "timestamp": "2026-01-01T00:00:03.000Z",
+      "method": "WS",
+      "url": "wss://ex.96ex.one/customer/ws/multiple-market-prices/001/***MASKED***/websocket",
+      "operationType": "stream",
+      "frame": "received",
+      "responseBody": "o"
+    },
+    {
+      "id": "ex96-4",
+      "requestId": "ws",
+      "seq": 4,
+      "kind": "websocket",
+      "timestamp": "2026-01-01T00:00:04.000Z",
+      "method": "WS",
+      "url": "wss://ex.96ex.one/customer/ws/multiple-market-prices/001/***MASKED***/websocket",
+      "operationType": "stream",
+      "frame": "sent",
+      "requestBody": [
+        "[{\"marketId\":\"1.9\",\"eventId\":\"g1\",\"applicationType\":\"WEB\"}]"
+      ]
+    },
+    {
+      "id": "ex96-5",
+      "requestId": "ws",
+      "seq": 5,
+      "kind": "websocket",
+      "timestamp": "2026-01-01T00:00:05.000Z",
+      "method": "WS",
+      "url": "wss://ex.96ex.one/customer/ws/multiple-market-prices/001/***MASKED***/websocket",
+      "operationType": "stream",
+      "frame": "received",
+      "responseBody": "h"
+    },
+    {
+      "id": "ex96-6",
+      "requestId": "ws",
+      "seq": 6,
+      "kind": "websocket",
+      "timestamp": "2026-01-01T00:00:06.000Z",
+      "method": "WS",
+      "url": "wss://ex.96ex.one/customer/ws/multiple-market-prices/001/***MASKED***/websocket",
+      "operationType": "stream",
+      "frame": "received",
+      "responseBody": "a[\"{\\\"id\\\":\\\"1.9\\\",\\\"marketDefinition\\\":{\\\"status\\\":\\\"OPEN\\\"},\\\"rc\\\":[{\\\"id\\\":10,\\\"locked\\\":false,\\\"bdatb\\\":[{\\\"index\\\":0,\\\"odds\\\":2.1,\\\"amount\\\":10}],\\\"bdatl\\\":[{\\\"index\\\":0,\\\"odds\\\":2.12,\\\"amount\\\":5}]}]}\"]"
+    },
+    {
+      "id": "ex96-7",
+      "requestId": "ws",
+      "seq": 7,
+      "kind": "websocket",
+      "timestamp": "2026-01-01T00:00:07.000Z",
+      "method": "WS",
+      "url": "wss://ex.96ex.one/customer/ws/multiple-market-prices/001/***MASKED***/websocket",
+      "operationType": "stream",
+      "frame": "closed"
+    },
+    {
+      "id": "ex96-8",
+      "requestId": "8",
+      "seq": 8,
+      "kind": "http",
+      "timestamp": "2026-01-01T00:00:08.000Z",
+      "method": "POST",
+      "url": "https://ex.96ex.one/customer/api/cancelBets",
+      "requestHeaders": {
+        "cookie": "***MASKED***",
+        "accept": "application/json, text/plain, */*",
+        "x-csrf-token": "***MASKED***"
+      },
+      "requestBody": {
+        "1.9": [
+          {
+            "offerId": 7
+          }
+        ]
+      },
+      "statusCode": 429,
+      "responseHeaders": {
+        "content-type": "application/json",
+        "set-cookie": "***MASKED***",
+        "retry-after": "5"
+      },
+      "mimeType": "application/json",
+      "operationType": "cancelBet",
+      "responseBody": {
+        "error": "TOO_MANY_REQUESTS"
+      },
+      "durationMs": 10
+    }
+  ]
+}

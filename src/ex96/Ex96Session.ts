@@ -11,6 +11,7 @@ import {
   isAccessDenied,
   launchHouseChrome,
   openHousePage,
+  recordablePage,
   ProviderAccessDeniedError,
   watchProviderAccess
 } from '../browser/chromeLaunch'
@@ -135,6 +136,11 @@ export class Ex96Session {
     if (!this.pollTimer) return
     clearInterval(this.pollTimer)
     this.pollTimer = null
+  }
+
+  /** RC-G03: the page to record. It is never opened for this. */
+  networkPage(): Page {
+    return recordablePage(this.page, '96EX')
   }
 
   private async ensureExchangePage(): Promise<Page> {

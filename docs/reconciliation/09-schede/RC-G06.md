@@ -136,3 +136,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Estensione UNAE agli altri operatori (RC-H07, RC-H08).
+
+### Follow-up integrati (registro 18)
+
+Voci aggiunte dalla PR di RC-G03; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-G03-A** (BLOCKED: serve un'autorizzazione di sola lettura) — Registrazione di una sessione reale. Test: T-G06-FU-01.

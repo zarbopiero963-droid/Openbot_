@@ -122,6 +122,9 @@ jobs:
             export HOME=$(mktemp -d) XDG_RUNTIME_DIR=$(mktemp -d) XDG_CURRENT_DESKTOP=GNOME; unset XDG_CONFIG_HOME XDG_DATA_HOME
             printf disposable | gnome-keyring-daemon --unlock --components=secrets >/dev/null; sleep 1
             exec node scripts/certification/rc-b06-electron.cjs --expect-protected /usr/bin/openbot --no-sandbox --disable-gpu'
+      - name: RC-G03 network recorder of the installed .deb, with a real Chrome on a local test site
+        run: |
+          CHROMIUM=$(command -v google-chrome || command -v chromium) timeout --kill-after=5s 180s xvfb-run -a node scripts/certification/rc-g03-electron.cjs /usr/bin/openbot --no-sandbox --disable-gpu
       - name: Verify single-instance lock for installed .deb
         run: |
           set +e

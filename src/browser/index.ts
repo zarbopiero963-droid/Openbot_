@@ -14,14 +14,3 @@ export {
   isBetfairExchangeUrl
 } from './sessionDetection'
 export { networkMonitor, type NetworkLogEntry } from './NetworkMonitor'
-export {
-  betfairNetworkRecorder,
-  type DiagnosticNetworkEntry,
-  type DiagnosticRecorderStatus,
-  type DiagnosticSessionReport
-} from './BetfairNetworkRecorder'
-export {
-  inferBetfairOperationType,
-  isBetfairRelevantUrl,
-  maskNetworkPayload
-} from './networkPayloadMask'

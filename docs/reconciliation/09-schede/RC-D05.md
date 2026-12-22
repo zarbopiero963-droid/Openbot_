@@ -160,3 +160,4 @@ Voce aggiunta dalla PR di RC-D04, con le stesse regole.
 - **Fila:** il lock degli ordini va a chi l'ha chiesto prima; con il bot fermato l'ordine ancora in coda e gli altri del ciclo non partono; in SIM i segnali non eseguiti entro 30 s passano per primi al ciclo successivo.
 - **Minimi:** stake minimo di Betional e 96EX; su 4casters e Golazo se la controparte rischierebbe meno di 10 USD sull'intero ordine, il resto non resta nel book.
 - Nessuna migrazione del database: i campi nuovi sono facoltativi. L'invio degli ordini reali non cambia.
+- Chiusura: PR #112, merge `75c733b` (22/12/2026), giro 3 APPROVED su `d864c53`; Agent37 70/70; post-merge PASS (rapporto c7967730896).

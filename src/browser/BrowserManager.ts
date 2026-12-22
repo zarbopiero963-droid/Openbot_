@@ -4,6 +4,7 @@ import {
   session as electronSession,
   type Session
 } from 'electron'
+import type { Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
 import {
   detectSessionState,
@@ -35,12 +36,6 @@ import { ProviderAccessDeniedError } from './chromeLaunch'
 import { areDevToolsAllowed } from './devTools'
 import { openOfficialLinkFromPage } from './officialLinks'
 import type { BetfairLoginResult } from './BetfairLoginService'
-import {
-  betfairNetworkRecorder,
-  type DiagnosticNetworkEntry,
-  type DiagnosticRecorderStatus,
-  type DiagnosticSessionReport
-} from './BetfairNetworkRecorder'
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -503,7 +498,6 @@ export class BrowserManager {
 
     logger.info('BrowserView Betfair criado', 'BrowserManager')
     networkMonitor.attach(webContents, this.networkDebug)
-    betfairNetworkRecorder.attach(webContents)
     return this.view
   }
 
@@ -846,15 +840,8 @@ export class BrowserManager {
     return networkMonitor
   }
 
-  getNetworkRecorder() {
-    return betfairNetworkRecorder
-  }
-
-  subscribeDiagnosticEntries(listener: (entry: DiagnosticNetworkEntry) => void): () => void {
-    return betfairNetworkRecorder.subscribe(listener)
-  }
-
-  async startDiagnosticRecording(label?: string): Promise<DiagnosticRecorderStatus> {
+  /** RC-G03: Betfair is opened, when it is not, before recording. */
+  async pageToRecord(): Promise<Page> {
     if (!externalChromeSession.isAvailable()) {
       throw new Error('Google Chrome não encontrado — o modo aprendizado grava a rede do Chrome')
     }
@@ -868,37 +855,7 @@ export class BrowserManager {
       await this.persistSessionData()
       if (!this.geolocationBlocked) this.startSessionPolling()
     }
-    await betfairNetworkRecorder.startRecording(label)
-    return betfairNetworkRecorder.getStatus()
-  }
-
-  async stopDiagnosticRecording(): Promise<DiagnosticRecorderStatus> {
-    await betfairNetworkRecorder.stopRecording()
-    return betfairNetworkRecorder.getStatus()
-  }
-
-  getDiagnosticRecorderStatus(): DiagnosticRecorderStatus {
-    return betfairNetworkRecorder.getStatus()
-  }
-
-  getDiagnosticEntries(): DiagnosticNetworkEntry[] {
-    return betfairNetworkRecorder.getEntries()
-  }
-
-  addDiagnosticMarker(label: string): DiagnosticNetworkEntry {
-    return betfairNetworkRecorder.addMarker(label)
-  }
-
-  clearDiagnosticEntries(): void {
-    betfairNetworkRecorder.clear()
-  }
-
-  exportDiagnosticReport(): DiagnosticSessionReport {
-    return betfairNetworkRecorder.buildReport()
-  }
-
-  exportDiagnosticToFile(): { path: string; report: DiagnosticSessionReport } {
-    return betfairNetworkRecorder.exportToFile()
+    return externalChromeSession.networkPage()
   }
 
   async shutdownBrowser(): Promise<void> {
@@ -925,7 +882,6 @@ export class BrowserManager {
     await this.persistSessionData()
 
     if (this.view) {
-      await betfairNetworkRecorder.detach()
       this.view.webContents.close()
       this.view = null
     }

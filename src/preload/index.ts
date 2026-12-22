@@ -104,23 +104,24 @@ const boltAPI = {
   },
   getNetworkLogs: () => ipcRenderer.invoke('betfair:network-logs'),
   getNetworkReport: () => ipcRenderer.invoke('betfair:network-report'),
-  startBetfairDiagnostic: (label?: string) => ipcRenderer.invoke('betfair:diagnostic-start', label),
-  stopBetfairDiagnostic: () => ipcRenderer.invoke('betfair:diagnostic-stop'),
-  getBetfairDiagnosticStatus: () => ipcRenderer.invoke('betfair:diagnostic-status'),
-  getBetfairDiagnosticEntries: () => ipcRenderer.invoke('betfair:diagnostic-entries'),
-  addBetfairDiagnosticMarker: (label: string) => ipcRenderer.invoke('betfair:diagnostic-marker', label),
-  clearBetfairDiagnostic: () => ipcRenderer.invoke('betfair:diagnostic-clear'),
-  exportBetfairDiagnosticReport: () => ipcRenderer.invoke('betfair:diagnostic-export'),
-  exportBetfairDiagnosticToFile: () => ipcRenderer.invoke('betfair:diagnostic-export-file'),
-  onBetfairDiagnosticEntry: (
+  startDiagnostic: (label?: string) => ipcRenderer.invoke('diagnostic:start', label),
+  stopDiagnostic: () => ipcRenderer.invoke('diagnostic:stop'),
+  getDiagnosticStatus: () => ipcRenderer.invoke('diagnostic:status'),
+  getDiagnosticEntries: () => ipcRenderer.invoke('diagnostic:entries'),
+  addDiagnosticMarker: (label: string) => ipcRenderer.invoke('diagnostic:marker', label),
+  clearDiagnostic: () => ipcRenderer.invoke('diagnostic:clear'),
+  getDiagnosticReport: () => ipcRenderer.invoke('diagnostic:report'),
+  saveDiagnosticReport: () => ipcRenderer.invoke('diagnostic:save'),
+  deleteDiagnosticFiles: () => ipcRenderer.invoke('diagnostic:delete-files'),
+  onDiagnosticEntry: (
     callback: (entry: import('@bolt-types/index').DiagnosticNetworkEntry) => void
   ) => {
     const handler = (
       _e: IpcRendererEvent,
       entry: import('@bolt-types/index').DiagnosticNetworkEntry
     ) => callback(entry)
-    ipcRenderer.on('betfair:diagnostic-entry', handler)
-    return () => ipcRenderer.removeListener('betfair:diagnostic-entry', handler)
+    ipcRenderer.on('diagnostic:entry', handler)
+    return () => ipcRenderer.removeListener('diagnostic:entry', handler)
   },
   getBotStatus: () => ipcRenderer.invoke('app:bot-status'),
   startBot: () => ipcRenderer.invoke('app:start-bot'),

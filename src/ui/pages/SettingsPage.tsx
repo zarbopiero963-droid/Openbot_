@@ -21,7 +21,7 @@ import {
   TELEGRAM_TEMPLATE_PLACEHOLDERS
 } from '@telegram/telegramTemplate'
 import { BackupSection } from '../components/BackupSection'
-import { BetfairDiagnosticPanel } from '../components/BetfairDiagnosticPanel'
+import { NetworkRecorderPanel } from '../components/NetworkRecorderPanel'
 import { CredentialHelp, credentialText, hasCredential } from '../components/CredentialInfo'
 import './SettingsPage.css'
 import './BetfairPage.css'
@@ -1195,6 +1195,17 @@ export function SettingsPage({
             ? 'Erro'
             : 'Desconectado'
 
+  const learning = (house: string) => (
+    <div className="bolt-settings__learning">
+      <h4 className="bolt-settings__subtitle">Modo aprendizado</h4>
+      <p className="bolt-settings__note bolt-settings__note--tight">
+        Desligado até você iniciar. Grava o tráfego da aba da {house} no Chrome para diagnóstico; senhas, cookies,
+        tokens e dados da conta ficam mascarados. No disco ficam no máximo 10 gravações, por 14 dias.
+      </p>
+      <NetworkRecorderPanel key={house} house={house} roomy />
+    </div>
+  )
+
   return (
     <div className="bolt-settings">
       <section className="bolt-settings__section">
@@ -1464,6 +1475,7 @@ export function SettingsPage({
               Verificar sessão
             </button>
           </div>
+          {learning('Betional')}
         </section>
       ) : bookmaker === 'ex96' ? (
         <section className="bolt-settings__section">
@@ -1490,6 +1502,7 @@ export function SettingsPage({
               Verificar sessão
             </button>
           </div>
+          {learning('96EX')}
         </section>
       ) : (
       <section className="bolt-settings__section">
@@ -1540,14 +1553,7 @@ export function SettingsPage({
           O login Betfair é feito pelo Google Chrome (botão de sessão na barra superior).
         </p>
 
-        <div className="bolt-settings__learning">
-          <h4 className="bolt-settings__subtitle">Modo aprendizado</h4>
-          <p className="bolt-settings__note bolt-settings__note--tight">
-            Grava as APIs da Betfair no Chrome (saldo, mercados, odds, apostas). Payloads
-            sensíveis ficam mascarados.
-          </p>
-          <BetfairDiagnosticPanel roomy />
-        </div>
+        {learning('Betfair')}
       </section>
       )}
 

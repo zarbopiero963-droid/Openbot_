@@ -14,6 +14,7 @@ const OPERATION_LABELS: Record<DiagnosticNetworkEntry['operationType'], string> 
   cancelBet: 'Cancelar',
   openBets: 'Abertas',
   navigation: 'Navegação',
+  stream: 'WebSocket',
   marker: 'Marcação',
   other: 'Outro'
 }
@@ -40,15 +41,16 @@ function truncateUrl(url: string, max = 72): string {
   return `${url.slice(0, max - 3)}...`
 }
 
-interface BetfairDiagnosticPanelProps {
-  onRecordingStart?: () => void
+interface NetworkRecorderPanelProps {
+  /** Name of the house in use. */
+  house: string
   roomy?: boolean
 }
 
-export function BetfairDiagnosticPanel({
-  onRecordingStart,
+export function NetworkRecorderPanel({
+  house,
   roomy = false
-}: BetfairDiagnosticPanelProps) {
+}: NetworkRecorderPanelProps) {
   const [expanded, setExpanded] = useState(false)
   const [status, setStatus] = useState<DiagnosticRecorderStatus | null>(null)
   const [entries, setEntries] = useState<DiagnosticNetworkEntry[]>([])
@@ -58,8 +60,8 @@ export function BetfairDiagnosticPanel({
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    const currentStatus = await window.boltAPI.getBetfairDiagnosticStatus()
-    const currentEntries = await window.boltAPI.getBetfairDiagnosticEntries()
+    const currentStatus = await window.boltAPI.getDiagnosticStatus()
+    const currentEntries = await window.boltAPI.getDiagnosticEntries()
     setStatus(currentStatus)
     setEntries(currentEntries.slice(-80))
   }, [])
@@ -67,12 +69,17 @@ export function BetfairDiagnosticPanel({
   useEffect(() => {
     void refresh()
 
-    const unsub = window.boltAPI.onBetfairDiagnosticEntry((entry) => {
+    const unsub = window.boltAPI.onDiagnosticEntry((entry) => {
       setEntries((prev) => [...prev.slice(-79), entry])
-      void window.boltAPI.getBetfairDiagnosticStatus().then(setStatus)
+      void window.boltAPI.getDiagnosticStatus().then(setStatus)
     })
 
-    return unsub
+    // The recording may end by itself (Chrome closed, time limit).
+    const timer = setInterval(() => void window.boltAPI.getDiagnosticStatus().then(setStatus), 5_000)
+    return () => {
+      unsub()
+      clearInterval(timer)
+    }
   }, [refresh])
 
   useEffect(() => {
@@ -86,12 +93,11 @@ export function BetfairDiagnosticPanel({
     setMessage(null)
     setExpanded(true)
     try {
-      onRecordingStart?.()
-      const result = await window.boltAPI.startBetfairDiagnostic(label.trim() || undefined)
+      const result = await window.boltAPI.startDiagnostic(label.trim() || undefined)
       setStatus(result)
       setEntries([])
       setMessage(
-        'Gravando no Google Chrome — faça login (se precisar), abra mercados e aposte. As APIs aparecem abaixo.'
+        'Gravando a aba da casa no Google Chrome. Navegue e abra mercados: as APIs aparecem abaixo.'
       )
     } catch (err) {
       setMessage(err instanceof Error ? err.message : String(err))
@@ -103,7 +109,7 @@ export function BetfairDiagnosticPanel({
   const handleStop = async () => {
     setLoading(true)
     try {
-      const result = await window.boltAPI.stopBetfairDiagnostic()
+      const result = await window.boltAPI.stopDiagnostic()
       setStatus(result)
       setMessage('Gravação parada. Exporte o JSON para análise.')
       await refresh()
@@ -113,7 +119,7 @@ export function BetfairDiagnosticPanel({
   }
 
   const handleMarker = async (markerLabel: string) => {
-    const entry = await window.boltAPI.addBetfairDiagnosticMarker(markerLabel)
+    const entry = await window.boltAPI.addDiagnosticMarker(markerLabel)
     setEntries((prev) => [...prev.slice(-79), entry])
     setMessage(`Marcação: ${markerLabel}`)
   }
@@ -121,7 +127,7 @@ export function BetfairDiagnosticPanel({
   const handleExportFile = async () => {
     setLoading(true)
     try {
-      const result = await window.boltAPI.exportBetfairDiagnosticToFile()
+      const result = await window.boltAPI.saveDiagnosticReport()
       setMessage(`Arquivo salvo: ${result.path}`)
     } catch (err) {
       setMessage(err instanceof Error ? err.message : String(err))
@@ -131,22 +137,35 @@ export function BetfairDiagnosticPanel({
   }
 
   const handleExportJson = async () => {
-    const report = await window.boltAPI.exportBetfairDiagnosticReport()
+    setMessage(null)
+    const report = await window.boltAPI.getDiagnosticReport()
     const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = `betfair-diagnostic-${Date.now()}.json`
+    anchor.download = `network-${house.toLowerCase()}-${Date.now()}.json`
     anchor.click()
     URL.revokeObjectURL(url)
     setMessage('JSON exportado pelo navegador.')
   }
 
   const handleClear = async () => {
-    await window.boltAPI.clearBetfairDiagnostic()
+    await window.boltAPI.clearDiagnostic()
     setEntries([])
     await refresh()
     setMessage('Capturas limpas.')
+  }
+
+  const handleDeleteFiles = async () => {
+    if (!window.confirm('Apagar do disco todas as gravações de rede salvas?')) return
+    setLoading(true)
+    try {
+      setMessage(`${await window.boltAPI.deleteDiagnosticFiles()} arquivo(s) apagado(s).`)
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err))
+    } finally {
+      setLoading(false)
+    }
   }
 
   const recording = status?.recording ?? false
@@ -168,8 +187,8 @@ export function BetfairDiagnosticPanel({
           <div>
             <h3 className="bolt-betfair__diagnostic-title">Modo Aprendizado</h3>
             <p className="bolt-betfair__diagnostic-desc">
-              Captura requests da Betfair no Google Chrome (payloads mascarados). Abre o Chrome
-              se precisar e grava enquanto você navega na Exchange.
+              Grava HTTP e WebSocket da aba da {house} no Google Chrome, só enquanto você quiser e
+              com os dados sensíveis mascarados. Não envia nada à casa.
             </p>
           </div>
           <span
@@ -218,9 +237,6 @@ export function BetfairDiagnosticPanel({
 
       {captured && (
         <div className="bolt-betfair__diagnostic-captured">
-          {status?.source === 'chrome' && (
-            <span className="ok">Fonte: Chrome</span>
-          )}
           <span className={captured.login ? 'ok' : 'pending'}>Login</span>
           <span className={captured.balance ? 'ok' : 'pending'}>Saldo</span>
           <span className={captured.markets ? 'ok' : 'pending'}>Mercados</span>
@@ -255,18 +271,25 @@ export function BetfairDiagnosticPanel({
         <button className="bolt-betfair__btn" onClick={handleClear} disabled={loading || entries.length === 0}>
           Limpar
         </button>
+        <button className="bolt-betfair__btn" onClick={handleDeleteFiles} disabled={loading}>
+          Apagar gravações salvas
+        </button>
         <span className="bolt-betfair__diagnostic-count">
           {status?.entryCount ?? entries.length} captura(s)
+          {status?.dropped ? ` · ${status.dropped} descartada(s) pelo limite` : ''}
         </span>
       </div>
 
+      {status?.stoppedBecause && (
+        <p className="bolt-betfair__diagnostic-message">Gravação encerrada: {status.stoppedBecause}.</p>
+      )}
       {message && <p className="bolt-betfair__diagnostic-message">{message}</p>}
 
       <div className="bolt-betfair__diagnostic-list">
         {entries.length === 0 ? (
           <p className="bolt-betfair__diagnostic-empty">
-            Nenhuma captura ainda. Inicie a gravação e use a Betfair no Google Chrome (saldo,
-            mercados, odds, apostas).
+            Nenhuma captura ainda. Inicie a gravação e use a {house} no Google Chrome (saldo,
+            mercados, odds).
           </p>
         ) : (
           entries
@@ -285,7 +308,7 @@ export function BetfairDiagnosticPanel({
                       {OPERATION_LABELS[entry.operationType]}
                     </span>
                     <span className="bolt-betfair__diagnostic-meta">
-                      {formatTime(entry.timestamp)} · {entry.method}{' '}
+                      {formatTime(entry.timestamp)} · {entry.method}{entry.frame ? ` ${entry.frame}` : ''}{' '}
                       {entry.statusCode ? `[${entry.statusCode}]` : ''}
                     </span>
                     <span className="bolt-betfair__diagnostic-url">{truncateUrl(entry.url)}</span>

@@ -128,23 +128,26 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-D01-A | LAY reale su Magic Markets: convertire quota, stake, limiti, esito e recupero | P1 | COVERED_BY_EXISTING_CARD | RC-H11 | #47 |
 | FU-D01-B | Ordini paper su Betional sempre rifiutati: id della partita e id della casa diversi | P2 | VERIFIED | RC-D04 | #38 |
 | FU-D01-C | Magic Markets: conversione del prezzo di `against` non confermata con risposte reali | P2 | BLOCKED | RC-P06 | #66 |
-| FU-D01-D | Magic Markets: quale età misurare per i prezzi nella simulazione | P2 | RESOLVED | RC-D05 | #39 |
+| FU-D01-D | Magic Markets: quale età misurare per i prezzi nella simulazione | P2 | VERIFIED | RC-D05 | #39 |
 | FU-D02-A | BetDEX: formato di mercati e prezzi non confermato con risposte reali | P2 | BLOCKED | RC-P09 | #69 |
-| FU-D02-B | BetDEX: ritardo degli ordini dal vivo non applicato nella simulazione | P2 | RESOLVED | RC-D05 | #39 |
+| FU-D02-B | BetDEX: ritardo degli ordini dal vivo non applicato nella simulazione | P2 | VERIFIED | RC-D05 | #39 |
 | FU-D03-A | 4casters: formato del book v2 non confermato con risposte reali | P2 | BLOCKED | RC-P07 | #67 |
 | FU-D03-B | 4casters/Golazo: il prezzo del segnale, arrotondato a due decimali, può non prendere la migliore offerta | P2 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-D03-C | 4casters/Golazo: il segnale conta le offerte proprie e quelle di prova | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
-| FU-D03-D | 4casters/Golazo: ritardo dal vivo e minimo del book non applicati nella simulazione | P2 | RESOLVED | RC-D05 | #39 |
+| FU-D03-D | 4casters/Golazo: ritardo dal vivo e minimo del book non applicati nella simulazione | P2 | VERIFIED | RC-D05 | #39 |
 | FU-D03-E | 4casters/Golazo: l'handicap dal vivo non è sempre bloccato nel segnale | P2 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-D04-A | 96EX: formato dei livelli di prezzo non confermato con messaggi reali | P2 | BLOCKED | RC-P04 | #64 |
 | FU-D04-B | Betional: formato dei livelli di prezzo non confermato con risposte reali | P2 | BLOCKED | RC-P03 | #63 |
-| FU-D04-C | 96EX e Betional: ritardo degli ordini dal vivo e stake minimo non applicati nella simulazione | P2 | RESOLVED | RC-D05 | #39 |
+| FU-D04-C | 96EX e Betional: ritardo degli ordini dal vivo e stake minimo non applicati nella simulazione | P2 | VERIFIED | RC-D05 | #39 |
 | FU-D05-A | 96EX: ritardo degli ordini dal vivo non pubblicato prima dell'ordine | P2 | BLOCKED | RC-P04 | #64 |
 | FU-D05-B | Magic Markets: ritardo degli ordini dal vivo non pubblicato | P2 | BLOCKED | RC-P06 | #66 |
 | FU-D05-C | Commissione per conto non distinguibile su Betfair, Betional, 96EX e Magic Markets | P2 | COVERED_BY_EXISTING_CARD | RC-L01 | #54 |
 | FU-D05-D | 4casters/Golazo: ordine REAL di 10 USD esatti trattato come sotto il minimo del book | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
+| FU-G03-A | Registratore mai usato su una sessione reale | P2 | BLOCKED | RC-G06 | #76 |
+| FU-G03-B | Traffico di worker, riquadri di altri siti e altre schede non registrato | P2 | COVERED_BY_EXISTING_CARD | RC-G04 | #41 |
+| FU-G03-C | Segreto ripetuto in un testo libero e mai visto con un nome | P2 | COVERED_BY_EXISTING_CARD | RC-G04 | #41 |
 
-Totale voci: **123**. Per stato: COVERED_BY_EXISTING_CARD 57, BLOCKED 15, WAITING_EXTERNAL 1, RESOLVED 5, VERIFIED 44, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 63, P3 47.
+Totale voci: **126**. Per stato: COVERED_BY_EXISTING_CARD 59, BLOCKED 16, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 48, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 66, P3 47.
 
 ## 3. Schede delle voci
 
@@ -2830,7 +2833,7 @@ Totale voci: **123**. Per stato: COVERED_BY_EXISTING_CARD 57, BLOCKED 15, WAITIN
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-D05 (DT-027): l'età si conta dalla richiesta, con i 4 s dichiarati dalla casa; `updated_ts` non rifiuta un prezzo, e l'ordine segnala un prezzo fermo da oltre 2 ore
 - **Dipendenze:** RC-D01
 - **Issue:** #39
@@ -2841,8 +2844,8 @@ Totale voci: **123**. Per stato: COVERED_BY_EXISTING_CARD 57, BLOCKED 15, WAITIN
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-D05; tests/magicmarkets/magicSnapshot.test.ts e tests/execution/simulationRealism.test.ts (T-D05-FU-01)
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-D05 (da annotare nella PR successiva)
+- **Commit finale:** `75c733b` (PR #112)
+- **Revisione indipendente:** giro 3 APPROVED su `d864c53` (commento 7967148684)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-D02-A
@@ -2888,7 +2891,7 @@ Totale voci: **123**. Per stato: COVERED_BY_EXISTING_CARD 57, BLOCKED 15, WAITIN
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-D05 (DT-027): dal vivo l'ordine paper aspetta `inPlayDelay` e si abbina sui prezzi riletti dopo
 - **Dipendenze:** RC-D02
 - **Issue:** #39
@@ -2899,8 +2902,8 @@ Totale voci: **123**. Per stato: COVERED_BY_EXISTING_CARD 57, BLOCKED 15, WAITIN
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-D05; tests/betdex/betdexSnapshot.test.ts e tests/execution/simulationRealism.test.ts (T-D05-FU-02), harness `rc-d05-inprocess.cjs` 22/22
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-D05 (da annotare nella PR successiva)
+- **Commit finale:** `75c733b` (PR #112)
+- **Revisione indipendente:** giro 3 APPROVED su `d864c53` (commento 7967148684)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-D03-A
@@ -3004,7 +3007,7 @@ Totale voci: **123**. Per stato: COVERED_BY_EXISTING_CARD 57, BLOCKED 15, WAITIN
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-D05 (DT-027): dal vivo l'ordine paper aspetta `liveDelayMs`; se la controparte rischierebbe meno di 10 USD sull'intero ordine, il resto non resta nel book
 - **Dipendenze:** RC-D03
 - **Issue:** #39
@@ -3015,8 +3018,8 @@ Totale voci: **123**. Per stato: COVERED_BY_EXISTING_CARD 57, BLOCKED 15, WAITIN
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-D05; tests/fourcasters/fourcastersSnapshot.test.ts e tests/execution/simulationRealism.test.ts (T-D05-FU-03)
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-D05 (da annotare nella PR successiva)
+- **Commit finale:** `75c733b` (PR #112)
+- **Revisione indipendente:** giro 3 APPROVED su `d864c53` (commento 7967148684)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-D03-E
@@ -3120,7 +3123,7 @@ Totale voci: **123**. Per stato: COVERED_BY_EXISTING_CARD 57, BLOCKED 15, WAITIN
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** RESOLVED
+- **Stato:** VERIFIED
 - **Motivazione dello stato:** Risolto in RC-D05 (DT-027): Betional: `inPlayDelayMs` e minimo di 1 USD applicati. 96EX: minimo della casa applicato; il ritardo non è pubblicato, il limite è dichiarato nelle impostazioni e nell'ordine (FU-D05-A)
 - **Dipendenze:** RC-D04
 - **Issue:** #39
@@ -3131,8 +3134,8 @@ Totale voci: **123**. Per stato: COVERED_BY_EXISTING_CARD 57, BLOCKED 15, WAITIN
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** PR di RC-D05; tests/betional/betionalSnapshot.test.ts, tests/ex96/ex96Snapshot.test.ts e tests/execution/simulationRealism.test.ts (T-D05-FU-04)
-- **Commit finale:** da annotare nella PR successiva
-- **Revisione indipendente:** nella PR di RC-D05 (da annotare nella PR successiva)
+- **Commit finale:** `75c733b` (PR #112)
+- **Revisione indipendente:** giro 3 APPROVED su `d864c53` (commento 7967148684)
 - **Data di chiusura:** 22/12/2026
 
 ### FU-D05-A
@@ -3244,6 +3247,93 @@ Totale voci: **123**. Per stato: COVERED_BY_EXISTING_CARD 57, BLOCKED 15, WAITIN
 - **PR prevista:** PR di RC-H12
 - **Test richiesti:** T-H12-FU-10
 - **Criteri di accettazione:** REAL e simulazione danno lo stesso esito al limite del minimo, e la guida lo descrive
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G03-A
+
+- **Titolo:** Registratore mai usato su una sessione reale
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-G03 (#40), DT-028
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/40
+- **Commit di riferimento:** 75c733b
+- **Provider o componente:** src/browser/networkRedaction.ts, tests/fixtures/network
+- **Descrizione tecnica:** Il registratore è provato con eventi simulati e con un Chromium vero su un sito locale. I nomi dei campi con dati personali usati davvero da Betfair, Betional e 96EX non sono confermati, e le fixture sono sintetiche.
+- **Impatto funzionale:** Il formato reale può differire dalle fixture
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Un campo personale con un nome non previsto resterebbe leggibile nel file, che resta sul computer dell'utente
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Serve una registrazione di sola lettura autorizzata; per Betional anche il permesso della casa (T&C 7.3)
+- **Dipendenze:** RC-G03
+- **Issue:** #76
+- **Scheda:** RC-G06
+- **PR prevista:** PR di RC-G06
+- **Test richiesti:** T-G06-FU-01
+- **Criteri di accettazione:** Registrazione reale riletta: 0 segreti e 0 dati personali; differenze con le fixture corrette
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione read-only dell'utente
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G03-B
+
+- **Titolo:** Traffico di worker, riquadri di altri siti e altre schede non registrato
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-G03 (#40), DT-028
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/40
+- **Commit di riferimento:** 75c733b
+- **Provider o componente:** src/browser/networkCapture.ts
+- **Descrizione tecnica:** La sessione DevTools segue la scheda della casa e i riquadri dello stesso sito, come quello di `ex.96ex.one`. Non segue i worker, i riquadri di un altro sito, che hanno un processo proprio, né le altre schede.
+- **Impatto funzionale:** Un catalogo costruito dalla registrazione può essere incompleto
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-G04, che usa le registrazioni per costruire il catalogo
+- **Dipendenze:** RC-G03
+- **Issue:** #41
+- **Scheda:** RC-G04
+- **PR prevista:** PR di RC-G04
+- **Test richiesti:** T-G04-FU-01
+- **Criteri di accettazione:** Traffico registrato, oppure limite indicato nel file
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G03-C
+
+- **Titolo:** Segreto ripetuto in un testo libero e mai visto con un nome
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-G03 (#40), DT-028
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/40
+- **Commit di riferimento:** 75c733b
+- **Provider o componente:** src/browser/networkRedaction.ts
+- **Descrizione tecnica:** Un segreto è riconosciuto dal nome del campo, dalla forma o perché già visto nella stessa registrazione. Una password corta digitata prima dell'avvio, e poi ripetuta dalla casa in una frase, non ha nessuno dei tre segni.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Caso raro; il file resta sul computer dell'utente e la guida chiede di rileggerlo prima di inviarlo
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-G04: la segnalazione serve quando una registrazione diventa catalogo o fixture
+- **Dipendenze:** RC-G03
+- **Issue:** #41
+- **Scheda:** RC-G04
+- **PR prevista:** PR di RC-G04
+- **Test richiesti:** T-G04-FU-02
+- **Criteri di accettazione:** I testi liberi sono segnalati per la rilettura prima di diventare fixture o catalogo
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -3777,6 +3867,9 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-P06-FU-02 | FU-D05-B | RC-P06 | Ritardo degli ordini dal vivo di Magic Markets | Con il codice di RC-D05 l'ordine è abbinato senza ritardo, con l'avviso |
 | T-L01-FU-01 | FU-D05-C | RC-L01 | Commissione del conto per Betfair, Betional, 96EX e Magic Markets | Con il codice di RC-D05 vale la commissione della casa per entrambi i conti |
 | T-H12-FU-10 | FU-D05-D | RC-H12 | Minimo di 10 USD 4casters al limite, REAL e simulazione | Con il codice di RC-D05 LAY 10 a 2,16 è «só tomar» in REAL e resta nel book in simulazione |
+| T-G06-FU-01 | FU-G03-A | RC-G06 | Registrazione di una sessione reale | Con un nome di campo sconosciuto un dato personale resta leggibile |
+| T-G04-FU-01 | FU-G03-B | RC-G04 | Traffico fuori dalla scheda principale | Con il codice di RC-G03 il traffico manca senza un avviso nel file |
+| T-G04-FU-02 | FU-G03-C | RC-G04 | Segreto ripetuto in un testo libero e mai visto con un nome | Con il codice di RC-G03 il testo resta leggibile, senza segnalazione |
 
 ## 5. Manutenzione
 

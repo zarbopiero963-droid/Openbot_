@@ -605,7 +605,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #39 / PR di RC-D05 |
+| Issue / PR | #39 / PR #112 (merge `75c733b`) |
 | Origine | AUT (AGENTS.md §13.1–13.2) per le scelte sotto. La soglia di 5 s è una decisione del proprietario (20/12/2026) e non cambia. |
 | Problema | Il simulatore non controllava l'età dei prezzi, abbinava subito anche dal vivo e usava una sola commissione per casa. |
 | Fonti | Documentazione pubblica di Magic Markets, BetDEX e 4casters; codice esistente per Betfair, Betional e 96EX. Nessuna richiesta alle case. |
@@ -628,3 +628,30 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Test | `tests/execution/simulationRealism.test.ts` (T-D05-01…06, T-D05-FU-02…04) e i test degli snapshot delle case. `scripts/certification/rc-d05-inprocess.cjs` sul codice compilato: 22/22, con due versioni precedenti reali (`4a9feba` e `71d1940`); sul bundle di `main` (`71d1940`) 11 FAIL. Mutazioni: 59, di cui 56 rilevate al primo giro; per le altre 3, tre casi di test aggiunti e 3 su 3 nella ripetizione. Sulle correzioni della revisione altre 28 (27 al primo giro, poi un test aggiunto) e, su quelle del secondo giro, 15 (tutte rilevate dopo i test aggiunti). |
 | Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
 | Follow-up | Chiusi: FU-D01-D, FU-D02-B, FU-D03-D, FU-D04-C. Nuovi: FU-D05-A (P2 → RC-P04, BLOCKED), FU-D05-B (P2 → RC-P06, BLOCKED), FU-D05-C (P2 → RC-L01), FU-D05-D (P3 → RC-H12, dalla revisione). |
+| Chiusura | Giro 3 APPROVED su `d864c53` (commento 7967148684); Agent37 70/70; post-merge PASS (rapporto c7967730896). |
+
+## DT-028 — RC-G03: registratore di rete, redazione, conservazione e replay
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #40 / PR di RC-G03 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Attivazione facoltativa, redazione e conservazione limitata sono requisiti della scheda. |
+| Problema | Esisteva un registratore solo per Betfair e solo HTTP. Le etichette non erano oscurate, un corpo troncato non era più leggibile come JSON, i dati personali restavano in chiaro e i file si accumulavano senza limite. |
+| Un solo registratore | Sostituisce quello di Betfair e vale per la casa in uso. Alternativa scartata: uno per casa, con tre redazioni da mantenere. |
+| Sessione DevTools propria | Il registratore apre la sua e la chiude: non spegne la rete delle altre. Solo `Network.enable` e `Network.getResponseBody`. Alternativa scartata: intercettare le richieste, che potrebbe alterarle. |
+| Quale pagina | Quella già aperta. Betfair, come prima, si apre se manca; Betional e 96EX no. Mai una pagina che mostra un rifiuto della casa. |
+| Domini | Quelli ufficiali della casa, per nome di dominio e non per testo contenuto nell'indirizzo; più `onetrust.com` per Betfair, come prima. Solo https e wss. |
+| Che cosa si scrive | Solo ciò che ha un nome: JSON e moduli. Pagine, script, testi soli e messaggi binari non sono scritti. Alternativa scartata: scriverli dopo la redazione, che senza nomi non è affidabile. |
+| Header | Tutti i nomi; i valori solo per un elenco chiuso, compresi i limiti di frequenza. Alternativa scartata: un elenco di header da oscurare, che lascerebbe passare quelli sconosciuti. |
+| Segreti già visti | Un valore sensibile incontrato in un campo è oscurato ovunque nella stessa registrazione, anche nelle voci precedenti. Le parole comuni non si imparano, per non oscurare testi normali; le password sì. |
+| Login | Restano indirizzo, header e stato. I corpi non sono scritti, ma sono letti per riconoscere altrove ciò che contengono. |
+| Risposte grandi | Oltre 100.000 caratteri si conserva l'inizio di ogni elenco, prima della redazione, per non bloccare l'applicazione. Oltre 5 milioni la risposta non è letta. |
+| Conservazione | 10 file, 14 giorni, 100 MB: il primo limite raggiunto. L'ultimo file resta sempre fino alla scadenza. I file delle versioni precedenti si cancellano solo su richiesta dell'utente, che non era stato avvisato di una scadenza. |
+| Fine automatica | Dopo 2 ore, alla chiusura di Chrome e al cambio di casa. |
+| Replay | Risposte nell'ordine registrato; una richiesta non registrata, o ripetuta più volte del registrato, è un errore. Alternativa scartata: ripetere l'ultima risposta, che nasconderebbe richieste in più. Sta fra gli aiuti dei test: l'applicazione non lo usa. |
+| Motivazione | §3.2, §5, §6, §13.4 principi 1, 4 e 8. |
+| Rischi residui | Mai usato su una sessione reale (FU-G03-A). Worker, riquadri di altri siti e altre schede non registrati (FU-G03-B). Un segreto mai visto con un nome e ripetuto in una frase può restare leggibile (FU-G03-C); la guida chiede di rileggere il file prima di inviarlo. |
+| Test | `tests/browser/networkRecorder.test.ts` (T-G03-01), `networkRedaction.test.ts`, `recordingFiles.test.ts`, `networkReplay.test.ts` (T-G03-02) e `tests/api/AppOrchestratorDiagnostic.test.ts`. `scripts/certification/rc-g03-electron.cjs`: applicazione vera e Chromium vero su un sito locale, 21/21; gira anche nella CI Linux sul `.deb` installato. Mutazioni: 92, di cui 76 rilevate al primo giro; per le altre 16, test aggiunti o rafforzati e un controllo sostituito (Chrome chiuso durante l'avvio), poi tutte rilevate. |
+| Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | Chiusi: nessuno. Nuovi: FU-G03-A (P2 → RC-G06, BLOCKED), FU-G03-B (P2 → RC-G04), FU-G03-C (P2 → RC-G04). |
