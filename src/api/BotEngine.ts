@@ -107,6 +107,12 @@ export class BotEngine {
     return true
   }
 
+  /** RC-A01: also asked for every order, because the authorization can be lost or suspended during a cycle. */
+  private notAuthorized(): string | null {
+    if (authManager.isAuthorized()) return null
+    return authManager.getSession().suspended ? 'verificação Futodds suspensa' : 'autorização Futodds inválida'
+  }
+
   async runCycle(games: import('@bolt-types/index').Game[]): Promise<void> {
     if (!this.running || !this.settings) return
     if (this.stopOnKillSwitch()) return
@@ -119,7 +125,7 @@ export class BotEngine {
 
     try {
       if (!authManager.isAuthorized()) {
-        logger.warning('Ciclo ignorado — autorização Futodds inválida', 'BotEngine')
+        logger.warning(`Ciclo ignorado — ${this.notAuthorized()}`, 'BotEngine')
         return
       }
 
@@ -229,6 +235,11 @@ export class BotEngine {
 
       for (const signal of signals) {
         if (this.stopOnKillSwitch()) break
+        const unauthorized = this.notAuthorized()
+        if (unauthorized) {
+          logger.warning(`Ciclo interrompido — ${unauthorized}`, 'BotEngine')
+          break
+        }
         const game =
           evalLive.find((item) => String(item.id) === String(signal.gameId)) ??
           evalUpcoming.find((item) => String(item.id) === String(signal.gameId))
@@ -278,7 +289,8 @@ export class BotEngine {
           storageManager,
           eventName,
           signal.marketName,
-          checkedMode
+          checkedMode,
+          () => this.notAuthorized()
         )
 
         // Uncertain outcomes (PENDING/UNKNOWN) may have been accepted by the provider: count them

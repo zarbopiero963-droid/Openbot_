@@ -260,7 +260,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #27 / PR di RC-B04 |
+| Issue / PR | #27 / PR #98 (merge `64207d7`, 22/12/2026) |
 | Origine | AUT (AGENTS.md §13.1–13.2: rafforzamento delle protezioni). Base: scheda RC-B04 approvata (A-GOV-05, A-E06) |
 | Problema | I limiti erano controllati solo da BotEngine, con valori letti a inizio ciclo e fuori dal lock ordini: un ordine avviato da un altro percorso o da un secondo processo li superava. Non esisteva un limite di perdita giornaliera. Un limite non numerico lasciava passare l'ordine. SIM e REAL erano sommati. |
 | Alternative | (a) Rafforzare solo BotEngine: non copre gli altri percorsi né i processi concorrenti. (b) Controllo solo negli adapter: non copre la SIM e non conosce il database. (c) Controllo nel motore sotto lock e, negli adapter, solo il confronto con il rischio massimo ancora disponibile. |
@@ -274,5 +274,26 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Motivazione | §13.4: protezione del denaro e integrità dell'esposizione; §5: limiti nel livello di esecuzione e non solo nella UI o nel bot. Nessuna migrazione. |
 | Rischi residui | FU-B04-A (prezzo e residuo REAL), FU-B04-C (conti della stessa casa), FU-B04-D (Betfair, parte abbinata di un ordine scaduto o cancellato). Cancellando la cronologia dei giorni precedenti diminuisce il conteggio per mercato, come già indicato dalla UI. Un ordine piazzato a mano sul sito della casa non è nel database e non conta. Una versione precedente dell'app ignora questi limiti. Il saldo è controllato solo dal ciclo del bot; in ogni caso la casa rifiuta un ordine senza fondi. |
 | Test | `tests/execution/executionLimits.test.ts` (T-B04-01…04, motore e database reali, due processi), `tests/execution/killSwitchProviders.test.ts` (ultimo controllo dei 6 adapter), `tests/api/BotEngineUncertainExposure.test.ts` (filtro per modalità), `tests/execution/RiskManager.test.ts` invariato (T-B04-05). Mutazioni: 45, tutte rilevate; cinque solo dopo un test aggiunto (tolleranza di arrotondamento, quota limite del residuo SIM LAY, due segnalate dalla revisione in O-3, data di liquidazione incoerente). |
-| Evidenze | Livello 1 (mock e harness in-process `scripts/certification/rc-b04-inprocess.cjs`: 20/20 sul bundle nuovo, 4/20 su quello di `2466d98`), più Agent37 sull'artefatto della PR (`scripts/certification/agent37-rc-b04.sh`). Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Evidenze | Livello 1 (mock e harness in-process `scripts/certification/rc-b04-inprocess.cjs`: 20/20 sul bundle nuovo, 4/20 su quello di `2466d98`), più Agent37 sull'artefatto della PR (`scripts/certification/agent37-rc-b04.sh`). Agent37 53/53 sullo SHA finale (c7933402795). Giro 2 APPROVED su `d2e54d3` (c7933248550). CI 6/6 e post-merge PASS al primo tentativo. |
 | Follow-up | FU-B04-A (P1 → RC-C02), FU-B04-B (P2 → RC-Q01), FU-B04-C (P2 → RC-I02), FU-B04-D (P1 → RC-C02, dalla revisione). |
+
+## DT-014 — RC-A01: verifica Futodds sospesa, non revocata, per gli errori transitori
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #28 / PR di RC-A01 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Base: scheda RC-A01 approvata (I-08, A-H24-01) |
+| Problema | Qualsiasi errore della verifica periodica, anche un'interruzione di rete, toglieva l'autorizzazione e fermava il bot fino all'intervento dell'utente. Nessuna attesa crescente e `Retry-After` ignorato. |
+| Alternative | (a) Mantenere l'autorizzazione durante l'errore: ordini con autorizzazione non confermata, contrario a §5. (b) Copiare la versione upstream S3: usata solo come riferimento per la classificazione. (c) Stato separato «sospesa»: `authorized` è falso, quindi ogni controllo esistente blocca gli ordini, e il solo arresto del bot viene evitato. |
+| Decisione | (c). `SessionInfo.suspended` distingue la sospensione dalla revoca. Solo una sessione già autorizzata può essere sospesa. |
+| Transitori | Nessuna risposta leggibile (rete, timeout, risposta non JSON o senza elenco), HTTP 408, 425, 429 e 5xx. Ogni altra risposta è una revoca: 401 e 403 con `tokenRejected` (kill switch `AUTH_INVALID` se il bot è in esecuzione, RC-B02), gli altri 4xx e `success: false` senza kill switch, come prima. |
+| Attese | 5, 10, 20, 40, poi 60 s; mai prima di `Retry-After` (secondi o data, per 429 e 503). Durante quell'attesa `FutoddsApi` non invia altre richieste con lo stesso token, comprese verifica manuale e lettura delle partite. Un `Retry-After` oltre un'ora è ridotto a un'ora. Una verifica manuale non rinvia il tentativo già programmato. |
+| Tempo massimo | 15 minuti dalla prima sospensione, anche se `Retry-After` è più lungo: poi revoca e arresto del bot. Costante, non impostazione, perché la scheda non prevede configurazioni. L'ultimo tentativo può durare fino a circa 93 s (tre timeout): in quel tempo gli ordini restano bloccati. |
+| Ordini | BotEngine salta il ciclo e ricontrolla prima di ogni ordine; `ExecutionEngine` richiede di nuovo la conferma mentre possiede il lock ordini e rifiuta con `NOT_SENT/NOT_AUTHORIZED`, senza chiamare la casa e senza salvare la riga. |
+| Altre correzioni | Durante la sospensione si può passare da REAL a SIMULATION, non il contrario. La risposta a una verifica iniziata prima di un cambio di token o di casa è scartata. Verifiche contemporanee condividono la stessa richiesta. Il timeout di 30 s copre anche la lettura del corpo della risposta. |
+| Motivazione | §13.4 e §5: nessun ordine senza autorizzazione confermata; continuità H24 senza nascondere una revoca reale. Token salvato e database invariati. |
+| Rischi residui | FU-A01-A (avvio senza rete). Tra l'inizio di una verifica periodica e il suo esito (fino a circa 93 s) vale ancora l'ultima conferma, come prima. La notifica all'utente fuori dalla pagina Configurazioni è in RC-M01. |
+| Test | `tests/auth/authManagerTransient.test.ts` (T-A01-01…04), `tests/auth/tokenRejected.test.ts` invariato (T-A01-05), `tests/api/BotEngineAuthSuspended.test.ts`, `tests/api/AppOrchestratorKillSwitch.test.ts`, `tests/execution/executionLimits.test.ts`. Mutazioni: 45, tutte rilevate; alcune solo dopo test aggiunti. |
+| Evidenze | Livello 1 (mock e harness in-process `scripts/certification/rc-a01-inprocess.cjs` con Futodds simulato su 127.0.0.1: 12/12 sul bundle nuovo, 3/12 su quello di `64207d7`), più Agent37 sull'artefatto della PR (`scripts/certification/agent37-rc-a01.sh`). Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | FU-A01-A (P2 → RC-M01). |

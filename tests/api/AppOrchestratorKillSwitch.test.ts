@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const m = vi.hoisted(() => ({
   userData: '',
   sent: [] as unknown[][],
-  auth: { listener: null as null | ((session: object) => void), authorized: true },
+  auth: { listener: null as null | ((session: object) => void), authorized: true, suspended: false },
   bot: { running: true }
 }))
 vi.mock('electron', () => ({
@@ -17,7 +17,7 @@ vi.mock('electron', () => ({
 }))
 vi.mock('@auth/index', () => ({
   authManager: {
-    initialize: vi.fn(), isAuthorized: () => m.auth.authorized,
+    initialize: vi.fn(), isAuthorized: () => m.auth.authorized, getSession: () => ({ authorized: m.auth.authorized, suspended: m.auth.suspended }),
     setBookmaker: vi.fn(), restoreSession: vi.fn(async () => { throw new Error('test: selection stops here') }),
     subscribe: (listener: (session: object) => void) => { m.auth.listener = listener }
   }
@@ -97,6 +97,34 @@ describe('RC-B02 — AppOrchestrator', () => {
     m.bot.running = true
     m.auth.listener!({ authorized: false, tokenStored: true, tokenRejected: true })
     expect(killSwitch.getState().record?.reason).toBe('AUTH_INVALID')
+  })
+
+  it('RC-A01: a suspended verification neither stops the bot nor activates it; the revocation does', () => {
+    m.bot.running = true
+    m.auth.listener!({ authorized: false, tokenStored: true, suspended: true })
+    expect(m.bot.running).toBe(true)
+    expect(m.sent.some(([channel]) => channel === 'auth:unauthorized')).toBe(false)
+    expect(killSwitch.isActive()).toBe(false)
+    m.auth.listener!({ authorized: false, tokenStored: true })
+    expect(m.bot.running).toBe(false)
+  })
+
+  it('RC-A01: while suspended the user can leave REAL but not enter it, and the bot does not start', async () => {
+    await storageManager.setLiveEnabled(true)
+    app.setOperationMode('REAL', true)
+    expect(app.getOperationMode()).toBe('REAL')
+    Object.assign(m.auth, { authorized: false, suspended: true })
+    try {
+      await expect(app.startBot()).rejects.toThrow('suspensa')
+      app.setOperationMode('SIMULATION')
+      expect(app.getOperationMode()).toBe('SIMULATION')
+      app.setOperationMode('REAL', true)
+      expect(app.getOperationMode()).toBe('SIMULATION')
+      m.auth.suspended = false
+      await expect(app.startBot()).rejects.toThrow('Informe o token')
+    } finally {
+      Object.assign(m.auth, { authorized: true, suspended: false })
+    }
   })
 
   it('selecting a bookmaker in REAL mode with an order left without confirmation → ON', async () => {

@@ -72,6 +72,10 @@ export interface AuthValidationResult {
   error?: string
   /** The server answered and refused the token (not a network or server failure). */
   tokenRejected?: boolean
+  /** No answer about the token (network, timeout, 408/425/429, 5xx, unreadable reply): neither valid nor refused. */
+  transient?: boolean
+  /** Wait asked by the server (Retry-After), in ms. */
+  retryAfterMs?: number
 }
 
 export interface SessionInfo {
@@ -83,6 +87,8 @@ export interface SessionInfo {
   lastValidatedAt?: string
   /** Authorization lost because the server refused the token. */
   tokenRejected?: boolean
+  /** RC-A01: an authorized session that cannot be verified now. `authorized` is false (no new order), the bot is not stopped. */
+  suspended?: boolean
 }
 
 export interface MarketLiquidityLevel {
@@ -273,6 +279,7 @@ export type NotSentReason =
   | 'KILL_SWITCH'
   | 'REAL_DISABLED'
   | 'RISK_LIMIT'
+  | 'NOT_AUTHORIZED'
 
 export type PlacementRejectionEvidence =
   | { kind: 'NOT_SENT'; reason: NotSentReason }

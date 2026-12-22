@@ -1155,7 +1155,11 @@ export function SettingsPage({
           <div className="bolt-settings__item">
             <span className="bolt-settings__label">Status do token</span>
             <span className="bolt-settings__value">
-              {session.authorized ? 'Autorizado' : 'Não autorizado'}
+              {session.authorized
+                ? 'Autorizado'
+                : session.suspended
+                  ? 'Verificação suspensa (falha temporária): nenhuma nova aposta'
+                  : 'Não autorizado'}
             </span>
           </div>
           <div className="bolt-settings__item">

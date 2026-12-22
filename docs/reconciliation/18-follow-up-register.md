@@ -78,6 +78,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B04-B | Limiti operativi non modificabili dalla UI | P2 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-B04-C | Limiti aggregati per casa e non per conto | P2 | COVERED_BY_EXISTING_CARD | RC-I02 | #53 |
 | FU-B04-D | Betfair: ordine LAPSED o CANCELLED con parte abbinata fuori dall'esposizione | P1 | COVERED_BY_EXISTING_CARD | RC-C02 | #15 |
+| FU-A01-A | Avvio senza rete: l'auto-avvio del bot non viene ripetuto | P2 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -92,7 +93,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **71**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 37, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 29, P3 30.
+Totale voci: **72**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 30, P3 30.
 
 ## 3. Schede delle voci
 
@@ -1771,6 +1772,35 @@ Totale voci: **71**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 37, BLOCKED 
 - **PR prevista:** PR di RC-C02
 - **Test richiesti:** T-C02-FU-04
 - **Criteri di accettazione:** La parte abbinata resta ACCEPTED con la quantità e la quota abbinate fino alla liquidazione; LAPSED o CANCELLED solo con abbinato zero
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-A01-A
+
+- **Titolo:** Avvio senza rete: l'auto-avvio del bot non viene ripetuto
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-A01 (#28), DT-014
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/28
+- **Commit di riferimento:** 64207d7
+- **Provider o componente:** src/api/AppOrchestrator.ts (selectBookmaker), src/auth/AuthManager.ts (restoreSession)
+- **Descrizione tecnica:** La sospensione vale solo per una sessione già autorizzata. Se la prima verifica dopo l'avvio fallisce per un errore transitorio la sessione resta non autorizzata: la verifica periodica la recupera, ma l'auto-avvio del bot, tentato una sola volta, non viene ripetuto. Comportamento preesistente.
+- **Impatto funzionale:** Dopo un riavvio del computer senza rete il bot in SIM resta fermo fino all'intervento dell'utente
+- **Impatto finanziario potenziale:** Nessuno (nessun ordine)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-M01 (supervisione H24 e bootstrap asincrono)
+- **Dipendenze:** RC-A01
+- **Issue:** #55
+- **Scheda:** RC-M01
+- **PR prevista:** PR di RC-M01
+- **Test richiesti:** T-M01-FU-02
+- **Criteri di accettazione:** Dopo il ritorno della rete il bot con auto-avvio parte una sola volta, solo in SIM; mai in REAL
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —

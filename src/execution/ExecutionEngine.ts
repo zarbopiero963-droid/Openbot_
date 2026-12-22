@@ -138,12 +138,17 @@ export class ExecutionEngine {
     eventName: string,
     marketName: string,
     /** Mode the caller's risk checks were made for; a different mode now refuses the order. */
-    checkedMode?: OperationMode
+    checkedMode?: OperationMode,
+    /** RC-A01: why the caller may no longer place (asked while owning the order lock), or null. */
+    notAuthorized?: () => string | null
   ): Promise<PlaceBetResult> {
     return storage.withOrderExecutionLock(async () => {
       // Freeze the mode for this in-flight placement; UI mode changes affect only later orders.
       const placementMode = this.mode
-      const result = checkedMode && checkedMode !== placementMode
+      const unauthorized = notAuthorized?.()
+      const result = unauthorized
+        ? notSentRejection('NOT_AUTHORIZED', `${unauthorized} — ordem não enviada`)
+        : checkedMode && checkedMode !== placementMode
         ? notSentRejection('REAL_DISABLED', 'Modo de operação alterado durante o ciclo; ordem não enviada')
         : await this.executeLocked(signal, provider, storage, eventName, marketName, placementMode)
       return { ...result, placementMode }
