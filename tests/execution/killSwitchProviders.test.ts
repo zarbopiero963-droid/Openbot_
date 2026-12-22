@@ -182,7 +182,7 @@ describe('T-B02-01 — provider mutations with the kill switch', () => {
   })
 
   it('Betfair cancelBet sends nothing (not implemented)', async () => {
-    expect(await new BetfairProvider().cancelBet('1')).toBe(false)
+    await expect(new BetfairProvider().cancelBet('1')).rejects.toMatchObject({ kind: 'UNSUPPORTED_CAPABILITY' })
     expect(h.mutations).toEqual([])
   })
 

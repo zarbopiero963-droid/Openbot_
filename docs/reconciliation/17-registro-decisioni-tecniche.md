@@ -303,7 +303,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #29 e #78 / PR di RC-B05 |
+| Issue / PR | #29 e #78 / PR #100 (merge `790080e`, 22/12/2026) |
 | Origine | AUT per le scelte tecniche (AGENTS.md §13.1–13.2). Le regole di base sono decisioni del proprietario del 20/12/2026: I-12 (DevTools), I-14 (nessuna affiliazione), #78 (nessuna opzione che nasconde l'automazione) |
 | Problema | Menu predefinito di Electron con DevTools e reload in produzione; qualsiasi link aperto fuori dall'app; IPC servito a qualunque mittente; vista Betfair senza sandbox; `ELECTRON_RENDERER_URL` accettato anche dal pacchetto; Chrome esterno avviato in modo da nascondere l'automazione. |
 | Alternative | DevTools: (a) rimuovere solo la voce di menu: `openDevTools` resta possibile; (b) `devTools: false` nella finestra e nella vista, più un menu esplicito. IPC: (a) controllo in alcuni canali; (b) un solo punto che copre tutti i canali. Diagnostica autorizzata: (a) build separata; (b) variabile d'ambiente documentata. |
@@ -318,7 +318,27 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Rischi residui | FU-B05-A (salvataggio password in Chrome), FU-B05-B (user agent fisso), FU-B05-C (fuse Electron: chi ha già accesso all'account può aprire il debugger). Una casa potrebbe rifiutare un browser che segnala l'automazione: OpenBot mostra il blocco e non lo aggira. Login reale delle tre case con le nuove opzioni: NOT EXECUTED. |
 | Harness | `rc-b02`, `rc-b03` e `rc-b04` chiamano ora l'IPC come farebbe l'interfaccia. `rc-b02` falliva dal merge di RC-B03 (7 controlli su 21) perché non apriva il gate LIVE: corretto, 21/21. |
 | Test | `tests/main/electronHardening.test.ts` (T-B05-01…04), `tests/browser/officialLinks.test.ts` (T-B05-05, T-B05-06), `tests/browser/houseChrome.test.ts` (#78), `tests/browser/betfairLoginDuringAutoRelogin.test.ts` (T-B05-FU-01, T-B05-FU-02), `tests/api/AppOrchestratorRealGate.test.ts`. T-B05-07: suite browser esistente, PASS. `tests/api/AppOrchestratorHouseLogin.test.ts` (un solo login all'avvio). Mutazioni dopo la revisione 1: 140, tutte rilevate; alcune solo dopo test aggiunti. |
-| Evidenze | Livello 1. `scripts/certification/rc-b05-electron.cjs` legge i fatti dentro l'app reale in esecuzione: 10/10 sul pacchetto Linux nuovo, 2/10 su quello di `c34acad`; Chrome è sostituito da un registratore di argomenti. Con Chromium reale e pagina vuota `navigator.webdriver` passa da `false` a `true`. Il controllo è permanente nel job `linux-install-smoke`; su Windows il job verifica che l'interfaccia sia accettata dal controllo del mittente. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Evidenze | Livello 1. `scripts/certification/rc-b05-electron.cjs` legge i fatti dentro l'app reale in esecuzione: 10/10 sul pacchetto Linux nuovo, 2/10 su quello di `c34acad`; Chrome è sostituito da un registratore di argomenti. Con Chromium reale e pagina vuota `navigator.webdriver` passa da `false` a `true`. Il controllo è permanente nel job `linux-install-smoke`; su Windows il job verifica che l'interfaccia sia accettata dal controllo del mittente. Agent37 56/56 sullo SHA finale (c7936603995). Giro 4 APPROVED su `dbd1ac2` (c7936413293). CI 6/6 e post-merge PASS al primo tentativo. |
 | Follow-up | FU-B05-A (P2 → RC-N01), FU-B05-B (P3 → RC-N01), FU-B05-C (P2 → RC-N02), FU-B05-D ed FU-B05-E (P3 → RC-N01). |
 | Revisione 1 | CHANGES_REQUESTED su `12aa08f` (PR #100, commento 7935746314): B-1…B-4 sul rifiuto della casa e o-1…o-9, tutti corretti nella stessa PR. I nuovi test hanno trovato altri due difetti, corretti: 96EX apriva l'Exchange dopo il rifiuto delle credenziali, nascondendolo; Betfair conservava il messaggio dopo la disconnessione. |
 | Revisione 2 | APPROVED su `2bfcbcc` (commento 7936335342), con due osservazioni non bloccanti registrate: FU-B05-D e FU-B05-E. |
+
+## DT-017 — RC-G02: capability dichiarate e nessun risultato vuoto al posto di «non supportato»
+
+DT-016 appartiene a RC-B06 (PR #101, in bozza).
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #34 / PR di RC-G02 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Il requisito «non supportato ≠ lista vuota» è della scheda (A-UNAE-CONTRACT). |
+| Problema | `getOpenBets` e `getBetHistory` rispondevano `[]` in tutti gli adapter e `cancelBet` di Betfair `false`: indistinguibili da «nessun ordine» e «cancellazione rifiutata». BetDEX, Magic e 4casters/Golazo fornivano al SIM un mercato vuoto `CLOSED`. |
+| Alternative | (a) metodi facoltativi: chi chiama può ignorarne l'assenza; (b) risultato con un campo «supportato»: resta facile leggerlo come vuoto; (c) `capabilities()` più un errore dedicato. |
+| Decisione | (c). `capabilities()` dichiara dieci funzioni come SUPPORTED, UNSUPPORTED o BLOCKED, con il motivo; i metodi non disponibili lanciano `UnsupportedCapability` senza interpellare la casa. La dichiarazione è immutabile e fa parte del tipo `BettingProvider`: un adapter nuovo non compila senza. |
+| Errori | `ProviderError` con un tipo comune: funzione non disponibile, non configurato, non connesso, login non riuscito, non trovato, dati non disponibili. Riguarda letture e connessione, mai l'esito di un ordine, che resta quello di RC-G01. |
+| Difetti trovati | Betfair `getMarketData` restituiva il primo mercato della risposta anche se diverso da quello chiesto (il SIM lo scartava già per identità); una lettura fallita diventava «mercato non trovato». Corretti entrambi. |
+| Chiamanti | `getOpenBets`, `getBetHistory` e `cancelBet` di Betfair non hanno chiamanti. Il SIM trasformava già un errore di `getMarketData` in un ordine REJECTED: ora il motivo dice che la funzione manca. |
+| Motivazione | §4 (uno stub non prova l'assenza di ordini), §13.4 principi 2 e 8. Nessun cambio a ordini, chiavi di idempotenza o schema del database. |
+| Rischi residui | SUPPORTED significa «presente nel codice e provato con dati simulati», non certificato. FU-G02-A, FU-G02-B. |
+| Test | `tests/contract/providerContract.test.ts` (T-G02-01, T-G02-02): una prova per ogni funzione dichiarata SUPPORTED di ogni casa; la suite fallisce se dichiarazioni, prove o matrice non coincidono. `scripts/certification/rc-g02-inprocess.cjs` ripete i controlli sul codice compilato: 18/18, 1/18 su `790080e`. |
+| Follow-up | FU-G02-A (P2 → RC-H06), FU-G02-B (P3 → RC-H07). |

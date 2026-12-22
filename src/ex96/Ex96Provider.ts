@@ -65,6 +65,8 @@ import {
   type Ex96MarketPrices,
   type Ex96SettledBet
 } from './ex96Parser'
+import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
+import type { ProviderCapabilities } from '@bolt-types/index'
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -72,6 +74,12 @@ function delay(ms: number): Promise<void> {
 
 const CATALOGUE_TTL_MS = 60_000
 const PRICE_MAX_AGE_MS = 8_000
+
+const CAPABILITIES = declareCapabilities({
+  openOrders: { status: 'UNSUPPORTED', note: 'lista de ordens abertas não implementada' },
+  orderHistory: { status: 'UNSUPPORTED', note: 'histórico não implementado' },
+  referenceLookup: { status: 'UNSUPPORTED', note: 'consulta por referência não implementada' }
+})
 
 export class Ex96Provider implements BettingProvider {
   private readonly sleep: (ms: number) => Promise<void>
@@ -93,6 +101,10 @@ export class Ex96Provider implements BettingProvider {
     { market: Market; selectionId: string; selectionName: string; odds: number } | null
   >()
   private priceCache = new Map<string, Ex96MarketPrices>()
+
+  capabilities(): ProviderCapabilities {
+    return CAPABILITIES
+  }
 
   isConnected(): boolean {
     return this.connected && ex96Session.isConnected()
@@ -291,10 +303,10 @@ export class Ex96Provider implements BettingProvider {
 
   async getMarketData(marketId: string): Promise<Market> {
     const cachedMarket = [...this.marketCache.values()].flat().find((market) => market.id === marketId)
-    if (!cachedMarket) throw new Error(`Mercado ${marketId} não encontrado no catálogo 96EX`)
+    if (!cachedMarket) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado no catálogo 96EX`)
     const catalogues = await this.getCatalogues(cachedMarket.eventId)
     if (!catalogues.some((item) => item.marketId === marketId)) {
-      throw new Error(`Mercado ${marketId} não encontrado no catálogo atualizado 96EX`)
+      throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado no catálogo atualizado 96EX`)
     }
     const prices = await this.readPrices(cachedMarket.eventId, [marketId], false)
     const freshMarket = buildMarkets(cachedMarket.eventId, catalogues, prices)
@@ -302,7 +314,7 @@ export class Ex96Provider implements BettingProvider {
     if (!freshMarket || freshMarket.selections.every((selection) =>
       selection.backAvailable === undefined && selection.layAvailable === undefined
     )) {
-      throw new Error(`Prezzi eseguibili aggiornati non disponibili per il mercato 96EX ${marketId}`)
+      throw new ProviderError('DATA_UNAVAILABLE', `Prezzi eseguibili aggiornati non disponibili per il mercato 96EX ${marketId}`)
     }
     return freshMarket
   }
@@ -787,11 +799,11 @@ export class Ex96Provider implements BettingProvider {
   }
 
   async getOpenBets(): Promise<BetRecord[]> {
-    return []
+    return unsupported('ex96', 'openOrders', this.capabilities())
   }
 
   async getBetHistory(): Promise<BetRecord[]> {
-    return []
+    return unsupported('ex96', 'orderHistory', this.capabilities())
   }
 
   async readOfferState(offerId: string): Promise<Ex96CurrentBet | null> {

@@ -23,6 +23,8 @@ import {
   resolveDynamicScoreMarket
 } from './dynamicScoreMarket'
 import { parseMarketsFromResponse, mergeMarketCatalogueWithBook } from './responseParser'
+import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
+import type { ProviderCapabilities } from '@bolt-types/index'
 
 function marketsHaveOdds(markets: Market[]): boolean {
   return markets.some((market) =>
@@ -31,6 +33,13 @@ function marketsHaveOdds(markets: Market[]): boolean {
     )
   )
 }
+
+const CAPABILITIES = declareCapabilities({
+  cancelOrder: { status: 'UNSUPPORTED', note: 'cancelamento não implementado' },
+  openOrders: { status: 'UNSUPPORTED', note: 'lista de ordens abertas não implementada' },
+  orderHistory: { status: 'UNSUPPORTED', note: 'histórico não implementado' },
+  referenceLookup: { status: 'BLOCKED', note: 'documentação oficial da consulta por customerRef inacessível' }
+})
 
 export class BetfairProvider implements BettingProvider {
   private connected = false
@@ -42,6 +51,10 @@ export class BetfairProvider implements BettingProvider {
     string,
     { market: Market; selectionId: string; selectionName: string; odds: number } | null
   >()
+
+  capabilities(): ProviderCapabilities {
+    return CAPABILITIES
+  }
 
   isConnected(): boolean {
     return this.connected && betfairBrowser.isConnected()
@@ -177,15 +190,15 @@ export class BetfairProvider implements BettingProvider {
 
   async getMarketData(marketId: string): Promise<Market> {
     // SIM matching must use a fresh market book, never the older catalogue cache.
-    if (!betfairBrowser.isConnected()) throw new Error('Sessão Betfair não disponível')
+    if (!betfairBrowser.isConnected()) throw new ProviderError('NOT_CONNECTED', 'Sessão Betfair não disponível')
 
     const bookResult = await betfairApiExecutor.getMarketBook(betfairBrowser.getWebContents(), [marketId])
+    // A failed read says nothing about the market.
+    if (!bookResult.ok) throw new ProviderError('DATA_UNAVAILABLE', `Betfair: leitura do mercado ${marketId} falhou: ${bookResult.error ?? `HTTP ${bookResult.status ?? '?'}`}`)
     const bookData = bookResult.data ?? bookResult
-    const markets = parseMarketsFromResponse(bookData, '')
-
-    if (markets.length === 0) throw new Error(`Mercado ${marketId} não encontrado`)
-
-    return markets[0]
+    const found = parseMarketsFromResponse(bookData, '').find((market) => market.id === marketId)
+    if (!found) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado`)
+    return found
   }
 
   async resolveMarketSelection(
@@ -340,15 +353,15 @@ export class BetfairProvider implements BettingProvider {
 
   async cancelBet(betId: string): Promise<boolean> {
     void betId
-    return false
+    return unsupported('betfair', 'cancelOrder', this.capabilities())
   }
 
   async getOpenBets(): Promise<BetRecord[]> {
-    return []
+    return unsupported('betfair', 'openOrders', this.capabilities())
   }
 
   async getBetHistory(): Promise<BetRecord[]> {
-    return []
+    return unsupported('betfair', 'orderHistory', this.capabilities())
   }
 
   clearMarketCache(): void {

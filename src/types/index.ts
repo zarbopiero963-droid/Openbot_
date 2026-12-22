@@ -538,15 +538,43 @@ export interface DiagnosticExportResult {
   report: DiagnosticSessionReport
 }
 
+/** What an adapter can do for the common contract (RC-G02). */
+export type ProviderCapability =
+  | 'balance'
+  | 'markets'
+  /** Current prices and sizes of one market, good enough for the SIM matching. */
+  | 'executableSnapshot'
+  | 'placeOrder'
+  | 'cancelOrder'
+  | 'openOrders'
+  | 'orderHistory'
+  /** State of one order from its provider identifier. */
+  | 'orderStatus'
+  /** Search of an order by our stable reference, after an uncertain outcome. */
+  | 'referenceLookup'
+  /** Profit or loss of one order as computed by the provider. */
+  | 'settledResult'
+
+export interface CapabilityDeclaration {
+  /** SUPPORTED: implemented in the adapter, not certified with the real provider. BLOCKED: an external condition is missing. */
+  status: 'SUPPORTED' | 'UNSUPPORTED' | 'BLOCKED'
+  note?: string
+}
+
+export type ProviderCapabilities = Readonly<Record<ProviderCapability, CapabilityDeclaration>>
+
 export interface BettingProvider {
+  capabilities(): ProviderCapabilities
   connect(): Promise<void>
   disconnect(): Promise<void>
   getBalance(): Promise<number>
   getMarkets(eventId: string): Promise<Market[]>
+  /** Throws UnsupportedCapability without 'executableSnapshot'. */
   getMarketData(marketId: string): Promise<Market>
   /** Optional pure local reference generator for providers with native reference lookup. */
   createClientReference?(request: PlaceBetRequest): string
   placeBet(request: PlaceBetRequest): Promise<PlaceBetResult>
+  /** These three throw UnsupportedCapability when not available: never false or [] in its place. */
   cancelBet(betId: string): Promise<boolean>
   getOpenBets(): Promise<BetRecord[]>
   getBetHistory(): Promise<BetRecord[]>
