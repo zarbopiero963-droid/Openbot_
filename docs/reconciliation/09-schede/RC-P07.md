@@ -134,3 +134,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Uso reale read-only di 4casters.
+
+### Follow-up integrati (registro 18)
+
+Voce aggiunta dalla PR di RC-D03; fa parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-D03-A** — Formato reale del book v2 (segno di `spread`, `mockOrder`, `isMarketOpen`, campi di identità). Test: T-P07-FU-01.

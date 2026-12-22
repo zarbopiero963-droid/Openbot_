@@ -134,3 +134,4 @@ SIM BetDEX.
 - `getMarketData` legge ogni volta il mercato (`GET /markets?ids=…`) e i prezzi (`GET /market-prices`) e restituisce tutti i livelli dei due lati, solo per l'esito dell'ordine.
 - L'ordine paper è rifiutato se la partita non è una sola, il mercato è di un altro evento, non è aperto o non è in USDC, se mancano prezzi o quantità, o se una lettura fallisce.
 - Non incluso: il ritardo degli ordini dal vivo (FU-D02-B).
+- Chiusura: PR #109, merge `2263594` (22/12/2026), giro 2 APPROVED su `1a1650c`; Agent37 70/70; post-merge PASS (rapporto c7962576588).

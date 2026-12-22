@@ -2,7 +2,7 @@ import type { BetSide } from '@bolt-types/index'
 import { resolveBetdexTarget, type BetdexTarget } from '@betdex/betdexMarkets'
 import type { MarketResolveContext } from '@betfair/betfairTeamNames'
 import { americanToDecimal } from './fourcastersOdds'
-import type { FcBookByLine, FcBookOrder, FcGame, FcMarketType, FcParticipant, FcSingleOrderbook } from './types'
+import type { FcBookByLine, FcBookOrder, FcFlatGame, FcFlatOrder, FcGame, FcMarketType, FcParticipant, FcSingleOrderbook } from './types'
 
 /** Mercado + seleção do OpenBot (chave Betfair) → o que procurar. A tradução é a mesma da BetDEX. */
 export type FourcastersTarget = BetdexTarget
@@ -73,7 +73,7 @@ export function teamNameSimilarity(a: string, b: string): number {
   return common / Math.min(left.size, right.size)
 }
 
-export function participantsOf(game: FcGame): { home?: FcParticipant; away?: FcParticipant } {
+export function participantsOf(game: Pick<FcGame, 'participants'>): { home?: FcParticipant; away?: FcParticipant } {
   const list = game.participants ?? []
   return {
     home: list.find((item) => item.homeAway === 'home'),
@@ -122,7 +122,13 @@ function propGame(book: FcSingleOrderbook, role: 'btts' | 'teamTotalHome' | 'tea
   return props.find((game) => wanted.test(game.cheapDataUID ?? ''))
 }
 
-export function gameRoleFor(target: FourcastersTarget, swapped = false): FourcastersGameRole {
+/** What the market id says of a market: everything but the selection. */
+export type FourcastersScope =
+  | { kind: 'result' | 'handicap'; period: 'FT' | 'HT' }
+  | { kind: 'total'; period: 'FT' | 'HT'; line: number; team?: 'h' | 'a' }
+  | { kind: 'btts' }
+
+export function gameRoleFor(target: FourcastersTarget | FourcastersScope, swapped = false): FourcastersGameRole {
   switch (target.kind) {
     case 'btts':
       return 'btts'
@@ -299,7 +305,7 @@ export function levelOddsForRisk(levels: FourcastersLevel[], risk: number): numb
  * Mercado estável (`4c|<jogo principal>|<mercado>`), igual antes e depois do apito e
  * para a favor/contra — é a chave do controle de entradas duplicadas.
  */
-export function buildFourcastersMarketId(rootGameID: string, target: FourcastersTarget): string {
+export function buildFourcastersMarketId(rootGameID: string, target: FourcastersTarget | FourcastersScope): string {
   let scope: string
   switch (target.kind) {
     case 'result':
@@ -321,6 +327,89 @@ export function parseFourcastersMarketId(value: string): { rootGameID: string; s
   const [prefix, rootGameID, ...scope] = value.split('|')
   if (prefix !== '4c' || !rootGameID || scope.length === 0) return undefined
   return { rootGameID, scope: scope.join('|') }
+}
+
+/** Inverse of buildFourcastersMarketId; undefined for anything that function does not write. */
+export function parseFourcastersScope(marketId: string): { rootGameID: string; scope: FourcastersScope } | undefined {
+  const ref = parseFourcastersMarketId(marketId)
+  if (!ref) return undefined
+  const [kind, second, third] = ref.scope.split(':')
+  const period = second as 'FT' | 'HT'
+  let scope: FourcastersScope
+  if (kind === 'result') scope = { kind, period }
+  else if (kind === 'spread') scope = { kind: 'handicap', period }
+  else if (kind === 'total') scope = { kind, period, line: Number(third) }
+  else if (kind === 'teamtotal') scope = { kind: 'total', period: 'FT', line: Number(third), team: second as 'h' | 'a' }
+  else if (kind === 'btts') scope = { kind }
+  else return undefined
+  if (kind === 'teamtotal' ? !['h', 'a'].includes(second) : kind !== 'btts' && !['FT', 'HT'].includes(second)) return undefined
+  if (scope.kind === 'total' && !Number.isFinite(scope.line)) return undefined
+  return buildFourcastersMarketId(ref.rootGameID, scope) === marketId ? { rootGameID: ref.rootGameID, scope } : undefined
+}
+
+/**
+ * Offers of the flat book for one market, by selection id. An offer counts only when it names the same game, market,
+ * line and side as the list it is in. Own orders and test orders (`mockOrder`) cannot be taken.
+ */
+export function flatLevels(game: FcFlatGame, scope: FourcastersScope): Map<string, FourcastersLevel[]> {
+  const { home, away } = participantsOf(game)
+  const out = new Map<string, FourcastersLevel[]>()
+  const collect = (
+    orders: FcFlatOrder[] | undefined,
+    type: FcMarketType,
+    fieldsOf: (order: FcFlatOrder) => Pick<FourcastersOrderFields, 'side' | 'market' | 'number'> | undefined
+  ): void => {
+    for (const order of Array.isArray(orders) ? orders : []) {
+      if (!order || order.type !== type || order.gameID !== game.id) continue
+      if (order.createdBy !== undefined || (order.mockOrder !== undefined && order.mockOrder !== false)) continue
+      if (!Number.isInteger(order.odds) || Math.abs(order.odds) < 100) continue
+      if (order.sumUntaken === undefined || !Number.isFinite(order.sumUntaken) || order.sumUntaken <= 0) continue
+      const fields = fieldsOf(order)
+      if (!fields) continue
+      const id = buildFourcastersSelectionId({ gameID: game.id, type, ...fields })
+      out.set(id, [...(out.get(id) ?? []), { odds: order.odds, risk: order.sumUntaken }])
+    }
+  }
+  const byTeam = (team: FcParticipant | undefined) => (order: FcFlatOrder) =>
+    team?.id && order.participantID === team.id ? { side: team.id } : undefined
+
+  switch (scope.kind) {
+    case 'result': {
+      const outcome = (market: string | undefined) => (order: FcFlatOrder) =>
+        market && order.market === market && (order.side === 'yes' || order.side === 'no') ? { side: order.side, market } : undefined
+      collect(game.homeMoneylines1x2, 'moneyline1x2', outcome(home?.id))
+      collect(game.awayMoneylines1x2, 'moneyline1x2', outcome(away?.id))
+      collect(game.draw1x2, 'moneyline1x2', outcome('draw'))
+      break
+    }
+    case 'total':
+      for (const side of ['over', 'under'] as const) {
+        collect(game[side], 'total', (order) => (order.OU === side && order.total === scope.line ? { side, number: scope.line } : undefined))
+      }
+      break
+    case 'handicap':
+      for (const [orders, team] of [[game.homeSpreads, home], [game.awaySpreads, away]] as const) {
+        collect(orders, 'spread', (order) => {
+          const fields = byTeam(team)(order)
+          return fields && typeof order.spread === 'number' ? { ...fields, number: order.spread } : undefined
+        })
+      }
+      break
+    case 'btts':
+      collect(game.homeMoneylines, 'moneyline', byTeam(home))
+      collect(game.awayMoneylines, 'moneyline', byTeam(away))
+  }
+  for (const levels of out.values()) levels.sort((a, b) => americanToDecimal(b.odds) - americanToDecimal(a.odds))
+  return out
+}
+
+/**
+ * Stricter than isFourcastersGameTradable, for the simulator: the game must say that it has not ended. `isMarketOpen`
+ * is not in the official documentation: without it, a game that is not live is open only before its start.
+ */
+export function isFlatGameOpen(game: FcFlatGame, now: number): boolean {
+  if (game.ended !== false || (game.isMarketOpen !== undefined && game.isMarketOpen !== true)) return false
+  return game.isMarketOpen === true || game.live === true || (game.live === false && Date.parse(game.start ?? '') > now)
 }
 
 /** `<gameID>|<type>|<side>|<market>|<number>` — os campos da ordem na 4casters. */

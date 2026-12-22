@@ -13,7 +13,7 @@ Golazo usa lo stesso adapter di 4casters; la compatibilità del servizio non è 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `balance` | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | UNSUPPORTED |
 | `markets` | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | UNSUPPORTED |
-| `executableSnapshot` | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED |
+| `executableSnapshot` | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | UNSUPPORTED |
 | `placeOrder` | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED |
 | `cancelOrder` | UNSUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | UNSUPPORTED |
 | `openOrders` | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED |
@@ -38,11 +38,9 @@ Golazo usa lo stesso adapter di 4casters; la compatibilità del servizio non è 
 - magicmarkets · `placeOrder`: só apostas a favor em REAL: a aposta contra ainda não é enviada
 - magicmarkets · `openOrders`: lista de ordens abertas não implementada
 - magicmarkets · `orderHistory`: histórico não implementado
-- fourcasters · `executableSnapshot`: preços e quantidades executáveis não implementados
 - fourcasters · `openOrders`: lista de ordens abertas não implementada
 - fourcasters · `orderHistory`: histórico não implementado
 - fourcasters · `referenceLookup`: ainda não usada na recuperação automática
-- golazo · `executableSnapshot`: preços e quantidades executáveis não implementados
 - golazo · `openOrders`: lista de ordens abertas não implementada
 - golazo · `orderHistory`: histórico não implementado
 - golazo · `referenceLookup`: ainda não usada na recuperação automática

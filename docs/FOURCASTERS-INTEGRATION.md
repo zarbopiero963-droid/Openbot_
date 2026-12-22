@@ -161,6 +161,19 @@ Em modo **Real**, o resultado vem só da API: o `result` das linhas liquidadas, 
 
 Em **Simulação**, vale a liquidação por placar Futodds, como nas outras casas.
 
+## Preços na simulação
+
+A ordem simulada usa sempre uma leitura nova, nunca o cache: `GET /exchange/getSingleOrderbook` do jogo principal diz qual jogo tem o mercado agora (principal, ao vivo, 1º tempo ou prop), e `GET /exchange/v2/getOrderbook?gameID=` dá as ofertas dele (`FourcastersProvider.getMarketData`). Vale para a 4casters e para a Golazo, cada uma com a sua chave.
+
+- `odds` é a odd de quem toma e `sumUntaken` é quanto dá para arriscar. No exemplo oficial, +330 com 1151,04 disponíveis corresponde a uma oferta de 3798,43 (1151,04 × 3,3).
+- Contra: a mesma oferta vista do outro lado, com odd `D/(D−1)` e quantidade `risco × (D−1)`.
+- Ofertas da própria conta (`createdBy`) e de teste (`mockOrder`) não contam.
+- A odd não é arredondada: se a odd do sinal, com duas casas, ficar acima da melhor oferta, a ordem simulada não casa, como a ordem limite real.
+
+A ordem é recusada sem jogo ligado ao Futodds, sem oferta, com o jogo encerrado ou o mercado fechado, com handicap ao vivo ou com a leitura falha.
+
+A simulação não aplica o atraso das ordens ao vivo (`liveDelayMs`) nem o mínimo de US$ 10 para deixar o restante no livro.
+
 A cada ciclo o `SettlementService.refreshFourcastersOrders` atualiza as ordens abertas e as recusadas há menos de 24 h (caso a ordem tenha entrado apesar do erro), cancela o que passou da duração e só marca LAPSED depois de 60 s.
 
 ## Dicas CSV e mapeamento Betfair → 4casters

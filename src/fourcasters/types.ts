@@ -56,6 +56,28 @@ export interface FcGame {
   draw1x2?: { drawYes?: FcBookOrder[]; drawNo?: FcBookOrder[] }
 }
 
+/** Offer of the flat book: it names its own market, line and side (OpenAPI `OrderbookOrder`). */
+export interface FcFlatOrder extends FcBookOrder {
+  gameID?: string
+  /** Present only on the orders of the caller. */
+  createdBy?: string
+  mockOrder?: boolean
+}
+
+/** Game of the flat book (`/exchange/v2/getOrderbook`). */
+export interface FcFlatGame
+  extends Pick<FcGame, 'id' | 'league' | 'start' | 'ended' | 'live' | 'isMarketOpen' | 'participants'> {
+  awayMoneylines?: FcFlatOrder[]
+  homeMoneylines?: FcFlatOrder[]
+  awaySpreads?: FcFlatOrder[]
+  homeSpreads?: FcFlatOrder[]
+  over?: FcFlatOrder[]
+  under?: FcFlatOrder[]
+  homeMoneylines1x2?: FcFlatOrder[]
+  awayMoneylines1x2?: FcFlatOrder[]
+  draw1x2?: FcFlatOrder[]
+}
+
 export interface FcSingleOrderbook {
   game?: FcGame
   childGames?: FcGame[]

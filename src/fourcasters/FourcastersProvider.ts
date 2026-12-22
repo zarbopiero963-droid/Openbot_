@@ -6,7 +6,9 @@ import type {
   BetRecord,
   BetSide,
   BettingProvider,
+  Game,
   Market,
+  MarketLiquidityLevel,
   PlaceBetRequest,
   PlaceBetResult
 } from '@bolt-types/index'
@@ -28,12 +30,15 @@ import {
   buildFourcastersLeg,
   buildFourcastersMarketId,
   buildFourcastersSelectionId,
+  flatLevels,
   gameRoleFor,
+  isFlatGameOpen,
   isFourcastersGameTradable,
   isHomeAwaySwapped,
   levelOddsForRisk,
   levelsForOrder,
   parseFourcastersMarketId,
+  parseFourcastersScope,
   parseFourcastersSelectionId,
   pickGameForRole,
   resolveFourcastersTarget,
@@ -45,6 +50,7 @@ import {
   classifyFourcastersBets,
   describeFourcastersPlaceError,
   openBotOdds,
+  openBotStake,
   summarizePlaceFills,
   type FourcastersOrderSnapshot
 } from './fourcastersOrderStatus'
@@ -54,6 +60,13 @@ import { ProviderError, declareCapabilities, unsupported } from '../execution/pr
 import type { ProviderCapabilities } from '@bolt-types/index'
 
 const BOOK_CACHE_MS = 5000
+/** The simulator waits 3 s for a snapshot: one more attempt, not two. */
+const SNAPSHOT_RETRIES = 1
+
+/** Removes binary floating-point noise, not precision: the price is not rounded. */
+function withoutNoise(value: number): number {
+  return Number(value.toPrecision(12))
+}
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -113,7 +126,6 @@ function riskFor(side: BetSide, stake: number, legDecimal: number): number {
 }
 
 const CAPABILITIES = declareCapabilities({
-  executableSnapshot: { status: 'UNSUPPORTED', note: 'preços e quantidades executáveis não implementados' },
   openOrders: { status: 'UNSUPPORTED', note: 'lista de ordens abertas não implementada' },
   orderHistory: { status: 'UNSUPPORTED', note: 'histórico não implementado' }
 }, {
@@ -293,9 +305,55 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
     }))
   }
 
+  /**
+   * RC-D03: the offers that an order would take now, read at every call (never from the cache). The market id does not
+   * say which game has the market now (before the start, or live): the book of the root game does. Both sides are in
+   * the convention of OpenBot: a LAY is the same order seen from the other side (price D/(D−1), size = its winnings).
+   */
   async getMarketData(marketId: string): Promise<Market> {
-    void marketId
-    return unsupported(this.bookmaker, 'executableSnapshot', this.capabilities())
+    if (!this.connected) throw new ProviderError('NOT_CONNECTED', `${this.label} desconectada`)
+    const ref = parseFourcastersScope(marketId)
+    if (!ref) throw new ProviderError('NOT_FOUND', `Mercado ${this.label} ${marketId} inválido`)
+    const known = this.localGame(ref.rootGameID)
+    if (!known) throw new ProviderError('NOT_FOUND', `${this.label}: jogo ${ref.rootGameID} não identificado`)
+
+    const root = await this.api.singleOrderbook(ref.rootGameID, SNAPSHOT_RETRIES)
+    if (root?.game?.id !== ref.rootGameID) {
+      throw new ProviderError('DATA_UNAVAILABLE', `${this.label}: leitura do jogo ${ref.rootGameID} falhou`)
+    }
+    const { game: picked, live } = pickGameForRole(root, gameRoleFor(ref.scope, isHomeAwaySwapped(root.game, known)))
+    if (!picked?.id || (live && ref.scope.kind === 'handicap')) {
+      throw new ProviderError('NOT_FOUND', `${this.label}: mercado ${marketId} não operado agora`)
+    }
+    const game = await this.api.orderbook(picked.id, SNAPSHOT_RETRIES)
+    if (!game) throw new ProviderError('DATA_UNAVAILABLE', `${this.label}: leitura do livro ${picked.id} falhou`)
+
+    const offers = (levels: FourcastersLevel[], side: BetSide): MarketLiquidityLevel[] =>
+      levels.map(({ odds, risk }) => {
+        const decimal = americanToDecimal(odds)
+        return { odds: withoutNoise(openBotOdds(decimal, side)), available: withoutNoise(openBotStake(risk, decimal, side)) }
+      })
+    return {
+      id: marketId,
+      eventId: String(known.id),
+      name: marketId,
+      type: '4CASTERS',
+      status: isFourcastersGameTradable(picked) && isFlatGameOpen(game, Date.now()) ? 'OPEN' : 'SUSPENDED',
+      selections: [...flatLevels(game, ref.scope)].map(([id, levels]) => ({
+        id,
+        name: id,
+        backOffers: offers(levels, 'BACK'),
+        layOffers: offers(levels, 'LAY')
+      }))
+    }
+  }
+
+  /** The game linked to a 4casters game; undefined when there is none, or more than one. */
+  private localGame(rootGameID: string): Game | undefined {
+    const games = futoddsClient.getKnownGames().filter(
+      (game) => (game.fourcastersGameId ?? futoddsClient.getFourcastersLink(game.fixtureId)?.eventId) === rootGameID
+    )
+    return games.length === 1 ? games[0] : undefined
   }
 
   async resolveMarketSelection(

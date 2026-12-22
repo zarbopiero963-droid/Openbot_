@@ -131,8 +131,12 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-D01-D | Magic Markets: quale età misurare per i prezzi nella simulazione | P2 | COVERED_BY_EXISTING_CARD | RC-D05 | #39 |
 | FU-D02-A | BetDEX: formato di mercati e prezzi non confermato con risposte reali | P2 | BLOCKED | RC-P09 | #69 |
 | FU-D02-B | BetDEX: ritardo degli ordini dal vivo non applicato nella simulazione | P2 | COVERED_BY_EXISTING_CARD | RC-D05 | #39 |
+| FU-D03-A | 4casters: formato del book v2 non confermato con risposte reali | P2 | BLOCKED | RC-P07 | #67 |
+| FU-D03-B | 4casters/Golazo: il prezzo del segnale, arrotondato a due decimali, può non prendere la migliore offerta | P2 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
+| FU-D03-C | 4casters/Golazo: il segnale conta le offerte proprie e quelle di prova | P3 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
+| FU-D03-D | 4casters/Golazo: ritardo dal vivo e minimo del book non applicati nella simulazione | P2 | COVERED_BY_EXISTING_CARD | RC-D05 | #39 |
 
-Totale voci: **111**. Per stato: COVERED_BY_EXISTING_CARD 55, BLOCKED 10, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 43, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 53, P3 45.
+Totale voci: **115**. Per stato: COVERED_BY_EXISTING_CARD 58, BLOCKED 11, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 43, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 56, P3 46.
 
 ## 3. Schede delle voci
 
@@ -2891,6 +2895,122 @@ Totale voci: **111**. Per stato: COVERED_BY_EXISTING_CARD 55, BLOCKED 10, WAITIN
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
 
+### FU-D03-A
+
+- **Titolo:** 4casters: formato del book v2 non confermato con risposte reali
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-D03 (#37), DT-025
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/37
+- **Commit di riferimento:** 2263594
+- **Provider o componente:** src/fourcasters (getMarketData)
+- **Descrizione tecnica:** Lo snapshot segue l'OpenAPI 1.0.0 e gli esempi ufficiali. Non sono confermati con una risposta della casa: il segno di `spread` nel formato piatto (il codice lo tratta come la linea della squadra puntata, come le chiavi del formato annidato), la presenza costante di `gameID`, `market`, `side`, `OU`, `total` e `participantID`, il significato di `mockOrder`, e `isMarketOpen`, che la documentazione non elenca.
+- **Impatto funzionale:** Se un campo manca, la simulazione rifiuta l'ordine; se il segno dello spread è opposto, gli handicap simulati usano la linea sbagliata
+- **Impatto finanziario potenziale:** Nessuno: riguarda la simulazione
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Verificabile solo con una lettura reale autorizzata (RC-P07): non esiste una sandbox. Per Golazo la stessa verifica spetta a RC-P08, dopo RC-H13
+- **Dipendenze:** RC-P07
+- **Issue:** #67
+- **Scheda:** RC-P07
+- **PR prevista:** PR di RC-P07
+- **Test richiesti:** T-P07-FU-01
+- **Criteri di accettazione:** Campi confermati in sola lettura confrontando i due formati, oppure codice corretto
+- **Certificazione richiesta:** Livello 4
+- **Autorizzazioni esterne:** Autorizzazione read-only dell'utente (RC-P07)
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D03-B
+
+- **Titolo:** 4casters/Golazo: il prezzo del segnale, arrotondato a due decimali, può non prendere la migliore offerta
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-D03 (#37), DT-025
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/37
+- **Commit di riferimento:** 2263594
+- **Provider o componente:** src/fourcasters/FourcastersProvider.ts (resolveMarketSelection, pickOrderOdds)
+- **Descrizione tecnica:** Il segnale arrotonda a due decimali il prezzo della migliore offerta. Se l'arrotondamento è a favore, l'ordine limite parte con una quota americana migliore di quella offerta e resta nel book: −179 (1,5587) diventa 1,56, cioè −178. Succede in 140 quote americane su 601 (tra −400 e +400) per BACK e in 156 per LAY. Il simulatore fa lo stesso. «Só tomar» invece in REAL prende l'offerta, limitato solo dalla fascia della strategia, mentre il simulatore applica il prezzo del segnale. Il comportamento REAL c'era già.
+- **Impatto funzionale:** Ordini che non si abbinano subito, benché il segnale nasca da un'offerta disponibile; in «só tomar» la simulazione può dare LAPSED dove il REAL abbinerebbe
+- **Impatto finanziario potenziale:** Occasioni perse; nessun prezzo peggiore di quello richiesto
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H12: cambia l'invio degli ordini, escluso da RC-D03
+- **Dipendenze:** RC-D03
+- **Issue:** #48
+- **Scheda:** RC-H12
+- **PR prevista:** PR di RC-H12
+- **Test richiesti:** T-H12-FU-07
+- **Criteri di accettazione:** Un ordine senza tick di svantaggio può prendere l'offerta da cui nasce; stessa regola in REAL e in SIM
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D03-C
+
+- **Titolo:** 4casters/Golazo: il segnale conta le offerte proprie e quelle di prova
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-D03 (#37), DT-025
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/37
+- **Commit di riferimento:** 2263594
+- **Provider o componente:** src/fourcasters/fourcastersMarkets.ts (toLevels)
+- **Descrizione tecnica:** L'OpenAPI indica le offerte del chiamante (`createdBy`) e quelle con `mockOrder`. Lo snapshot del simulatore le esclude; il segnale e la scelta del prezzo di «só tomar» leggono il formato annidato e le contano. Il difetto c'era già.
+- **Impatto funzionale:** Il segnale può mostrare il prezzo della propria offerta
+- **Impatto finanziario potenziale:** Basso: un ordine REAL può partire con un prezzo che nessun altro offre; resta il limite della fascia della strategia
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H12: cambia l'invio degli ordini, escluso da RC-D03
+- **Dipendenze:** RC-D03
+- **Issue:** #48
+- **Scheda:** RC-H12
+- **PR prevista:** PR di RC-H12
+- **Test richiesti:** T-H12-FU-08
+- **Criteri di accettazione:** Segnale e ordine calcolati senza offerte proprie e di prova
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D03-D
+
+- **Titolo:** 4casters/Golazo: ritardo dal vivo e minimo del book non applicati nella simulazione
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-D03 (#37), DT-025
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/37
+- **Commit di riferimento:** 2263594
+- **Provider o componente:** src/fourcasters, src/execution/SimulationOrderAdapter.ts
+- **Descrizione tecnica:** Dal vivo 4casters trattiene un ordine per il tempo indicato da `liveDelayMs` prima di abbinarlo; il simulatore lo abbina subito. Inoltre un ordine il cui resto darebbe meno di 10 USD alla controparte parte in REAL come «só tomar», mentre nel simulatore il resto rimane aperto.
+- **Impatto funzionale:** Dal vivo la simulazione può abbinare a prezzi che dopo il ritardo non ci sarebbero più; un resto piccolo resta aperto
+- **Impatto finanziario potenziale:** Nessuno diretto: i risultati simulati possono essere migliori di quelli reali
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-D05, che riguarda la latenza nel simulatore, con FU-D02-B
+- **Dipendenze:** RC-D03
+- **Issue:** #39
+- **Scheda:** RC-D05
+- **PR prevista:** PR di RC-D05
+- **Test richiesti:** T-D05-FU-03
+- **Criteri di accettazione:** L'ordine paper dal vivo è valutato dopo il ritardo pubblicato e il minimo del book è applicato, oppure i limiti sono dichiarati all'utente
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
 ### FU-G02-A
 
 - **Titolo:** Saldo e mercati: una lettura fallita non si distingue da «nessun dato»
@@ -3405,6 +3525,10 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-D05-FU-01 | FU-D01-D | RC-D05 | Età dei prezzi di Magic Markets | Con 5 s applicati a `updated_ts` quasi ogni prezzo è rifiutato |
 | T-P09-FU-01 | FU-D02-A | RC-P09 | Formato reale di mercati e prezzi BetDEX | Con i lati scambiati il book risulta incrociato |
 | T-D05-FU-02 | FU-D02-B | RC-D05 | Ritardo degli ordini dal vivo di BetDEX nel simulatore | Con il codice di RC-D02 l'ordine è abbinato subito |
+| T-P07-FU-01 | FU-D03-A | RC-P07 | Formato reale del book 4casters | Con il segno dello spread opposto le offerte dei due formati non coincidono |
+| T-H12-FU-07 | FU-D03-B | RC-H12 | Prezzo dell'ordine 4casters uguale alla migliore offerta | Con il codice di RC-D03 l'ordine parte a −178 e non prende l'offerta a −179 |
+| T-H12-FU-08 | FU-D03-C | RC-H12 | Offerte proprie e di prova nel segnale 4casters | Con il codice di RC-D03 il segnale usa il prezzo della propria offerta |
+| T-D05-FU-03 | FU-D03-D | RC-D05 | Ritardo dal vivo e minimo del book 4casters nel simulatore | Con il codice di RC-D03 l'ordine è abbinato subito e il resto rimane |
 
 ## 5. Manutenzione
 

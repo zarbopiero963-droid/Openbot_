@@ -43,8 +43,8 @@ const UNAVAILABLE = {
   ex96: ['openOrders', 'orderHistory', 'referenceLookup'],
   betdex: ['openOrders', 'orderHistory'], // RC-D02: executable snapshot implemented
   magicmarkets: ['openOrders', 'orderHistory'], // RC-D01: executable snapshot implemented
-  fourcasters: ['executableSnapshot', 'openOrders', 'orderHistory'],
-  golazo: ['executableSnapshot', 'openOrders', 'orderHistory']
+  fourcasters: ['openOrders', 'orderHistory'], // RC-D03: executable snapshot implemented
+  golazo: ['openOrders', 'orderHistory'] // RC-D03
 }
 const create = {
   betfair: () => new b.BetfairProvider(), betional: () => new b.BetionalProvider(), ex96: () => new b.Ex96Provider(), betdex: () => new b.BetdexProvider(),
