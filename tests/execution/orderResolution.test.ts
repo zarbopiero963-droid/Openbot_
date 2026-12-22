@@ -158,7 +158,7 @@ describe('T-R02-01 — nothing without evidence or a reasoned confirmation', () 
   })
 
   it.each(['ACCEPTED', 'UNMATCHED', 'SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED', 'REJECTED'] as const)('an order that is not uncertain (%s) is not touched', async (status) => {
-    await storage.saveBet(bet('b1', { status }))
+    await storage.saveBet(bet('b1', { status, placedAt: new Date().toISOString() }))
     await expectRefused({}, /não está incerta/)
   })
 
@@ -426,7 +426,7 @@ describe('the list of the orders to check', () => {
     await storage.saveBet(bet('b1'), undefined, 'acc-1')
     await storage.recordProviderResult('b1', 'EXCEPTION', 'EXECUTION', {})
     storage.recordReconciliation([{ betId: 'b1', outcome: 'not-found' }], 'acc-1')
-    await storage.saveBet(bet('b2', { status: 'ACCEPTED' }))
+    await storage.saveBet(bet('b2', { status: 'ACCEPTED', placedAt: new Date().toISOString() }))
     await storage.saveBet(bet('b3', { status: 'REJECTED' }))
     expect(service.list()).toEqual([expect.objectContaining({
       kind: 'UNCERTAIN', accountKey: 'acc-1', evidence: 'ORDER_ID', otherAccount: false,

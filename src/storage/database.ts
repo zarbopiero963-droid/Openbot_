@@ -41,7 +41,8 @@ export async function initDatabase(path: string): Promise<void> {
   const sqlWasmJs = require.resolve('sql.js/dist/sql-wasm.js')
   const sqlDistDir = dirname(sqlWasmJs)
 
-  SQL = await initSqlJs({
+  // Already loaded: no pause between closing the old copy and opening the new one, so nobody finds the database closed.
+  SQL ??= await initSqlJs({
     locateFile: (file: string) => join(sqlDistDir, file)
   })
   dbPath = path

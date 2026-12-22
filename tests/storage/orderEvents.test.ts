@@ -244,6 +244,7 @@ describe('automatic cancellation', () => {
     })
     rmSync(path(), { recursive: true })
     writeFileSync(path(), before!)
+    await storage.withOrderExecutionLock(async () => undefined)
     expect(result).toEqual({ ok: true })
     expect(seen()).toEqual([['PROVIDER_REQUEST', 'CANCEL', 'SETTLEMENT', 'acc-1']])
   })

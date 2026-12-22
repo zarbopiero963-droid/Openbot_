@@ -592,8 +592,12 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
       logger.info(`${this.label}: ordem ${betId} encontrada por userReference após resultado incerto (${reason})`, 'FourcastersProvider')
       this.invalidateBalanceCache()
       const snapshot = classifyFourcastersBets(lookup.bets, request.side)
-      if (snapshot.status === 'LAPSED' && lookup.bets.matched.length + lookup.bets.graded.length > 0) return this.closedWithoutAmount(betId)
+      if (!snapshot.open && (snapshot.status === 'UNKNOWN' || (snapshot.status === 'LAPSED' && lookup.bets.matched.length + lookup.bets.graded.length > 0))) {
+        return this.closedWithoutAmount(betId)
+      }
       if (snapshot.open && !fillOnly) this.scheduleExpiry(betId, duration)
+      // A part is still in the book; how much was matched is read later.
+      if (snapshot.status === 'UNKNOWN') return { success: true, status: 'UNMATCHED', betId, matched: false }
       return this.toPlaceBetResult(betId, snapshot, orderOdds)
     }
     const why = lookup.kind === 'empty'

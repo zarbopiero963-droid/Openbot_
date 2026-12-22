@@ -136,3 +136,12 @@ Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accet
 - **FU-R02-E** — Magic Markets: ordine aperto che diventa LAPSED quando la lettura fallisce (aggiunto dalla PR di RC-R02). Test: T-C03-FU-03.
 - **FU-C02-A** — Riga REAL con residuo aperto che la casa non restituisce più: segnalarla e renderla risolvibile (aggiunto dalla PR di RC-C02). Test: T-C03-FU-04.
 - **FU-C02-B** — 96EX: ordine abbinato e liquidato ad app chiusa, senza parte abbinata all'ultima lettura (aggiunto dalla PR di RC-C02). Test: T-C03-FU-05.
+
+## Attuazione (22/12/2026, DT-021)
+
+- Il settlement scrive in un solo punto, sotto il lock degli ordini: ricarica la riga e non scrive se è cambiata dopo la sua lettura. Al ciclo successivo decide di nuovo. Risultato e quantità sono una sola scrittura.
+- Anche gli eventi delle richieste ai provider passano dal lock. Una cancellazione attende al massimo 250 ms, poi parte.
+- N3 e N4: limiti accettati, nessuna migrazione.
+- Latenza misurata sul codice compilato, 1000 iterazioni: la coppia settlement e recovery più lenta ha richiesto 63 ms.
+- Componenti in più rispetto al punto 12, per i follow-up integrati: adattatori Magic Markets, 96EX, 4casters e Betfair, `OrderResolutionService` e il pannello «Ordens a verificar».
+- Fuori ambito: scritture diverse dagli ordini (FU-C03-A → RC-N02).

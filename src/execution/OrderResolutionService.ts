@@ -24,6 +24,9 @@ const DECLARED_STATUS: Partial<Record<OrderDecision, BetStatus>> = {
   NOT_PLACED: 'VOIDED', CLOSED_UNMATCHED: 'CANCELLED', UNMATCHED: 'UNMATCHED', ACCEPTED: 'ACCEPTED', SETTLED: 'SETTLED'
 }
 
+/** RC-C03: an open order already has its status; only how it ended is missing. */
+const OVERDUE_DECISIONS: ReadonlySet<OrderDecision> = new Set<OrderDecision>(['EVIDENCE', 'CLOSED_UNMATCHED', 'SETTLED'])
+
 /** Provider statuses that do not contradict what the operator declares. */
 const COMPATIBLE: Partial<Record<OrderDecision, ReadonlyArray<OrderEvidence['status']>>> = {
   NOT_PLACED: [], CLOSED_UNMATCHED: ['LAPSED', 'CANCELLED', 'VOIDED', 'REJECTED'], UNMATCHED: ['UNMATCHED'], ACCEPTED: ['ACCEPTED'], SETTLED: ['ACCEPTED']
@@ -147,7 +150,11 @@ export class OrderResolutionService {
       return { ...base, toStatus: reopenTo, evidence: { summary: reopenTo === 'UNKNOWN' || reopenTo === 'PENDING' ? 'reabertura: a ordem volta a incerta e conta na exposição' : 'reabertura: a ordem volta ao estado anterior à resolução' } }
     }
     const legacy = bet.status === 'REJECTED' && bet.reviewMark === 'LEGACY_REJECTED'
-    if (bet.status !== 'PENDING' && bet.status !== 'UNKNOWN' && !legacy) throw new Refused(`a ordem não está incerta (${bet.status})`)
+    const overdue = this.context.storage.isOverdue(bet)
+    if (bet.status !== 'PENDING' && bet.status !== 'UNKNOWN' && !legacy && !overdue) throw new Refused(`a ordem não está incerta (${bet.status})`)
+
+    if (overdue && !OVERDUE_DECISIONS.has(decision)) throw new Refused(`a ordem já consta como ${bet.status}: leia o estado na casa ou informe como terminou`)
+    if (decision === 'CLOSED_UNMATCHED' && (bet.matchedStake ?? 0) > 0) throw new Refused(`${bet.matchedStake} já constava como correspondido: informe o resultado final`)
 
     const typed = typeof request.externalBetId === 'string' ? request.externalBetId.trim() : ''
     if (typed.length > 200) throw new Refused('número da ordem inválido')
@@ -168,6 +175,7 @@ export class OrderResolutionService {
       const mismatch = evidenceMismatch(bet, order, this.source(bet)?.accountKey)
       if (mismatch) throw new Refused(`a ordem lida na casa não corresponde: ${mismatch}`)
       if (this.context.storage.isExternalBetIdUsed(order.externalBetId, bet)) throw new Refused('esse número já pertence a outra aposta')
+      if (overdue && order.status === bet.status) throw new Refused(`a casa confirma o estado atual: ${describe(order)}`)
       return {
         ...base, toStatus: order.status, externalBetId: order.externalBetId, matchedStake: order.matchedStake, matchedOdds: order.matchedOdds, remainingStake: order.remainingStake,
         evidence: { summary: `${describe(order)}; ${order.clientReference ? 'identificada pela nossa referência' : 'identificada por mercado, seleção, lado e stake'}`, order }

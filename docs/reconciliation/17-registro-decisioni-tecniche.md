@@ -428,7 +428,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #15 / PR di RC-C02 |
+| Issue / PR | #15 / PR #105 (merge `aecae35`) |
 | Origine | AUT (AGENTS.md §13.1–13.2). Quantità separate, migrazione additiva, righe storiche «quantità non nota» e idempotenza invariata sono requisiti della scheda. |
 | Problema | Una riga REAL aveva una sola quantità, quella richiesta. Un ordine abbinato per 5 su 8 era liquidato e contato per 8, e una parte abbinata poteva uscire dall'esposizione se il resto scadeva. |
 | Colonne | Alternative: (a) cambiare `stake` nella quantità abbinata, come in SIM: si perde la richiesta, che serve all'identità dell'ordine; (b) colonne nuove in `bets`. Scelta (b). La parte cancellata è la differenza e non si salva, così non può contraddire le altre. |
@@ -452,3 +452,30 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Test | `tests/execution/matchedQuantities.test.ts` (T-C02-01, T-C02-03, T-C02-FU-01…05), `RealBetdexRecoveryPersistence.test.ts` (T-C02-02). Controprova: su `main` 66a3a47 falliscono 52 dei 69 test della prima stesura. `scripts/certification/rc-c02-inprocess.cjs` sul codice compilato: 22/22 con due versioni precedenti reali (`4a9feba` e `66a3a47`); sul bundle di `main` 10 FAIL. Mutazioni: 41 su 41 rilevate, cinque solo dopo test aggiunti; sulle correzioni del giro 1 altre 45 su 45, due solo dopo test aggiunti; su quelle del giro 2 altre 25 su 25, quattro solo dopo test aggiunti; su quelle del giro 3 altre 13 su 13. |
 | Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
 | Follow-up | Risolti: FU-H02-C, FU-R01-D, FU-B04-A, FU-B04-D, FU-R02-D. Nuovi: FU-C02-A e FU-C02-B (P2 → RC-C03), FU-C02-C (P3 → RC-M01). |
+| Chiusura | Giro 4 APPROVED su `466fc7e` (commento 7950657528); Agent37 69/69; post-merge PASS (rapporto c7951100027). |
+
+## DT-021 — RC-C03: settlement, recovery e operatore sulla stessa riga
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #32 / PR di RC-C03 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Lock unico, test con due processi e decisione su N3/N4 sono requisiti della scheda. |
+| Problema | Il settlement leggeva una riga, attendeva la casa e poi scriveva, senza lock e senza ricontrollare. Poteva sovrascrivere una riconciliazione o una decisione dell'operatore e, con due processi, togliere dal disco un ordine dell'altro. |
+| Lock e confronto | Alternative: (a) tenere il lock per tutto il settlement: gli ordini aspetterebbero le risposte delle case; (b) prenderlo solo per scrivere, ricaricare la riga e confrontarla con quella letta. Scelta (b). Se è cambiata non si scrive nulla: la decisione è rifatta al ciclo successivo. |
+| Una sola scrittura | Quantità e risultato erano due scritture; ora sono una, quindi nessuno stato intermedio. |
+| Cancellazioni | La richiesta di cancellazione va registrata, ma non deve aspettare un lock occupato: l'ordine resterebbe esposto. Attesa massima di 250 ms, poi parte. La registrazione segue appena possibile, prima dell'esito, che porta l'ora di invio. Se l'applicazione si chiude proprio in quel momento, la richiesta può mancare dallo storico. |
+| Chiuso senza quantità | LAPSED, CANCELLED o REJECTED richiedono dalla casa un abbinato pari a zero. Se la quantità manca la riga resta com'è, con un solo avviso. Vale per tutte le case. |
+| Magic Markets, 404 | Alternative: (a) chiudere come LAPSED: la documentazione non dice che un 404 significhi «mai abbinato»; (b) lasciare la riga. Scelta (b). La riga resta nell'esposizione e compare all'operatore. |
+| Ordini oltre il termine | «Ordens a verificar» mostra anche le righe REAL ancora aperte: UNMATCHED da un'ora, ACCEPTED da sei ore dopo l'inizio della partita, o dopo il piazzamento se è successivo o l'inizio non è noto. Sono solo avvisi: nulla si decide da sé. L'operatore può leggere la casa, dichiarare l'ordine chiuso senza abbinamento (non se una parte è nota come abbinata) o dare il risultato. |
+| Quantità contraddittorie | BetDEX con scambi incompleti, o per più di quanto dichiarato: non si indovina, la riga resta e compare all'operatore. |
+| 96EX | Le righe UNMATCHED entrano nella liquidazione, perché solo la lista delle liquidate ne conosce la fine. Una voce CANCELLED o LAPSED chiude la riga solo se dichiara abbinato zero. |
+| Betfair | Un ordine chiuso con abbinato zero e quantità annullata è VOIDED, non LAPSED. |
+| N3 | La migrazione 020 riconosceva le righe recuperate dal testo del messaggio. Riguarda solo righe recuperate da build di prova di E03 precedenti a quella migrazione. Limite accettato: l'effetto peggiore è una cancellazione automatica, che riduce l'esposizione. |
+| N4 | Il marcatore `recovered_at` resta permanente per scelta: un ordine recuperato non è più cancellato in automatico. Ora lo riceve ogni riga incerta risolta dal settlement. Una versione precedente lo ignora: stesso effetto di N3. Nessuna migrazione. |
+| Riapertura del database | La ricarica chiude e riapre il database senza pause: prima un'altra lettura poteva trovarlo chiuso. |
+| Motivazione | §4, §13.4 principi 1–4. |
+| Rischi residui | FU-C03-A. Le risposte delle case sono simulate. |
+| Test | `tests/execution/settlementLock.test.ts` (T-C03-01, T-C03-FU-01…05); T-C03-02 è la suite E03. `scripts/certification/rc-c03-inprocess.cjs` sul codice compilato: 19/19, con 1000 iterazioni e due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` 4 FAIL. Sul codice di `main` falliscono 50 dei 69 test del file nuovo. Mutazioni: 60 su 60 rilevate, sei solo dopo test aggiunti; un'altra ha mostrato un'opzione superflua, tolta. |
+| Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | Risolti: FU-C01-C, FU-R02-C, FU-R02-E, FU-C02-A, FU-C02-B. Nuovo: FU-C03-A (P3 → RC-N02). |

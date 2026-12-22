@@ -33,7 +33,7 @@ describe('SettlementService SIM commission integration', () => {
     const storage = { getSettings: vi.fn().mockResolvedValue({ commissionRatesByBookmaker: { betfair: 0.05 } }) }
     const service = new SettlementService()
     const result = await (service as any).resolveProfit(bet, game, storage, 'betfair')
-    expect(result).toBe(9.5)
+    expect(result).toEqual({ profit: 9.5 })
     expect(storage.getSettings).toHaveBeenCalledOnce()
   })
 
@@ -49,13 +49,13 @@ describe('SettlementService SIM commission integration', () => {
     const pendingBet = { ...bet, status: 'PENDING' as const }
     const storage = {
       getUnsettedBets: vi.fn().mockResolvedValue([pendingBet]),
-      updateBetStatus: vi.fn(),
+      applySettlement: vi.fn(),
       getSettings: vi.fn().mockResolvedValue({ commissionRatesByBookmaker: { betfair: 0 } })
     }
     const service = new SettlementService()
     const settled = await service.settleOpenBets(storage as any, [game])
     expect(settled).toBe(0)
-    expect(storage.updateBetStatus).not.toHaveBeenCalled()
+    expect(storage.applySettlement).not.toHaveBeenCalled()
     expect(storage.getSettings).not.toHaveBeenCalled()
   })
 
@@ -64,7 +64,7 @@ describe('SettlementService SIM commission integration', () => {
     const storage = { getSettings: vi.fn() }
     const service = new SettlementService()
     const result = await (service as any).resolveProfit(realBet, game, storage, 'betfair')
-    expect(result).toBe(10)
+    expect(result).toEqual({ profit: 10 })
     expect(storage.getSettings).not.toHaveBeenCalled()
   })
 })

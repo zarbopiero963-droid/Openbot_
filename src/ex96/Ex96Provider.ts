@@ -865,10 +865,13 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     return (await this.readSettledOffer(externalBetId))?.profit ?? null
   }
 
-  async readSettledOffer(externalBetId: string): Promise<{ profit: number; matchedStake?: number; matchedOdds?: number } | null> {
+  /** The result of a settled offer, or that it was closed with nothing matched. */
+  async readSettledOffer(externalBetId: string): Promise<{ profit?: number; closedUnmatched?: 'CANCELLED' | 'LAPSED'; matchedStake?: number; matchedOdds?: number } | null> {
     const match = (await this.settledOffers())?.find((item) => item.offerId === externalBetId)
-    if (!match || !Number.isFinite(match.profit)) return null
+    if (!match) return null
     const state = match.offerState.toUpperCase()
+    if ((state === 'CANCELLED' || state === 'LAPSED') && match.sizeMatched === 0 && !match.sizeMatchedMissing) return { closedUnmatched: state }
+    if (!Number.isFinite(match.profit)) return null
     if (state !== 'VOIDED') {
       // A result that is missing is not zero, and one for nothing matched is not the result of a position.
       if (match.profitMissing || (match.sizeMatched <= 0 && !match.sizeMatchedMissing)) return null

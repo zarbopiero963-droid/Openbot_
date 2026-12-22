@@ -33,7 +33,7 @@ function storageWith(guard: { exists: boolean; recovered: boolean; uncertain: bo
   return {
     getStrategy: vi.fn(async () => null),
     getAutoMutationGuard: vi.fn(() => guard),
-    updateBetStatus: vi.fn(async () => undefined)
+    applySettlement: vi.fn(async (seen: BetRecord) => seen)
   }
 }
 
