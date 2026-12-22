@@ -78,7 +78,7 @@ const execute = async (given, provider) => {
   return { ...result, row }
 }
 /** A house that publishes both sides of the book, as Betfair does. */
-const plain = { getMarketData: async (marketId) => ({ id: marketId, eventId: GAME, name: 'M', type: 'MATCH_ODDS', status: 'OPEN',
+const plain = { getMarketData: async (marketId) => ({ capturedAt: new Date().toISOString(), id: marketId, eventId: GAME, name: 'M', type: 'MATCH_ODDS', status: 'OPEN',
   selections: [{ id: 'x', name: 'X', backOdds: 2, backAvailable: 5, layOdds: 2.02, layAvailable: 100 }] }) }
 
 async function old() {

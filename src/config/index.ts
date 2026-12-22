@@ -54,6 +54,8 @@ export interface AppConfig {
   appSubtitle: string
 }
 
+export const MAX_SIMULATION_LATENCY_MS = 10_000
+
 const DEFAULT_SETTINGS: AppSettings = {
   futoddsPollInterval: 60000,
   authRefreshInterval: 300000,
@@ -70,6 +72,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   browserNetworkDebug: false,
   betfairSite: betfairSiteFromUrl(process.env.BETFAIR_URL ?? DEFAULT_BETFAIR_EXCHANGE_URL),
   commissionRatesByBookmaker: {},
+  commissionRatesByAccount: {},
+  simulationLatencyMs: 0,
   betfairToMagicMarketMap: {},
   betfairToBetdexMarketMap: {},
   betfairToFourcastersMarketMap: {},
@@ -119,6 +123,10 @@ export function mergeSettingsWithDefaults(partial?: Partial<AppSettings>): AppSe
   const site = partial?.betfairSite
   merged.betfairSite = site === 'com' || site === 'br' ? site : DEFAULT_SETTINGS.betfairSite
   merged.commissionRatesByBookmaker = cleanCommissionRates(merged.commissionRatesByBookmaker)
+  merged.commissionRatesByAccount = cleanAccountRates(merged.commissionRatesByAccount)
+  const latency = merged.simulationLatencyMs
+  merged.simulationLatencyMs = typeof latency === 'number' && Number.isFinite(latency)
+    ? Math.min(MAX_SIMULATION_LATENCY_MS, Math.max(0, Math.round(latency))) : 0
   merged.betfairToMagicMarketMap = cleanMarketMap(merged.betfairToMagicMarketMap)
   merged.betfairToBetdexMarketMap = cleanMarketMap(merged.betfairToBetdexMarketMap)
   merged.betfairToFourcastersMarketMap = cleanMarketMap(merged.betfairToFourcastersMarketMap)
@@ -162,12 +170,21 @@ export const CONFIG_KEYS = {
   BETFAIR_URL: 'BETFAIR_URL'
 } as const
 
+const COMMISSION_BOOKMAKERS = new Set(['betfair', 'magicmarkets', 'betdex', 'fourcasters', 'golazo', 'betional', 'ex96'])
+const isRate = (rate: unknown): rate is number => typeof rate === 'number' && Number.isFinite(rate) && rate >= 0 && rate <= 1
+
+function cleanAccountRates(value: unknown): AppSettings['commissionRatesByAccount'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(Object.entries(value)
+    .filter(([house, rates]) => COMMISSION_BOOKMAKERS.has(house) && rates && typeof rates === 'object' && !Array.isArray(rates))
+    .map(([house, rates]) => [house, Object.fromEntries(Object.entries(rates as object).filter(([account, rate]) => account.trim() && isRate(rate)))]))
+}
+
 function cleanCommissionRates(value: unknown): Partial<Record<Bookmaker, number>> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
-  const allowed = new Set(['betfair', 'magicmarkets', 'betdex', 'fourcasters', 'golazo', 'betional', 'ex96'])
   const result: Partial<Record<Bookmaker, number>> = {}
   for (const [key, rate] of Object.entries(value)) {
-    if (allowed.has(key) && typeof rate === 'number' && Number.isFinite(rate) && rate >= 0 && rate <= 1) {
+    if (COMMISSION_BOOKMAKERS.has(key) && isRate(rate)) {
       result[key as Bookmaker] = rate
     }
   }

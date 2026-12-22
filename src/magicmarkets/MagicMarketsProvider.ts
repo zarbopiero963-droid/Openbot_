@@ -57,6 +57,9 @@ const CAPABILITIES = declareCapabilities({
   placeOrder: 'só apostas a favor em REAL: a aposta contra ainda não é enviada'
 })
 
+/** «A reply can be about 4 seconds behind the live prices» (official documentation, GET /v2/offers/). */
+const MAGIC_OFFERS_LAG_MS = 4000
+
 export class MagicMarketsProvider implements BettingProvider, OrderReferenceLookup, OrderEvidenceSource {
   readonly bookmaker = 'magicmarkets' as const
   readonly gatesEveryCreate = true as const
@@ -219,6 +222,7 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
 
     const offers = await magicApi.getOffers(ref.sport, ref.magicEventId, ref.betType)
     if (!offers) throw new ProviderError('DATA_UNAVAILABLE', `Magic Markets: leitura do mercado ${marketId} falhou`)
+    const capturedAt = new Date(Date.now() - MAGIC_OFFERS_LAG_MS).toISOString()
     const offer = offers.find((item) => item.sport === ref.sport && item.event_id === ref.magicEventId && item.bet_type === ref.betType)
     if (!offer) throw new ProviderError('NOT_FOUND', `Magic Markets: sem oferta agora para o mercado ${marketId}`)
 
@@ -226,6 +230,8 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
     return {
       id: marketId,
       eventId,
+      capturedAt,
+      ...(typeof offer.in_running === 'boolean' ? { inPlay: offer.in_running } : {}),
       name: ref.betType,
       type: offer.market_type ?? 'MAGIC',
       status: 'OPEN',

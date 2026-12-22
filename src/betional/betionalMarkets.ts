@@ -378,6 +378,7 @@ export function buildExecutableBetionalMarket(
     name: market.name,
     type: market.marketType,
     status: market.status ?? 'UNKNOWN',
+    ...(typeof market.inPlayDelayMs === 'number' ? { orderDelayMs: market.inPlayDelayMs } : {}),
     selections: runners.map((runner) => ({
       id: runner.id,
       name: runner.name,

@@ -65,7 +65,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('T-D02-01 — getMarketData reads prices and sizes', () => {
   it('BACK takes the Against offers and LAY the For offers, best price first, of the outcome asked for', async () => {
     expect(await provider().getMarketData(id)).toEqual({
-      id, eventId: 'g1', name: 'Full Time Result', type: 'FOOTBALL_FULL_TIME_RESULT', status: 'OPEN',
+      id, eventId: 'g1', name: 'Full Time Result', type: 'FOOTBALL_FULL_TIME_RESULT', status: 'OPEN', inPlay: false, capturedAt: expect.any(String),
       selections: [{
         id: HOME, name: HOME,
         backOffers: [{ odds: 2.08, available: 47.6476002 }, { odds: 2.06, available: 38.76560013 }, { odds: 2, available: 50 }, { odds: 1.97, available: 40.61 }],
@@ -203,5 +203,27 @@ describe('T-D02-02 — paper orders on the BetDEX snapshot', () => {
     h.pricesStatus = 400
     expect(await place('BACK', 2, 10)).toMatchObject({ success: false, status: 'REJECTED' })
     expect(await execution()).toBeUndefined()
+  })
+})
+
+describe('T-D05-FU-02 — BetDEX: delay in play, in seconds', () => {
+  it('only while the market is in play, and only when it is a number', async () => {
+    h.market = openMarket({ inPlayStatus: 'InPlay', inPlayDelay: 5 })
+    expect(await provider().getMarketData(id)).toMatchObject({ inPlay: true, orderDelayMs: 5000 })
+    h.market = openMarket({ inPlayStatus: 'InPlay', inPlayDelay: null })
+    expect(await provider().getMarketData(id)).not.toHaveProperty('orderDelayMs')
+    h.market = openMarket({ inPlayDelay: 5 })
+    const early = await provider().getMarketData(id)
+    expect(early.inPlay).toBe(false)
+    expect(early).not.toHaveProperty('orderDelayMs')
+  })
+  it('the time of the prices is the one before the request', async () => {
+    const before = Date.now()
+    const at = Date.parse((await provider().getMarketData(id)).capturedAt!)
+    expect(at).toBeGreaterThanOrEqual(before)
+    expect(at).toBeLessThanOrEqual(Date.now())
+  })
+  it('the wallet is the account of the commission', () => {
+    expect(new BetdexProvider().commissionAccount).toBe(new BetdexProvider().accountKey)
   })
 })

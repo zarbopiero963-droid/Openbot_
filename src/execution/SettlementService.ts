@@ -1,4 +1,4 @@
-import type { BetRecord, BetStatus, Game } from '@bolt-types/index'
+import type { BetRecord, BetStatus, Bookmaker, Game } from '@bolt-types/index'
 import { logger } from '@logging/index'
 import { betfairBrowser } from '@browser/index'
 import { betfairApiExecutor } from '@betfair/BetfairApiExecutor'
@@ -29,6 +29,7 @@ import {
 import {
   calculateSettledProfit,
   calculateNetProfitFromGross,
+  commissionRateFor,
   isGameFinishedStatus,
   resolveMatchOddsOutcome,
   resolveOverUnderOutcome,
@@ -387,9 +388,7 @@ export class SettlementService {
             { strategyId: bet.strategyId }
           )
           if (bet.mode !== 'SIMULATION') return { profit: fromGrid }
-          const settings = await storage.getSettings()
-          const configuredRate = house ? settings.commissionRatesByBookmaker?.[house as keyof typeof settings.commissionRatesByBookmaker] : undefined
-          return settledFor(calculateNetProfitFromGross(fromGrid, configuredRate))
+          return settledFor(await this.simulatedNet(fromGrid, bet, house, storage))
         }
       }
     }
@@ -399,9 +398,15 @@ export class SettlementService {
     if (!position) return null
     const gross = this.resolveFromGameScore({ ...bet, ...position }, game)
     if (gross === null || bet.mode !== 'SIMULATION') return settledFor(gross)
+    return settledFor(await this.simulatedNet(gross, bet, house, storage))
+  }
+
+  /** RC-D05: with the rate of the account in use when the paper order was made. null = rate not known. */
+  private async simulatedNet(gross: number, bet: BetRecord, house: string | null, storage: StorageManager): Promise<number | null> {
     const settings = await storage.getSettings()
-    const configuredRate = house ? settings.commissionRatesByBookmaker?.[house as keyof typeof settings.commissionRatesByBookmaker] : undefined
-    return settledFor(calculateNetProfitFromGross(gross, configuredRate))
+    const byAccount = Object.keys(settings.commissionRatesByAccount?.[house as Bookmaker] ?? {}).length > 0
+    const [order] = byAccount && bet.clientReference ? await storage.findSimulatedProviderOrdersByReference(bet.clientReference) : []
+    return calculateNetProfitFromGross(gross, commissionRateFor(settings, house, order?.execution?.bookSnapshot.account))
   }
 
   private async resolveFromBetional(bet: BetRecord): Promise<Settled | null> {

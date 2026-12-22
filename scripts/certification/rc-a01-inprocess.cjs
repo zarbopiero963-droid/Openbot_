@@ -70,7 +70,7 @@ async function main() {
   Object.assign(b.betfairProvider, {
     connect: async () => {}, clearMarketCache: () => {}, getBalance: async () => 10000,
     placeBet: async () => { throw new Error('the provider must never be called') },
-    getMarketData: async (id) => ({ id, eventId: 'e', name: 'M', type: 'MATCH_ODDS', status: 'OPEN', selections: [{ id: 'x', name: 'X', layOdds: 2, layAvailable: 100, backOdds: 2, backAvailable: 100 }] })
+    getMarketData: async (id) => ({ capturedAt: new Date().toISOString(), id, eventId: 'e', name: 'M', type: 'MATCH_ODDS', status: 'OPEN', selections: [{ id: 'x', name: 'X', layOdds: 2, layAvailable: 100, backOdds: 2, backAvailable: 100 }] })
   })
   b.strategyEngine.generateSignals = async () => [{ strategyId: 's' + ++market, strategyName: 'S', gameId: 'e', eventId: 'e', marketId: 'm' + market, marketName: 'M', selectionId: 'x', selectionName: 'X', side: 'BACK', odds: 2, orderOdds: 2, stake: 10, timestamp: new Date().toISOString(), reason: 't' }]
   /** One bot cycle; returns the number of simulated orders stored by it. */

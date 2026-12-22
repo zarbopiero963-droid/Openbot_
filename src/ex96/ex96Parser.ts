@@ -248,6 +248,9 @@ export function buildExecutableMarket(eventId: string, catalogue: Ex96MarketCata
         name: catalogue.marketName,
         type: toCatalogMarketKey(catalogue.marketType),
         status: prices.status ?? 'UNKNOWN',
+        // The delay of the house (`betDelay`) is known only from the answer to an order.
+        ...(prices.inPlay === undefined ? {} : { inPlay: prices.inPlay }),
+        ...(prices.quotedAt === undefined ? {} : { capturedAt: new Date(prices.quotedAt).toISOString() }),
         selections: catalogue.runners.map((runner) => {
             const price = prices.runners.get(runner.selectionId);
             const levels = price && !price.locked && prices.bettingEnabled ? ex96RawLevels(price) : null;

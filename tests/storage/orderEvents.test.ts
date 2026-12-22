@@ -325,7 +325,7 @@ describe('orders placed through the engine', () => {
 
   it('SIM: paper orders have their history too', async () => {
     const engine = new ExecutionEngine()
-    const provider = { getMarketData: async (id: string) => ({ id, eventId: 'e', name: 'MO', type: 'MATCH_ODDS', status: 'OPEN',
+    const provider = { getMarketData: async (id: string) => ({ id, eventId: 'e', name: 'MO', type: 'MATCH_ODDS', status: 'OPEN', capturedAt: new Date().toISOString(),
       selections: [{ id: 'home', name: 'Home', backOdds: 2, backAvailable: 100, layOdds: 2.02, layAvailable: 100 }] }) } as unknown as BettingProvider
     const result = await engine.execute(signal, provider, storage, 'Home v Away', 'MO')
     expect(result.success).toBe(true)

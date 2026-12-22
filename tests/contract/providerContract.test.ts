@@ -24,7 +24,7 @@ vi.mock('@logging/index', () => ({
   formatEventLogPrefix: () => ''
 }))
 vi.mock('@auth/index', () => ({ authManager: { getStoredToken: async () => null } }))
-vi.mock('@config/index', () => ({ deriveLinksEndpoint: vi.fn(), loadConfig: vi.fn(() => ({})) }))
+vi.mock('@config/index', async (importActual) => ({ ...(await importActual<object>()), deriveLinksEndpoint: vi.fn(), loadConfig: vi.fn(() => ({})) }))
 vi.mock('@futodds/index', () => ({
   futoddsClient: {
     getKnownGames: () => [{ id: 'g1', betionalEventId: 'ev1', betdexEventId: 'ev1', magicEventId: 'ev1', fourcastersGameId: 'a'.repeat(24) }]
@@ -98,6 +98,8 @@ const cancels = (create: () => BettingProvider, betId: string) => async () => ex
 
 function executable(market: Market, back: [number, number], lay: [number, number]): void {
   expect(market).toMatchObject({ eventId: 'g1', status: expect.stringMatching(/^open$/i) })
+  // RC-D05: without the time of the prices no paper order is accepted.
+  expect(Date.now() - Date.parse(market.capturedAt ?? '')).toBeLessThanOrEqual(5000)
   expect(market.selections[0]).toMatchObject({ backOffers: [{ odds: back[0], available: back[1] }], layOffers: [{ odds: lay[0], available: lay[1] }] })
 }
 

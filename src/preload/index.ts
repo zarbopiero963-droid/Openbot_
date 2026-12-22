@@ -11,6 +11,7 @@ const boltAPI = {
   getSettings: () => ipcRenderer.invoke('app:get-settings'),
   saveSettings: (partial: Partial<import('@bolt-types/index').AppSettings>) =>
     ipcRenderer.invoke('app:save-settings', partial),
+  getCommissionAccount: () => ipcRenderer.invoke('app:get-commission-account'),
   getSession: () => ipcRenderer.invoke('app:get-session'),
   getLogs: () => ipcRenderer.invoke('app:get-logs'),
   getBackups: () => ipcRenderer.invoke('app:get-backups'),

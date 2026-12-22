@@ -350,3 +350,17 @@ describe('T-D03-02 — the signal and the paper order on the same book', () => {
     expect(await execution()).toBeUndefined()
   })
 })
+
+describe('T-D05-FU-03 — 4casters: delay in play and least amount to rest in the book', () => {
+  it.each<[string, Json, object]>([
+    ['in play with a delay', { live: true, liveDelayMs: 4000 }, { inPlay: true, orderDelayMs: 4000 }],
+    ['in play, delay not known yet', { live: true, liveDelayMs: null }, { inPlay: true, orderDelayMs: undefined }],
+    ['not in play', { live: false, liveDelayMs: null }, { inPlay: false, orderDelayMs: undefined }],
+    ['not in play, delay given anyway', { live: false, liveDelayMs: 4000 }, { inPlay: false, orderDelayMs: undefined }]
+  ])('%s', async (_name, over, expected) => {
+    h.flat[ROOT] = { ...(h.flat[ROOT] as Json), ...over }
+    const market = await provider().getMarketData(FT)
+    expect({ inPlay: market.inPlay, orderDelayMs: market.orderDelayMs }).toEqual(expected)
+    expect(market).toMatchObject({ minRestingCounterpart: 10, capturedAt: expect.any(String) })
+  })
+})

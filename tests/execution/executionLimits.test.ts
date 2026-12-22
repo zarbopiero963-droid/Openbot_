@@ -49,7 +49,7 @@ const spy = () => vi.fn(async (_request: PlaceBetRequest): Promise<PlaceBetResul
 const run = (placeBet: ReturnType<typeof spy>, over: Partial<Signal> = {}) => engine.execute(signal(over), {
   placeBet,
   getMarketData: async (id: string) => ({
-    id, eventId: 'e', name: 'M', type: 'MATCH_ODDS', status: 'OPEN',
+    id, eventId: 'e', name: 'M', type: 'MATCH_ODDS', status: 'OPEN', capturedAt: new Date().toISOString(),
     selections: [{ id: 'x', name: 'X', layOdds: 2, layAvailable: 4, backOdds: 2, backAvailable: 4 }]
   })
 } as unknown as BettingProvider, storage, 'A v B', 'M')
@@ -67,7 +67,7 @@ it('RC-D01: an order the house never takes in REAL leaves no row, at every cycle
   const placeBet = spy()
   const provider = {
     placeBet, unsupportedRealOrder: ({ side }: { side: string }) => (side === 'LAY' ? 'LAY not supported' : undefined),
-    getMarketData: async (id: string) => ({ id, eventId: 'e', name: 'M', type: 'M', status: 'OPEN', selections: [{ id: 'x', name: 'X', layOdds: 2, layAvailable: 99 }] })
+    getMarketData: async (id: string) => ({ id, eventId: 'e', name: 'M', type: 'M', status: 'OPEN', capturedAt: new Date().toISOString(), selections: [{ id: 'x', name: 'X', layOdds: 2, layAvailable: 99 }] })
   } as unknown as BettingProvider
   const go = (over: Partial<Signal>) => engine.execute(signal(over), provider, storage, 'A v B', 'M')
   for (let i = 0; i < 3; i++) {

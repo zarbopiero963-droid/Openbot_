@@ -167,6 +167,10 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
     return this.accountIdentity
   }
 
+  get commissionAccount(): string {
+    return this.accountIdentity
+  }
+
   createClientReference(request: PlaceBetRequest): string {
     const order = parseFourcastersSelectionId(request.selectionId)
     if (!order) throw new Error(`Não foi possível gerar reference 4casters: seleção inválida`)
@@ -323,6 +327,7 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
     }
     const { game: picked, live } = pickGameForRole(root, gameRoleFor(ref.scope, isHomeAwaySwapped(root.game, known)))
     if (!picked?.id) throw new ProviderError('NOT_FOUND', `${this.label}: mercado ${marketId} não listado`)
+    const readAt = new Date().toISOString()
     const game = await this.api.orderbook(picked.id, SNAPSHOT_RETRIES)
     if (!game) throw new ProviderError('DATA_UNAVAILABLE', `${this.label}: leitura do livro ${picked.id} falhou`)
     // Live, it is not known whether the line counts the goals already scored: both answers must say "not live".
@@ -335,9 +340,14 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
         const decimal = americanToDecimal(odds)
         return { odds: withoutNoise(openBotOdds(decimal, side)), available: withoutNoise(openBotStake(risk, decimal, side)) }
       })
+    const inPlay = live || picked.live === true || game.live === true
     return {
       id: marketId,
       eventId: String(known.id),
+      capturedAt: readAt,
+      inPlay,
+      ...(inPlay && typeof game.liveDelayMs === 'number' ? { orderDelayMs: game.liveDelayMs } : {}),
+      minRestingCounterpart: FOURCASTERS_MIN_BOOK_COUNTERPART,
       name: marketId,
       type: '4CASTERS',
       status: isFourcastersGameTradable(picked) && isFlatGameOpen(game, Date.now()) ? 'OPEN' : 'SUSPENDED',

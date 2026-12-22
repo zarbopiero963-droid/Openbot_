@@ -143,3 +143,4 @@ Voce aggiunta dalla PR di RC-D01; fa parte dell'ambito e dei criteri di accettaz
 - 96EX: prezzi ricevuti da non più di 8 secondi, come prima; la guardia sulle quote vecchie è di RC-D05.
 - Il segnale e l'invio degli ordini reali non cambiano.
 - Fixture costruite sulla forma che il codice già leggeva, non su risposte reali (FU-D04-A, FU-D04-B, BLOCKED).
+- Chiusura: PR #111, merge `71d1940` (22/12/2026), giro 2 APPROVED su `07470df`; Agent37 70/70; post-merge PASS (rapporto c7964759951).

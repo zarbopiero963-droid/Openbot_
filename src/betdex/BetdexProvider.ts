@@ -98,6 +98,10 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
     return betdexApi.walletId
   }
 
+  get commissionAccount(): string {
+    return this.accountKey
+  }
+
   createClientReference(request: PlaceBetRequest): string {
     const identity = parseBetdexMarketId(request.marketId)
     if (!identity || identity.outcomeId !== request.selectionId || !request.eventId?.trim()) {
@@ -267,6 +271,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
     const eventId = this.localEventId(ref.eventId)
     if (!eventId) throw new ProviderError('NOT_FOUND', `BetDEX: jogo do evento ${ref.eventId} não identificado`)
 
+    const readAt = new Date().toISOString()
     let market: BdxMarket | undefined
     let prices: BdxMarketPrices[]
     try {
@@ -298,9 +303,13 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
         .map((level) => ({ odds: level.price, available: level.amount }))
     // Stricter than isBetdexMarketTradable: a state that is missing from the answer is not "open".
     const open = market.status === 'Open' && market.suspended === false && market.published === true
+    const inPlay = market.inPlayStatus === 'InPlay'
     return {
       id: marketId,
       eventId,
+      capturedAt: readAt,
+      inPlay,
+      ...(inPlay && typeof market.inPlayDelay === 'number' ? { orderDelayMs: market.inPlayDelay * 1000 } : {}),
       name: market.name ?? market.id,
       type: market.marketType?._ids?.[0] ?? 'BETDEX',
       status: open ? 'OPEN' : 'SUSPENDED',

@@ -79,6 +79,7 @@ export function registerIpcHandlers(): void {
     }
     return appOrchestrator.saveSettings(partial)
   })
+  handle('app:get-commission-account', () => appOrchestrator.getCommissionAccount())
   handle('app:get-session', () => appOrchestrator.getSession())
   handle('app:get-credentials', () => appOrchestrator.getCredentialInventory())
   handle('app:get-logs', () => appOrchestrator.getLogs())

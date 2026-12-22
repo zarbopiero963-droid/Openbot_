@@ -583,7 +583,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #38 / PR di RC-D04 |
+| Issue / PR | #38 / PR #111 (merge `71d1940`) |
 | Origine | AUT (AGENTS.md §13.1–13.2). La profondità multi-livello è requisito della scheda; FU-D01-B è integrato nella scheda. |
 | Problema | Il simulatore usava solo il primo livello di 96EX e Betional, benché l'app ne riceva di più. Uno stato mancante valeva «aperto». Su Betional lo snapshot portava l'id della casa e l'ordine quello di Futodds: ogni ordine paper su una partita collegata era rifiutato. |
 | Fonti | Codice esistente: `bdatb`/`bdatl` sono elenchi con `index`; Betional è già interrogata con `priceDepth=10`. Nessuna documentazione ufficiale e nessuna richiesta alle case. |
@@ -598,3 +598,29 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Test | `tests/ex96/ex96Snapshot.test.ts` e `tests/betional/betionalSnapshot.test.ts` (T-D04-01, T-D04-02, T-D04-FU-01) e la suite contrattuale. `scripts/certification/rc-d04-inprocess.cjs` sul codice compilato: 28/28, con due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` (`d9c0597`) 7 FAIL. Mutazioni: 34 su 36; le altre 2 sono equivalenti (il controllo del tipo serve al compilatore, `Number.isFinite` scarta già ciò che non è un numero). Sulle correzioni della revisione altre 2 su 2. |
 | Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
 | Follow-up | Chiuso: FU-D01-B. Nuovi: FU-D04-A (P2 → RC-P04, BLOCKED), FU-D04-B (P2 → RC-P03, BLOCKED), FU-D04-C (P2 → RC-D05). |
+| Chiusura | Giro 2 APPROVED su `07470df` (commento 7964118294); Agent37 70/70; post-merge PASS (rapporto c7964759951). |
+
+## DT-027 — RC-D05: commissione del conto, età dei prezzi, ritardo e latenza nel simulatore
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #39 / PR di RC-D05 |
+| Origine | AUT (AGENTS.md §13.1–13.2) per le scelte sotto. La soglia di 5 s è una decisione del proprietario (20/12/2026) e non cambia. |
+| Problema | Il simulatore non controllava l'età dei prezzi, abbinava subito anche dal vivo e usava una sola commissione per casa. |
+| Fonti | Documentazione pubblica di Magic Markets, BetDEX e 4casters; codice esistente per Betfair, Betional e 96EX. Nessuna richiesta alle case. |
+| Orario dei prezzi | Betfair, BetDEX, 4casters, Golazo e Betional: prima della richiesta. 96EX: arrivo del messaggio della casa. Magic Markets: arrivo della risposta meno i 4 s dichiarati. Alternativa scartata: l'orario del simulatore dopo la lettura, che dà sempre età zero. |
+| `updated_ts` di Magic | Dice da quando il prezzo non cambia, non quando è stato letto. Non rifiuta un prezzo; oltre 2 ore l'ordine lo segnala. |
+| 96EX | Per il simulatore i prezzi si richiedono di nuovo oltre i 5 s (prima 8). Per il segnale resta 8. |
+| Ritardo dal vivo | Attesa reale, poi nuova lettura con tutti i controlli: mercato sospeso, kill switch o cambio di casa durante l'attesa portano al rifiuto. Alternativa scartata: abbinare subito con un peggioramento stimato, che inventerebbe prezzi. |
+| Ritardo non valido | Negativo, non numerico o oltre 30 s: ordine rifiutato. |
+| Ritardo non pubblicato | 96EX e Magic Markets: abbinamento subito e avviso nell'ordine. Alternativa scartata: supporre 5 s, un valore non pubblicato. |
+| Betional prima della partita | `inPlayDelayMs` c'è anche prima dell'inizio: non si applica se l'inizio della partita Futodds è futuro. Senza un orario di inizio si applica. |
+| Latenza | Valore fisso, uguale per ogni ordine, predefinito 0: il comportamento non cambia per chi non la imposta. |
+| Commissione del conto | L'ordine simulato conserva il conto; la liquidazione cerca la commissione di quel conto, poi quella della casa. Senza nessuna delle due il profitto non è liquidato come netto, come prima. |
+| Magic 0% | È un suggerimento nella pagina, mai un valore presunto. |
+| Motivazione | §3, §4, §5, §13.4 principi 1, 2 e 6. |
+| Rischi residui | Ritardo di 96EX e Magic non noto (FU-D05-A, FU-D05-B). Conto non distinto per quattro case (FU-D05-C). L'attesa avviene con il lock degli ordini preso, così l'ordine resta uno solo anche dopo un arresto: gli altri ordini paper aspettano il turno, e dopo 120 s di attesa non vengono creati. Il kill switch agisce subito e ferma l'ordine in attesa. |
+| Test | `tests/execution/simulationRealism.test.ts` (T-D05-01…06, T-D05-FU-02…04) e i test degli snapshot delle case. `scripts/certification/rc-d05-inprocess.cjs` sul codice compilato: 20/20, con due versioni precedenti reali (`4a9feba` e `71d1940`); sul bundle di `main` (`71d1940`) 9 FAIL. Mutazioni: 59, di cui 56 rilevate al primo giro; per le altre 3, tre casi di test aggiunti e 3 su 3 nella ripetizione. |
+| Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | Chiusi: FU-D01-D, FU-D02-B, FU-D03-D, FU-D04-C. Nuovi: FU-D05-A (P2 → RC-P04, BLOCKED), FU-D05-B (P2 → RC-P06, BLOCKED), FU-D05-C (P2 → RC-L01). |

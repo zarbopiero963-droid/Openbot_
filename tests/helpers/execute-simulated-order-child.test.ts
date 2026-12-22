@@ -40,7 +40,7 @@ childTest('execute one shared SIM order under the database file lock', async () 
   engine.setMode('SIMULATION')
   const exchangeProvider = {
     getMarketData: async (marketId: string) => ({
-      id: marketId, eventId: signal.eventId, name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
+      id: marketId, eventId: signal.eventId, name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN', capturedAt: new Date().toISOString(),
       selections: [{ id: signal.selectionId, name: signal.selectionName, backOdds: 2, backAvailable: 5, layOdds: 2.02, layAvailable: 5 }]
     }),
     placeBet: async () => { throw new Error('Exchange provider must never be called in SIM') }

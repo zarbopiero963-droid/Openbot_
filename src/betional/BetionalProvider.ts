@@ -44,6 +44,7 @@ import {
 } from './betionalOrders'
 import { pollReconcileLookup } from '@execution/uncertainOrderReconcile'
 import { snapToBetionalLadder } from './betionalOdds'
+import { BETIONAL_MIN_STAKE_USD } from './betionalMarketCatalog'
 import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
 import type { ProviderCapabilities } from '@bolt-types/index'
 
@@ -189,11 +190,16 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
     if (!ref) throw new ProviderError('NOT_FOUND', `Mercado Betional ${marketId} inválido`)
     const eventId = this.localEventId(ref.eventId)
     if (!eventId) throw new ProviderError('NOT_FOUND', `Betional: jogo do evento ${ref.eventId} não identificado`)
+    const readAt = new Date().toISOString()
     const event = await this.fetchEvent(ref.eventId, ref.marketId, true)
     if (!event) throw new ProviderError('DATA_UNAVAILABLE', `Betional: evento do mercado ${marketId} não disponível`)
     const market = buildExecutableBetionalMarket(event, ref, eventId)
     if (!market || market.id !== marketId) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado`)
-    return market
+    // The house publishes the delay but not whether the market is in play: only a kick-off still to come says it is not.
+    const kickoff = futoddsClient.getKnownGames().find((game) => String(game.id) === eventId)?.kickoffAt
+    const { orderDelayMs, ...rest } = market
+    const inPlay = !(kickoff && Date.parse(kickoff) > Date.now())
+    return { ...rest, capturedAt: readAt, inPlay, ...(inPlay && orderDelayMs !== undefined ? { orderDelayMs } : {}), minStake: BETIONAL_MIN_STAKE_USD }
   }
 
   /** The one Futodds game linked to this Betional event: orders carry its id, not the one of the house. */

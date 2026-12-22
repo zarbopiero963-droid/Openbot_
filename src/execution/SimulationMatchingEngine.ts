@@ -9,6 +9,10 @@ export interface SimulationBookSnapshot {
   selectionId: string
   status: string
   capturedAt: string
+  /** Account of the house in use when the order was made, where the house gives one. */
+  account?: string
+  /** Wait simulated before this snapshot: delay of the house and latency. */
+  delayMs?: number
   /** Prices available to a LAY order. */
   layOffers: SimulationBookLevel[]
   /** Prices available to a BACK order. */

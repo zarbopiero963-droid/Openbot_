@@ -13,7 +13,7 @@ vi.mock('@futodds/index', () => ({
   futoddsClient: { getKnownGames: () => h.games, getBetionalLink: (fixture?: string) => (fixture === 'fx2' ? { eventId: 'linked' } : undefined), enrichHouseLinks: vi.fn() }
 }))
 vi.mock('@auth/index', () => ({ authManager: { getStoredToken: async () => null } }))
-vi.mock('@config/index', () => ({ deriveLinksEndpoint: vi.fn(), loadConfig: vi.fn(() => ({})) }))
+vi.mock('@config/index', async (importActual) => ({ ...(await importActual<object>()), deriveLinksEndpoint: vi.fn(), loadConfig: vi.fn(() => ({})) }))
 
 import { BetionalProvider } from '../../src/betional/BetionalProvider'
 import { StorageBackedSimulationProvider } from '../../src/execution/SimulationOrderAdapter'
@@ -47,7 +47,7 @@ const read = (id = ID) => new BetionalProvider().getMarketData(id)
 describe('T-D04-01 — Betional: every level, best price first', () => {
   it('both sides, on the game of the order', async () => {
     expect(await read()).toEqual({
-      id: ID, eventId: GAME, name: 'Match Odds', type: 'MATCH_ODDS', status: 'open',
+      id: ID, eventId: GAME, name: 'Match Odds', type: 'MATCH_ODDS', status: 'open', inPlay: true, minStake: 1, capturedAt: expect.any(String),
       selections: [{
         id: 'home1', name: 'Marseille',
         backOffers: [{ odds: 2.1, available: 10 }, { odds: 2.08, available: 20 }, { odds: 2.06, available: 500 }],
@@ -132,5 +132,19 @@ describe('T-D04-02, T-D04-FU-01 — Betional: paper orders carry the Futodds gam
     expect(await place('BACK', 2.08, 25)).toMatchObject({ success: false, status: 'REJECTED' })
     expect(await execution()).toBeUndefined()
     expect(h.session).not.toHaveBeenCalled()
+  })
+})
+
+describe('T-D05-FU-04 — Betional: delay and smallest stake', () => {
+  it('the published delay counts unless the kick-off is still to come', async () => {
+    h.event = event({ inPlayDelayMs: 5000 })
+    expect(await read()).toMatchObject({ inPlay: true, orderDelayMs: 5000, minStake: 1 })
+    const at = (kickoffAt: string) => { h.games = [{ id: GAME, betionalEventId: 'rezc', kickoffAt }] }
+    at('2020-01-01T00:00:00Z')
+    expect(await read()).toMatchObject({ inPlay: true, orderDelayMs: 5000 })
+    at('2099-01-01T00:00:00Z')
+    const early = await read()
+    expect(early.inPlay).toBe(false)
+    expect(early).not.toHaveProperty('orderDelayMs')
   })
 })

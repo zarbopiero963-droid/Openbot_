@@ -26,6 +26,9 @@ interface RawMarket {
   marketType?: string
   marketStatus?: string
   eventId?: string
+  inPlay?: boolean
+  /** Seconds an order is held before it is matched. */
+  betDelay?: number
   runners?: RawRunner[]
 }
 
@@ -72,7 +75,10 @@ export function parseMarketsFromResponse(data: unknown, eventId: string): Market
             )
             const inferredMatchOdds = hasDrawRunner || runnerList.length === 3
 
+            const state = marketNode.state as { inplay?: unknown; betDelay?: unknown } | undefined
             fromBook.push({
+              ...(typeof state?.inplay === 'boolean' ? { inPlay: state.inplay } : {}),
+              ...(typeof state?.betDelay === 'number' ? { betDelay: state.betDelay } : {}),
               marketId: String(marketNode.marketId ?? ''),
               marketName:
                 description?.marketName ??
@@ -162,6 +168,8 @@ export function parseMarketsFromResponse(data: unknown, eventId: string): Market
       name: raw.marketName ?? 'Market',
       type: raw.marketType ?? 'CUSTOM',
       status: raw.marketStatus ?? 'OPEN',
+      ...(typeof raw.inPlay === 'boolean' ? { inPlay: raw.inPlay } : {}),
+      ...(typeof raw.betDelay === 'number' ? { orderDelayMs: raw.betDelay * 1000 } : {}),
       selections
     })
   }

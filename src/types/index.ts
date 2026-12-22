@@ -126,6 +126,8 @@ export interface MarketLiquidityLevel {
   available: number
   /** Smallest stake accepted at this price; absent without a minimum. */
   minStake?: number
+  /** ISO time since when the house says this price has not changed; absent when it does not say. */
+  unchangedSince?: string
 }
 
 export interface Selection {
@@ -148,6 +150,15 @@ export interface Market {
   type: MarketType | string
   status: string
   selections: Selection[]
+  /** RC-D05: ISO time these prices were true at the latest known moment. Set by getMarketData; without it no paper order. */
+  capturedAt?: string
+  inPlay?: boolean
+  /** How long the house holds an order before matching it. In play and absent = not published. */
+  orderDelayMs?: number
+  /** Smallest stake of the house. */
+  minStake?: number
+  /** Least the other side has to risk for an order to rest in the book; under it the order only takes. */
+  minRestingCounterpart?: number
 }
 
 export interface GameStats {
@@ -558,6 +569,10 @@ export interface AppSettings {
   betfairSite: BetfairSite
   /** Optional verified exchange commission rate by bookmaker/account (0..1). Missing means unknown, never zero by assumption. */
   commissionRatesByBookmaker: Partial<Record<Bookmaker, number>>
+  /** RC-D05: rates of single accounts (key = commissionAccount of the adapter). The rate of the bookmaker is their default. */
+  commissionRatesByAccount: Partial<Record<Bookmaker, Record<string, number>>>
+  /** RC-D05: fixed wait before a paper order is matched, on top of the delay of the house. */
+  simulationLatencyMs: number
   /**
    * Dicas CSV usam mercados Betfair. Na Magic, cada chave Betfair pode apontar
    * para a chave oficial do catálogo Magic Markets.
@@ -686,6 +701,8 @@ export interface CapabilityDeclaration {
 export type ProviderCapabilities = Readonly<Record<ProviderCapability, CapabilityDeclaration>>
 
 export interface BettingProvider {
+  /** RC-D05: identity of the connected account, only where the house gives one. Empty while unknown. */
+  readonly commissionAccount?: string
   capabilities(): ProviderCapabilities
   connect(): Promise<void>
   disconnect(): Promise<void>

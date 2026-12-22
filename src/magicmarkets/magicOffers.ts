@@ -26,6 +26,14 @@ export function appOdds(side: BetSide, price: unknown): number | undefined {
 }
 
 /**
+ * `updated_ts`: Unix seconds, to the minute, since when the price has not changed. It is not the age of the answer:
+ * a price that stands for hours is a valid one, which only «may no longer be available» (official documentation).
+ */
+function unchangedSince(seconds: unknown): { unchangedSince?: string } {
+  return typeof seconds === 'number' && seconds > 0 && seconds < 1e11 ? { unchangedSince: new Date(seconds * 1000).toISOString() } : {}
+}
+
+/**
  * The levels an order on this offer can take, one for each price. A level without a readable USDT `max`
  * is left out: its size is not known. So is one whose `min` is given but cannot be read.
  */
@@ -33,7 +41,7 @@ export function magicOfferLevels(offer: MagicOffer): { side: BetSide; levels: Ma
   const side = magicSideFromBetType(offer.bet_type)
   if (!side) return undefined
   const levels: MarketLiquidityLevel[] = []
-  for (const { effective } of Array.isArray(offer.price_list) ? offer.price_list : []) {
+  for (const { effective, updated_ts: updated } of Array.isArray(offer.price_list) ? offer.price_list : []) {
     const odds = appOdds(side, effective?.price)
     if (!odds) continue
     const max = magicUsdtAmount(effective?.max)
@@ -43,7 +51,7 @@ export function magicOfferLevels(offer: MagicOffer): { side: BetSide; levels: Ma
     if (min === undefined) continue
     // For a LAY the amounts of the provider are the risk: the same risk, written as the stake of the backer.
     const unit = side === 'LAY' ? odds - 1 : 1
-    levels.push({ odds, available: max / unit, ...(min > 0 ? { minStake: min / unit } : {}) })
+    levels.push({ odds, available: max / unit, ...(min > 0 ? { minStake: min / unit } : {}), ...unchangedSince(updated) })
   }
   return { side, levels }
 }

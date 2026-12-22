@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BetRecord, BetSide, PlaceBetRequest } from '@bolt-types/index'
 
 /** RC-D04: every published level of 96EX reaches the simulator. The page of the house is replaced: no request leaves the test. */
-const h = vi.hoisted(() => ({ message: {} as Record<string, unknown>, reads: 0, writes: 0 }))
+const h = vi.hoisted(() => ({ message: {} as Record<string, unknown>, reads: 0, writes: 0, age: 0, scripts: [] as string[] }))
 vi.mock('../../src/ex96/Ex96Session', () => ({
   EX96_HOST: 'test.invalid',
   ex96Session: {
@@ -24,9 +24,10 @@ vi.mock('../../src/ex96/Ex96Session', () => ({
         }
       }
     },
-    evaluateInExchange: async () => {
+    evaluateInExchange: async (script: string) => {
       h.reads += 1
-      return { fresh: [{ raw: JSON.stringify(h.message), at: Date.now() }], missing: [], stale: [], alive: true, open: true }
+      h.scripts.push(script)
+      return { fresh: [{ raw: JSON.stringify(h.message), at: Date.now() - h.age }], missing: [], stale: [], alive: true, open: true }
     }
   }
 }))
@@ -48,6 +49,8 @@ let provider: Ex96Provider
 beforeEach(async () => {
   h.message = message([runner()])
   h.writes = 0
+  h.age = 0
+  h.scripts = []
   provider = new Ex96Provider({ sleep: async () => {} })
   await provider.getMarkets('g1')
 })
@@ -57,7 +60,7 @@ describe('T-D04-01 — 96EX: every level, best price first', () => {
   it('both sides, whatever the order of the answer; a runner without prices has no offers', async () => {
     h.message = message([runner({ bdatb: [level(2, 2.06, 500), level(0, 2.1, 10), level(1, '2.08', '20')], bdatl: [level(1, 2.14, 15), level(0, 2.12, 5)] })])
     expect(await provider.getMarketData('1.9')).toEqual({
-      id: '1.9', eventId: 'g1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN',
+      id: '1.9', eventId: 'g1', name: 'Match Odds', type: 'MATCH_ODDS', status: 'OPEN', minStake: expect.any(Number), capturedAt: expect.any(String),
       selections: [
         { id: '10', name: 'Home', backOffers: [{ odds: 2.1, available: 10 }, { odds: 2.08, available: 20 }, { odds: 2.06, available: 500 }], layOffers: [{ odds: 2.12, available: 5 }, { odds: 2.14, available: 15 }] },
         { id: '11', name: 'Away', backOffers: [], layOffers: [] }
@@ -135,5 +138,21 @@ describe('T-D04-02 — 96EX: paper orders on more than one level', () => {
     expect(await place('BACK', 2.08, 25)).toMatchObject({ success: false, status: 'REJECTED' })
     expect(await execution()).toBeUndefined()
     expect(h.writes).toBe(0)
+  })
+})
+
+describe('T-D05-02, T-D05-FU-04 — 96EX: time of the prices and state of the game', () => {
+  it('the time is the one of the message of the house; prices over 5 s are asked again', async () => {
+    h.age = 3000
+    const now = Date.now()
+    const market = await provider.getMarketData('1.9')
+    expect(now - Date.parse(market.capturedAt!)).toBeGreaterThanOrEqual(2900)
+    expect(h.scripts.at(-1)).toContain('"maxAgeMs":5000')
+  })
+  it('in play: said, without a delay the house does not publish; smallest stake of the house', async () => {
+    h.message = message([runner()], { marketDefinition: { status: 'OPEN', inPlay: true } })
+    const market = await provider.getMarketData('1.9')
+    expect(market).toMatchObject({ inPlay: true, minStake: provider.getMinBetSize() })
+    expect(market).not.toHaveProperty('orderDelayMs')
   })
 })

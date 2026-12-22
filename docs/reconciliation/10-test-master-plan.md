@@ -424,6 +424,9 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-P04-FU-01 | REAL read-only | RC-P04 | FU-D04-A | Formato reale dei livelli 96EX | Autorizzazione in sola lettura | Conto reale, solo lettura | Messaggi di prezzo di uno stesso mercato, confrontati con la pagina | Messaggio sempre completo; `bdatb`/`bdatl`, `amount`, `marketDefinition.status`, `bettingEnabled`, `enabled` e `locked` come nel codice | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con aggiornamenti parziali i livelli del messaggio non sono quelli della pagina | Sola lettura autorizzata | Messaggi senza segreti + log |
 | T-P03-FU-01 | REAL read-only | RC-P03 | FU-D04-B | Formato reale dei livelli Betional | Autorizzazione dell'operatore (T&C 7.3) | Lettura pubblica dell'evento, solo GET | Evento con `priceDepth=10`, confrontato con la pagina | Livelli, `availableAmount` per BACK e LAY, `status` di mercato e runner come nel codice | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con un altro valore di `status` del runner le offerte sono scartate | Lettura autorizzata | Risposte senza segreti + log |
 | T-D05-FU-04 | Unit | RC-D05 | FU-D04-C | Ritardo dal vivo e stake minimo di 96EX e Betional nel simulatore | Mercato dal vivo con ritardo pubblicato; stake sotto il minimo | Mock delle due case con orologio controllato | Ordine paper | Abbinato sui prezzi dopo il ritardo; stake sotto il minimo rifiutato; oppure limiti dichiarati all'utente | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D04 l'ordine è abbinato subito (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-P04-FU-02 | REAL read-only | RC-P04 | FU-D05-A | Ritardo degli ordini dal vivo di 96EX | Autorizzazione in sola lettura | Conto reale, solo lettura | Partita dal vivo e regole della casa | Ritardo trovato e applicato nella simulazione, oppure confermato non pubblicato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D05 l'ordine è abbinato senza ritardo, con l'avviso | Sola lettura autorizzata | Messaggi senza segreti + log |
+| T-P06-FU-02 | REAL read-only | RC-P06 | FU-D05-B | Ritardo degli ordini dal vivo di Magic Markets | Autorizzazione in sola lettura | Conto reale, solo GET | Partita dal vivo e regole della casa | Ritardo trovato e applicato nella simulazione, oppure confermato non pubblicato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D05 l'ordine è abbinato senza ritardo, con l'avviso | Sola lettura autorizzata | Risposte senza segreti + log |
+| T-L01-FU-01 | Unit | RC-L01 | FU-D05-C | Commissione del conto per Betfair, Betional, 96EX e Magic Markets | Due conti della stessa casa con commissioni diverse | Mock delle quattro case | Ordini paper con i due conti | Ogni ordine liquidato con la commissione del suo conto, oppure limite dichiarato all'utente | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D05 vale la commissione della casa per entrambi | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -440,17 +443,17 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Negativi: 42
 - Performance: 3
 - Persistenza: 11
-- REAL read-only: 37
+- REAL read-only: 39
 - Regressione: 41
 - Rollback: 2
 - SIM: 12
 - Sandbox: 5
 - Sicurezza: 34
 - Stabilità: 3
-- Unit: 117
+- Unit: 118
 - Windows: 8
-- Totale test pianificati: 412 (315 nella tabella principale + 97 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 412/412; con soglia PROPOSTA in attesa di decisione: 0/412; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/412. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 77
+- Totale test pianificati: 415 (315 nella tabella principale + 100 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 415/415; con soglia PROPOSTA in attesa di decisione: 0/415; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/415. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 80
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

@@ -15,6 +15,8 @@ export interface MagicOffer {
   market_type?: string
   in_running?: boolean
   price_list?: Array<{
+    /** Unix seconds, to the minute, since when this price has not changed (offers only). */
+    updated_ts?: number
     effective?: {
       price?: number
       min?: MagicStakeTuple | null

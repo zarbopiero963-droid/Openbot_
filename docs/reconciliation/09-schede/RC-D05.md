@@ -150,3 +150,12 @@ Voce aggiunta dalla PR di RC-D03, con le stesse regole.
 Voce aggiunta dalla PR di RC-D04, con le stesse regole.
 
 - **FU-D04-C** — 96EX e Betional: ritardo degli ordini dal vivo (`betDelay`, `inPlayDelayMs`) e stake minimo nella simulazione. Test: T-D05-FU-04.
+
+## Attuazione (22/12/2026, DT-027)
+
+- **Commissioni:** valore manuale per conto; quello della casa, già esistente, resta il predefinito di ogni conto. L'ordine simulato conserva il conto con cui è stato fatto. Conto distinto per BetDEX, 4casters e Golazo; per le altre case vale quello della casa (FU-D05-C).
+- **Età dei prezzi:** massimo 5 s, limite incluso. Senza un orario leggibile, o con un orario futuro, l'ordine paper è rifiutato. La soglia vale solo per quote e quantità.
+- **Ritardo dal vivo:** l'ordine aspetta il ritardo pubblicato dalla casa e si abbina sui prezzi riletti dopo. 96EX e Magic Markets non lo pubblicano: l'ordine lo segnala (FU-D05-A, FU-D05-B).
+- **Latenza:** attesa fissa scelta dall'utente, da 0 (predefinita) a 10 s, sommata al ritardo della casa.
+- **Minimi:** stake minimo di Betional e 96EX; su 4casters e Golazo il resto sotto i 10 USD per la controparte non resta nel book.
+- Nessuna migrazione del database: i campi nuovi sono facoltativi. L'invio degli ordini reali non cambia.

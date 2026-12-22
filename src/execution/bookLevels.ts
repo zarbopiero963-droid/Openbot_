@@ -13,3 +13,6 @@ export function executableLevels(levels: Array<{ odds?: number; available?: numb
   }
   return [...sizes].map(([odds, available]) => ({ odds, available })).sort((a, b) => (side === 'BACK' ? b.odds - a.odds : a.odds - b.odds))
 }
+
+/** RC-D05: largest age of the prices and sizes a paper order is matched on, limit included. Approved by the owner on 20/12/2026. */
+export const MAX_SNAPSHOT_AGE_MS = 5000

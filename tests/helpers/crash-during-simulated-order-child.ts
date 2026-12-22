@@ -36,7 +36,7 @@ const request: PlaceBetRequest = {
 }
 const result = await provider.placeSimulatedOrder(request, bet, {
   async getMarketData(marketId: string) {
-    return { id: marketId, eventId: bet.eventId, name: bet.marketName, type: 'MATCH_ODDS', status: 'OPEN',
+    return { id: marketId, eventId: bet.eventId, name: bet.marketName, type: 'MATCH_ODDS', status: 'OPEN', capturedAt: new Date().toISOString(),
       selections: [{ id: bet.selectionId, name: bet.selectionName, backOdds: bet.odds, backAvailable: Math.min(bet.stake, 2), layOdds: bet.odds + 0.02, layAvailable: bet.stake }] }
   }
 })

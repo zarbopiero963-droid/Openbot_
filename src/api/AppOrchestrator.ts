@@ -23,6 +23,7 @@ import { selectRealReconciliationLookup, type RealReconciliationCandidate } from
 import { storageManager } from '@storage/index'
 import { logger } from '@logging/index'
 import { botEngine } from './BotEngine'
+import { getActiveProvider } from './activeProvider'
 import { PROVIDERS, setActiveBookmaker, getActiveBookmaker } from './activeProvider'
 import { tipsService } from '../tips/TipsService'
 import { tipUrlVault } from '../tips/TipUrlVault'
@@ -720,6 +721,11 @@ export class AppOrchestrator {
       )
     }
     return { ...this.settings }
+  }
+
+  /** RC-D05: account of the house in use, to give it a commission rate of its own; null where the house gives none. */
+  getCommissionAccount(): string | null {
+    return (this.bookmaker && getActiveProvider().commissionAccount) || null
   }
 
   getSession(): SessionInfo {
