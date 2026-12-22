@@ -39,7 +39,7 @@ import { killSwitch } from '../../src/execution/killSwitch'
 import { storageManager } from '@storage/index'
 
 let app: AppOrchestrator
-type Internals = { bookmaker: string | null; killSwitchTimer: NodeJS.Timeout | null; unmatchedRefreshTimer: NodeJS.Timeout | null; startUnmatchedRefresh(): void }
+type Internals = { bookmaker: string | null; killSwitchTimer: NodeJS.Timeout | null; unmatchedRefreshTimer: NodeJS.Timeout | null; startUnmatchedRefresh(): void; simulationReconciliation: { stop(): void }; realOrderReconciliation: { stop(): void } }
 const internals = () => app as unknown as Internals
 
 beforeEach(async () => {
@@ -55,6 +55,10 @@ beforeEach(async () => {
 afterEach(async () => {
   clearInterval(internals().killSwitchTimer!)
   executionEngine.setMode('SIMULATION')
+  // Background reconciliations hold the order lock (a directory in userData): stop them and wait for it.
+  internals().simulationReconciliation.stop()
+  internals().realOrderReconciliation.stop()
+  await storageManager.withOrderExecutionLock(async () => {})
   await storageManager.close()
   rmSync(m.userData, { recursive: true, force: true })
 })
