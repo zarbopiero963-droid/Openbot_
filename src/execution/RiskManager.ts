@@ -20,11 +20,65 @@ export function betLiability(side: Signal['side'], stake: number, odds: number):
   return Math.round(stake * Math.max(0, odds - 1) * 100) / 100
 }
 
+/** Fail closed: anything that is not a comparable number exceeds the limit. */
+export function exceedsLimit(value: number, limit: number): boolean {
+  return !(value <= limit + 1e-6)
+}
+
+/** Read from the database while owning the order lock: one bookmaker, one mode. */
+export interface RiskSnapshot {
+  openExposure: number
+  betsToday: number
+  openBetsCount: number
+  betsOnScope: number
+  /** Net result of the orders settled today (UTC); negative = loss. */
+  resultToday: number
+}
+
+const LIMIT_KEYS = ['maxStake', 'maxExposure', 'maxDailyLoss', 'dailyLimit', 'maxBetsPerGame', 'maxSimultaneousBets'] as const
+const validNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+
 function money(currency: string, value: number): string {
   return `${currency} ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 export class RiskManager {
+  /**
+   * RC-B04: authoritative limits, applied by ExecutionEngine to every order (SIM included). Invalid or
+   * missing data refuses the order. `maxLiability` is what the adapter may still risk on this order.
+   */
+  checkLimits(signal: Signal, settings: AppSettings, snapshot: RiskSnapshot, currency = 'R$'): RiskCheckResult & { maxLiability: number } {
+    const refuse = (reason: string) => ({ approved: false, reason: `Ordem rejeitada: ${reason}`, maxLiability: 0 })
+    const invalid = LIMIT_KEYS.find((key) => !validNumber(settings[key]) || settings[key] < 0)
+    if (invalid) return refuse(`limite operacional ausente ou inválido (${invalid})`)
+    if (!Object.values(snapshot).every(validNumber) || snapshot.openExposure < 0) return refuse('exposição atual não calculável')
+    if (!validNumber(signal.stake) || signal.stake <= 0) return refuse('stake inválida')
+    if (!validNumber(signal.orderOdds) || signal.orderOdds <= 1) return refuse('odd inválida')
+    if (signal.side !== 'BACK' && signal.side !== 'LAY') return refuse('lado inválido')
+
+    const liability = betLiability(signal.side, signal.stake, signal.orderOdds)
+    const lossToday = Math.max(0, -snapshot.resultToday)
+    if (exceedsLimit(signal.stake, settings.maxStake)) {
+      return refuse(`stake ${money(currency, signal.stake)} excede limite de ${money(currency, settings.maxStake)}`)
+    }
+    if (exceedsLimit(snapshot.openExposure + liability, settings.maxExposure)) {
+      return refuse(`exposição máxima de ${money(currency, settings.maxExposure)} seria excedida (aberta ${money(currency, snapshot.openExposure)}, risco ${money(currency, liability)})`)
+    }
+    if (exceedsLimit(lossToday + snapshot.openExposure + liability, settings.maxDailyLoss)) {
+      return refuse(`perda diária máxima de ${money(currency, settings.maxDailyLoss)} poderia ser excedida (perda ${money(currency, lossToday)}, aberta ${money(currency, snapshot.openExposure)}, risco ${money(currency, liability)})`)
+    }
+    if (snapshot.betsToday >= settings.dailyLimit) return refuse(`limite diário de ${settings.dailyLimit} apostas atingido`)
+    if (snapshot.betsOnScope >= settings.maxBetsPerGame) {
+      return refuse(`máximo de ${settings.maxBetsPerGame} apostas nesta estratégia/jogo/mercado`)
+    }
+    if (snapshot.openBetsCount >= settings.maxSimultaneousBets) {
+      return refuse(`máximo de ${settings.maxSimultaneousBets} apostas simultâneas nesta estratégia`)
+    }
+    const maxLiability = Math.min(settings.maxExposure, settings.maxDailyLoss - lossToday) - snapshot.openExposure
+    return { approved: true, maxLiability }
+  }
+
+  /** Early filter of the bot cycle (adds the balance, which only the caller has). ExecutionEngine decides. */
   check(signal: Signal, settings: AppSettings, context: RiskContext): RiskCheckResult {
     const currency = context.currency ?? 'R$'
     const liability = betLiability(signal.side, signal.stake, signal.orderOdds ?? signal.odds)

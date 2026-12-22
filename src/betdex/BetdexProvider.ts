@@ -1,4 +1,4 @@
-import { isInvalidStake, notSentRejection } from '@execution/notSent'
+import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { randomUUID } from 'crypto'
 import type {
   BetRecord,
@@ -351,6 +351,9 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup {
         `Odd ${orderPrice.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
       )
     }
+
+    const tooRisky = refuseAboveMaxLiability(request, orderPrice, stake)
+    if (tooRisky) return tooRisky
 
     logger.info(
       takeOnly

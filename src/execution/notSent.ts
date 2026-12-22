@@ -1,4 +1,5 @@
-import type { NotSentReason, PlaceBetResult } from '@bolt-types/index'
+import type { NotSentReason, PlaceBetRequest, PlaceBetResult } from '@bolt-types/index'
+import { betLiability, exceedsLimit } from './RiskManager'
 
 /** Every NotSentReason, for validation of untyped input. */
 export const NOT_SENT_REASONS: ReadonlySet<NotSentReason> = new Set<NotSentReason>([
@@ -14,8 +15,20 @@ export const NOT_SENT_REASONS: ReadonlySet<NotSentReason> = new Set<NotSentReaso
   'CLIENT_REFERENCE_INVALID',
   'ENDPOINT_NOT_EXECUTED',
   'KILL_SWITCH',
-  'REAL_DISABLED'
+  'REAL_DISABLED',
+  'RISK_LIMIT'
 ])
+
+/**
+ * RC-B04: last check before an adapter sends an order, on the price and stake it will really send. A
+ * live quote or a tick rounding can make a LAY riskier than the one the limits were checked for.
+ */
+export function refuseAboveMaxLiability(request: PlaceBetRequest, odds: number, stake = request.stake): PlaceBetResult | null {
+  if (request.maxLiability === undefined) return null
+  const liability = betLiability(request.side, stake, odds)
+  if (!exceedsLimit(liability, request.maxLiability)) return null
+  return notSentRejection('RISK_LIMIT', `Ordem não enviada: risco ${liability.toFixed(2)} @ ${odds} acima do máximo disponível ${request.maxLiability.toFixed(2)}`)
+}
 
 /** True when the stake cannot be a valid order amount (not finite, zero or negative). */
 export function isInvalidStake(stake: number): boolean {

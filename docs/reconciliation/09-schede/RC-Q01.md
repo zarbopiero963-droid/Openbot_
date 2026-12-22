@@ -125,3 +125,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Funzionalità del perimetro di §5 (decisione del 20/12/2026).
+
+### Follow-up integrati (registro 18)
+
+Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-B04-B** — I sei limiti sono mostrati in sola lettura: per cambiarli occorre modificare le impostazioni salvate. La UI deve permetterne la modifica con validazione. Test: T-Q01-FU-01.

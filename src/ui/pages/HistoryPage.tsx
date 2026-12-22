@@ -151,15 +151,16 @@ export function HistoryPage({ bookmaker }: { bookmaker: Bookmaker }) {
     if (ids.length === 0) return
     const confirmed = window.confirm(
       label
-        ? `Apagar as ${ids.length} aposta(s) visíveis de "${label}"? Os limites de entrada dessa estratégia podem ser reduzidos.`
-        : `Apagar as ${ids.length} aposta(s) visíveis? Os limites de entrada das estratégias podem ser reduzidos.`
+        ? `Apagar as ${ids.length} aposta(s) visíveis de "${label}"? Os limites de entrada dessa estratégia podem ser reduzidos. Apostas abertas, incertas ou de hoje (UTC) são mantidas, porque contam nos limites operacionais.`
+        : `Apagar as ${ids.length} aposta(s) visíveis? Os limites de entrada das estratégias podem ser reduzidos. Apostas abertas, incertas ou de hoje (UTC) são mantidas, porque contam nos limites operacionais.`
     )
     if (!confirmed) return
 
     setClearing(true)
     try {
-      await window.boltAPI.clearBets(ids)
+      const kept = ids.length - (await window.boltAPI.clearBets(ids))
       await load()
+      if (kept > 0) window.alert(`${kept} aposta(s) mantida(s): abertas, incertas ou de hoje (UTC).`)
     } finally {
       setClearing(false)
     }

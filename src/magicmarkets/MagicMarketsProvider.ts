@@ -1,4 +1,4 @@
-import { isInvalidStake, notSentRejection } from '@execution/notSent'
+import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import type {
   BetRecord,
   BettingProvider,
@@ -288,6 +288,9 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
             : `Odd de envio ${orderPrice.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
       )
     }
+
+    const tooRisky = refuseAboveMaxLiability(request, orderPrice)
+    if (tooRisky) return tooRisky
 
     logger.info(
       exchangeMode === 'take_only'
