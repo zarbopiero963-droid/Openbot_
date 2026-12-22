@@ -208,9 +208,10 @@ describe('RC-H03 — T-H03-04: lost response, order recovered by request_uuid', 
     ['pending', { status: 'pending', closed: false, close_reason: null, price: null, stake: null }, 'UNMATCHED'],
     ['done filled', {}, 'ACCEPTED'],
     ['reconciled (settled at placement is contradictory, RC-G01)', { status: 'reconciled' }, 'UNKNOWN'],
-    ['partial_void with fill', { status: 'partial_void' }, 'VOIDED'],
+    ['partial_void with fill', { status: 'partial_void' }, 'ACCEPTED'],
     ['full_void with fill', { status: 'full_void' }, 'VOIDED'],
-    ['timed out without fill', { status: 'closed', close_reason: 'timed_out', price: null, stake: null }, 'LAPSED'],
+    ['timed out, nothing matched', { status: 'closed', close_reason: 'timed_out', price: null, stake: ['USDT', 0] }, 'LAPSED'],
+    ['timed out, no word on the matched stake', { status: 'closed', close_reason: 'timed_out', price: null, stake: null }, 'UNKNOWN'],
     ['failed', { status: 'failed', close_reason: 'rejected', price: null, stake: null }, 'UNKNOWN']
   ])('recovered order state %s → %s persisted (mapping open/pending/failed/partial_void/full_void/done/reconciled)', async (_label, over, persisted) => {
     m.createOrder.mockResolvedValue({ ok: false, status: 0, error: 'timeout' })

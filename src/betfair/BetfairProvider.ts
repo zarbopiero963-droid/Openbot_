@@ -348,6 +348,7 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
       requestedStake: order.size,
       requestedOdds: order.price,
       matchedStake: order.matchedStake,
+      remainingStake: order.snapshot.remainingStake,
       matchedOdds: order.snapshot.matchedOdds
     }
   }
@@ -364,7 +365,7 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
 
     const eventPrefix = formatEventLogPrefix(request.eventName, request.eventId)
 
-    const tooRisky = refuseAboveMaxLiability(request, snapToOddsLadder(request.odds))
+    const tooRisky = await refuseAboveMaxLiability(request, snapToOddsLadder(request.odds))
     if (tooRisky) return tooRisky
     logger.info(
       `${eventPrefix}Betfair: enviando ordem ${request.side} @ ${request.odds} stake ${request.stake}`,

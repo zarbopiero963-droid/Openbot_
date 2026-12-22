@@ -73,6 +73,11 @@ function isRefund(row: FcBetRow): boolean {
   return Boolean(row.adminRefund) || /refund|push/i.test(String(row.outcome ?? ''))
 }
 
+/** Zero when nothing is in the book any more; otherwise not derived: what is left counts as not matched. */
+export function fourcastersRemainingStake(snapshot: Pick<FourcastersOrderSnapshot, 'open'>): number | undefined {
+  return snapshot.open ? undefined : 0
+}
+
 /** Status do OpenBot a partir do que a 4casters tem para o userReference da ordem. */
 export function classifyFourcastersBets(bets: FcBetsByReference, side: BetSide): FourcastersOrderSnapshot {
   const open = bets.unmatched.some((row) => !row.cancelled && !row.closed && num(row.remaining ?? row.bet) > 0)

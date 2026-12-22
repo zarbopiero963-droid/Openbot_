@@ -40,6 +40,7 @@ interface Proposal {
   result?: number
   matchedStake?: number
   matchedOdds?: number
+  remainingStake?: number
   evidence: Record<string, unknown>
   expiresAt: number
   /** Why its token no longer works. A spent proposal is kept only to record the refusal of a late confirmation. */
@@ -168,7 +169,7 @@ export class OrderResolutionService {
       if (mismatch) throw new Refused(`a ordem lida na casa não corresponde: ${mismatch}`)
       if (this.context.storage.isExternalBetIdUsed(order.externalBetId, bet)) throw new Refused('esse número já pertence a outra aposta')
       return {
-        ...base, toStatus: order.status, externalBetId: order.externalBetId, matchedStake: order.matchedStake, matchedOdds: order.matchedOdds,
+        ...base, toStatus: order.status, externalBetId: order.externalBetId, matchedStake: order.matchedStake, matchedOdds: order.matchedOdds, remainingStake: order.remainingStake,
         evidence: { summary: `${describe(order)}; ${order.clientReference ? 'identificada pela nossa referência' : 'identificada por mercado, seleção, lado e stake'}`, order }
       }
     }
@@ -252,7 +253,7 @@ function describe(order: OrderEvidence): string {
 function checkedResult(bet: BetRecord, value: unknown, matchedOdds = 0): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) throw new Refused('informe o resultado final (lucro ou prejuízo)')
   const result = Math.round(value * 100) / 100
-  const maxLoss = betLiability(bet.side, bet.stake, bet.odds)
+  const maxLoss = betLiability(bet.side, bet.stake, bet.limitOdds ?? bet.odds)
   const maxGain = bet.side === 'LAY' ? bet.stake : bet.stake * (Math.max(bet.odds * 1.5, matchedOdds) - 1)
   if (result < -maxLoss - 0.005 || result > maxGain + 0.005) throw new Refused(`resultado impossível para esta ordem (entre ${(-maxLoss).toFixed(2)} e ${maxGain.toFixed(2)})`)
   return result

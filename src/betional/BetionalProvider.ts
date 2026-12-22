@@ -29,7 +29,7 @@ import {
   betionalStakeError,
   betStatusFromBetional,
   buildBetionalOrderBody,
-  betionalMatchedStake,
+  betionalQuantities,
   classifyBetionalOrder,
   findNewBetionalOrder,
   keepInPlayFromPersistence,
@@ -38,6 +38,7 @@ import {
   readBetionalOrderList,
   type BetionalOffer,
   type BetionalOrderLookup,
+  type BetionalOrderState,
   type BetionalOrderSnapshot
 } from './betionalOrders'
 import { pollReconcileLookup } from '@execution/uncertainOrderReconcile'
@@ -268,7 +269,7 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
       keepInPlay
     })
 
-    const tooRisky = refuseAboveMaxLiability(request, body.offers[0].odds, body.offers[0].stake)
+    const tooRisky = await refuseAboveMaxLiability(request, body.offers[0].odds, body.offers[0].stake)
     if (tooRisky) return tooRisky
 
     // RC-H02: read-only snapshot of existing orders, taken before the single POST, so that an
@@ -408,7 +409,7 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
         status,
         betId: state.id,
         matched: state.matchedRatio > 0,
-        matchedStake: state.stakeMatched || undefined,
+        ...betionalQuantities(state),
         matchedOdds: state.matchedRatio > 0 ? state.odds : undefined,
         message: 'Ordem localizada após resultado incerto; o restante não casado não foi cancelado automaticamente. Confira em Minhas apostas.'
       }
@@ -423,29 +424,44 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
           status: betStatusFromBetional(state),
           betId: state.id,
           matched: state.matchedRatio > 0,
-          matchedStake: state.stakeMatched || undefined,
+          ...betionalQuantities(state),
           matchedOdds: state.matchedRatio > 0 ? state.odds : undefined,
           message: 'Cancelamento do restante não casado não confirmado. Confira em Minhas apostas.'
         }
       }
-      if (state.matchedRatio > 0) {
+      // FU-R02-D: a part may have been matched between the last read and the cancellation.
+      let final: BetionalOrderState | undefined
+      for (let attempt = 0; attempt < BETIONAL_LOOKUP_ATTEMPTS; attempt++) {
+        if (attempt > 0) await this.sleep(BETIONAL_LOOKUP_DELAY_MS)
+        const after = await this.readOrder(state.id)
+        if (after) final = classifyBetionalOrder(after)
+        if (final?.status === 'cancelled' || final?.status === 'matched') return this.closedResult(final, request)
+      }
+      if (final && final.status !== 'failed') {
+        // Still listed as open: followed like any other open order until Betional closes it.
         return {
           success: true,
-          status: 'ACCEPTED',
+          status: betStatusFromBetional(final),
           betId: state.id,
-          matched: true,
-          matchedStake: state.stakeMatched,
-          matchedOdds: state.odds ?? snapToBetionalLadder(request.odds),
-          message: 'Parcialmente correspondida; o restante foi cancelado'
+          matched: final.matchedRatio > 0,
+          ...betionalQuantities(final),
+          matchedOdds: final.matchedRatio > 0 ? final.odds : undefined,
+          message: 'Cancelamento enviado, ainda não confirmado pela Betional. A ordem continua acompanhada.'
         }
       }
+      const matchedBefore = state.matchedRatio > 0
+      logger.warning(`Betional: ordem ${state.id} cancelada, mas a quantidade final não foi confirmada`, 'BetionalProvider')
       return {
-        success: true,
-        status: 'CANCELLED',
+        success: matchedBefore,
+        // The part already read is a position; how much was matched in the end is not known.
+        status: matchedBefore ? 'ACCEPTED' : 'UNKNOWN',
         betId: state.id,
-        message: 'Não correspondida e cancelada'
+        matched: matchedBefore,
+        matchedOdds: matchedBefore ? state.odds : undefined,
+        [matchedBefore ? 'message' : 'error']: 'Cancelamento enviado, mas a Betional não confirmou quanto foi casado. Confira em Minhas apostas.'
       }
     }
+    if (state.status === 'cancelled') return this.closedResult(state, request)
 
     const status = betStatusFromBetional(state)
     return {
@@ -453,10 +469,36 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
       status: status === 'REJECTED' ? 'REJECTED' : status,
       betId: state.id,
       matched: state.matchedRatio > 0,
-      matchedStake: state.stakeMatched || undefined,
+      ...betionalQuantities(state),
       matchedOdds: state.matchedRatio > 0 ? state.odds : undefined,
       error: status === 'REJECTED' ? 'Betional recusou a ordem' : undefined
     }
+  }
+
+  /** Nothing is open any more: matched, cancelled for the rest, or cancelled whole only if Betional says that nothing was matched. */
+  private closedResult(state: BetionalOrderState, request: PlaceBetRequest): PlaceBetResult {
+    const quantities = betionalQuantities(state)
+    if (state.status === 'matched' || state.stakeMatched > 0) {
+      return {
+        success: true,
+        status: 'ACCEPTED',
+        betId: state.id,
+        matched: true,
+        ...quantities,
+        matchedOdds: state.odds ?? snapToBetionalLadder(request.odds),
+        ...(state.status === 'cancelled' ? { message: 'Parcialmente correspondida; o restante foi cancelado' } : {})
+      }
+    }
+    if (closedWithoutMatchedAmount('CANCELLED', quantities.matchedStake)) {
+      logger.warning(`Betional: ordem ${state.id} cancelada sem quantidade casada informada`, 'BetionalProvider')
+      return {
+        success: false,
+        status: 'UNKNOWN',
+        betId: state.id,
+        error: 'A Betional cancelou a ordem sem informar quanto foi casado. Confira em Minhas apostas.'
+      }
+    }
+    return { success: true, status: 'CANCELLED', betId: state.id, ...quantities, message: 'Não correspondida e cancelada' }
   }
 
   private async readOrder(orderId: string): Promise<Record<string, unknown> | null> {
@@ -474,21 +516,18 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
     const status = betStatusFromBetional(classifyBetionalOrder(offer))
     if (status === 'UNKNOWN' || status === 'PENDING' || status === 'SETTLED') return undefined
     const state = classifyBetionalOrder(offer)
-    const matchedStake = betionalMatchedStake(offer)
-    if (closedWithoutMatchedAmount(status, matchedStake)) return undefined
-    // Refused and matched contradict each other.
-    if (status === 'REJECTED' && state.matchedRatio > 0) return undefined
+    if (closedWithoutMatchedAmount(status, state.matchedStake)) return undefined
     const ours = parseBetionalMarketRef(bet.marketId)
     return {
       externalBetId,
       bookmaker: 'betional',
-      status: status === 'CANCELLED' && state.matchedRatio > 0 ? 'ACCEPTED' : status,
+      status,
       marketId: ours && ours.eventId === described.eventId && ours.marketId === described.marketId ? bet.marketId : `${described.eventId}|${described.marketId}`,
       selectionId: described.runnerId,
       side: described.side,
       requestedStake: described.stake,
       requestedOdds: state.odds,
-      matchedStake,
+      ...betionalQuantities(state),
       matchedOdds: state.matchedRatio > 0 ? state.odds : undefined
     }
   }

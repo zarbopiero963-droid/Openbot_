@@ -40,9 +40,11 @@ export function classifyMagicOrder(order: MagicOrder): BetStatus | null {
   if (magicOrderHasFill(order)) {
     const status = (order.status ?? '').trim().toLowerCase()
     if (status === 'reconciled') return 'SETTLED'
-    if (status === 'full_void' || status === 'partial_void') return 'VOIDED'
-    return 'ACCEPTED'
+    // FU-R01-D: voided only in part, the matched rest is a position until it is settled.
+    return status === 'full_void' ? 'VOIDED' : 'ACCEPTED'
   }
+  // The rest may be a position and the answer does not say how much.
+  if ((order.status ?? '').trim().toLowerCase() === 'partial_void') return 'UNKNOWN'
   return mapMagicOrderStatus(order.status ?? '', order.close_reason, order.closed)
 }
 

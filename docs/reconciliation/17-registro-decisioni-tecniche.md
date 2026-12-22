@@ -398,7 +398,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #89 / PR di RC-R02 |
+| Issue / PR | #89 / PR #104 (merge `66a3a47`) |
 | Origine | AUT (AGENTS.md §13.1–13.2). Doppio passaggio, motivazione obbligatoria, registro append-only, marcatura senza riclassificare e divieto di cancellare righe sono requisiti della scheda. |
 | Problema | Un ordine UNKNOWN o PENDING che la riconciliazione non può risolvere bloccava il reinvio e restava nell'esposizione per sempre. |
 | Dove si registra | Alternative: (a) nuovi tipi di evento in `order_events`: il CHECK della tabella li rifiuta e i dettagli scadono dopo 365 giorni; (b) tabella propria. Scelta (b): `order_resolutions`, append-only, senza scadenza, scritta nella stessa transazione del cambio di stato e dell'evento nello storico. Anche i rifiuti si registrano, compresi quelli di una proposta sostituita, già usata o di una casa non più selezionata. |
@@ -420,4 +420,30 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Rischi residui | Una dichiarazione sbagliata riduce l'esposizione contata: mitigata da motivazione, due passaggi, controllo con la casa quando è possibile, registro e riapertura. I cambi di chiave Magic precedenti a questa versione non sono noti. FU-R02-A, FU-R02-B. |
 | Test | `tests/execution/orderResolution.test.ts`, `orderEvidence.test.ts`, `preSendException.test.ts`, `killSwitchProviders.test.ts`, `tests/api` (T-R02-01…09; due processi reali sullo stesso file). `scripts/certification/rc-r02-inprocess.cjs` sul codice compilato: 27/27 con due versioni precedenti reali (`4a9feba` e `3bbde81`). Mutazioni: 92 su 92 rilevate, sei solo dopo test aggiunti; sulle correzioni del giro 1 della revisione 30 su 30, una dopo un test aggiunto; su quelle del giro 2 12 su 12 e del giro 3 2 su 2. |
 | Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
-| Follow-up | Risolti: FU-G01-M, FU-G01-B, FU-G01-C, FU-H05-A, FU-R01-A, FU-R01-B. FU-H02-B prosegue in RC-H07. Nuovi: FU-R02-A (P2 → RC-P01, BLOCKED), FU-R02-B (P2 → RC-Q01), FU-R02-C (P2 → RC-C03), FU-R02-D (P2 → RC-C02), FU-R02-E (P2 → RC-C03), tutti dalla revisione della #104. |
+| Follow-up | Risolti: FU-G01-M, FU-G01-B, FU-G01-C, FU-H05-A, FU-R01-A, FU-R01-B. FU-H02-B prosegue in RC-H07. Nuovi: FU-R02-A (P2 → RC-P01, BLOCKED) e FU-R02-B (P2 → RC-Q01) dalla PR stessa; FU-R02-C (P2 → RC-C03), FU-R02-D (P2 → RC-C02) e FU-R02-E (P2 → RC-C03) dalla revisione della #104. |
+| Chiusura | Giro 4 APPROVED su `664ebd0` (commento 7947241791); Agent37 68/68; post-merge PASS (rapporto c7947689765). |
+
+## DT-020 — RC-C02: quantità abbinata nelle righe REAL
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #15 / PR di RC-C02 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Quantità separate, migrazione additiva, righe storiche «quantità non nota» e idempotenza invariata sono requisiti della scheda. |
+| Problema | Una riga REAL aveva una sola quantità, quella richiesta. Un ordine abbinato per 5 su 8 era liquidato e contato per 8, e una parte abbinata poteva uscire dall'esposizione se il resto scadeva. |
+| Colonne | Alternative: (a) cambiare `stake` nella quantità abbinata, come in SIM: si perde la richiesta, che serve all'identità dell'ordine; (b) colonne nuove in `bets`. Scelta (b). La parte cancellata è la differenza e non si salva, così non può contraddire le altre. |
+| Quantità non note | NULL, mai zero. L'intera stake conta al prezzo inviato. Vale anche per gli stati PENDING e UNKNOWN e per le risposte che si contraddicono (abbinato per zero). |
+| Coerenza | Le tre quantità si scrivono insieme, dalla stessa risposta: un abbinato nuovo non resta mai accanto a un residuo vecchio. Una risposta senza quantità conserva quelle note solo se lo stato non cambia, o se l'ordine già completo viene liquidato. |
+| Esposizione | Abbinato alla quota abbinata più residuo alla quota inviata, in `getOpenExposure` e nei limiti del motore. |
+| Prezzo inviato | Può differire da quello del segnale (quota viva, arrotondamento). Alternative: (a) leggerlo dalla risposta: si perde proprio quando l'esito è incerto; (b) salvarlo subito prima dell'invio, nell'ultimo controllo comune a tutti gli adattatori. Scelta (b). Se non si può salvare, nulla è inviato. |
+| Liquidazione | Risultato sulla parte abbinata alla quota abbinata. Se all'ultima lettura una parte era ancora aperta, il risultato non si calcola qui: lo dà la casa (FU-C02-A). Una riga storica senza quantità usa la stake richiesta, come prima. |
+| Ordine chiuso con parte abbinata | ACCEPTED fino alla liquidazione, in ogni casa: Betfair LAPSED o CANCELLED, Betional cancelled, Magic Markets `partial_void`. |
+| Esito chiuso senza quantità | UNKNOWN al piazzamento, senza reinvio, per Magic Markets, Betional, 4casters e Golazo. Betional rilegge l'ordine dopo la cancellazione, fino a tre volte: se è ancora aperto resta seguito; se una parte era già abbinata e la quantità finale manca è ACCEPTED per l'intera stake. |
+| Residuo | Magic Markets, 4casters e Golazo non danno un residuo affidabile per un ordine aperto: resta non noto e conta la differenza con la richiesta. 96EX: tolto il valore predefinito che copiava la stake richiesta nell'abbinata. |
+| Statistiche | ROI sulla parte abbinata, SIM e REAL mai sommati, righe senza quantità nota escluse e contate a parte. |
+| Compatibilità | Una versione precedente si avvia sul database aggiornato. Non aggiorna le quantità: se cambia lo stato di una riga, abbinato e residuo restano quelli dell'ultima lettura di questa versione fino alla lettura successiva. |
+| Motivazione | §4, §13.4 principi 1, 2 e 4. |
+| Rischi residui | Le quantità sono quelle dichiarate dalle case, mai osservate su risposte reali. FU-C02-A; FU-R02-C e FU-R02-E restano in RC-C03. |
+| Test | `tests/execution/matchedQuantities.test.ts` (T-C02-01, T-C02-03, T-C02-FU-01…05), `RealBetdexRecoveryPersistence.test.ts` (T-C02-02). Controprova: su `main` 66a3a47 falliscono 52 dei 69 test della prima stesura. `scripts/certification/rc-c02-inprocess.cjs` sul codice compilato: 22/22 con due versioni precedenti reali (`4a9feba` e `66a3a47`); sul bundle di `main` 10 FAIL. Mutazioni: 41 su 41 rilevate, cinque solo dopo test aggiunti. |
+| Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | Risolti: FU-H02-C, FU-R01-D, FU-B04-A, FU-B04-D, FU-R02-D. Nuovo: FU-C02-A (P2 → RC-C03). |

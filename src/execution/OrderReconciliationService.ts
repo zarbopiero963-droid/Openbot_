@@ -12,6 +12,8 @@ export interface ProviderOrderMatch {
   side?: BetRecord['side']
   matchedStake?: number
   matchedOdds?: number
+  /** Still open at the provider; absent when it did not say it. */
+  remainingStake?: number
   /** Original requested stake reported by the provider, used to validate REAL recovery identity. */
   requestedStake?: number
 }
@@ -39,7 +41,8 @@ export interface ReconciliationStorage {
     externalBetId: string,
     matchedStake?: number,
     matchedOdds?: number,
-    accountKey?: string
+    accountKey?: string,
+    remainingStake?: number
   ): Promise<boolean>
 }
 
@@ -209,7 +212,7 @@ export class OrderReconciliationService {
           continue
         }
         const applied = await storage.applyReconciliationResult(
-          bet.id, mode, match.status, match.externalBetId, match.matchedStake, match.matchedOdds, provider.accountKey
+          bet.id, mode, match.status, match.externalBetId, match.matchedStake, match.matchedOdds, provider.accountKey, match.remainingStake
         )
         if (applied) {
           report.reconciled++

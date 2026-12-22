@@ -83,9 +83,8 @@ export function magicExcludesFill(order: MagicOrder): boolean {
  * Recovery status of a tracked order, from the order record itself (never from an absence):
  * - any fill (done, reconciled, matched bets, even with status `failed`) → ACCEPTED, except
  *   `full_void` → VOIDED: a fill always wins, so a matched order is never REJECTED. SETTLED is left
- *   to the settlement refresh (GET /v2/orders/{id}/), which books the P/L. A filled `partial_void`
- *   is recovered as ACCEPTED, but the next settlement refresh applies `classifyMagicOrder`, which
- *   currently maps it to VOIDED (pre-existing; tracked as FU-R01-D, card RC-C02);
+ *   to the settlement refresh (GET /v2/orders/{id}/), which books the P/L. `classifyMagicOrder`
+ *   gives a filled `partial_void` the same status (FU-R01-D);
  * - no fill: open/pending → UNMATCHED; timed out → LAPSED; user close → CANCELLED; void →
  *   VOIDED; `failed` → REJECTED (the provider's own order record, not an inference);
  * - LAPSED, CANCELLED and REJECTED need an answer that excludes a fill ({@link magicExcludesFill}); otherwise → undefined;
@@ -129,6 +128,20 @@ export function magicMatchedStake(order: MagicOrder): number | undefined {
 }
 
 /**
+ * RC-C02: matched and remaining stake for the row. While the order is open its aggregate `stake` is not proof of
+ * a fill (see `magicOrderHasFill`), so only the matched stakes of its bets count, and what is left is not derived.
+ * Closed: a bet without its matched stake makes the sum incomplete, hence unknown.
+ */
+export function magicOrderQuantities(order: MagicOrder): { matchedStake?: number; remainingStake?: number } {
+  const status = (order.status ?? '').trim().toLowerCase()
+  if (!order.closed && (status === 'open' || status === 'pending')) {
+    return { matchedStake: magicMatchedStake({ ...order, stake: null }) }
+  }
+  const complete = magicUsdtAmount(order.stake) !== undefined || (order.bets ?? []).every((bet) => magicUsdtAmount(bet.got_stake) !== undefined)
+  return { matchedStake: complete ? magicMatchedStake(order) : undefined, remainingStake: 0 }
+}
+
+/**
  * Builds the reconciliation match of a tracked order for one persisted row. Every identity field
  * comes from the provider order; the row supplies only the local event id, and only when the
  * provider event id equals the one persisted in the row's marketId. OrderReconciliationService
@@ -165,7 +178,7 @@ export function magicRecoveryMatch(
     selectionId: betType,
     side,
     requestedStake: magicUsdtAmount(order.want_stake),
-    matchedStake: magicMatchedStake(order),
+    ...magicOrderQuantities(order),
     matchedOdds: matchedPriceFromOrder(order)
   }
 }

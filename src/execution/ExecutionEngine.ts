@@ -410,7 +410,8 @@ export class ExecutionEngine {
           result.betId,
           result.matchedOdds,
           result.message,
-          { accountKey, result: { outcome: result.status, data: result } }
+          { accountKey, result: { outcome: result.status, data: result } },
+          result
         )
         logger.info(
           nextStatus === 'UNMATCHED'

@@ -43,6 +43,7 @@ import {
 import {
   availableBalance,
   classifyFourcastersBets,
+  fourcastersRemainingStake,
   describeFourcastersPlaceError,
   openBotOdds,
   summarizePlaceFills,
@@ -201,6 +202,7 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
       accountKey: this.accountKey,
       status: lookup.bets.unmatched.length > 0 && snapshot.matchedStake <= 0 ? 'UNMATCHED' : 'ACCEPTED',
       matchedStake: snapshot.matchedStake,
+      remainingStake: fourcastersRemainingStake(snapshot),
       matchedOdds: snapshot.matchedOdds
     }
   }
@@ -444,7 +446,7 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
         `Odd ${orderOdds.toFixed(2)} fora da faixa ${formatOddRangeExpected(request.minOdds, request.maxOdds)}`
       )
     }
-    const tooRisky = refuseAboveMaxLiability(request, openBotOdds(legDecimal, request.side), stake)
+    const tooRisky = await refuseAboveMaxLiability(request, openBotOdds(legDecimal, request.side), stake)
     if (tooRisky) return tooRisky
     const risk = riskFor(request.side, stake, legDecimal)
     if (!(risk > 0)) {
@@ -536,6 +538,10 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
 
     const fills = summarizePlaceFills(result.matched, request.side)
     const open = Boolean(result.unmatched?.orderID)
+    if (!open && fills.matchedStake <= 0 && !(Array.isArray(result.matched) && result.matched.length === 0)) {
+      // FU-R02-D: nothing left in the book, and the answer does not say that nothing was matched.
+      return this.closedWithoutAmount(betId())
+    }
     const snapshot: FourcastersOrderSnapshot = {
       status: fills.matchedStake > 0 ? 'ACCEPTED' : open ? 'UNMATCHED' : 'LAPSED',
       open,
@@ -585,6 +591,7 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
       logger.info(`${this.label}: ordem ${betId} encontrada por userReference após resultado incerto (${reason})`, 'FourcastersProvider')
       this.invalidateBalanceCache()
       const snapshot = classifyFourcastersBets(lookup.bets, request.side)
+      if (snapshot.status === 'LAPSED' && lookup.bets.matched.length + lookup.bets.graded.length > 0) return this.closedWithoutAmount(betId)
       if (snapshot.open && !fillOnly) this.scheduleExpiry(betId, duration)
       return this.toPlaceBetResult(betId, snapshot, orderOdds)
     }
@@ -604,6 +611,12 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
     }
   }
 
+  /** Closed at the bookmaker, matched amount not readable: uncertain, resolved only by reads. */
+  private closedWithoutAmount(betId: string): PlaceBetResult {
+    logger.warning(`${this.label}: ordem ${betId} encerrada sem quantidade casada legível; reconciliação por userReference`, 'FourcastersProvider')
+    return { success: false, status: 'UNKNOWN', betId, error: `A ${this.label} encerrou a ordem sem informar quanto foi casado. Confira em Minhas apostas; o bot não repete esta entrada (reference ${betId}).` }
+  }
+
   private toPlaceBetResult(betId: string, snapshot: FourcastersOrderSnapshot, orderOdds: number): PlaceBetResult {
     switch (snapshot.status) {
       case 'ACCEPTED':
@@ -614,12 +627,13 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
           betId,
           matchedOdds: snapshot.matchedOdds ?? orderOdds,
           matchedStake: snapshot.matchedStake,
+          remainingStake: fourcastersRemainingStake(snapshot),
           matched: true
         }
       case 'UNMATCHED':
         return { success: true, status: 'UNMATCHED', betId, matched: false }
       case 'LAPSED':
-        return { success: true, status: 'LAPSED', betId, message: snapshot.reason, matched: false }
+        return { success: true, status: 'LAPSED', betId, message: snapshot.reason, matched: false, matchedStake: 0 }
       case 'VOIDED':
         return { success: true, status: 'VOIDED', betId, message: snapshot.reason, matched: false }
       default:

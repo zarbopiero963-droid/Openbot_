@@ -29,6 +29,13 @@ export function betdexMatchedStake(order: BdxOrder, trades: BdxTrade[]): number 
   return round2(Math.max(0, Number(order.stake) - unmatched - voided))
 }
 
+/** What is still in the book; undefined when BetDEX does not say it for an open order. */
+export function betdexRemainingStake(order: BdxOrder): number | undefined {
+  if (!isBetdexOrderOpen(order)) return 0
+  const unmatched = order.stakeUnmatched
+  return typeof unmatched === 'number' && Number.isFinite(unmatched) && unmatched >= 0 ? unmatched : undefined
+}
+
 export function betdexAveragePrice(order: BdxOrder, trades: BdxTrade[]): number | undefined {
   const stake = trades.reduce((sum, trade) => sum + Number(trade.stake ?? 0), 0)
   if (stake > 0) {

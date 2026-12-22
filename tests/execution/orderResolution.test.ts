@@ -567,7 +567,8 @@ describe('T-R02-07 — two resolutions of the same order', () => {
     ] as Array<{ token: string }>
     const results = await Promise.all([service.confirm(a.token), service.confirm(b.token)])
     expect(results.map((result) => result.ok)).toEqual([false, true])
-    expect(resolutions().map((r) => [r.decision, r.outcome])).toEqual([['NOT_PLACED', 'REFUSED'], ['CLOSED_UNMATCHED', 'APPLIED']])
+    // Both wait for the same lock: which one is recorded first is not fixed.
+    expect(resolutions().map((r) => [r.decision, r.outcome]).sort()).toEqual([['CLOSED_UNMATCHED', 'APPLIED'], ['NOT_PLACED', 'REFUSED']])
   })
 
   it('another bookmaker selected between the two steps, or during the lookup: refused and recorded', async () => {

@@ -102,6 +102,57 @@ function insertEvent(
   ])
 }
 
+/** What the provider says of a REAL order. Without `matchedStake` nothing is known of its quantities. */
+export interface OrderFill {
+  matchedStake?: number
+  matchedOdds?: number
+  remainingStake?: number
+}
+
+const CLOSED_STATUSES: ReadonlySet<BetRecord['status']> = new Set(['SETTLED', 'LAPSED', 'CANCELLED', 'VOIDED', 'REJECTED'])
+const isAmount = (value: number | undefined): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+
+/**
+ * RC-C02: SET clause for the quantities of a REAL row that takes `status`. They are written together: a new
+ * matched stake never stays next to an older remainder. An answer without a usable matched stake keeps what is
+ * known only while the status is the same (or the order was already complete); otherwise they become unknown.
+ */
+function setFill(status: BetRecord['status'], fill: OrderFill = {}): { sql: string; params: SqlValue[] } {
+  const { matchedStake, matchedOdds, remainingStake } = fill
+  // Matched or settled for zero contradicts itself.
+  if (!isAmount(matchedStake) || (matchedStake === 0 && (status === 'ACCEPTED' || status === 'SETTLED'))) {
+    const keep = (column: string): string =>
+      `${column} = CASE WHEN status = ? OR (? = 'SETTLED' AND status = 'ACCEPTED' AND remaining_stake = 0) THEN ${column} END`
+    return { sql: ['matched_stake', 'matched_odds', 'remaining_stake'].map(keep).join(', '), params: [status, status, status, status, status, status] }
+  }
+  return {
+    sql: 'matched_stake = ?, matched_odds = ?, remaining_stake = ?',
+    params: [
+      matchedStake,
+      matchedStake > 0 && isAmount(matchedOdds) && matchedOdds > 1 ? matchedOdds : null,
+      CLOSED_STATUSES.has(status) ? 0 : isAmount(remainingStake) ? remainingStake : null
+    ]
+  }
+}
+
+const optionalAmount = <K extends string>(key: K, value: unknown): { [key in K]?: number } =>
+  (value === null || value === undefined ? {} : { [key]: Number(value) }) as { [key in K]?: number }
+
+/** Money at risk for one unit of stake. */
+const unitRisk = (price: string): string => `CASE WHEN b.side = 'LAY' THEN MAX(${price} - 1, 0) ELSE 1 END`
+/** Price of what is not matched, or not known to be: the one sent (older rows do not have it). */
+const SENT_ODDS = 'COALESCE(b.limit_odds, b.odds)'
+/**
+ * RC-C02: risk of a REAL row `b`: the matched stake at its price plus the open remainder at the price sent. The
+ * whole stake counts while the order is uncertain, and when its quantities are not known or contradict its status.
+ */
+const REAL_RISK = `CASE
+  WHEN b.matched_stake IS NOT NULL AND b.status NOT IN ('PENDING', 'UNKNOWN')
+    AND (b.matched_stake > 0 OR (b.status = 'UNMATCHED' AND COALESCE(b.remaining_stake, b.stake) > 0))
+  THEN b.matched_stake * (${unitRisk(`COALESCE(b.matched_odds, ${SENT_ODDS})`)})
+    + COALESCE(b.remaining_stake, MAX(b.stake - b.matched_stake, 0)) * (${unitRisk(SENT_ODDS)})
+  ELSE b.stake * (${unitRisk(SENT_ODDS)}) END`
+
 type ResolutionRow = {
   id: number
   decision: OrderDecision
@@ -778,29 +829,7 @@ export class StorageManager {
 
     const rows = queryAll<Record<string, unknown>>(query, params)
 
-    return rows.map((row) => ({
-      id: row.id as string,
-      strategyId: row.strategy_id as string,
-      strategyName: row.strategy_name as string,
-      eventId: row.event_id as string,
-      eventName: row.event_name as string,
-      marketId: row.market_id as string,
-      marketName: row.market_name as string,
-      selectionId: row.selection_id as string,
-      selectionName: row.selection_name as string,
-      side: row.side as BetSide,
-      odds: row.odds as number,
-      stake: row.stake as number,
-      result: row.result === null || row.result === undefined ? undefined : Number(row.result),
-      status: row.status as BetRecord['status'],
-      mode: row.mode as OperationMode,
-      placedAt: row.placed_at as string,
-      settledAt: row.settled_at as string | undefined,
-      externalBetId: (row.external_bet_id as string | null) ?? undefined,
-      clientReference: (row.client_reference as string | null) ?? undefined,
-      tipId: (row.tip_id as string | null) ?? undefined,
-      statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined
-    }))
+    return rows.map((row) => this.rowToBet(row))
   }
 
   async getBetByDuplicationKey(
@@ -832,32 +861,7 @@ export class StorageManager {
       [this.bookmaker, ...keys, legacyIdentity?.strategyId ?? '', legacyIdentity?.eventId ?? '', legacyIdentity?.marketId ?? '']
     )
 
-    if (!row) return null
-
-    return {
-      id: row.id as string,
-      strategyId: row.strategy_id as string,
-      strategyName: row.strategy_name as string,
-      eventId: row.event_id as string,
-      eventName: row.event_name as string,
-      marketId: row.market_id as string,
-      marketName: row.market_name as string,
-      selectionId: row.selection_id as string,
-      selectionName: row.selection_name as string,
-      side: row.side as BetSide,
-      odds: row.odds as number,
-      stake: row.stake as number,
-      result: row.result === null || row.result === undefined ? undefined : Number(row.result),
-      status: row.status as BetRecord['status'],
-      mode: row.mode as OperationMode,
-      placedAt: row.placed_at as string,
-      settledAt: row.settled_at as string | undefined,
-      externalBetId: (row.external_bet_id as string | null) ?? undefined,
-      clientReference: (row.client_reference as string | null) ?? undefined,
-      tipId: (row.tip_id as string | null) ?? undefined,
-      statusMessage: typeof row.status_message === 'string' ? row.status_message : undefined,
-      ...(row.review_mark ? { reviewMark: row.review_mark as BetRecord['reviewMark'] } : {})
-    }
+    return row ? this.rowToBet(row) : null
   }
 
   async saveBet(bet: BetRecord, duplicationKey?: string, accountKey?: string): Promise<void> {
@@ -867,8 +871,8 @@ export class StorageManager {
       `INSERT OR REPLACE INTO bets
       (id, strategy_id, strategy_name, event_id, event_name, market_id, market_name,
        selection_id, selection_name, side, odds, stake, result, status, mode,
-       external_bet_id, duplication_key, placed_at, settled_at, tip_id, status_message, bookmaker, client_reference)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       external_bet_id, duplication_key, placed_at, settled_at, tip_id, status_message, bookmaker, client_reference, limit_odds)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         bet.id,
         bet.strategyId,
@@ -892,9 +896,16 @@ export class StorageManager {
         bet.tipId ?? null,
         bet.statusMessage === undefined ? null : redact(bet.statusMessage),
         this.bookmaker,
-        bet.clientReference ?? null
+        bet.clientReference ?? null,
+        bet.mode === 'REAL' ? bet.limitOdds ?? bet.odds : null
       ]
     ), accountKey)
+  }
+
+  /** RC-C02: price an adapter is about to send, when it is not the one of the signal. */
+  async recordSentOdds(betId: string, odds: number): Promise<void> {
+    if (!this.initialized || !this.bookmaker) throw new Error('banco de dados indisponível')
+    writeAs('EXECUTION', () => runSql(`UPDATE bets SET limit_odds = ? WHERE id = ? AND bookmaker = ? AND mode = 'REAL'`, [odds, betId, this.bookmaker]))
   }
 
   async updateBetStatus(
@@ -905,7 +916,9 @@ export class StorageManager {
     odds?: number,
     statusMessage?: string,
     /** RC-C01: set by the execution engine; every other caller is the settlement service. */
-    execution?: { accountKey?: string; result?: { outcome: string; data: unknown } }
+    execution?: { accountKey?: string; result?: { outcome: string; data: unknown } },
+    /** RC-C02: REAL only; the quantities the provider gave with this status. */
+    fill?: OrderFill
   ): Promise<void> {
     if (!this.initialized || !this.bookmaker) return
 
@@ -913,6 +926,7 @@ export class StorageManager {
       // A provider can repeat the credential it received (RC-B06).
       statusMessage === undefined || statusMessage === null ? null : redact(statusMessage)
 
+    const quantities = setFill(status, fill)
     const write = (sql: string, params: SqlValue[]): void => writeAs(execution ? 'EXECUTION' : 'SETTLEMENT', () => {
       // The answer of the provider and the status it leads to are stored together.
       if (execution?.result) insertEvent({ type: 'PROVIDER_RESULT', source: 'EXECUTION', betId, outcome: execution.result.outcome, accountKey: execution.accountKey }, execution.result.data)
@@ -923,9 +937,9 @@ export class StorageManager {
       write(
         `UPDATE bets SET status = ?, result = ?, external_bet_id = COALESCE(?, external_bet_id),
          settled_at = datetime('now'),
-         odds = COALESCE(?, odds),
+         odds = COALESCE(?, odds), ${quantities.sql},
          status_message = COALESCE(?, status_message) WHERE id = ? AND bookmaker = ?`,
-        [status, result ?? null, externalBetId ?? null, odds ?? null, message, betId, this.bookmaker]
+        [status, result ?? null, externalBetId ?? null, odds ?? null, ...quantities.params, message, betId, this.bookmaker]
       )
       return
     }
@@ -936,18 +950,26 @@ export class StorageManager {
        result = NULL,
        settled_at = NULL,
        external_bet_id = COALESCE(?, external_bet_id),
-       odds = COALESCE(?, odds),
+       odds = COALESCE(?, odds), ${quantities.sql},
        status_message = ?
        WHERE id = ? AND bookmaker = ?`,
       [
         status,
         externalBetId ?? null,
         odds ?? null,
+        ...quantities.params,
         message,
         betId,
         this.bookmaker
       ]
     )
+  }
+
+  /** RC-C02: final quantities read together with the result, just before it is booked. */
+  async updateBetFill(betId: string, status: BetRecord['status'], fill: OrderFill): Promise<void> {
+    if (!this.initialized || !this.bookmaker || !isAmount(fill.matchedStake)) return
+    const { sql, params } = setFill(status, fill)
+    writeAs('SETTLEMENT', () => runSql(`UPDATE bets SET ${sql} WHERE id = ? AND bookmaker = ? AND mode = 'REAL'`, [...params, betId, this.bookmaker]))
   }
 
   async saveSimulatedProviderOrder(order: {
@@ -1204,7 +1226,8 @@ export class StorageManager {
     externalBetId: string,
     matchedStake?: number,
     matchedOdds?: number,
-    accountKey?: string
+    accountKey?: string,
+    remainingStake?: number
   ): Promise<boolean> {
     if (!this.initialized || !this.bookmaker || !externalBetId.trim()) return false
     const current = queryGet<{ status: string; external_bet_id: string | null }>(
@@ -1213,8 +1236,9 @@ export class StorageManager {
     )
     if (!current || !['PENDING', 'UNKNOWN'].includes(current.status)) return false
     if (current.external_bet_id && current.external_bet_id !== externalBetId) return false
+    const quantities = setFill(status, mode === 'REAL' ? { matchedStake, matchedOdds, remainingStake } : {})
     writeAs('RECONCILIATION', () => runSql(
-      `UPDATE bets SET status = ?, external_bet_id = ?,
+      `UPDATE bets SET status = ?, external_bet_id = ?, ${quantities.sql},
        stake = CASE WHEN mode = 'SIMULATION' AND ? IS NOT NULL THEN ? ELSE stake END,
        odds = CASE WHEN mode = 'SIMULATION' AND ? IS NOT NULL THEN ? ELSE odds END,
        -- REAL rows closed without a fill are booked like the settlement service does
@@ -1227,7 +1251,7 @@ export class StorageManager {
        WHERE id = ? AND bookmaker = ? AND mode = ?
          AND status IN ('PENDING', 'UNKNOWN')
          AND (external_bet_id IS NULL OR TRIM(external_bet_id) = '' OR external_bet_id = ?)`,
-      [status, externalBetId, matchedStake ?? null, matchedStake ?? null, matchedOdds ?? null, matchedOdds ?? null, status, status, betId, this.bookmaker, mode, externalBetId]
+      [status, externalBetId, ...quantities.params, matchedStake ?? null, matchedStake ?? null, matchedOdds ?? null, matchedOdds ?? null, status, status, betId, this.bookmaker, mode, externalBetId]
     ), accountKey)
     const row = queryGet<{ status: string; external_bet_id: string }>(
       'SELECT status, external_bet_id FROM bets WHERE id = ? AND bookmaker = ? AND mode = ?',
@@ -1360,7 +1384,7 @@ export class StorageManager {
    */
   resolveOrder(input: {
     betId: string; decision: OrderDecision; author: string; reason: string; evidence: unknown; refusal?: string
-    version?: string; toStatus?: BetRecord['status']; externalBetId?: string; result?: number; matchedStake?: number; matchedOdds?: number
+    version?: string; toStatus?: BetRecord['status']; externalBetId?: string; result?: number; matchedStake?: number; matchedOdds?: number; remainingStake?: number
   }): string | null {
     const stored = this.initialized && this.bookmaker ? this.orderRow(input.betId) : undefined
     if (!stored) return 'ordem não encontrada'
@@ -1385,8 +1409,9 @@ export class StorageManager {
       if (!refusal) {
         const closed = toStatus === 'LAPSED' || toStatus === 'CANCELLED' || toStatus === 'VOIDED'
         const keepsResult = toStatus === bet.status
+        const quantities = setFill(toStatus, bet.mode === 'REAL' && !reopening ? input : {})
         runSql(
-          `UPDATE bets SET status = ?, external_bet_id = ?, result = ?,
+          `UPDATE bets SET status = ?, external_bet_id = ?, result = ?, ${quantities.sql},
              settled_at = CASE WHEN ? THEN datetime('now') WHEN ? THEN settled_at END,
              stake = CASE WHEN mode = 'SIMULATION' THEN COALESCE(?, stake) ELSE stake END,
              odds = CASE WHEN mode = 'SIMULATION' THEN COALESCE(?, odds) ELSE odds END,
@@ -1395,7 +1420,7 @@ export class StorageManager {
              recovered_at = COALESCE(recovered_at, datetime('now'))
            WHERE id = ?`,
           [toStatus, externalBetId ?? null,
-            closed ? 0 : toStatus === 'SETTLED' ? input.result ?? null : keepsResult ? bet.result ?? null : null,
+            closed ? 0 : toStatus === 'SETTLED' ? input.result ?? null : keepsResult ? bet.result ?? null : null, ...quantities.params,
             closed || toStatus === 'SETTLED' ? 1 : 0, keepsResult ? 1 : 0,
             input.matchedStake ?? null, input.matchedOdds ?? null,
             reopening ? (toStatus === last.from_status ? last.from_message : 'Reaberta pelo operador: a verificar') : `Resolvida pelo operador (${input.decision})`,
@@ -1507,6 +1532,10 @@ export class StorageManager {
       side: row.side as BetSide,
       odds: row.odds as number,
       stake: row.stake as number,
+      ...optionalAmount('limitOdds', row.limit_odds),
+      ...optionalAmount('matchedStake', row.matched_stake),
+      ...optionalAmount('matchedOdds', row.matched_odds),
+      ...optionalAmount('remainingStake', row.remaining_stake),
       result: row.result === null || row.result === undefined ? undefined : Number(row.result),
       status: row.status as BetRecord['status'],
       mode: row.mode as OperationMode,
@@ -1534,8 +1563,8 @@ export class StorageManager {
     if (!this.initialized || !this.bookmaker) return 0
     const row = queryGet<{ total: number }>(
       `SELECT COALESCE(SUM(
-         CASE WHEN side = 'LAY' THEN stake * MAX(odds - 1, 0) ELSE stake END
-       ), 0) as total FROM bets
+         CASE WHEN b.mode = 'REAL' THEN ${REAL_RISK} ELSE b.stake * (${unitRisk('b.odds')}) END
+       ), 0) as total FROM bets b
        WHERE bookmaker = ? AND mode = COALESCE(?, mode) AND status IN ('ACCEPTED', 'PENDING', 'UNKNOWN', 'UNMATCHED')`,
       [this.bookmaker, mode ?? null]
     )
@@ -1564,7 +1593,8 @@ export class StorageManager {
   /**
    * RC-B04: the numbers the operating limits are checked against. SIM and REAL never offset each other;
    * all accounts of a bookmaker are counted together (rows carry no account). A SIM order partly filled
-   * keeps only the filled stake in `bets`: while it is open, its requested stake and limit count. An
+   * keeps only the filled stake in `bets`: while it is open, its requested stake and limit count. For a REAL
+   * order see REAL_RISK. An
    * order settled today without a known result counts as lost. Throws instead of answering "zero".
    */
   getRiskSnapshot(mode: OperationMode, scope: { strategyId: string; eventId: string; marketId: string }): RiskSnapshot {
@@ -1580,7 +1610,7 @@ export class StorageManager {
            ON b.mode = 'SIMULATION' AND d.bookmaker = b.bookmaker AND d.client_reference = b.client_reference
          WHERE b.bookmaker = ? AND b.mode = ?
        ), r AS (
-         SELECT b.*, CASE WHEN side = 'LAY' THEN risk_stake * MAX(risk_odds - 1, 0) ELSE risk_stake END AS risk FROM rows b
+         SELECT b.*, CASE WHEN b.mode = 'REAL' THEN ${REAL_RISK} ELSE risk_stake * (${unitRisk('risk_odds')}) END AS risk FROM rows b
        )
        SELECT
          COALESCE(SUM(CASE WHEN ${open} THEN risk END), 0) AS openExposure,

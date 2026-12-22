@@ -325,7 +325,10 @@ export interface PlaceBetResult {
   message?: string
   error?: string
   matchedOdds?: number
+  /** Absent when the provider did not say it: never zero by default (RC-C02). */
   matchedStake?: number
+  /** Still open at the provider; absent when it did not say it. */
+  remainingStake?: number
   matched?: boolean
   /** Required for a REAL placement to be stored as REJECTED (RC-G01). */
   rejectionEvidence?: PlacementRejectionEvidence
@@ -426,7 +429,13 @@ export interface BetRecord {
   selectionName: string
   side: BetSide
   odds: number
+  /** REAL: requested stake. SIMULATION: matched stake. */
   stake: number
+  /** REAL only (RC-C02): price sent, and what the provider says of the order. Absent = not known. */
+  limitOdds?: number
+  matchedStake?: number
+  matchedOdds?: number
+  remainingStake?: number
   result?: number
   status: BetStatus
   mode: OperationMode

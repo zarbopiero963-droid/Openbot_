@@ -6,6 +6,7 @@ import {
   type DateRangePreset,
   resolveBetDateFilter
 } from '../../utils/betDateFilter'
+import { betTotals, stakeSplit } from '../utils/betTotals'
 import { OrdersToReviewPanel } from '../components/OrdersToReviewPanel'
 import './HistoryPage.css'
 
@@ -103,6 +104,16 @@ function OrderEvents({ bet }: { bet: BetRecord }) {
       ))}
     </ol>
   )
+}
+
+/** What the bookmaker matched, left open and cancelled of a REAL order that was not matched whole. */
+function StakeSplit({ bet, bookmaker }: { bet: BetRecord; bookmaker: Bookmaker }) {
+  const split = stakeSplit(bet)
+  if (!split || split.matched >= bet.stake) return null
+  const parts = [`correspondido ${formatMoney(split.matched, bookmaker)}`]
+  if (split.open) parts.push(`em aberto ${formatMoney(split.open, bookmaker)}`)
+  if (split.cancelled) parts.push(`cancelado ${formatMoney(split.cancelled, bookmaker)}`)
+  return <div className="bolt-history__status-reason">{parts.join(' · ')}</div>
 }
 
 interface StrategyBetGroup {
@@ -409,6 +420,14 @@ export function HistoryPage({ bookmaker }: { bookmaker: Bookmaker }) {
                 <div className="bolt-history__section-actions">
                   <span className="bolt-history__section-count">
                     {group.bets.length} aposta(s)
+                    {betTotals(group.bets).map((totals) => (
+                      <span key={totals.mode}>
+                        {' · '}
+                        {totals.mode === 'REAL' ? 'REAL' : 'SIM'}: correspondido {formatMoney(totals.staked, bookmaker)}, resultado {formatMoney(totals.result, bookmaker)}
+                        {totals.roi === undefined ? '' : `, ROI ${(totals.roi * 100).toFixed(1)}%`}
+                        {totals.unknown > 0 ? ` (${totals.unknown} liquidada(s) sem quantidade conhecida, fora do cálculo)` : ''}
+                      </span>
+                    ))}
                   </span>
                   <button
                     type="button"
@@ -454,7 +473,10 @@ export function HistoryPage({ bookmaker }: { bookmaker: Bookmaker }) {
                         <td>{bet.selectionName}</td>
                         <td>{bet.side}</td>
                         <td>{bet.odds.toFixed(2)}</td>
-                        <td>{formatMoney(bet.stake, bookmaker)}</td>
+                        <td>
+                          <div>{formatMoney(bet.stake, bookmaker)}</div>
+                          <StakeSplit bet={bet} bookmaker={bookmaker} />
+                        </td>
                         <td
                           className={
                             typeof bet.result === 'number'

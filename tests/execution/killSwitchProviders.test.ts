@@ -439,6 +439,7 @@ describe('RC-C01 — every automatic cancellation is in the history where it is 
     const seen: string[] = []
     return {
       seen,
+      recordSentOdds: vi.fn(async () => undefined),
       recordProviderRequest: vi.fn(async (_id: string, action: string) => { seen.push(`${action} after ${h.mutations.length}`) }),
       recordProviderResult: vi.fn(async (_id: string, outcome: string) => { seen.push(outcome) })
     }

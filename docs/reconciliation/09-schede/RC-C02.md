@@ -136,3 +136,11 @@ Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (D
 - **FU-B04-A** — Le righe REAL hanno una sola quantità e una sola quota. Per un LAY abbinato in parte a una quota migliore il residuo aperto conta alla quota abbinata; per un ordine take_only con esito incerto conta la quota del segnale, non quella inviata. La riconciliazione aggiorna quota e quantità solo in SIM, quindi il valore resta errato fino alla liquidazione (O-1 della revisione #98 giro 1). L'esposizione usata dai limiti può quindi essere inferiore a quella reale. L'ordine stesso non supera mai il limite: l'adapter controlla il prezzo inviato. Test: T-C02-FU-03.
 - **FU-B04-D** — Un ordine Betfair chiuso come LAPSED o CANCELLED dopo un abbinamento parziale ha matchedStake maggiore di zero, ma mapOrderSnapshotToStatus ignora la quantità: la riga diventa LAPSED o CANCELLED, con risultato 0, e la parte abbinata esce dall'esposizione e dalla perdita del giorno. 96EX gestisce già il caso (mapOfferState). Comportamento preesistente. Test: T-C02-FU-04.
 - **FU-R02-D** — Esito chiuso al piazzamento salvato anche senza quantità abbinata, per Magic Markets, Betional, 4casters e Golazo (aggiunto dalla PR di RC-R02). Test: T-C02-FU-05.
+
+## Attuazione (22/12/2026, DT-020)
+
+- Migrazione 025, additiva e con backup verificato: `limit_odds` (prezzo inviato), `matched_stake`, `matched_odds`, `remaining_stake`. `stake` resta la quantità richiesta; la parte cancellata è la differenza. Le righe storiche restano senza quantità e contano per intero.
+- I trigger dello storico di RC-C01 sono ricreati con le nuove colonne: ogni cambio di quantità è un evento.
+- Non esisteva una pagina di statistiche: i totali e il ROI, sulla sola parte abbinata, sono nello storico, separati per SIM e REAL. Le righe liquidate senza quantità nota sono escluse e contate a parte.
+- L'idempotenza e il numero degli invii non cambiano.
+- Fuori ambito: quantità assente nel settlement (FU-R02-C) e lettura Magic fallita (FU-R02-E) → RC-C03. Nuovo: FU-C02-A → RC-C03.

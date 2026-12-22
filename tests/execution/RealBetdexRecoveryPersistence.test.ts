@@ -99,14 +99,15 @@ describe('E03 REAL BetDEX recovery of a partially matched, then cancelled order'
 
     const recovered = (await storage.getBets({ mode: 'REAL' })).find((row) => row.id === bet.id)!
     expect(recovered).toMatchObject({ status: 'ACCEPTED', externalBetId: 'bdx-order-1', stake: 10, clientReference: bet.clientReference })
-    // Requested stake is retained (conservative exposure); matched quantity is read back by settlement.
-    expect(await storage.getOpenExposure()).toBe(10)
+    // The requested stake is kept apart from the matched one, the only one still at risk (RC-C02).
+    expect(recovered).toMatchObject({ matchedStake: 4, remainingStake: 0 })
+    expect(await storage.getOpenExposure()).toBe(4)
     expect((await storage.getRealBetsToReconcile()).map((row) => row.id)).toEqual([bet.id])
 
     // Restart: the recovered state and exposure persist and the recovery is not repeated.
     await storage.close()
     storage = await openStorage()
-    expect(await storage.getOpenExposure()).toBe(10)
+    expect(await storage.getOpenExposure()).toBe(4)
     const again = await reconcile(provider)
     expect(again).toMatchObject({ scanned: 0, reconciled: 0 })
     expect(mocks.findOrder).toHaveBeenCalledTimes(1)
