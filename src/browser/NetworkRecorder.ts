@@ -50,7 +50,7 @@ class Recording {
   private readonly sockets = new Map<string, { url: string; frames: number }>()
   /** Headers added by the browser, cookies included. They may arrive before the request they belong to. */
   private readonly extra = new Map<string, { sent?: Record<string, string>; received?: Record<string, string> }>()
-  /** Requests of the other sites called by the page: nothing of them is read. */
+  /** Requests of the other sites called by the page: once known, nothing more of them is read. */
   private readonly others = new Set<string>()
   private readonly redactor = new NetworkRedactor()
   private readonly givenLabel: string | undefined
@@ -227,6 +227,7 @@ class Recording {
   }
 
   private socketAnswered(id: string, response: unknown): void {
+    if (!this.sockets.has(id)) return
     const { status, headers, requestHeaders } = response as { status?: number; headers?: Headers; requestHeaders?: Headers }
     this.socketEntry(id, 'open', { statusCode: status, responseHeaders: this.redactor.headers(headers), requestHeaders: this.redactor.headers(requestHeaders) })
   }

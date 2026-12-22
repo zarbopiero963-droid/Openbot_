@@ -81,14 +81,17 @@ describe('NetworkRedactor', () => {
   it('the code of a login, not the code of an error', () => {
     const redactor = new NetworkRedactor()
     for (const code of ['482913', 482913, 'aB3dE5fG', '4/0AX4XfWh']) expect(redactor.value({ code })).toEqual({ code: MASK })
-    for (const code of [0, 200, 1001, '404', 'BRL', 'INSUFFICIENT_FUNDS', 'ERR_1001', 'TW-4003']) expect(new NetworkRedactor().value({ code })).toEqual({ code })
+    for (const code of [0, 200, 1001, '404', 'BRL', 'football', 'horse-racing', 'INSUFFICIENT_FUNDS', 'ERR_1001', 'TW-4003']) expect(new NetworkRedactor().value({ code })).toEqual({ code })
     expect(new NetworkRedactor().value({ errorCode: 'E482913', codigoErro: 'E1', codigoMercado: 'M1', chaveMercado: 'M2' })).toEqual({ errorCode: 'E482913', codigoErro: 'E1', codigoMercado: 'M1', chaveMercado: 'M2' })
     expect(redactor.url('https://a.example/x?Code=zz&code[]=zz')).toBe(`https://a.example/x?Code=${MASK}&code%5B%5D=${MASK}`)
   })
 
   it.each([
     ['/api/users/9912345/orders', '/api/users/*/orders'], ['/api/account/joaosilva/wallet', '/api/account/*/wallet'], ['/api/accounts/9912345', '/api/accounts/*'],
-    ['/api/clientes/77', '/api/clientes/*'], ['/user-991234/x', '/*/x'], ['/api/users/7/photo', '/api/users/*/photo'], ['/reset/token/abc', '/reset/token/*'],
+    ['/api/clientes/77', '/api/clientes/*'], ['/user-991234/x', '/*/x'],
+    ['/api/users/by-id/9912345', '/api/users/by-id/*'], ['/api/users/by-name/joao', '/api/users/by-name/*'], ['/api/account/details/9912345', '/api/account/details/*'], ['/api/user/info/9912345', '/api/user/info/*'], ['/api/account/v2/9912345', '/api/account/v2/*'],
+    ['/api/account/wallet/9912345', '/api/account/wallet/*'], ['/customer/api/ab12cd34', '/customer/api/*'], ['/customer/api/something/other', '/customer/api/something/other'], ['/customer/inplay', '/customer/inplay'],
+    ['/api/account/orders/5512345', '/api/account/orders/5512345'], ['/other/v2/9912345', '/other/v2/9912345'], ['/api/users/7/photo', '/api/users/*/photo'], ['/reset/token/abc', '/reset/token/*'],
     ['/customer/api/placeBets', '/customer/api/placeBets'], ['/api/account/balance', '/api/account/balance'], ['/api/users/me/orders/55', '/api/users/me/orders/55'], ['/api/markets/1.234567890/book', '/api/markets/1.234567890/book']
   ])('address %s', (path, expected) => {
     expect(new NetworkRedactor().url(`https://betional.com${path}`)).toBe(`https://betional.com${expected.replace('*', encodeURIComponent(MASK))}`)
@@ -109,6 +112,13 @@ describe('NetworkRedactor', () => {
     ['42["authenticate","abc123"]', `42["authenticate","${MASK}"]`],
     ['42["prices",{"id":"1.5","odds":2.02}]', '42["prices",{"id":"1.5","odds":2.02}]'],
     ['{"op":"auth","args":["abc123key"]}', { op: 'auth', args: MASK }],
+    ['{"op":"login","user":"j","x":"hunter2","id":7}', { op: 'login', user: MASK, x: MASK, id: 7 }],
+    ['{"event":"AUTH","key":"zz"}', { event: 'AUTH', key: MASK }],
+    ['{"t":"auth","d":"abc"}', { t: 'auth', d: MASK }],
+    ['{"name":"City","value":2.5}', { name: 'City', value: 2.5 }],
+    ['{"type":"card","value":2.5}', { type: 'card', value: 2.5 }],
+    ['{"name":"city","value":"Lisboa"}', { name: 'city', value: MASK }],
+    ['["City","Arsenal"]', ['City', 'Arsenal']],
     ['{"method":"login","params":["joao","hunter2"]}', { method: 'login', params: MASK }],
     ['{"type":"token","data":"abc123"}', { type: 'token', data: MASK }],
     ['{"field":"password","val":"hunter2"}', { field: 'password', val: MASK }],
@@ -128,8 +138,24 @@ describe('NetworkRedactor', () => {
 
   it('what a login message sends is recognised elsewhere', () => {
     const redactor = new NetworkRedactor()
-    redactor.frame('42["login","joaosilva","hunter2"]')
-    expect(redactor.text('hello joaosilva hunter2')).toBe(`hello ${MASK} ${MASK}`)
+    redactor.frame('42["login","joaosilva77","hunter2"]')
+    expect(redactor.text('hello joaosilva77 hunter2')).toBe(`hello ${MASK} ${MASK}`)
+  })
+
+  it('the code of a login and what a login message holds deeper are recognised elsewhere', () => {
+    const redactor = new NetworkRedactor()
+    redactor.value({ code: 482913 })
+    redactor.frame('{"op":"auth","args":{"list":["abc123key"]}}')
+    expect(redactor.text('of 482913 abc123key')).toBe(`of ${MASK} ${MASK}`)
+  })
+
+  it('an ordinary word beside a login or in a code is not hidden elsewhere', () => {
+    const redactor = new NetworkRedactor()
+    redactor.frame('{"type":"auth","data":{"result":"success","scope":"market"}}')
+    redactor.value({ sports: [{ code: 'football' }, { code: 'greyhoundRacing' }] })
+    const plain = { marketId: '1.5', result: 'success', sport: 'football', other: 'greyhoundRacing', url: '/api/football/market/1.5' }
+    expect(redactor.value(plain)).toEqual(plain)
+    expect(redactor.again(plain)).toEqual(plain)
   })
 
   it('more shapes: telephone, CPF without dots, card, IPv6; what only looks like them stays', () => {
@@ -150,6 +176,9 @@ describe('NetworkRedactor', () => {
     expect(redactor.text('.abcd1234efghLONG9.')).toBe(`.${MASK}.`)
     expect(redactor.again('abcd1234efghabcd1234efgh')).toBe(MASK + MASK)
     expect(redactor.text('.abcd1234efg.')).toBe('.abcd1234efg.')
+    const longFirst = new NetworkRedactor()
+    for (const secret of ['abcd1234efghLONG9', 'abcd1234efgh']) longFirst.learn(secret)
+    expect(longFirst.text('.abcd1234efghLONG9.')).toBe(`.${MASK}.`)
   })
 
   it('shapes: long opaque values, uuid, e-mail, CPF, address of the network', () => {

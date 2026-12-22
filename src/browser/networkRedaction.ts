@@ -39,20 +39,29 @@ const ID_NAME = /(^|_)(id|ids|uid|uuid|ref|refs)$/
 /** What sends or receives the credentials: whatever comes with it is taken for one. */
 const LOGIN_WORD = /(^|_)(login|log_in|logon|sign_?in|sign_?on|sign_?up|register|auth|authenticate|authentication|authorize)(_|$)/
 /** `{"op":"login","args":[…]}`, `{"field":"password","val":"…"}`: a field that names what another one holds. */
-const LABEL_FIELD = /^(name|key|header|field|id|op|operation|method|action|event|type|kind|cmd|command|channel|topic|param|nome|campo|tipo)$/
+const LABEL_FIELD = /^(t|e|ev|evt|name|key|header|field|id|op|operation|method|action|event|type|kind|cmd|command|channel|topic|param|nome|campo|tipo)$/
 const LABELLED_FIELD = /^(value|val|values|v|data|args|arguments|params|parameters|payload|content|body|message|msg|text|d|valor|dados)$/
+/** What stays readable beside the name of a login message: which one it is and how it ended. */
+const READABLE_IN_LOGIN = /^(id|jsonrpc|version|status|state|result|success|ok|code|error_?code|time|timestamp|ts)$/
+/** Also a team, a market or a street of the calendar: `["City","Arsenal"]`, `{"type":"card","value":2.5}`. */
+const AMBIGUOUS = /^(city|cidade|card|street|rua|address|device|member|client|owner|holder|titular|rg|document|account)$/i
 /** A name, not a sentence: "Red Card" is a market. */
 const IDENTIFIER = /^[\w.-]{1,40}$/
 
-/** What may follow a personal name in an address without being the person: `/account/wallet`. */
-const ROUTE_WORD = new RegExp(`^(${[
-  'api|rest|www|ws|sockjs|websocket|graphql|v\\d+|public|private|secure|static|index|me|self|current|new|all|list|search|by_?id|by',
-  'wallets?|balances?|funds|statements?|transactions?|payments?|deposits?|withdrawals?|bonus(es)?|limits?|exposure|currency|currencies|history|activity',
-  'orders?|bets?|my_?bets|open_?bets|place_?bets?|cancel_?bets?|positions?|markets?|events?|sports?|odds|prices?|multiple_market_prices|favou?rites',
-  'settings|preferences|details?|info|data|summary|status|state|config|notifications?|messages?|limits|verification|verify|check|validate|refresh|logout|logoff|start|end|callback|properties'
+/** In an address, after a personal name: another object follows (`/users/me/orders/55`), or the person is not named. */
+const OBJECT_WORD = new RegExp(`^(${[
+  'me|self|current|new|all|orders?|bets?|my_?bets|open_?bets|place_?bets?|cancel_?bets?|positions?|markets?|events?|sports?|odds|prices?|multiple_market_prices|favou?rites',
+  'games?|match(es)?|fixtures?|competitions?|leagues?|categor(y|ies)|runners?|selections?|results?|in_?play|live|upcoming|today|popular|exchange|currency|currencies'
 ].join('|')})$`)
+/** The person may still follow: `/users/by-id/7`, `/account/wallet/7`. */
+const LINK_WORD = new RegExp(`^(by(_[a-z]+)?|${[
+  'wallets?|balances?|funds|statements?|transactions?|payments?|deposits?|withdrawals?|bonus(es)?|limits?|exposure|history|activity|list|search|settings|preferences|details?|info|data|summary|status|state|config',
+  'notifications?|messages?|verification|verify|check|validate|refresh|logout|logoff|start|end|callback|properties|view|edit|get'
+].join('|')})$`)
+/** The person may follow too, but so may any word of the interface: only an identifier is hidden. */
+const TRANSPORT_WORD = /^(api|rest|www|ws|sockjs|websocket|graphql|v\d+|public|private|secure|static|index)$/
 /** The status of an answer, not the code of a login. */
-const ERROR_CODE = /^([A-Z]+([_-][A-Z]+)*([_-]\d{1,4})?|[A-Za-z]{1,7}|-?\d{1,4})$/
+const ERROR_CODE = /^([A-Z]+([_-][A-Z]+)*([_-]\d{1,4})?|[A-Za-z]{1,7}|[a-z]{1,20}([_-][a-z]{1,20}){0,3}|-?\d{1,4})$/
 
 const EMAIL = /[\w.+-]{1,64}(@|%40)[\w-]{1,63}(\.[\w-]{1,63}){1,4}/g
 const CPF = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g
@@ -267,21 +276,25 @@ export class NetworkRedactor {
     } catch {
       return '[endereço inválido]'
     }
-    let before = ''
+    // What the parts before say of the next one: a person, a person if it looks like an identifier, nothing.
+    let link: 'person' | 'identifier' | null = null
     const path = parsed.pathname.split('/').map((part) => {
       let plain = part
       try { plain = decodeURIComponent(part) } catch { /* as it is */ }
       const field = words(plain)
-      const follows = isPersonal(before) || isSecret(before)
-      const route = ROUTE_WORD.test(field) || isPersonal(plain) || isSecret(plain)
-      before = ''
+      const named = isPersonal(plain) || isSecret(plain)
+      const known = named || OBJECT_WORD.test(field) || LINK_WORD.test(field) || TRANSPORT_WORD.test(field)
+      const person = !known && (link === 'person' || (link === 'identifier' && /\d{4}|(?=.*\d)(?=.*[a-z]).{8}/i.test(plain)))
       // `/users/7`, `/account/name`, `/user-991234`: the same as a field with that name.
-      if ((part && follows && !route) || (route && /\d{4,}/.test(plain))) {
+      if (part && (person || (named && /\d{4}/.test(plain)))) {
+        link = null
         this.learn(plain)
         for (const digits of plain.match(/\d{6,}/g) ?? []) this.learn(digits)
         return encodeURIComponent(MASK)
       }
-      before = plain
+      if (named) link = 'person'
+      else if (OBJECT_WORD.test(field)) link = null
+      else if (TRANSPORT_WORD.test(field) && link) link = 'identifier'
       const safe = this.text(plain)
       return safe === plain ? part : encodeURIComponent(safe)
     })
@@ -319,7 +332,7 @@ export class NetworkRedactor {
     if (Array.isArray(value)) {
       // ["login", "name", "password"], ["email", "value"]
       const first: unknown = value[0]
-      if (value.length > 1 && reservedLabel(first)) return [this.text(first), ...value.slice(1).map((item) => this.labelled(item, first, account, depth))]
+      if (value.length > 1 && reservedLabel(first) && !AMBIGUOUS.test(first)) return [this.text(first), ...value.slice(1).map((item) => this.labelled(item, first, account, depth))]
       return value.map((item, index) => {
         const before: unknown = value[index - 1]
         // ["authorization", "value"]
@@ -330,15 +343,18 @@ export class NetworkRedactor {
     }
     if (typeof value === 'object') {
       const fields = value as Record<string, unknown>
-      const label = Object.entries(fields).find(([key, item]) => LABEL_FIELD.test(words(key)) && reservedLabel(item))?.[1]
+      const [labelKey, label] = Object.entries(fields).find(([key, item]) => LABEL_FIELD.test(words(key)) && reservedLabel(item)) ?? []
+      const login = typeof label === 'string' && LOGIN_WORD.test(words(label))
+      const isLabelled = (key: string, item: unknown): boolean =>
+        login ? key !== labelKey && !READABLE_IN_LOGIN.test(words(key)) : LABELLED_FIELD.test(words(key)) && !(typeof item === 'number' && AMBIGUOUS.test(String(label)))
       return Object.fromEntries(Object.entries(fields).map(([key, item]) => [
         this.text(key),
-        typeof label === 'string' && LABELLED_FIELD.test(words(key)) ? this.labelled(item, label, account, depth) : this.value(item, key, account || personal, depth + 1)
+        typeof label === 'string' && isLabelled(key, item) ? this.labelled(item, label, account, depth) : this.value(item, key, account || personal, depth + 1)
       ]))
     }
     const field = words(name)
     if (field === 'code' && !ERROR_CODE.test(String(value))) {
-      this.learn(value, true)
+      this.learn(value)
       return MASK
     }
     if (typeof value === 'number') {
@@ -361,7 +377,7 @@ export class NetworkRedactor {
   private labelled(item: unknown, label: string, account: boolean, depth: number): unknown {
     if (!LOGIN_WORD.test(words(label))) return this.value(item, label, account, depth + 1)
     if (item === null || item === undefined || typeof item === 'boolean') return item
-    this.learnAll(item, true)
+    this.learnLogin(item)
     return MASK
   }
 
@@ -374,6 +390,12 @@ export class NetworkRedactor {
     } catch {
       return null
     }
+  }
+
+  /** A name and a password without their names, but also `success`: an ordinary word is only hidden here. */
+  private learnLogin(value: unknown): void {
+    if (value && typeof value === 'object') for (const item of Object.values(value)) this.learnLogin(item)
+    else this.learn(value, /\d/.test(String(value)) && /[a-z]/i.test(String(value)))
   }
 
   private learnAll(value: unknown, sure: boolean): void {

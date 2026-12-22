@@ -218,6 +218,7 @@ describe('recording', () => {
     emit('requestWillBeSent', { requestId: 'ads', request: { url: 'https://ads.example/x', method: 'GET' } })
     emit('responseReceivedExtraInfo', { requestId: 'ads', headers: { 'set-cookie': 'a=ordinary-text-9' } })
     emit('loadingFinished', { requestId: 'ads' })
+    emit('webSocketHandshakeResponseReceived', { requestId: 'chat', response: { status: 101, headers: { 'Set-Cookie': 'a=ordinary-text-9' } } })
     await http('1', 'https://betional.com/api/a', { answer: { note: 'ordinary-text-9' } })
     expect(recorder.getEntries()).toMatchObject([{ responseBody: { note: 'ordinary-text-9' } }])
     // Another site that sends back to the house, with the same id.
