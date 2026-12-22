@@ -3,6 +3,9 @@ import { logger } from '@logging/index'
 import type { NotSentReason, OperationMode, RealGateState } from '@bolt-types/index'
 import { killSwitch } from './killSwitch'
 
+/** `create` makes or changes an order; `cancel` only removes the unmatched part of one already sent. */
+export type MutationKind = 'create' | 'cancel'
+
 export interface BlockedMutation {
   reason: Extract<NotSentReason, 'KILL_SWITCH' | 'REAL_DISABLED'>
   message: string
@@ -43,15 +46,16 @@ export class RealGate {
   }
 
   /**
-   * Gate used immediately before every mutative provider request; null means it may be sent. The own
-   * requests of a placement that started in REAL (e.g. the cancel of its unmatched remainder) are still
-   * allowed if the user leaves REAL meanwhile: stopping halfway would leave an order open and unwatched.
+   * Gate used immediately before every mutative provider request; null means it may be sent. If the
+   * user leaves REAL while a placement is running, only the `cancel` of its own unmatched remainder is
+   * still allowed: stopping there would leave an order open and unwatched. Its `create` is not, however
+   * far the preparation has gone. Without an explicit kind a request counts as `create`.
    * Turning LIVE off, like the kill switch, stops them too.
    */
-  blockMutation(operation: string): BlockedMutation | null {
+  blockMutation(operation: string, kind: MutationKind = 'create'): BlockedMutation | null {
     const killed = killSwitch.blockMutation(operation)
     if (killed) return { reason: 'KILL_SWITCH', message: killed }
-    if (this.live && this.placement.getStore()?.open) return null
+    if (kind === 'cancel' && this.live && this.placement.getStore()?.open) return null
     const closed = this.closedBecause()
     if (!closed) return null
     logger.warning(`${closed}: ${operation} não enviado`, 'RealGate')

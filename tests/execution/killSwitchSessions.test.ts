@@ -12,6 +12,7 @@ vi.mock('electron', () => ({ app: { getPath: () => '/tmp' }, session: {}, safeSt
 
 import type { PlaceBetRequest } from '@bolt-types/index'
 import { killSwitch } from '../../src/execution/killSwitch'
+import { realGate } from '../../src/execution/realGate'
 import { BetionalProvider } from '../../src/betional/BetionalProvider'
 import { betionalSession } from '../../src/betional/BetionalSession'
 import { Ex96Provider } from '../../src/ex96/Ex96Provider'
@@ -95,6 +96,19 @@ describe('review #96 B-1 — activation while the session navigates', () => {
     if (name.endsWith('place')) {
       expect(result).toMatchObject({ success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'KILL_SWITCH' } })
     } else expect(result).toBe(false)
+  })
+
+  // RC-B03, review #97 B-1: inside a placement that started in REAL.
+  it.each(paths)('%s: REAL left while the session navigates → a new order is not handed over, a cancel is', async (name, start, action) => {
+    let navigations = 0
+    const expected = name === 'Betional place' ? 2 : 1
+    onGoto = () => { if (++navigations === expected) realGate.setMode('SIMULATION', false) }
+    const result = await run(start, () => realGate.runPlacement(action))
+    expect(realGate.getState().mode).toBe('SIMULATION')
+    if (name.endsWith('place')) {
+      expect(sent).toEqual([])
+      expect(result).toMatchObject({ status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'REAL_DISABLED' } })
+    } else expect(sent).toHaveLength(1)
   })
 
   it('Betional: reads and the logout of the operator still work while ON', async () => {

@@ -1,6 +1,6 @@
 import type { NotSentReason } from '@bolt-types/index'
 import { killSwitch } from '@execution/killSwitch'
-import { realGate } from '@execution/realGate'
+import { realGate, type MutationKind } from '@execution/realGate'
 import { logger } from '@logging/index'
 import {
   MAGIC_API_BASE,
@@ -103,7 +103,7 @@ export class MagicApi {
        */
       singleAttempt?: boolean
       /** RC-B02: creates, changes or closes an order; the kill switch is checked before every attempt. */
-      mutation?: boolean
+      mutation?: MutationKind
     }
   ): Promise<{ ok: boolean; status: number; data?: T; error?: string; envelope?: MagicEnvelope<T>; notSent?: boolean; blockedReason?: NotSentReason }> {
     const apiKey = magicApiKeyStore.retrieve()
@@ -127,7 +127,7 @@ export class MagicApi {
     let lastError = 'Falha na API Magic Markets'
     const attempts = options?.singleAttempt ? 1 : 3
     for (let attempt = 0; attempt < attempts; attempt += 1) {
-      const blocked = options?.mutation ? realGate.blockMutation(`Magic Markets ${method} ${path}`) : null
+      const blocked = options?.mutation ? realGate.blockMutation(`Magic Markets ${method} ${path}`, options.mutation) : null
       if (blocked) return { ok: false, status: 0, error: blocked.message, blockedReason: blocked.reason, notSent: attempt === 0 || undefined }
       try {
         const response = await fetch(url, {
@@ -257,7 +257,7 @@ export class MagicApi {
     // on request_uuid ("Idempotency") is a second line of defence, not a licence to resend.
     const result = await this.request<MagicOrder>('POST', 'orders/', {
       singleAttempt: true,
-      mutation: true,
+      mutation: 'create',
       body: {
         betslip_id: input.betslipId,
         price: input.price,

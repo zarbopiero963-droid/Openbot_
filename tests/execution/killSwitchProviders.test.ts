@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({
   mutations: [] as string[],
   authStatus: 0,
+  betfairBody: '{}',
   onRequest: null as null | ((path: string) => void)
 }))
 
@@ -25,7 +26,7 @@ vi.mock('electron', () => ({
         h.onRequest?.(url)
         if (mutative) h.mutations.push(`betfair ${new URL(url).pathname}`)
         const status = mutative && h.authStatus ? h.authStatus : 200
-        return { ok: status === 200, status, text: async () => '{}' }
+        return { ok: status === 200, status, text: async () => (mutative ? h.betfairBody : '{}') }
       }
     })
   }
@@ -99,6 +100,7 @@ const BDX_ORDER = { id: 'bo1', reference: 'r', walletId: 'app_wallet', stake: 10
 beforeEach(() => {
   h.mutations = []
   h.authStatus = 0
+  h.betfairBody = '{}'
   h.onRequest = null
   vi.stubGlobal('fetch', vi.fn(async (input: URL | string, init: { method: string }) => {
     const url = new URL(String(input))
@@ -240,6 +242,37 @@ describe('RC-B03 — provider mutations × REAL gate', () => {
     expect(h.mutations).toEqual(['betional POST', 'betional DELETE'])
   })
 
+  // Review round 1 of #97, B-1: preparing an order takes seconds, and REAL may be left meanwhile.
+  it.each(placements)('%s: REAL left before the request that creates the order → not sent', async (_name, run) => {
+    const result = (await realGate.runPlacement(async () => {
+      realGate.setMode('SIMULATION', false)
+      return run()
+    })) as Awaited<ReturnType<BetfairProvider['placeBet']>>
+    expect(h.mutations).toEqual([])
+    expect(result).toMatchObject({ success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'REAL_DISABLED' } })
+  })
+
+  // 4casters with an API key reads nothing before the order.
+  it.each(placements.filter(([name]) => !name.startsWith('4casters')))('%s: REAL left during its preliminary reads → not sent', async (_name, run) => {
+    ;(betdexApi as unknown as { session?: unknown }).session = undefined
+    let left = 0
+    h.onRequest = () => { if (!left++) realGate.setMode('SIMULATION', false) }
+    const result = await realGate.runPlacement(run)
+    expect(left).toBeGreaterThan(0)
+    expect(h.mutations).toEqual([])
+    expect(result).toMatchObject({ status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'REAL_DISABLED' } })
+  })
+
+  it.each([['kept', false], ['left', true]] as const)('Betfair: REAL %s between an endpoint that proves non-execution and the next', async (_name, leave) => {
+    h.betfairBody = JSON.stringify({ jsonrpc: '2.0', error: { code: -32601, message: 'Method not found' }, id: 1 })
+    h.onRequest = () => { if (leave && h.mutations.length === 0) queueMicrotask(() => { if (h.mutations.length) realGate.setMode('SIMULATION', false) }) }
+    const result = (await realGate.runPlacement(placements[0][1])) as Awaited<ReturnType<BetfairProvider['placeBet']>>
+    if (leave) {
+      expect(h.mutations).toHaveLength(1)
+      expect(result.rejectionEvidence).toEqual({ kind: 'NOT_SENT', reason: 'REAL_DISABLED' })
+    } else expect(h.mutations.length).toBeGreaterThan(1)
+  })
+
   it('LIVE turned off while an order is in flight: nothing more is sent, the remainder stays tracked', async () => {
     h.onRequest = (path) => { if (path === 'POST /api/orders') realGate.setLive(false) }
     expect(await placeBetional()).toMatchObject({ success: true, status: 'UNMATCHED', betId: 'o1' })
@@ -305,9 +338,11 @@ describe('RC-B02 — census of the HTTP write calls in src/ (a new one must be c
 
   it('every order endpoint of the API clients is declared as a mutation', () => {
     const read = (name: string) => readFileSync(join(root, name), 'utf8')
-    expect(read('magicmarkets/MagicMarketsProvider.ts').match(/\/close\/`, \{ mutation: true \}\)/g)).toHaveLength(2)
-    expect(read('magicmarkets/MagicApi.ts').match(/mutation: true/g)).toHaveLength(1)
-    expect(read('betdex/BetdexApi.ts').match(/mutation: true/g)).toHaveLength(2)
-    expect(read('fourcasters/FourcastersApi.ts').match(/mutation: true/g)).toHaveLength(2)
+    expect(read('magicmarkets/MagicMarketsProvider.ts').match(/\/close\/`, \{ mutation: 'cancel' \}\)/g)).toHaveLength(2)
+    expect(read('magicmarkets/MagicApi.ts').match(/mutation: 'create'/g)).toHaveLength(1)
+    for (const file of ['betdex/BetdexApi.ts', 'fourcasters/FourcastersApi.ts']) {
+      expect(read(file).match(/mutation: 'create'/g)).toHaveLength(1)
+      expect(read(file).match(/mutation: 'cancel'/g)).toHaveLength(1)
+    }
   })
 })

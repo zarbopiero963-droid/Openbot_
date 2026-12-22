@@ -63,6 +63,17 @@ describe('gate state', () => {
     gate.setLive(true)
     expect(gate.getState().operative).toBe(false)
   })
+
+  it('tells which condition is missing', () => {
+    const gate = new RealGate()
+    expect(gate.closedBecause()).toBe('LIVE desativado')
+    gate.setLive(true)
+    expect(gate.closedBecause()).toBe('modo SIMULATION')
+    gate.setMode('REAL', false)
+    expect(gate.closedBecause()).toContain('não confirmado')
+    gate.setMode('REAL', true)
+    expect(gate.closedBecause()).toBeNull()
+  })
 })
 
 describe('LIVE persistence', () => {
@@ -74,6 +85,18 @@ describe('LIVE persistence', () => {
     realGate.setLive(false)
     await open()
     expect(realGate.getState()).toEqual({ live: true, mode: 'REAL', operative: false })
+  })
+
+  it('turning it off acts at once, also while an order holds the lock', async () => {
+    await storage.setLiveEnabled(true)
+    let release: (() => void) | undefined
+    const held = storage.withOrderExecutionLock(() => new Promise<void>((done) => { release = done }))
+    await vi.waitFor(() => expect(release).toBeDefined())
+    const off = storage.setLiveEnabled(false)
+    expect(realGate.getState().live).toBe(false)
+    release!()
+    await Promise.all([held, off])
+    expect(queryGet('SELECT enabled FROM live_gate WHERE id = 1')).toEqual({ enabled: 0 })
   })
 
   it('existing database without the table: verified backup, then OFF', async () => {

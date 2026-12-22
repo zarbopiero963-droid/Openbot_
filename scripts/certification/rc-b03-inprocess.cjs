@@ -197,6 +197,16 @@ async function main() {
   const kept = await b.executionEngine.execute(signal('leaving'), leaving, b.storageManager, 'A v B', 'M')
   check('compiled: mode changed during the placement -> the result keeps placementMode REAL', kept.placementMode === 'REAL' && b.executionEngine.getMode() === 'SIMULATION')
 
+  const late = []
+  for (const [name, run] of Object.entries(paths).filter(([key]) => key.endsWith(' place'))) {
+    await ipc('app:set-mode', 'REAL', true)
+    mutations = []
+    const inPlacement = b.realGate ? b.realGate.runPlacement.bind(b.realGate) : (place) => place()
+    const result = await inPlacement(async () => { b.executionEngine.setMode('SIMULATION'); return run() }).catch((e) => ({ error: e.message }))
+    if (mutations.length || !result.rejectionEvidence || result.rejectionEvidence.reason !== 'REAL_DISABLED') late.push(name)
+  }
+  check(`compiled: REAL left while an order is being prepared -> not sent on 6 providers${late.length ? ' - sent: ' + late.join(', ') : ''}`, late.length === 0)
+
   await ipc('app:set-mode', 'REAL', true)
   await ipc('app:set-live', false).catch(() => {})
   await closed('LIVE turned off again')

@@ -344,7 +344,7 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
         if (magicOrderHasFill(liveOrder) && !isOpen()) break
       }
       if (isOpen()) {
-        await magicApi.request('POST', `orders/${orderId}/close/`, { mutation: true })
+        await magicApi.request('POST', `orders/${orderId}/close/`, { mutation: 'cancel' })
         await delay(300)
         await refreshOrder()
       }
@@ -449,7 +449,7 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
   }
 
   async cancelBet(betId: string): Promise<boolean> {
-    const result = await magicApi.request('POST', `orders/${betId}/close/`, { mutation: true })
+    const result = await magicApi.request('POST', `orders/${betId}/close/`, { mutation: 'cancel' })
     return result.ok
   }
 

@@ -443,9 +443,10 @@ export class BetionalProvider implements BettingProvider {
   }
 
   async cancelBet(betId: string): Promise<boolean> {
-    if (!betId || realGate.blockMutation('Betional DELETE /api/orders')) return false
+    if (!betId || realGate.blockMutation('Betional DELETE /api/orders', 'cancel')) return false
     const result = await betionalSession.fetchJson(`/api/orders?ids=${encodeURIComponent(betId)}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      mutation: 'cancel'
     })
     killSwitch.tripOnAuthFailure('Betional', result.status)
     return result.ok

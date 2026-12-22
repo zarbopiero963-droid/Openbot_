@@ -760,10 +760,10 @@ export class Ex96Provider implements BettingProvider {
   }
 
   private async cancelOffer(bet: Ex96CurrentBet): Promise<{ ok: boolean; error?: string }> {
-    const blocked = realGate.blockMutation('96EX cancelBets')
+    const blocked = realGate.blockMutation('96EX cancelBets', 'cancel')
     if (blocked) return { ok: false, error: blocked.message }
     const body = buildCancelBetsBody(bet)
-    const result = await ex96Session.requestJson('/customer/api/cancelBets', { method: 'POST', body })
+    const result = await ex96Session.requestJson('/customer/api/cancelBets', { method: 'POST', body, mutation: 'cancel' })
     killSwitch.tripOnAuthFailure('96EX', result.status)
     if (!result.ok) {
       return {

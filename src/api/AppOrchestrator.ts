@@ -857,7 +857,10 @@ export class AppOrchestrator {
     this.refreshRealOrderReconciliation()
     const settings = await this.getSettings()
     // The login above can take minutes: a start asked for one mode is not valid for another.
-    if (executionEngine.getMode() !== startedInMode) {
+    // Same for LIVE turned off meanwhile. stopBot() also withdraws the automatic re-login enabled above.
+    const mode = executionEngine.getMode()
+    if (mode !== startedInMode || (mode === 'REAL' && !realGate.getState().operative)) {
+      this.stopBot()
       throw new Error('O modo de operação mudou durante o início. Inicie o bot novamente.')
     }
     await botEngine.start(this.config.futoddsApiEndpoint, settings)

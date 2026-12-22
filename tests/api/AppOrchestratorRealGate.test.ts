@@ -168,6 +168,17 @@ describe('T-B03-04 / T-B03-06 — saved REAL', () => {
     expect(m.bot.starts).toBe(0)
   })
 
+  it('LIVE turned off while startBot is logging in: the bot does not start', async () => {
+    await app.setLive(true, PHRASE)
+    app.setOperationMode('REAL', true)
+    internals().bookmaker = 'betfair'
+    let off: Promise<unknown> | undefined
+    m.login = () => { off ??= app.setLive(false) }
+    await expect(app.startBot()).rejects.toThrow('mudou durante o início')
+    await off
+    expect(m.bot.starts).toBe(0)
+  })
+
   it('REAL confirmed while the automatic start is logging in: the bot does not start in REAL', async () => {
     await app.setLive(true, PHRASE)
     await save({ defaultMode: 'SIMULATION', autoStartBot: true })
