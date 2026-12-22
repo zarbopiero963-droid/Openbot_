@@ -116,7 +116,7 @@ Arquivos: `src/tips/betfairMagicMarketMap.ts`, `src/tips/mapTipMarket.ts`, UI em
 
 `for,…` e `against,…` são dois mercados. O preço dos dois é a odd **da própria aposta**: maior é melhor, e a stake é o que se perde. No OpenBot uma aposta contra (LAY) é escrita com a odd do resultado e a stake de quem aposta a favor. Um preço `against` 1,50 é, portanto, um LAY a 3,00.
 
-**Em REAL a aposta contra ainda não é enviada na Magic:** a ordem é recusada com um aviso. Funciona na simulação.
+**Em REAL a aposta contra ainda não é enviada na Magic:** a ordem é recusada antes do envio, com um aviso nos registros e sem linha no histórico. Funciona na simulação.
 
 ## Liquidação
 

@@ -236,6 +236,7 @@ export class ExecutionEngine {
     const unsupportedOrder = executionMode === 'REAL' ? provider.unsupportedRealOrder?.(signal) : undefined
     if (unsupportedOrder) {
       this.pendingKeys.delete(dupKey)
+      logger.warning(`${eventName} — ${unsupportedOrder}`, 'ExecutionEngine', { strategyId: signal.strategyId })
       return notSentRejection('ORDER_NOT_SUPPORTED', unsupportedOrder)
     }
 

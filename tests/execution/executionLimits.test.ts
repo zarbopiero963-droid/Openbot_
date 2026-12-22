@@ -74,6 +74,7 @@ it('RC-D01: an order the house never takes in REAL leaves no row, at every cycle
     expect(await go({ side: 'LAY' })).toMatchObject({ status: 'REJECTED', error: 'LAY not supported', rejectionEvidence: { kind: 'NOT_SENT', reason: 'ORDER_NOT_SUPPORTED' } })
   }
   expect(await storage.getBets()).toEqual([])
+  expect(h.warning.mock.calls.map(([message]) => message)).toEqual(Array(3).fill('A v B — LAY not supported'))
   expect((await go({})).status).toBe('ACCEPTED')
   engine.setMode('SIMULATION')
   expect((await go({ side: 'LAY', marketId: 'sim' })).status).toBe('ACCEPTED')

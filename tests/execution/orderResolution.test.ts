@@ -205,6 +205,20 @@ describe('T-R02-02 — a confirmed resolution, its record and its effects', () =
     expect((await storage.getRiskSnapshot('REAL', { strategyId: 's', eventId: 'e', marketId: 'm' })).resultToday).toBe(-30)
   })
 
+  // RC-D01, B-3 of the review of #108: `against` is stored with its own price and stake; what it can lose is the stake.
+  it.each([[1.5, 20, -20, 10], [3, 10, -10, 20]])('real LAY of Magic Markets at %s, stake %s: from %s to its own gain', async (odds, stake, loss, gain) => {
+    storage.setBookmaker('magicmarkets')
+    const lay = { side: 'LAY' as const, marketId: 'fb|e|against,h', odds, stake }
+    await storage.saveBet(bet('b1', lay))
+    await expectRefused({ decision: 'SETTLED', result: loss - 0.02 }, /resultado impossível/)
+    // As for a BACK, the price may have been up to half better than asked.
+    await expectRefused({ decision: 'SETTLED', result: stake * (odds * 1.5 - 1) + 0.02 }, /resultado impossível/)
+    expect(await resolveOrder({ decision: 'SETTLED', result: loss })).toMatchObject({ ok: true })
+    await storage.saveBet(bet('b2', lay))
+    expect(await resolveOrder({ betId: 'b2', decision: 'SETTLED', result: gain })).toMatchObject({ ok: true })
+    expect((await storage.getRiskSnapshot('REAL', { strategyId: 's', eventId: 'e', marketId: 'm' })).resultToday).toBe(loss + gain)
+  })
+
   it('an order that already has a number keeps it, and exists', async () => {
     await storage.saveBet(bet('b1', { status: 'PENDING', externalBetId: 'ext-1' }))
     await expectRefused({}, /já deu um número/)
