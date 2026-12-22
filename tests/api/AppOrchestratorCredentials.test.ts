@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // RC-B06: what the interface receives. Real stores, orchestrator, IPC wrapper; Electron, providers and Futodds replaced.
 const m = vi.hoisted(() => ({ handlers: new Map<string, (...args: unknown[]) => unknown>(), lines: [] as string[], sender: {} }))
@@ -31,12 +31,18 @@ const OLD = 'orchestrator-synthetic-0'
 const DIR = '/nonexistent-openbot-test'
 const call = async (name: string, ...args: unknown[]) => await m.handlers.get(name)!({ sender: m.sender }, ...args)
 
+// The storage without a keyring exists on Linux only: the same case on every machine that runs the tests.
+const realPlatform = process.platform
+const setPlatform = (value: string) => Object.defineProperty(process, 'platform', { value, configurable: true })
+afterAll(() => { setPlatform(realPlatform) })
+
 registerIpcHandlers()
 for (const store of [magicApiKeyStore, betdexCredentialStore, fourcastersCredentialStores.fourcasters, telegramCredentialStore]) store.initialize(DIR)
 authManager.initialize(DIR)
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  setPlatform('linux')
   m.lines.length = 0
   for (const store of [magicApiKeyStore, betdexCredentialStore, fourcastersCredentialStores.fourcasters, telegramCredentialStore]) store.clear()
 })
