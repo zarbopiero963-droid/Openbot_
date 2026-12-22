@@ -82,6 +82,8 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B05-A | Chrome che segnala l'automazione non propone di salvare la password | P2 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-B05-B | User agent fisso «Chrome/120 su Windows» nelle pagine Betfair | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-B05-C | Fuse Electron non configurati: il pacchetto accetta --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
+| FU-B05-D | Motivo del login non confermato attribuito a una richiesta non collegata | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
+| FU-B05-E | Betfair: richieste da una pagina rifiutata se lo stato è ancora connected | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -96,7 +98,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **75**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 4, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 32, P3 31.
+Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 4, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 32, P3 33.
 
 ## 3. Schede delle voci
 
@@ -1891,6 +1893,64 @@ Totale voci: **75**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 
 - **PR prevista:** PR di RC-N02
 - **Test richiesti:** T-N02-FU-05
 - **Criteri di accettazione:** Fuse chiusi nei pacchetti, con certificazione dell'artefatto ancora possibile
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B05-D
+
+- **Titolo:** Motivo del login non confermato attribuito a una richiesta non collegata
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #100, giro 2, o-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/100#issuecomment-7936335342
+- **Commit di riferimento:** 2bfcbcc
+- **Provider o componente:** src/browser/chromeLaunch.ts (watchProviderAccess, assertLoginNotRefused)
+- **Descrizione tecnica:** Se il login non è confermato e, dopo l'invio delle credenziali, la casa ha rifiutato (403, 429, 451) una richiesta non GET non collegata, per esempio telemetria, il motivo mostrato è il rifiuto della casa e non l'errore reale. Gli indirizzi di login reali non sono verificabili a livello 1.
+- **Impatto funzionale:** Messaggio impreciso; i login automatici si fermano fino a un'azione dell'utente
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno (effetto prudente)
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N01; osservazione non bloccante secondo il revisore
+- **Dipendenze:** RC-B05
+- **Issue:** #56
+- **Scheda:** RC-N01
+- **PR prevista:** PR di RC-N01
+- **Test richiesti:** T-N01-FU-03
+- **Criteri di accettazione:** Il rifiuto è attribuito solo alla richiesta delle credenziali, o motivazione registrata
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B05-E
+
+- **Titolo:** Betfair: richieste da una pagina rifiutata se lo stato è ancora connected
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #100, giro 2, o-2
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/100#issuecomment-7936335342
+- **Commit di riferimento:** 2bfcbcc
+- **Provider o componente:** src/browser/externalChrome.ts (fetchJson)
+- **Descrizione tecnica:** Per Betfair il blocco agisce sullo stato della sessione. Se è l'utente a portare Chrome su una pagina rifiutata mentre lo stato è ancora `connected`, letture e ordini possono partire da quella pagina, come prima di RC-B05. Betional e 96EX controllano invece ogni richiesta.
+- **Impatto funzionale:** Richieste destinate a fallire
+- **Impatto finanziario potenziale:** Basso: gli esiti incerti sono gestiti da RC-H01, senza secondo invio
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N01; osservazione non bloccante secondo il revisore
+- **Dipendenze:** RC-B05
+- **Issue:** #56
+- **Scheda:** RC-N01
+- **PR prevista:** PR di RC-N01
+- **Test richiesti:** T-N01-FU-04
+- **Criteri di accettazione:** Nessuna richiesta parte da una pagina rifiutata; l'ordine non partito è NOT_SENT
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
