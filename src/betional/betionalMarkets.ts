@@ -364,7 +364,10 @@ export function buildExecutableBetionalMarket(
   const found = listBetionalMarkets(event).filter((item) => item?.id === ref.marketId)
   const market = found.length === 1 ? found[0] : undefined
   if (!market) return undefined
+  const runners = listBetionalRunners(market).filter(Boolean)
   const offers = (runner: BetionalRunner, side: BetSide): MarketLiquidityLevel[] => {
+    // The same runner twice: it is not known which one is asked for.
+    if (runners.filter((item) => item.id === runner.id).length > 1) return []
     if (runner.status !== undefined && !/^(open|active)$/i.test(runner.status)) return []
     const levels = priceLevels(side === 'BACK' ? runner.backPrices : runner.layPrices).filter(Boolean)
     return executableLevels(levels.map((level) => ({ odds: levelOdds(level), available: level.availableAmount })), side)
@@ -375,7 +378,7 @@ export function buildExecutableBetionalMarket(
     name: market.name,
     type: market.marketType,
     status: market.status ?? 'UNKNOWN',
-    selections: listBetionalRunners(market).filter(Boolean).map((runner) => ({
+    selections: runners.map((runner) => ({
       id: runner.id,
       name: runner.name,
       backOffers: offers(runner, 'BACK'),

@@ -17,7 +17,7 @@ vi.mock('../../src/ex96/Ex96Session', () => ({
         ok: true,
         status: 200,
         data: {
-          marketCatalogues: [{
+          marketCatalogues: [{ marketId: '1.7', marketName: 'Other', description: { marketType: 'BOTH_TEAMS_TO_SCORE' }, event: { id: 'g1' }, runners: [{ selectionId: '30', runnerName: 'Yes' }] }, {
             marketId: '1.9', marketName: 'Match Odds', description: { marketType: 'MATCH_ODDS' }, event: { id: 'g1' },
             runners: [{ selectionId: '10', runnerName: 'Home', sortPriority: 1 }, { selectionId: '11', runnerName: 'Away', sortPriority: 2 }]
           }]

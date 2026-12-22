@@ -591,10 +591,10 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Quota ripetuta | Conta una volta, con la quantità minore: una riga ripetuta non deve aggiungere liquidità. Alternativa scartata: sommare. |
 | Livelli mancanti | Non è richiesto che gli indici di 96EX siano consecutivi: un livello mancante può solo ridurre la liquidità simulata. |
 | Stato mancante | Non è «aperto»: ordine rifiutato. Il lettore dei prezzi 96EX conserva già l'ultimo stato ricevuto. |
-| Runner | 96EX: lo stesso runner due volte nello stesso mercato (due linee) non dà offerte, perché non si sa quale linea è richiesta. Betional: un runner con uno stato diverso da «open» o «active» non dà offerte. |
+| Runner | 96EX: lo stesso runner due volte nello stesso mercato (due linee) non dà offerte, perché non si sa quale linea è richiesta. Betional: un runner ripetuto nello stesso mercato (revisione della #111, o-1), o con uno stato diverso da «open» o «active», non dà offerte. |
 | Partita Betional | L'id è quello dell'unica partita Futodds collegata all'evento, come per Magic e BetDEX. Nessuna o più di una: ordine rifiutato. |
 | Motivazione | §3, §4, §5, §13.4 principi 1 e 6. |
-| Rischi residui | Il formato non è confermato con risposte reali (FU-D04-A, FU-D04-B). Il ritardo dal vivo non è simulato (FU-D04-C). |
-| Test | `tests/ex96/ex96Snapshot.test.ts` e `tests/betional/betionalSnapshot.test.ts` (T-D04-01, T-D04-02, T-D04-FU-01) e la suite contrattuale. `scripts/certification/rc-d04-inprocess.cjs` sul codice compilato: 28/28, con due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` (`d9c0597`) 7 FAIL. Mutazioni: 34 su 36; le altre 2 sono equivalenti (il controllo del tipo serve al compilatore, `Number.isFinite` scarta già ciò che non è un numero). |
+| Rischi residui | Il formato non è confermato con risposte reali (FU-D04-A, FU-D04-B). Il ritardo dal vivo e lo stake minimo non sono simulati (FU-D04-C). |
+| Test | `tests/ex96/ex96Snapshot.test.ts` e `tests/betional/betionalSnapshot.test.ts` (T-D04-01, T-D04-02, T-D04-FU-01) e la suite contrattuale. `scripts/certification/rc-d04-inprocess.cjs` sul codice compilato: 28/28, con due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` (`d9c0597`) 7 FAIL. Mutazioni: 34 su 36; le altre 2 sono equivalenti (il controllo del tipo serve al compilatore, `Number.isFinite` scarta già ciò che non è un numero). Sulle correzioni della revisione altre 2 su 2. |
 | Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
 | Follow-up | Chiuso: FU-D01-B. Nuovi: FU-D04-A (P2 → RC-P04, BLOCKED), FU-D04-B (P2 → RC-P03, BLOCKED), FU-D04-C (P2 → RC-D05). |

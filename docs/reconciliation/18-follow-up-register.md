@@ -138,7 +138,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-D03-E | 4casters/Golazo: l'handicap dal vivo non è sempre bloccato nel segnale | P2 | COVERED_BY_EXISTING_CARD | RC-H12 | #48 |
 | FU-D04-A | 96EX: formato dei livelli di prezzo non confermato con messaggi reali | P2 | BLOCKED | RC-P04 | #64 |
 | FU-D04-B | Betional: formato dei livelli di prezzo non confermato con risposte reali | P2 | BLOCKED | RC-P03 | #63 |
-| FU-D04-C | 96EX e Betional: ritardo degli ordini dal vivo non applicato nella simulazione | P2 | COVERED_BY_EXISTING_CARD | RC-D05 | #39 |
+| FU-D04-C | 96EX e Betional: ritardo degli ordini dal vivo e stake minimo non applicati nella simulazione | P2 | COVERED_BY_EXISTING_CARD | RC-D05 | #39 |
 
 Totale voci: **119**. Per stato: COVERED_BY_EXISTING_CARD 59, BLOCKED 13, WAITING_EXTERNAL 1, RESOLVED 2, VERIFIED 43, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 60, P3 46.
 
@@ -3052,7 +3052,7 @@ Totale voci: **119**. Per stato: COVERED_BY_EXISTING_CARD 59, BLOCKED 13, WAITIN
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/38
 - **Commit di riferimento:** d9c0597
 - **Provider o componente:** src/ex96/ex96Parser.ts (buildExecutableMarket)
-- **Descrizione tecnica:** I messaggi di 96EX non sono documentati. Il codice prende ogni messaggio come il book completo del mercato, con i livelli in `bdatb` e `bdatl`, e `amount` come stake di chi punta anche per LAY. Non è confermato se la casa mandi anche aggiornamenti parziali, quanti livelli pubblichi, se `bdatb` comprenda liquidità ricavata da altri esiti, e se `marketDefinition.status` arrivi sempre dopo l'iscrizione.
+- **Descrizione tecnica:** I messaggi di 96EX non sono documentati. Il codice prende ogni messaggio come il book completo del mercato, con i livelli in `bdatb` e `bdatl`, e `amount` come stake di chi punta anche per LAY. Non è confermato se la casa mandi anche aggiornamenti parziali, quanti livelli pubblichi, se `bdatb` comprenda liquidità ricavata da altri esiti, e se `marketDefinition.status` arrivi sempre dopo l'iscrizione. Lo script della pagina conserva `marketDefinition` tra un messaggio e l'altro, ma non `bettingEnabled`, `enabled` e `locked`: se la casa li manda solo quando cambiano, un aggiornamento di soli prezzi riapre il mercato (revisione della #111, o-3).
 - **Impatto funzionale:** Con messaggi parziali la simulazione vedrebbe meno liquidità; senza lo stato rifiuterebbe gli ordini
 - **Impatto finanziario potenziale:** Nessuno: riguarda la simulazione
 - **Impatto sulla sicurezza:** Nessuno
@@ -3081,7 +3081,7 @@ Totale voci: **119**. Per stato: COVERED_BY_EXISTING_CARD 59, BLOCKED 13, WAITIN
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/38
 - **Commit di riferimento:** d9c0597
 - **Provider o componente:** src/betional/betionalMarkets.ts (buildExecutableBetionalMarket)
-- **Descrizione tecnica:** Le risposte di Betional non sono documentate. Non sono confermati: i valori di `status` del mercato (il codice accetta solo «open» e quelli equivalenti già ammessi dal simulatore) e del runner (accettati «open» e «active», oppure campo assente), e `availableAmount` come stake di chi punta anche per LAY.
+- **Descrizione tecnica:** Le risposte di Betional non sono documentate. Non sono confermati: i valori di `status` del mercato (il codice accetta solo «open» e quelli equivalenti già ammessi dal simulatore) e del runner (accettati «open» e «active», oppure campo assente; `null` è rifiutato), e `availableAmount` come stake di chi punta anche per LAY.
 - **Impatto funzionale:** Con altri valori di `status` la simulazione rifiuta l'ordine; con un altro significato della quantità i LAY simulati si abbinano per importi sbagliati
 - **Impatto finanziario potenziale:** Nessuno: riguarda la simulazione
 - **Impatto sulla sicurezza:** Nessuno
@@ -3104,14 +3104,14 @@ Totale voci: **119**. Per stato: COVERED_BY_EXISTING_CARD 59, BLOCKED 13, WAITIN
 
 ### FU-D04-C
 
-- **Titolo:** 96EX e Betional: ritardo degli ordini dal vivo non applicato nella simulazione
+- **Titolo:** 96EX e Betional: ritardo degli ordini dal vivo e stake minimo non applicati nella simulazione
 - **Data di individuazione:** 22/12/2026
 - **Fonte originale:** PR di RC-D04 (#38), DT-026
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/38
 - **Commit di riferimento:** d9c0597
 - **Provider o componente:** src/ex96, src/betional, src/execution/SimulationOrderAdapter.ts
-- **Descrizione tecnica:** Dal vivo le due case trattengono un ordine prima di abbinarlo: Betional pubblica `inPlayDelayMs` nel mercato (visto 5000), 96EX restituisce `betDelay` solo nella risposta all'invio. Il simulatore abbina subito.
-- **Impatto funzionale:** Dal vivo la simulazione può abbinare a prezzi che dopo il ritardo non ci sarebbero più
+- **Descrizione tecnica:** Dal vivo le due case trattengono un ordine prima di abbinarlo: Betional pubblica `inPlayDelayMs` nel mercato (visto 5000), 96EX restituisce `betDelay` solo nella risposta all'invio. Il simulatore abbina subito. Inoltre il simulatore non applica lo stake minimo delle due case, che in REAL è controllato solo in `placeBet`: un ordine paper da 0,10 su Betional è accettato (revisione della #111, o-4).
+- **Impatto funzionale:** Dal vivo la simulazione può abbinare a prezzi che dopo il ritardo non ci sarebbero più; accetta importi che la casa rifiuterebbe
 - **Impatto finanziario potenziale:** Nessuno diretto: i risultati simulati possono essere migliori di quelli reali
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
@@ -3123,7 +3123,7 @@ Totale voci: **119**. Per stato: COVERED_BY_EXISTING_CARD 59, BLOCKED 13, WAITIN
 - **Scheda:** RC-D05
 - **PR prevista:** PR di RC-D05
 - **Test richiesti:** T-D05-FU-04
-- **Criteri di accettazione:** L'ordine paper dal vivo è valutato dopo il ritardo della casa, oppure il limite è dichiarato all'utente
+- **Criteri di accettazione:** L'ordine paper dal vivo è valutato dopo il ritardo della casa e lo stake sotto il minimo è rifiutato, oppure i limiti sono dichiarati all'utente
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -3652,7 +3652,7 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-H12-FU-09 | FU-D03-E | RC-H12 | Handicap 4casters dal vivo nel segnale REAL | Con il codice di RC-D03 il segnale è dato |
 | T-P04-FU-01 | FU-D04-A | RC-P04 | Formato reale dei livelli 96EX | Con aggiornamenti parziali i livelli del messaggio non sono quelli della pagina |
 | T-P03-FU-01 | FU-D04-B | RC-P03 | Formato reale dei livelli Betional | Con un altro valore di `status` del runner le offerte sono scartate |
-| T-D05-FU-04 | FU-D04-C | RC-D05 | Ritardo dal vivo di 96EX e Betional nel simulatore | Con il codice di RC-D04 l'ordine è abbinato subito |
+| T-D05-FU-04 | FU-D04-C | RC-D05 | Ritardo dal vivo e stake minimo di 96EX e Betional nel simulatore | Con il codice di RC-D04 l'ordine è abbinato subito |
 
 ## 5. Manutenzione
 

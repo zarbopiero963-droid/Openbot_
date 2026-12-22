@@ -79,6 +79,8 @@ describe('T-D04-01 — Betional: every level, best price first', () => {
     expect((await read()).status).toBe('suspended')
     h.event = event({ runners: { h: runner({ status: 'suspended' }) } })
     expect((await read()).selections[0]).toMatchObject({ backOffers: [], layOffers: [] })
+    h.event = event({ runners: [runner({ backPrices: [level(9, 5)] }), runner()] })
+    expect((await read()).selections.map((item) => item.backOffers)).toEqual([[], []])
     h.event = event({ runners: { h: runner({ status: 'ACTIVE' }) } })
     expect((await read()).selections[0].backOffers).toHaveLength(3)
   })

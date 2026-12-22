@@ -149,4 +149,4 @@ Voce aggiunta dalla PR di RC-D03, con le stesse regole.
 
 Voce aggiunta dalla PR di RC-D04, con le stesse regole.
 
-- **FU-D04-C** — 96EX e Betional: ritardo degli ordini dal vivo (`betDelay`, `inPlayDelayMs`) nella simulazione. Test: T-D05-FU-04.
+- **FU-D04-C** — 96EX e Betional: ritardo degli ordini dal vivo (`betDelay`, `inPlayDelayMs`) e stake minimo nella simulazione. Test: T-D05-FU-04.
