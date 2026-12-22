@@ -2,9 +2,9 @@ import { join } from 'path'
 import { app } from 'electron'
 import puppeteer, { type Browser, type Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
-import { killSwitch } from '@execution/killSwitch'
+import { realGate } from '@execution/realGate'
 import { findChromeExecutable } from '../browser/externalChrome'
-import type { BetfairBrowserStatus, BetfairLoginResult } from '@bolt-types/index'
+import type { BetfairBrowserStatus, BetfairLoginResult, NotSentReason } from '@bolt-types/index'
 
 export const BETIONAL_HOME_URL = 'https://betional.com/'
 export const BETIONAL_EVENT_PATH = '/sport/football/event/'
@@ -159,7 +159,7 @@ export class BetionalSession {
     url: string,
     /** `sessionOnly`: a write that is not an order (logout), allowed with the kill switch ON. */
     options?: { method?: string; body?: unknown; sessionOnly?: boolean }
-  ): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string; notSent?: boolean; killSwitch?: boolean }> {
+  ): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string; notSent?: boolean; blockedReason?: NotSentReason }> {
     try {
       const page = await this.ensurePage()
       if (!page.url().includes('betional.com')) {
@@ -170,8 +170,8 @@ export class BetionalSession {
       const body = options?.body !== undefined ? JSON.stringify(options.body) : undefined
       // RC-B02: opening Chrome and navigating above may take a minute, so the caller's check is not
       // enough. Every write is an order unless declared otherwise; no await between here and evaluate.
-      const blocked = method !== 'GET' && !options?.sessionOnly ? killSwitch.blockMutation(`Betional ${method} ${url}`) : null
-      if (blocked) return { ok: false, error: blocked, notSent: true, killSwitch: true }
+      const blocked = method !== 'GET' && !options?.sessionOnly ? realGate.blockMutation(`Betional ${method} ${url}`) : null
+      if (blocked) return { ok: false, error: blocked.message, notSent: true, blockedReason: blocked.reason }
       return (await page.evaluate(
         async (targetUrl: string, httpMethod: string, serializedBody?: string) => {
           try {

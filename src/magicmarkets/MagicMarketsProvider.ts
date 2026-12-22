@@ -309,7 +309,7 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
 
     if (!order.ok && order.notSent === true) {
       // Proven by MagicApi.request: no fetch was attempted (review #87, o-1).
-      return notSentRejection(order.killSwitch ? 'KILL_SWITCH' : 'SESSION_UNAVAILABLE', order.error ?? 'Chave da API Magic Markets ausente; ordem não enviada')
+      return notSentRejection(order.blockedReason ?? 'SESSION_UNAVAILABLE', order.error ?? 'Chave da API Magic Markets ausente; ordem não enviada')
     }
 
     let placedOrder: MagicOrder | undefined =

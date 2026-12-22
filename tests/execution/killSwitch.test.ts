@@ -21,6 +21,8 @@ import { StorageManager } from '@storage/index'
 import { initDatabase, queryAll, queryGet, runSql } from '../../src/storage/database'
 import { KillSwitch, killSwitch } from '../../src/execution/killSwitch'
 import { AMBIGUOUS_ORDER_GRACE_MS, ExecutionEngine } from '../../src/execution/ExecutionEngine'
+import { realGate } from '../../src/execution/realGate'
+import { openRealGate } from '../helpers/liveGate'
 
 let dir: string
 let storage: StorageManager
@@ -31,6 +33,7 @@ async function open(bookmaker: Bookmaker = 'betfair'): Promise<StorageManager> {
   const manager = new StorageManager()
   manager.setBookmaker(bookmaker)
   expect(await manager.initialize(dir)).toMatchObject({ initialized: true })
+  await openRealGate(manager)
   return manager
 }
 const flagFile = () => join(dir, 'openbot.db.kill-switch.json')
@@ -57,7 +60,9 @@ function fake(result: PlaceBetResult | Error = { success: true, status: 'ACCEPTE
 }
 function engine(mode: 'REAL' | 'SIMULATION'): ExecutionEngine {
   const instance = new ExecutionEngine()
+  // Not through setMode('REAL'), which the switch refuses while ON.
   instance.setMode(mode, { restore: true })
+  realGate.setMode(mode, true)
   return instance
 }
 const blockedResult = { success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'KILL_SWITCH' } }
@@ -278,10 +283,12 @@ describe('T-B02-01 / T-B02-07 — ExecutionEngine', () => {
 describe('T-B02-05 — change of mode', () => {
   it('SIMULATION → REAL is refused when ON; restoring a saved mode and leaving REAL are allowed', () => {
     const instance = new ExecutionEngine()
+    instance.setMode('SIMULATION')
     killSwitch.activate('MANUAL', 'x')
     expect(instance.setMode('REAL')).toBe(false)
     expect(instance.getMode()).toBe('SIMULATION')
     expect(instance.setMode('REAL', { restore: true })).toBe(true)
+    expect(instance.setMode('REAL'), 'a restored REAL cannot be confirmed either').toBe(false)
     expect(instance.setMode('SIMULATION')).toBe(true)
     expect(instance.getMode()).toBe('SIMULATION')
   })
@@ -511,6 +518,7 @@ describe('automatic activation: damaged database', () => {
     bytes.write('integritypr0be', bytes.indexOf('integrityprobe'))
     writeFileSync(path, bytes)
     expect((await storage.initialize(dir)).initialized).toBe(true)
+    await openRealGate(storage)
     expect(killSwitch.getState().record).toMatchObject({ reason: 'DB_INTEGRITY', detail: expect.stringContaining('index') })
   })
 

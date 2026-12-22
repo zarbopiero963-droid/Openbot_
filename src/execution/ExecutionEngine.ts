@@ -15,6 +15,7 @@ import { telegramNotifier } from '@telegram/index'
 import { buildLegacyOrderIdempotencyKey, buildOrderIdempotencyKey, persistedOrderStatus } from './orderLifecycle'
 import { blocksDuplicateResend, resolvePlacementStatus } from './placeResultStatus'
 import { killSwitch } from './killSwitch'
+import { realGate } from './realGate'
 import { REAL_RECONCILIATION_BOOKMAKERS } from '@api/realOrderReconciliationTarget'
 import { notSentRejection } from './notSent'
 import { StorageBackedSimulationProvider, type SimulationExecutionAdapter } from './SimulationOrderAdapter'
@@ -98,13 +99,20 @@ export class ExecutionEngine {
    * RC-B02: with the kill switch ON, switching to REAL is refused (returns false). `restore` is only
    * for reloading a mode the user had already saved (start-up, bookmaker selection): the switch still
    * blocks every mutation, and the read-only reconciliation of orders in flight needs REAL mode.
+   * RC-B03: a restored REAL is not confirmed, so it never places; a new REAL also needs LIVE enabled.
+   * The caller is responsible for the user's explicit confirmation.
    */
   setMode(mode: OperationMode, options: { restore?: boolean } = {}): boolean {
-    if (mode === 'REAL' && this.mode !== 'REAL' && !options.restore && killSwitch.blockMutation('mudança para o modo REAL')) {
+    if (mode === 'REAL' && !options.restore && !realGate.getState().operative && killSwitch.blockMutation('mudança para o modo REAL')) {
+      return false
+    }
+    if (mode === 'REAL' && !options.restore && !realGate.getState().live) {
+      logger.warning('LIVE desativado: mudança para o modo REAL recusada', 'ExecutionEngine')
       return false
     }
     this.mode = mode
-    logger.info(`Modo de operação: ${mode}`, 'ExecutionEngine')
+    realGate.setMode(mode, !options.restore)
+    logger.info(`Modo de operação: ${mode}${mode === 'REAL' && options.restore ? ' (não operativo até a confirmação)' : ''}`, 'ExecutionEngine')
     return true
   }
 
@@ -126,11 +134,18 @@ export class ExecutionEngine {
     provider: BettingProvider,
     storage: StorageManager,
     eventName: string,
-    marketName: string
+    marketName: string,
+    /** Mode the caller's risk checks were made for; a different mode now refuses the order. */
+    checkedMode?: OperationMode
   ): Promise<PlaceBetResult> {
-    return storage.withOrderExecutionLock(() =>
-      this.executeLocked(signal, provider, storage, eventName, marketName)
-    )
+    return storage.withOrderExecutionLock(async () => {
+      // Freeze the mode for this in-flight placement; UI mode changes affect only later orders.
+      const placementMode = this.mode
+      const result = checkedMode && checkedMode !== placementMode
+        ? notSentRejection('REAL_DISABLED', 'Modo de operação alterado durante o ciclo; ordem não enviada')
+        : await this.executeLocked(signal, provider, storage, eventName, marketName, placementMode)
+      return { ...result, placementMode }
+    })
   }
 
   private async executeLocked(
@@ -138,19 +153,21 @@ export class ExecutionEngine {
     provider: BettingProvider,
     storage: StorageManager,
     eventName: string,
-    marketName: string
+    marketName: string,
+    executionMode: OperationMode
   ): Promise<PlaceBetResult> {
     // RC-B02: checked while owning the order lock, before anything is stored or sent (SIM included).
     const blocked = killSwitch.blockMutation(`${eventName} — nova ordem`)
     if (blocked) return notSentRejection('KILL_SWITCH', blocked)
-    if (this.mode === 'REAL') {
+    if (executionMode === 'REAL') {
+      // RC-B03: LIVE was re-read from the database when the lock was taken.
+      const closed = realGate.closedBecause()
+      if (closed) return notSentRejection('REAL_DISABLED', `${closed} — ordem não enviada`)
       await this.tripOnOrphanedOrders(storage)
       const orphaned = killSwitch.blockMutation(`${eventName} — nova ordem`)
       if (orphaned) return notSentRejection('KILL_SWITCH', orphaned)
     }
 
-    // Freeze the mode for this in-flight placement; UI mode changes affect only later orders.
-    const executionMode = this.mode
     const dupKey = this.buildDuplicationKey(signal.strategyId, signal.eventId, signal.marketId, signal.selectionId, signal.side)
 
     if (this.pendingKeys.has(dupKey)) {
@@ -245,7 +262,7 @@ export class ExecutionEngine {
           tipId: signal.tipId
         }
         await storage.saveBet(pendingBet, dupKey)
-        const lateBlock = await this.rejectIfKillSwitchActive(betId, eventName, storage)
+        const lateBlock = await this.rejectIfBlocked('SIMULATION', betId, eventName, storage)
         if (lateBlock) return lateBlock
 
         let result: PlaceBetResult
@@ -316,12 +333,12 @@ export class ExecutionEngine {
       }
 
       await storage.saveBet(pendingBet, dupKey)
-      const lateBlock = await this.rejectIfKillSwitchActive(betId, eventName, storage)
+      const lateBlock = await this.rejectIfBlocked('REAL', betId, eventName, storage)
       if (lateBlock) return lateBlock
 
       let result: PlaceBetResult
       try {
-        result = await provider.placeBet(placementRequest)
+        result = await realGate.runPlacement(() => provider.placeBet(placementRequest))
       } catch (error) {
         // A thrown placement (transport, timeout, crash in the adapter) is uncertain: the
         // provider may have accepted the order. Keep the reference for read-only reconciliation.
@@ -396,12 +413,14 @@ export class ExecutionEngine {
     }
   }
 
-  /** The switch may have been turned on (even by another process) while the row was being stored. */
-  private async rejectIfKillSwitchActive(betId: string, eventName: string, storage: StorageManager): Promise<PlaceBetResult | null> {
-    const blocked = killSwitch.blockMutation(`${eventName} — nova ordem`)
+  /** The switch may have been turned on (even by another process), or REAL left, while the row was being stored. */
+  private async rejectIfBlocked(mode: OperationMode, betId: string, eventName: string, storage: StorageManager): Promise<PlaceBetResult | null> {
+    const operation = `${eventName} — nova ordem`
+    const killed = mode === 'REAL' ? null : killSwitch.blockMutation(operation)
+    const blocked = mode === 'REAL' ? realGate.blockMutation(operation) : killed && { reason: 'KILL_SWITCH' as const, message: killed }
     if (!blocked) return null
-    await storage.updateBetStatus(betId, 'REJECTED', undefined, undefined, undefined, blocked)
-    return notSentRejection('KILL_SWITCH', blocked)
+    await storage.updateBetStatus(betId, 'REJECTED', undefined, undefined, undefined, blocked.message)
+    return notSentRejection(blocked.reason, blocked.message)
   }
 
   private hasAutomaticReconciliation(): boolean {

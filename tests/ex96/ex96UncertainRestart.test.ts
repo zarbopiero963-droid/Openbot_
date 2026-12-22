@@ -44,6 +44,7 @@ import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
 import { OrderReconciliationService } from '../../src/execution/OrderReconciliationService'
 import { Ex96Provider } from '../../src/ex96/Ex96Provider'
 import { EX96_LOOKUP_ATTEMPTS } from '../../src/ex96/ex96Uncertain'
+import { openRealGate } from '../helpers/liveGate'
 
 let storage: StorageManager | undefined
 let dir: string | undefined
@@ -67,6 +68,7 @@ async function open(): Promise<StorageManager> {
   const s = new StorageManager()
   s.setBookmaker('ex96')
   expect((await s.initialize(dir!)).initialized).toBe(true)
+  await openRealGate(s)
   return s
 }
 

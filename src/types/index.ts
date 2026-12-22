@@ -245,6 +245,13 @@ export interface KillSwitchState {
   record?: KillSwitchRecord
 }
 
+/** RC-B03: state of the gate for real mutations. `operative`: LIVE on, REAL mode and confirmed in this session. */
+export interface RealGateState {
+  live: boolean
+  mode: OperationMode
+  operative: boolean
+}
+
 /**
  * Typed reasons for a placement refused before any order transmission. Set only by code paths
  * that return before the provider's order-submission call; never derived from error text.
@@ -262,12 +269,15 @@ export type NotSentReason =
   | 'CLIENT_REFERENCE_INVALID'
   | 'ENDPOINT_NOT_EXECUTED'
   | 'KILL_SWITCH'
+  | 'REAL_DISABLED'
 
 export type PlacementRejectionEvidence =
   | { kind: 'NOT_SENT'; reason: NotSentReason }
   | { kind: 'PROVIDER_REJECTED'; code: string; httpStatus?: number }
 
 export interface PlaceBetResult {
+  /** Mode the order was handled in, set by ExecutionEngine (the current mode may have changed since). */
+  placementMode?: OperationMode
   success: boolean
   betId?: string
   status: BetStatus

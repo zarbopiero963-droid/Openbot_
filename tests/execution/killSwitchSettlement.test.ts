@@ -23,6 +23,7 @@ vi.mock('../../src/ex96/Ex96Session', () => ({ ex96Session: {} }))
 vi.mock('../../src/ex96/ex96Parser', () => ({ mapOfferState: vi.fn() }))
 
 import { killSwitch } from '../../src/execution/killSwitch'
+import { realGate } from '../../src/execution/realGate'
 import { SettlementService } from '../../src/execution/SettlementService'
 
 const bet = {
@@ -58,6 +59,17 @@ describe('T-B02-03 — settlement with open expired orders', () => {
     expect(provider.cancelIfOpen).toHaveBeenCalledTimes(1)
     provider.cancelIfOpen.mockClear()
     killSwitch.activate('MANUAL', 'x')
+    await run()
+    expect(provider.cancelIfOpen).not.toHaveBeenCalled()
+  })
+
+  // T-B03-03: provider connected, old REAL rows not recovered.
+  it.each(paths.flatMap(([name, provider, run]) => [
+    [name, 'SIMULATION', provider, run, () => realGate.setMode('SIMULATION', false)] as const,
+    [name, 'REAL not confirmed', provider, run, () => realGate.setMode('REAL', false)] as const,
+    [name, 'LIVE off', provider, run, () => realGate.setLive(false)] as const
+  ]))('%s, %s: 0 cancelIfOpen', async (_name, _state, provider, run, close) => {
+    close()
     await run()
     expect(provider.cancelIfOpen).not.toHaveBeenCalled()
   })

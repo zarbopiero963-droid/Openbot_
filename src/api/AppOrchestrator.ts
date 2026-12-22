@@ -15,6 +15,7 @@ import { futoddsClient } from '@futodds/index'
 import { strategyEngine } from '@strategies/index'
 import { executionEngine, settlementService, MAGIC_UNMATCHED_REFRESH_MS } from '@execution/index'
 import { killSwitch, type KillSwitchState } from '@execution/killSwitch'
+import { realGate } from '@execution/realGate'
 import { shouldRunSimulationReconciliation } from '../execution/simulationReconciliation'
 import { SimulationReconciliationScheduler } from '../execution/SimulationReconciliationScheduler'
 import { selectRealReconciliationLookup, type RealReconciliationCandidate } from './realOrderReconciliationTarget'
@@ -65,12 +66,14 @@ import type {
   BetfairSite,
   OperationMode,
   SessionInfo,
-  Strategy
+  Strategy,
+  RealGateState
 } from '@bolt-types/index'
 import { app, BrowserWindow, shell } from 'electron'
 
 /** How often an activation made by another process is noticed while idle (every mutation checks it anyway). */
 const KILL_SWITCH_POLL_MS = 2000
+const LIVE_CONFIRMATION_PHRASE = 'ATIVAR LIVE'
 
 export class AppOrchestrator {
   private config = loadConfig()
@@ -364,13 +367,18 @@ export class AppOrchestrator {
       if (other !== bookmaker && isApiExchange(other)) await PROVIDERS[other].disconnect()
     }
 
+    // RC-B03: never an automatic start in REAL, saved or chosen meanwhile. Read when the bot would start.
+    const mayAutoStart = (): boolean => selectedSettings.autoStartBot && executionEngine.getMode() !== 'REAL'
+    if (selectedSettings.autoStartBot && !mayAutoStart()) {
+      logger.warning('Início automático do bot ignorado: modo REAL', 'AppOrchestrator')
+    }
     if (bookmaker === 'betional') {
       await betionalSession.ensureSession()
       if (betionalSession.getStatus().status === 'connected') {
         betionalProvider.invalidateBalanceCache()
       }
       await betionalProvider.connect()
-      if (selectedSettings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
+      if (mayAutoStart() && authManager.isAuthorized() && !botEngine.isRunning()) {
         try {
           await this.startBot()
         } catch (err) {
@@ -384,7 +392,7 @@ export class AppOrchestrator {
         ex96Provider.invalidateBalanceCache()
       }
       await ex96Provider.connect()
-      if (selectedSettings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
+      if (mayAutoStart() && authManager.isAuthorized() && !botEngine.isRunning()) {
         try {
           await this.startBot()
         } catch (err) {
@@ -400,7 +408,7 @@ export class AppOrchestrator {
         betfairProvider.invalidateBalanceCache()
       }
       await betfairProvider.connect()
-      if (selectedSettings.autoStartBot && authManager.isAuthorized() && !botEngine.isRunning()) {
+      if (mayAutoStart() && authManager.isAuthorized() && !botEngine.isRunning()) {
         try {
           await this.startBot()
         } catch (err) {
@@ -419,7 +427,7 @@ export class AppOrchestrator {
         }
       }
       if (
-        selectedSettings.autoStartBot &&
+        mayAutoStart() &&
         authManager.isAuthorized() &&
         hasCredentials &&
         !botEngine.isRunning()
@@ -773,9 +781,14 @@ export class AppOrchestrator {
     return logger.getHistory()
   }
 
-  setOperationMode(mode: OperationMode): void {
+  /** REAL needs `confirmed`: only the answer of the user to an explicit question may set it. */
+  setOperationMode(mode: OperationMode, confirmed = false): void {
     if (!authManager.isAuthorized()) {
       logger.warning('Modo não alterado — autorização Futodds inválida', 'AppOrchestrator')
+      return
+    }
+    if (mode === 'REAL' && confirmed !== true) {
+      logger.warning('Modo REAL recusado: falta a confirmação explícita', 'AppOrchestrator')
       return
     }
     if (executionEngine.setMode(mode) === false) return
@@ -783,6 +796,26 @@ export class AppOrchestrator {
     else this.stopSimulationReconciliation()
     this.refreshRealOrderReconciliation()
     logger.info(`Modo alterato per ${mode}`, 'AppOrchestrator')
+  }
+
+  getRealGate(): RealGateState {
+    return realGate.getState()
+  }
+
+  /**
+   * LIVE is a precondition of REAL, OFF by default. Turning it on needs the exact phrase typed by the
+   * user and does not change the mode; turning it off stops a bot working in REAL.
+   */
+  async setLive(enabled: boolean, phrase = ''): Promise<RealGateState> {
+    if (enabled) {
+      if (phrase !== LIVE_CONFIRMATION_PHRASE) throw new Error(`Para ativar o LIVE, digite exatamente: ${LIVE_CONFIRMATION_PHRASE}`)
+      if (killSwitch.isActive()) throw new Error('Kill switch ativo: o LIVE não pode ser ativado.')
+    } else if (executionEngine.getMode() === 'REAL' && botEngine.isRunning()) {
+      this.stopBot()
+    }
+    await storageManager.setLiveEnabled(enabled)
+    logger.warning(`LIVE ${enabled ? 'ATIVADO' : 'desativado'} pelo usuário`, 'AppOrchestrator')
+    return this.getRealGate()
   }
 
   getOperationMode(): OperationMode {
@@ -800,9 +833,13 @@ export class AppOrchestrator {
     if (killSwitch.isActive()) {
       throw new Error('Kill switch ativo: desative-o antes de iniciar o bot.')
     }
+    if (executionEngine.getMode() === 'REAL' && !realGate.getState().operative) {
+      throw new Error(`Bot não iniciado em REAL: ${realGate.closedBecause()}.`)
+    }
     if (!authManager.isAuthorized()) {
       throw new Error('Informe o token Futodds em Configurações.')
     }
+    const startedInMode = executionEngine.getMode()
     if (this.bookmaker === 'betional') {
       await this.ensureBetionalLoginForBot()
       await this.ensureHouseLinks()
@@ -819,6 +856,10 @@ export class AppOrchestrator {
     }
     this.refreshRealOrderReconciliation()
     const settings = await this.getSettings()
+    // The login above can take minutes: a start asked for one mode is not valid for another.
+    if (executionEngine.getMode() !== startedInMode) {
+      throw new Error('O modo de operação mudou durante o início. Inicie o bot novamente.')
+    }
     await botEngine.start(this.config.futoddsApiEndpoint, settings)
   }
 

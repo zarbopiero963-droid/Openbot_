@@ -72,7 +72,7 @@ describe('RC-B02 — AppOrchestrator', () => {
   it('while ON: the bot does not start, REAL is refused as mode and as saved default', async () => {
     await app.activateKillSwitch()
     await expect(app.startBot()).rejects.toThrow('Kill switch ativo')
-    app.setOperationMode('REAL')
+    app.setOperationMode('REAL', true)
     expect(app.getOperationMode()).toBe('SIMULATION')
     await expect(app.saveSettings({ defaultMode: 'REAL' })).rejects.toThrow('Kill switch ativo')
     expect((await storageManager.getSettings()).defaultMode).toBe('SIMULATION')

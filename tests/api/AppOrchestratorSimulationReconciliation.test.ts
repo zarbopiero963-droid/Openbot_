@@ -52,7 +52,7 @@ describe('AppOrchestrator SIM reconciliation runtime integration', () => {
     expect(mocks.executionEngine.reconcileSimulationOrders).toHaveBeenCalledTimes(1)
     expect(mocks.executionEngine.getMode()).toBe('SIMULATION')
 
-    orchestrator.setOperationMode('REAL')
+    orchestrator.setOperationMode('REAL', true)
     await vi.advanceTimersByTimeAsync(30000)
     expect(mocks.executionEngine.getMode()).toBe('REAL')
     expect(mocks.executionEngine.reconcileSimulationOrders).toHaveBeenCalledTimes(3)

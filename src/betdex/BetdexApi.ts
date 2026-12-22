@@ -1,4 +1,5 @@
 import { killSwitch } from '@execution/killSwitch'
+import { realGate } from '@execution/realGate'
 import { logger } from '@logging/index'
 import { betdexAppIdFromWalletId, betdexCredentialStore } from './BetdexCredentialStore'
 import {
@@ -128,8 +129,8 @@ export class BetdexApi {
         await this.ensureSession()
         // After the session refresh and with no await before fetch. On a retry the previous attempt may
         // have reached BetDEX, so only a first attempt is reported as blocked before sending.
-        const blocked = opts.mutation ? killSwitch.blockMutation(`BetDEX ${method} ${path}`) : null
-        if (blocked) return attempt === 0 ? { ok: false, status: 0, error: blocked, killSwitch: true } : last
+        const blocked = opts.mutation ? realGate.blockMutation(`BetDEX ${method} ${path}`) : null
+        if (blocked) return attempt === 0 ? { ok: false, status: 0, error: blocked.message, blockedReason: blocked.reason } : last
         const res = await fetch(url, {
           method,
           headers: {

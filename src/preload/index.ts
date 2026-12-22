@@ -14,12 +14,14 @@ const boltAPI = {
   getSession: () => ipcRenderer.invoke('app:get-session'),
   getLogs: () => ipcRenderer.invoke('app:get-logs'),
   getMode: () => ipcRenderer.invoke('app:get-mode'),
-  setMode: (mode: OperationMode) => ipcRenderer.invoke('app:set-mode', mode),
+  setMode: (mode: OperationMode, confirmed = false) => ipcRenderer.invoke('app:set-mode', mode, confirmed),
   onModeChange: (callback: (mode: OperationMode) => void) => {
     const handler = (_e: IpcRendererEvent, mode: OperationMode) => callback(mode)
     ipcRenderer.on('app:mode-changed', handler)
     return () => ipcRenderer.removeListener('app:mode-changed', handler)
   },
+  getRealGate: () => ipcRenderer.invoke('app:get-real-gate'),
+  setLive: (enabled: boolean, phrase = '') => ipcRenderer.invoke('app:set-live', enabled, phrase),
   getKillSwitch: () => ipcRenderer.invoke('app:get-kill-switch'),
   getUncertainRealOrderCount: () => ipcRenderer.invoke('app:get-uncertain-real-orders'),
   activateKillSwitch: () => ipcRenderer.invoke('app:activate-kill-switch'),

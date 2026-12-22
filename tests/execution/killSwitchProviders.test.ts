@@ -80,6 +80,7 @@ import { readdirSync, readFileSync } from 'fs'
 import { join, relative } from 'path'
 import type { PlaceBetRequest } from '@bolt-types/index'
 import { killSwitch } from '../../src/execution/killSwitch'
+import { realGate } from '../../src/execution/realGate'
 import { resolvePlacementStatus } from '../../src/execution/placeResultStatus'
 import { BetfairProvider } from '../../src/betfair/BetfairProvider'
 import { Ex96Provider } from '../../src/ex96/Ex96Provider'
@@ -207,6 +208,56 @@ describe('T-B02-01 — provider mutations with the kill switch', () => {
   })
 })
 
+// RC-B03: the same paths with the kill switch OFF and the REAL gate closed for each possible reason.
+const closedStates: Array<[string, () => void]> = [
+  ['LIVE off', () => realGate.setLive(false)],
+  ['SIMULATION', () => realGate.setMode('SIMULATION', true)],
+  ['REAL restored, not confirmed', () => realGate.setMode('REAL', false)]
+]
+describe('RC-B03 — provider mutations × REAL gate', () => {
+  const matrix = <T,>(rows: Array<[string, T]>) => closedStates.flatMap(([state, close]) => rows.map(([name, run]) => [name, state, run, close] as const))
+
+  it.each(matrix(placements))('%s, %s: 0 mutative requests, certain "not sent" rejection', async (_name, _state, run, close) => {
+    close()
+    const result = (await run()) as Awaited<ReturnType<BetfairProvider['placeBet']>>
+    expect(h.mutations).toEqual([])
+    expect(result).toMatchObject({ success: false, status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'REAL_DISABLED' } })
+    expect(resolvePlacementStatus(result, 'betfair')).toBe('REJECTED')
+  })
+
+  it.each(matrix(cancellations))('%s, %s: 0 mutative requests, reported as not done', async (_name, _state, run, close) => {
+    close()
+    expect(await run()).toBe(false)
+    expect(h.mutations).toEqual([])
+  })
+
+  const placeBetional = () => realGate.runPlacement(() =>
+    new BetionalProvider({ sleep }).placeBet(order({ marketId: 'ev1|mk1', selectionId: 'r1' })))
+
+  it('REAL left while an order is in flight: the order still cancels its own remainder', async () => {
+    h.onRequest = (path) => { if (path === 'POST /api/orders') realGate.setMode('SIMULATION', false) }
+    await placeBetional()
+    expect(h.mutations).toEqual(['betional POST', 'betional DELETE'])
+  })
+
+  it('LIVE turned off while an order is in flight: nothing more is sent, the remainder stays tracked', async () => {
+    h.onRequest = (path) => { if (path === 'POST /api/orders') realGate.setLive(false) }
+    expect(await placeBetional()).toMatchObject({ success: true, status: 'UNMATCHED', betId: 'o1' })
+    expect(h.mutations).toEqual(['betional POST'])
+  })
+
+  it.each([['SIMULATION', 0], ['REAL', 1]] as const)('expiry timer left by a REAL placement, firing in %s: %i cancellations', async (mode, count) => {
+    // Real timers: faked ones would not carry the async context of the placement.
+    const provider = connected(new BetdexProvider())
+    const fired = vi.spyOn(provider, 'cancelIfOpen')
+    await realGate.runPlacement(async () => (provider as unknown as { scheduleExpiry(id: string, seconds: number): void }).scheduleExpiry('bo1', 0.02))
+    realGate.setMode(mode, true)
+    await vi.waitFor(() => expect(fired).toHaveBeenCalledTimes(1))
+    await fired.mock.results[0].value
+    expect(h.mutations).toHaveLength(count)
+  })
+})
+
 describe('RC-B02 — automatic activation on refused authentication', () => {
   it.each([...placements, ...cancellations].flatMap(([name, run]) => [401, 403].map((status) => [name, status, run] as const)))(
     '%s refused with HTTP %i → kill switch ON (AUTH_INVALID)',
@@ -247,7 +298,7 @@ describe('RC-B02 — census of the HTTP write calls in src/ (a new one must be c
     for (const name of files) {
       const text = readFileSync(join(root, name), 'utf8')
       const count = text.match(/'(?:POST|PUT|PATCH|DELETE)'/g)?.length ?? 0
-      if (count) found[relative('.', name).replaceAll('\\', '/')] = { count, gates: text.match(/killSwitch\.blockMutation\(/g)?.length ?? 0 }
+      if (count) found[relative('.', name).replaceAll('\\', '/')] = { count, gates: text.match(/realGate\.blockMutation\(/g)?.length ?? 0 }
     }
     expect(found).toEqual(Object.fromEntries(Object.entries(CENSUS).map(([file, { count, gates }]) => [file, { count, gates }])))
   })

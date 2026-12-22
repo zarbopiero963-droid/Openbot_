@@ -40,6 +40,7 @@ import { StorageManager } from '@storage/index'
 import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
 import { OrderReconciliationService, type OrderReferenceLookup } from '../../src/execution/OrderReconciliationService'
 import { BETIONAL_LOOKUP_ATTEMPTS, BetionalProvider } from '../../src/betional/BetionalProvider'
+import { openRealGate } from '../helpers/liveGate'
 
 let storage: StorageManager | undefined
 let dir: string | undefined
@@ -62,6 +63,7 @@ async function open(): Promise<StorageManager> {
   const s = new StorageManager()
   s.setBookmaker('betional')
   expect((await s.initialize(dir!)).initialized).toBe(true)
+  await openRealGate(s)
   return s
 }
 

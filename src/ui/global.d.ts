@@ -14,6 +14,7 @@ import type {
   Game,
   LogEntry,
   KillSwitchState,
+  RealGateState,
   OperationMode,
   SessionInfo,
   Strategy,
@@ -50,8 +51,10 @@ export interface BoltAPI {
   getSession: () => Promise<SessionInfo>
   getLogs: () => Promise<LogEntry[]>
   getMode: () => Promise<OperationMode>
-  setMode: (mode: OperationMode) => Promise<OperationMode>
+  setMode: (mode: OperationMode, confirmed?: boolean) => Promise<OperationMode>
   onModeChange: (callback: (mode: OperationMode) => void) => () => void
+  getRealGate: () => Promise<RealGateState>
+  setLive: (enabled: boolean, phrase?: string) => Promise<RealGateState>
   getKillSwitch: () => Promise<KillSwitchState>
   getUncertainRealOrderCount: () => Promise<number | null>
   activateKillSwitch: () => Promise<KillSwitchState>
