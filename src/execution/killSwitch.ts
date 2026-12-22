@@ -136,6 +136,15 @@ export class KillSwitch {
     else this.activate(reason, detail)
   }
 
+  /** RC-C04: a fact the operator must read before turning the switch off, also when it was already on. */
+  tripAlways(reason: KillSwitchReason, detail: string): void {
+    this.trip(reason, detail)
+    const { record } = this.getState()
+    const text = redact(detail).slice(0, MAX_DETAIL)
+    if (!record || record.reason === 'STATE_UNREADABLE' || record.detail.startsWith(text)) return
+    this.write({ ...record, detail: `${text} — ${record.detail}`.slice(0, MAX_DETAIL) })
+  }
+
   /** The provider refused the credentials of a mutative request: stop every further mutation. */
   tripOnAuthFailure(provider: string, httpStatus: number | undefined): void {
     if (httpStatus === 401 || httpStatus === 403) {

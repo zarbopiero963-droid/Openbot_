@@ -78,6 +78,8 @@ A URL de uma fonte pode ter um token no usuário, na consulta, no fragmento ou n
 
 Em uma VPS, cadastre a fonte uma vez e forneça a URL completa em `TIP_URLS`. O OpenBot a associa à fonte pela forma sem o token. Se duas URLs fornecidas tiverem a mesma forma, nenhuma é usada.
 
+Um token no caminho é reconhecido pelo formato (um trecho longo que mistura letras e números). Um trecho curto, ou só de letras minúsculas, parece um nome e fica gravado no banco: nesse caso, prefira uma fonte com o token na consulta (`?token=…`).
+
 ## Cópias feitas antes desta versão
 
 Na primeira abertura, os tokens e as credenciais que versões anteriores gravaram no banco são retirados. As cópias já existentes não mudam, nem a que é feita logo antes dessa mudança (`openbot.db.pre-*.bak`): elas ainda podem conter esses valores. Quando tudo estiver funcionando, apague-as se não precisar mais delas. Se alguém pode tê-las copiado, revogue os tokens.

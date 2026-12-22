@@ -61,6 +61,7 @@ import {
   AUTO_BACKUP_EVERY_MS,
   backupDirectory,
   listBackups,
+  pastAutoBackups,
   pruneAutoBackups,
   readBackup,
   readRestoreRequest,
@@ -98,6 +99,15 @@ function sanitizedPayload(payload: unknown): string {
     return text
   } catch {
     return JSON.stringify({ text: text.slice(0, MAX_PAYLOAD_LENGTH) })
+  }
+}
+
+/** A payload already stored. */
+function cleanPayload(text: string): string {
+  try {
+    return sanitizedPayload(JSON.parse(text))
+  } catch {
+    return sanitizedPayload({ text })
   }
 }
 
@@ -492,7 +502,8 @@ export class StorageManager {
       if (shown === row.url) continue
       if (isIncompleteTipUrl(shown)) {
         try {
-          this.tipUrls.save(row.id, shown, row.url)
+          // Older data restored later: the address in use now may be a newer one.
+          if (this.tipUrls.read(row.id, shown) === null) this.tipUrls.save(row.id, shown, row.url)
         } catch (error) {
           logger.warning(`URL de dicas não transferida (${shown}): ${redact(error instanceof Error ? error.message : String(error))}`, 'StorageManager')
         }
@@ -506,6 +517,20 @@ export class StorageManager {
         const text = redact(String(row.text))
         if (text !== row.text) runSql(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`, [text, row.row])
       }
+    }
+    // Tables that accept no change: the trigger that refuses it comes back at once, in the same transaction.
+    for (const [table, column, clean] of [
+      ['order_resolutions', 'from_message', redact],
+      ['order_event_payloads', 'payload_sanitized', cleanPayload]
+    ] as Array<[string, string, (text: string) => string]>) {
+      if (!tables.has(table)) continue
+      const old = queryAll<{ row: number; text: string }>(`SELECT rowid AS row, ${column} AS text FROM ${table} WHERE ${column} IS NOT NULL`).filter(({ text }) => redact(text) !== text)
+      if (old.length === 0) continue
+      const guard = queryGet<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?", [`${table}_no_update`])
+      if (!guard) throw new Error(`proteção de ${table} ausente`)
+      runSql(`DROP TRIGGER ${table}_no_update`)
+      for (const { row, text } of old) runSql(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`, [clean(text), row])
+      runSql(guard.sql)
     }
   }
 
@@ -524,7 +549,7 @@ export class StorageManager {
         const problem = databaseProblem(bytes)
         if (problem) throw new Error(problem)
         // Orders sent after the copy was made are not in it: they would count neither for the limits nor as duplicates.
-        killSwitch.trip('DB_RESTORED', `Banco de dados restaurado da cópia ${request.name}: confira na casa as ordens feitas depois dela`)
+        killSwitch.tripAlways('DB_RESTORED', `Banco de dados restaurado da cópia ${request.name}: confira na casa as ordens feitas depois dela`)
         if (before && !before.equals(bytes)) writeBackup(path, 'pre-restore', before)
         replaced = true
         replaceFile(path, bytes)
@@ -543,9 +568,11 @@ export class StorageManager {
       removeRestoreRequest(path)
       if (!this.lastRestore.error) return
     }
-    const lost = isDatabaseFileMissing(path) && listBackups(path).length > 0
+    // Before the new file exists: if this start is interrupted, the next one finds a database like any other.
+    if (isDatabaseFileMissing(path) && listBackups(path).length > 0) {
+      killSwitch.trip('DB_INTEGRITY', 'Arquivo do banco de dados ausente ao iniciar: o histórico está vazio. Restaure uma cópia de segurança em Configurações')
+    }
     await initDatabase(path, this.hideOldSecrets)
-    if (lost) killSwitch.trip('DB_INTEGRITY', 'Arquivo do banco de dados ausente ao iniciar: o histórico está vazio. Restaure uma cópia de segurança em Configurações')
   }
 
   private rescued: string | null = null
@@ -562,6 +589,14 @@ export class StorageManager {
       logger.error(`Arquivo do banco de dados perdido ou danificado: dados em memória salvos na cópia ${name}`, 'StorageManager')
     } catch (error) {
       logger.error(`Dados em memória não salvos: ${error instanceof Error ? error.message : String(error)}`, 'StorageManager')
+    }
+  }
+
+  private isFileLost(path: string): boolean {
+    try {
+      return isDatabaseFileMissing(path) || databaseProblem(readFileSync(path)) !== null
+    } catch {
+      return true
     }
   }
 
@@ -585,10 +620,8 @@ export class StorageManager {
   /** Once a day, also if the application was closed at that time. */
   async backupIfDue(): Promise<BackupInfo | null> {
     if (!this.initialized || !this.dbPath) return null
-    const last = listBackups(this.dbPath).find((item) => item.kind === 'auto')
-    const age = last ? Date.now() - Date.parse(last.createdAt) : Infinity
-    // A date in the future (clock changed) does not stop the copies.
-    if (age >= 0 && age < AUTO_BACKUP_EVERY_MS) return null
+    const last = pastAutoBackups(this.dbPath)[0]
+    if (last && Date.now() - Date.parse(last.createdAt) < AUTO_BACKUP_EVERY_MS) return null
     return this.createBackup('auto')
   }
 
@@ -601,6 +634,10 @@ export class StorageManager {
       pendingRestore: readRestoreRequest(this.dbPath)?.name,
       lastRestore: this.lastRestore
     }
+  }
+
+  isRestorePending(): boolean {
+    return Boolean(this.dbPath) && readRestoreRequest(this.dbPath!) !== null
   }
 
   /** Also when the database cannot be opened. The current data are replaced at the next start, not now. */
@@ -744,7 +781,7 @@ export class StorageManager {
       if (!row) throw new Error('estado do kill switch ausente no banco de dados')
       const state = killSwitch.getState()
       if (state.active && state.record) {
-        if (!row.active || row.activation_id !== state.record.id) this.writeKillSwitchActivation(state.record)
+        if (!row.active || row.activation_id !== state.record.id || row.detail !== state.record.detail) this.writeKillSwitchActivation(state.record)
       } else if (row.active) {
         killSwitch.restore({
           id: String(row.activation_id || randomUUID()),
@@ -2028,10 +2065,9 @@ export class StorageManager {
   async saveTipSource(source: TipSource): Promise<void> {
     if (!this.initialized || !this.bookmaker) return
     const shown = source.urlState === 'missing' ? source.url : redactTipUrl(source.url)
-    const before = queryGet<{ url: string }>('SELECT url FROM tip_sources WHERE id = ?', [source.id])?.url
     if (isIncompleteTipUrl(shown)) {
       if (source.urlState !== 'missing') this.tipUrls.save(source.id, shown, source.url)
-    } else if (before && isIncompleteTipUrl(before)) this.tipUrls.remove(source.id, before)
+    }
     runSql(
       `INSERT OR REPLACE INTO tip_sources
       (id, label, url, enabled, poll_interval_seconds, last_fetched_at, last_error, last_tip_count, bookmaker, created_at, updated_at)
@@ -2050,11 +2086,13 @@ export class StorageManager {
         source.updatedAt
       ]
     )
+    // The addresses it had before are of no use, now that the new one is written.
+    if (source.urlState !== 'missing') this.tipUrls.keepOnly(source.id, shown)
   }
 
   async deleteTipSource(id: string): Promise<void> {
     if (!this.initialized || !this.bookmaker) return
-    const shown = queryGet<{ url: string }>('SELECT url FROM tip_sources WHERE id = ? AND bookmaker = ?', [id, this.bookmaker])?.url
+    const found = queryGet('SELECT id FROM tip_sources WHERE id = ? AND bookmaker = ?', [id, this.bookmaker])
     runTransaction(() => {
       runSql('DELETE FROM tip_source_items WHERE source_id = ?', [id])
       runSql(
@@ -2067,7 +2105,7 @@ export class StorageManager {
       )
       runSql('DELETE FROM tip_sources WHERE id = ? AND bookmaker = ?', [id, this.bookmaker])
     })
-    if (shown && isIncompleteTipUrl(shown)) this.tipUrls.remove(id, shown)
+    if (found) this.tipUrls.keepOnly(id, null)
   }
 
   async getTips(): Promise<Tip[]> {
@@ -2286,7 +2324,7 @@ export class StorageManager {
     let timer: ReturnType<typeof setTimeout> | undefined
     await Promise.race([this.modeWrites, new Promise<void>((resolve) => { timer = setTimeout(resolve, MODE_WRITES_CLOSE_MS) })])
     clearTimeout(timer)
-    if (this.initialized && this.dbPath && isDatabaseFileMissing(this.dbPath)) this.rescue()
+    if (this.initialized && this.dbPath && this.isFileLost(this.dbPath)) this.rescue()
     closeDatabase()
     this.initialized = false
   }

@@ -123,8 +123,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-C03-B | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | P3 | RESOLVED | RC-C04 | #33 |
 | FU-C03-C | File del database perso mentre l'app è aperta: ordini persi alla chiusura | P2 | RESOLVED | RC-C04 | #33 |
 | FU-C04-A | Copie del database fatte prima dell'aggiornamento: contengono ancora token e vecchi messaggi | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
+| FU-C04-B | Token nel percorso di un indirizzo non riconoscibile dalla forma | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
+| FU-C04-C | Annullare una richiesta di ripristino già confermata | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 
-Totale voci: **103**. Per stato: COVERED_BY_EXISTING_CARD 49, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 5, VERIFIED 39, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 48, P3 43.
+Totale voci: **105**. Per stato: COVERED_BY_EXISTING_CARD 51, BLOCKED 8, WAITING_EXTERNAL 1, RESOLVED 5, VERIFIED 39, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 48, P3 45.
 
 ## 3. Schede delle voci
 
@@ -1999,7 +2001,7 @@ Totale voci: **103**. Per stato: COVERED_BY_EXISTING_CARD 49, BLOCKED 8, WAITING
 - **Gravità:** MEDIA
 - **Priorità:** P2
 - **Stato:** RESOLVED
-- **Motivazione dello stato:** Risolto in RC-C04 (DT-022): nel database resta la forma senza token; l'indirizzo intero è cifrato dal sistema, in memoria o fornito all'avvio. Le copie fatte prima dell'aggiornamento non cambiano: FU-C04-A
+- **Motivazione dello stato:** Risolto in RC-C04 (DT-022): nel database resta la forma senza token; l'indirizzo intero è cifrato dal sistema, in memoria o fornito all'avvio. Le copie fatte prima dell'aggiornamento non cambiano: FU-C04-A. Un token nel percorso senza una forma riconoscibile resta scritto: FU-C04-B
 - **Dipendenze:** RC-B06
 - **Issue:** #33
 - **Scheda:** RC-C04
@@ -2651,6 +2653,64 @@ Totale voci: **103**. Per stato: COVERED_BY_EXISTING_CARD 49, BLOCKED 8, WAITING
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
 
+### FU-C04-B
+
+- **Titolo:** Token nel percorso di un indirizzo non riconoscibile dalla forma
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #107, giro 1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/107#issuecomment-7957459778
+- **Commit di riferimento:** b23a879
+- **Provider o componente:** src/tips/tipUrl.ts, pagina Gerenciar Dicas
+- **Descrizione tecnica:** Un token nel percorso è riconosciuto dalla forma: un pezzo lungo che mescola cifre e lettere, o più pezzi così. Una sequenza corta, o una parola di sole lettere minuscole, è uguale a un nome e resta scritta nel database e nelle copie.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Basso: chi copia il database legge un token di quella forma
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-Q01, che lavora sull'interfaccia
+- **Dipendenze:** RC-C04
+- **Issue:** #71
+- **Scheda:** RC-Q01
+- **PR prevista:** PR di RC-Q01
+- **Test richiesti:** T-Q01-FU-05
+- **Criteri di accettazione:** Al salvataggio l'utente vede l'indirizzo come sarà scritto e può indicare che contiene un token
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-C04-C
+
+- **Titolo:** Annullare una richiesta di ripristino già confermata
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della #107, giro 1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/107#issuecomment-7957459778
+- **Commit di riferimento:** b23a879
+- **Provider o componente:** src/ui/components/BackupSection.tsx, src/storage/index.ts
+- **Descrizione tecnica:** Dopo la conferma l'applicazione si chiude entro un secondo e il ripristino avviene al prossimo avvio. Nell'interfaccia non c'è modo di annullarlo; i dati attuali restano comunque in una copia `pre-restore`, ripristinabile.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-Q01, che lavora sull'interfaccia
+- **Dipendenze:** RC-C04
+- **Issue:** #71
+- **Scheda:** RC-Q01
+- **PR prevista:** PR di RC-Q01
+- **Test richiesti:** T-Q01-FU-06
+- **Criteri di accettazione:** Finché l'applicazione è aperta, l'utente può annullare la richiesta; al riavvio i dati non cambiano
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
 ### FU-G02-A
 
 - **Titolo:** Saldo e mercati: una lettura fallita non si distingue da «nessun dato»
@@ -3157,6 +3217,8 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-C04-FU-03 | FU-C03-B | RC-C04 | Liquidazione avviata da dentro il lock degli ordini: aspetta sé stessa | Con il codice di RC-C03 la liquidazione resta in attesa fino alla scadenza |
 | T-C04-FU-04 | FU-C03-C | RC-C04 | File del database perso mentre l'app è aperta: ordini persi alla chiusura | Con il codice di RC-C03 il riavvio parte da un database vuoto senza avviso |
 | T-N02-FU-09 | FU-C04-A | RC-N02 | Copie fatte prima dell'aggiornamento, con testi non oscurati | Con il codice di RC-C04 l'interfaccia non segnala quelle copie |
+| T-Q01-FU-05 | FU-C04-B | RC-Q01 | Token nel percorso di un indirizzo non riconoscibile dalla forma | Con il codice di RC-C04 l'utente non vede che cosa resta scritto |
+| T-Q01-FU-06 | FU-C04-C | RC-Q01 | Annullare una richiesta di ripristino già confermata | Con il codice di RC-C04 la richiesta non si può annullare |
 
 ## 5. Manutenzione
 

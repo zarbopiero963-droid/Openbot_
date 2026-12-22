@@ -1,8 +1,10 @@
 import { createHash } from 'crypto'
-import { mkdirSync } from 'fs'
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'fs'
 import { join } from 'path'
 import { SecretSlot, runtimeSecrets } from '@secrets/index'
 import { redactTipUrl, type TipUrlStore } from './tipUrl'
+
+const hash = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 24)
 
 /** Addresses given at start-up (computer without a keyring), separated by spaces. Two for the same source: none is chosen. */
 function suppliedUrl(shown: string): string | null {
@@ -12,7 +14,7 @@ function suppliedUrl(shown: string): string | null {
 
 /**
  * RC-C04 (FU-B06-A): the address of a source of tips can carry a key, so it follows the rules of the other
- * credentials (RC-B06): one encrypted file for each source, or memory only where the system offers no protection.
+ * credentials (RC-B06): one encrypted file for each address of a source, or memory only where the system offers no protection.
  */
 export class TipUrlVault implements TipUrlStore {
   private directory: string | null = null
@@ -31,7 +33,7 @@ export class TipUrlVault implements TipUrlStore {
     let slot = this.slots.get(key)
     if (!slot) {
       slot = new SecretSlot(`URL de dicas (${shown})`, () => suppliedUrl(shown))
-      slot.initialize(join(this.directory, `${createHash('sha256').update(id).digest('hex').slice(0, 32)}.enc`))
+      slot.initialize(join(this.directory, `${hash(id)}-${hash(shown)}.enc`))
       this.slots.set(key, slot)
     }
     return slot
@@ -39,7 +41,7 @@ export class TipUrlVault implements TipUrlStore {
 
   read(id: string, shown: string): string | null {
     const url = this.slot(id, shown).read()
-    // The file of a source whose address was changed later (database restored from a copy) is not its address.
+    // Never the key of a feed to another one, whatever the file holds.
     return url !== null && redactTipUrl(url) === shown ? url : null
   }
 
@@ -49,16 +51,19 @@ export class TipUrlVault implements TipUrlStore {
 
   save(id: string, shown: string, url: string): void {
     if (this.read(id, shown) === url) return
-    for (const key of this.slots.keys()) if (key.startsWith(`${id}\n`) && key !== `${id}\n${shown}`) this.slots.delete(key)
     const slot = this.slot(id, shown)
     mkdirSync(this.directory!, { recursive: true, mode: 0o700 })
     const saved = slot.save(url)
     if (!saved.ok) throw new Error(saved.error ?? 'URL de dicas não gravada')
   }
 
-  remove(id: string, shown: string): void {
-    this.slot(id, shown).clear()
-    this.slots.delete(`${id}\n${shown}`)
+  keepOnly(id: string, shown: string | null): void {
+    for (const key of this.slots.keys()) if (key.startsWith(`${id}\n`) && key !== `${id}\n${shown}`) this.slots.delete(key)
+    if (!this.directory || !existsSync(this.directory)) return
+    const kept = shown === null ? null : `${hash(id)}-${hash(shown)}.enc`
+    for (const name of readdirSync(this.directory)) {
+      if (name.startsWith(`${hash(id)}-`) && name !== kept) rmSync(join(this.directory, name), { force: true })
+    }
   }
 }
 

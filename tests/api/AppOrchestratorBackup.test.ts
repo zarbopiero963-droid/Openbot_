@@ -68,6 +68,8 @@ it('restore: exact phrase, bot stopped, then the application closes', async () =
   await app.restoreBackup(name, 'RESTAURAR')
   expect(app.getBackupStatus().pendingRestore).toBe(name)
   expect(m.quit).not.toHaveBeenCalled()
+  ;(app as unknown as { bookmaker: string }).bookmaker = 'betfair'
+  await expect(app.startBot()).rejects.toThrow('Restauração pedida')
   vi.advanceTimersByTime(1000)
   expect(m.quit).toHaveBeenCalledTimes(1)
 })

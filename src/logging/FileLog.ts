@@ -1,5 +1,6 @@
-import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'fs'
+import { appendFileSync, existsSync, mkdirSync, rmSync, statSync } from 'fs'
 import { join } from 'path'
+import { renameWithRetry } from '../storage/renameWithRetry'
 
 /** Thresholds approved by the owner on 20/12/2026: at most 5 files, 10 MB each, 50 MB in all. */
 export const MAX_LOG_FILES = 5
@@ -45,10 +46,11 @@ export class FileLog {
   }
 
   private rotate(): void {
-    rmSync(this.path(MAX_LOG_FILES - 1), { force: true })
-    for (let index = MAX_LOG_FILES - 2; index >= 0; index--) {
-      if (existsSync(this.path(index))) renameSync(this.path(index), this.path(index + 1))
-    }
+    // Up to the first free number: a rotation stopped by a file in use (Windows) goes on from there, and deletes nothing more.
+    let free = 1
+    while (free < MAX_LOG_FILES - 1 && existsSync(this.path(free))) free++
+    rmSync(this.path(free), { force: true })
+    for (let index = free - 1; index >= 0; index--) renameWithRetry(this.path(index), this.path(index + 1))
     this.size = 0
   }
 }

@@ -2,6 +2,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+const busy = vi.hoisted(() => ({ name: '' }))
+vi.mock('../../src/storage/renameWithRetry', async (original) => {
+  const real = await original<typeof import('../../src/storage/renameWithRetry')>()
+  return { renameWithRetry: (from: string, to: string) => {
+    if (busy.name && from.endsWith(busy.name)) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' })
+    real.renameWithRetry(from, to)
+  } }
+})
 import { FileLog, MAX_LOG_BYTES, MAX_LOG_FILES } from '../../src/logging/FileLog'
 import { Logger } from '../../src/logging'
 import { registerSecret } from '../../src/secrets/redact'
@@ -41,6 +50,24 @@ it('T-C04-02 — 100 MB written without a pause: at most 5 files, 10 MB each, 50
   expect(kept.at(-1)).toBe(LINES - 1)
   expect(kept.every((n, index) => index === 0 || n === kept[index - 1] + 1)).toBe(true)
 }, 120_000)
+
+it.each(['openbot.log', 'openbot.2.log'])('%s in use by another program for some minutes: only the oldest file is deleted, then the log goes on', async (name) => {
+  // The setup file has already loaded the real module.
+  vi.resetModules()
+  const { FileLog } = await import('../../src/logging/FileLog')
+  mkdirSync(logs)
+  for (const index of [1, 2, 3, 4]) writeFileSync(join(logs, `openbot.${index}.log`), `old ${index}`)
+  writeFileSync(join(logs, 'openbot.log'), 'z'.repeat(MAX_LOG_BYTES))
+  let now = 0
+  const file = new FileLog(logs, () => now)
+  busy.name = name
+  for (let minute = 0; minute < 5; minute++) { file.write('waiting'); now += 60_000 }
+  busy.name = ''
+  file.write('next')
+  expect(files()).toEqual(['openbot.1.log', 'openbot.2.log', 'openbot.3.log', 'openbot.4.log', 'openbot.log'])
+  expect(['openbot.log', 'openbot.2.log', 'openbot.3.log', 'openbot.4.log'].map((file) => text(file))).toEqual(['next\n', 'old 1', 'old 2', 'old 3'])
+  expect(statSync(join(logs, 'openbot.1.log')).size).toBe(MAX_LOG_BYTES)
+})
 
 it('after a restart the same file goes on, and its size still counts', () => {
   mkdirSync(logs)

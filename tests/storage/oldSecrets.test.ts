@@ -96,13 +96,15 @@ async function oldDatabase(): Promise<void> {
 
 let app: App | null = null
 const fetched: string[] = []
+const sent: string[] = []
 beforeEach(() => {
   Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
   e.backend = 'gnome_libsecret'
   lines.length = 0
   fetched.length = 0
+  sent.length = 0
   dir = mkdtempSync(join(tmpdir(), 'c04-old-'))
-  vi.stubGlobal('fetch', async (url: string) => { fetched.push(url); return new Response('') })
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => { fetched.push(url); sent.push((init.headers as Record<string, string>).Authorization ?? ''); return new Response('') })
 })
 afterEach(async () => {
   await app?.storage.close()
@@ -151,6 +153,27 @@ describe('T-C04-FU-02 — texts written by older versions', () => {
       writeFileSync(join(dir, 'key.enc'), `v11${Buffer.from(RAW).toString('hex')}`)
     })
     expect(holding(RAW)).toEqual(['openbot.db.pre-026.bak'])
+  })
+
+  it('tables that accept no change: cleaned once, then protected as before', async () => {
+    await oldDatabase()
+    const payload = JSON.stringify({ reason: 'MANUAL', detail: `token=${TOKEN}`, n: 5.5 })
+    await edit((database) => {
+      database.run(`INSERT INTO order_resolutions (bet_id, bookmaker, mode, decision, outcome, refusal, author, reason, evidence, from_status, to_status, from_message)
+        SELECT id, bookmaker, mode, 'LAPSED', 'REFUSED', 'x', 'op', 'my reason', '{}', status, status, ? FROM bets`, [`Authorization: Bearer ${TOKEN}`])
+      database.run("INSERT INTO order_events (event_type, bookmaker, source) VALUES ('KILL_SWITCH', 'betfair', 'APPLICATION')")
+      database.run('INSERT INTO order_event_payloads (event_id, payload_sanitized) VALUES (last_insert_rowid(), ?)', [payload])
+    })
+    const guards = "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name"
+    const before = await rows(guards)
+    app = await start()
+    await app.storage.createBackup('manual')
+    expect(holding(TOKEN)).toEqual(['openbot.db.pre-026.bak'])
+    expect(await rows(guards)).toEqual(before)
+    expect((await rows('SELECT DISTINCT from_message, reason FROM order_resolutions'))).toEqual([['Authorization=***MASKED***', 'my reason']])
+    const [[text]] = await rows('SELECT payload_sanitized FROM order_event_payloads ORDER BY event_id DESC LIMIT 1')
+    expect(JSON.parse(String(text))).toEqual({ reason: 'MANUAL', detail: 'token=***MASKED***', n: 5.5 })
+    await expect(edit((database) => { database.run("UPDATE order_resolutions SET reason = 'changed'") })).rejects.toThrow('append-only')
   })
 
   it('a failure leaves the database as it was and is tried again at the next start', async () => {
@@ -208,7 +231,10 @@ describe('T-C04-FU-01 — keys in the addresses of the tips', () => {
     await app.storage.close()
     app = await start()
     await app.tips.refreshSource(id)
-    expect(fetched).toEqual([url, url])
+    // `fetch` refuses an address with user and password.
+    const [address, header] = _name === 'user and password' ? ['https://csv.invalid/a.csv', `Basic ${Buffer.from(`user:${TOKEN}`).toString('base64')}`] : [url, '']
+    expect(fetched).toEqual([address, address])
+    expect(sent).toEqual([header, header])
     expect(holding(url)).toEqual([])
     expect(lines.join('\n')).not.toContain(url)
   })
@@ -273,6 +299,27 @@ describe('T-C04-FU-01 — keys in the addresses of the tips', () => {
     expect(await app.storage.getTipSource('1')).toMatchObject({ urlState: 'missing' })
   })
 
+  it('older data restored and then the current ones again: the address in use is not lost', async () => {
+    await oldDatabase()
+    app = await start()
+    const copy = (kind: string): string => app!.storage.getBackupStatus().backups.find((item) => item.kind === kind)!.name
+    const again = async (name: string): Promise<void> => {
+      await app!.storage.requestRestore(name)
+      await app!.storage.close()
+      app = await start()
+    }
+    const other = 'https://other.invalid/b.csv?token=other-synthetic'
+    await app.tips.saveSource(input('https://csv.invalid/feed.csv?token=second-synthetic', '1'))
+    await app.tips.saveSource(input(other, '2'))
+    await again(copy('migration'))
+    // Same address without the key: the newer key stays. Another address: both are kept.
+    expect((await app.storage.getTipSource('1'))?.url).toBe('https://csv.invalid/feed.csv?token=second-synthetic')
+    expect((await app.storage.getTipSource('2'))?.url).toBe('https://csv.invalid/plain2.csv')
+    await again(copy('pre-restore'))
+    expect((await app.storage.getTipSource('1'))?.url).toBe('https://csv.invalid/feed.csv?token=second-synthetic')
+    expect((await app.storage.getTipSource('2'))?.url).toBe(other)
+  })
+
   it('database restored from a copy with another address: the key of one feed is never sent to another', async () => {
     app = await start()
     const { id } = await app.tips.saveSource(input(URL_1))
@@ -282,5 +329,25 @@ describe('T-C04-FU-01 — keys in the addresses of the tips', () => {
     await app.storage.close()
     app = await start()
     expect(await app.storage.getTipSource(id)).toMatchObject({ url: SHOWN_1, urlState: 'missing' })
+    // Changing something else does not forget the other address: the data from before the restore still need it.
+    await app.tips.saveSource({ ...input(SHOWN_1, id), enabled: false })
+    await app.storage.requestRestore(app.storage.getBackupStatus().backups.find((item) => item.kind === 'pre-restore')!.name)
+    await app.storage.close()
+    app = await start()
+    expect((await app.storage.getTipSource(id))?.url).toBe('https://other.invalid/feed.csv?token=second-synthetic')
+  })
+
+  it('without a system protection, an address no longer used is forgotten in memory too', async () => {
+    e.backend = 'basic_text'
+    app = await start()
+    const { TipUrlVault } = await import('../../src/tips/TipUrlVault')
+    const vault = new TipUrlVault()
+    vault.initialize(dir)
+    vault.save('1', SHOWN_1, URL_1)
+    vault.save('2', SHOWN_1, URL_1)
+    vault.keepOnly('1', SHOWN_1)
+    expect(vault.read('1', SHOWN_1)).toBe(URL_1)
+    vault.keepOnly('1', null)
+    expect([vault.read('1', SHOWN_1), vault.read('2', SHOWN_1)]).toEqual([null, URL_1])
   })
 })

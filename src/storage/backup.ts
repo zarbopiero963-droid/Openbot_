@@ -70,8 +70,13 @@ export function writeBackup(dbPath: string, kind: Exclude<BackupKind, 'migration
   }
 }
 
+/** Without those dated in the future (the clock was wrong): they neither replace a copy of today nor push out a good one. */
+export function pastAutoBackups(dbPath: string): BackupInfo[] {
+  return listBackups(dbPath).filter((item) => item.kind === 'auto' && Date.parse(item.createdAt) <= Date.now())
+}
+
 export function pruneAutoBackups(dbPath: string): void {
-  for (const old of listBackups(dbPath).filter((item) => item.kind === 'auto').slice(AUTO_BACKUPS_KEPT)) {
+  for (const old of pastAutoBackups(dbPath).slice(AUTO_BACKUPS_KEPT)) {
     rmSync(join(backupDirectory(dbPath), old.name), { force: true })
   }
 }

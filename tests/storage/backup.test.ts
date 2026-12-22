@@ -4,6 +4,7 @@ import { join } from 'path'
 import initSqlJs from 'sql.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BetRecord } from '@bolt-types/index'
+import { queryGet } from '../../src/storage/database'
 import { killSwitch } from '../../src/execution/killSwitch'
 import { realGate } from '../../src/execution/realGate'
 import { StorageManager } from '../../src/storage'
@@ -89,9 +90,26 @@ describe('copies', () => {
     expect(await storage.backupIfDue()).toBeNull()
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(made!.createdAt) + 86_400_000)
     expect((await storage.backupIfDue())?.kind).toBe('auto')
-    // The clock went back: the newest copy is in the future.
-    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(made!.createdAt) - 1000)
+    vi.restoreAllMocks()
+  })
+
+  it.each([1, 7])('%i copies dated in the future (clock corrected later): still one a day, no good copy deleted', async (count) => {
+    mkdirSync(path('backups'))
+    const now = Date.parse('2026-12-22T12:00:00.000Z')
+    const future = Array.from({ length: count }, (_, day) => `openbot-2027-06-0${day + 1}T10-00-00-000Z-auto.db`)
+    const daily = Array.from({ length: 6 }, (_, day) => `openbot-2026-12-1${day + 4}T10-00-00-000Z-auto.db`)
+    for (const name of [...future, ...daily]) writeFileSync(path('backups', name), 'x')
+    const made: string[] = []
+    for (let hour = 0; hour < 12; hour++) {
+      vi.spyOn(Date, 'now').mockReturnValue(now + hour * 3_600_000)
+      const copy = await storage.backupIfDue()
+      if (copy) made.push(copy.name)
+    }
+    expect(made).toHaveLength(1)
+    expect(readdirSync(path('backups')).sort()).toEqual([...future, ...daily, ...made].sort())
+    vi.spyOn(Date, 'now').mockReturnValue(now + 24 * 3_600_000)
     expect((await storage.backupIfDue())?.kind).toBe('auto')
+    expect(readdirSync(path('backups'))).not.toContain(daily[0])
     vi.restoreAllMocks()
   })
 
@@ -139,6 +157,31 @@ describe('T-C04-01 — restore', () => {
     // Only at one start.
     await restart()
     expect(storage.getBackupStatus().lastRestore).toBeUndefined()
+  })
+
+  it('kill switch already on: same activation, and the operator still reads of the restore, also after another start', async () => {
+    const { record } = await storage.activateKillSwitch('MANUAL', 'my reason')
+    // The copy holds the same activation, with its first text.
+    const { name } = await storage.createBackup('manual')
+    await storage.requestRestore(name)
+    expect(storage.isRestorePending()).toBe(true)
+    await restart()
+    await restart()
+    expect(storage.isRestorePending()).toBe(false)
+    expect(killSwitch.getState().record).toMatchObject({ id: record!.id, reason: 'MANUAL', detail: expect.stringMatching(/^Banco de dados restaurado da cópia .* — my reason$/) })
+    const detail = killSwitch.getState().record!.detail
+    expect(queryGet<{ detail: string }>('SELECT detail FROM kill_switch')!.detail).toBe(detail)
+  })
+
+  it('two restores in a row: the operator reads of both, each once', async () => {
+    const [first, second] = [(await storage.createBackup('manual')).name, (await storage.createBackup('manual')).name]
+    const text = (name: string): string => `Banco de dados restaurado da cópia ${name}: confira na casa as ordens feitas depois dela`
+    await storage.requestRestore(first)
+    await restart()
+    expect(killSwitch.getState().record).toMatchObject({ reason: 'DB_RESTORED', detail: text(first) })
+    await storage.requestRestore(second)
+    await restart()
+    expect(killSwitch.getState().record).toMatchObject({ reason: 'DB_RESTORED', detail: `${text(second)} — ${text(first)}`.slice(0, 300) })
   })
 
   it('with LIVE off the restored file is bit for bit the copy', async () => {
@@ -283,9 +326,9 @@ describe('T-C04-FU-04 — file of the database lost while the application is ope
     expect(killSwitch.isActive()).toBe(true)
   })
 
-  it('noticed only when closing: saved in the same way', async () => {
+  it.each(lose)('%s, noticed only when closing: saved in the same way', async (_name, spoil) => {
     await save('a')
-    rmSync(db())
+    spoil()
     await storage.close()
     expect(readdirSync(path('backups'))).toEqual([expect.stringMatching(/-rescue\.db$/)])
   })
@@ -302,6 +345,23 @@ describe('T-C04-FU-04 — file of the database lost while the application is ope
     await storage.close()
     rmSync(db())
     expect((await start()).initialized).toBe(true)
+    expect(killSwitch.getState()).toMatchObject({ active: true, record: { reason: 'DB_INTEGRITY', detail: expect.stringContaining('Restaure uma cópia') } })
+  })
+
+  it('the first start after the loss is interrupted: the next one still warns', async () => {
+    await save('a')
+    await storage.createBackup('auto')
+    await storage.close()
+    rmSync(db())
+    storage = new StorageManager()
+    storage.setBookmaker('betfair')
+    // The new file is already on disk when this migration, the last one, fails.
+    storage.useSecrets({} as never, () => { throw new Error('synthetic interruption') })
+    expect((await storage.initialize(dir)).initialized).toBe(false)
+    expect(existsSync(db())).toBe(true)
+    await storage.close()
+    expect((await start()).initialized).toBe(true)
+    expect(await ids()).toEqual([])
     expect(killSwitch.getState()).toMatchObject({ active: true, record: { reason: 'DB_INTEGRITY', detail: expect.stringContaining('Restaure uma cópia') } })
   })
 

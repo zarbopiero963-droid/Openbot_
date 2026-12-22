@@ -887,6 +887,9 @@ export class AppOrchestrator {
     if (!this.bookmaker) {
       throw new Error('Escolha a casa de apostas antes de iniciar o bot.')
     }
+    if (storageManager.isRestorePending()) {
+      throw new Error('Restauração pedida: feche e abra o OpenBot antes de iniciar o bot.')
+    }
     if (killSwitch.isActive()) {
       throw new Error('Kill switch ativo: desative-o antes de iniciar o bot.')
     }

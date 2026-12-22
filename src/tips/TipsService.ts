@@ -5,7 +5,7 @@ import { futoddsClient } from '@futodds/index'
 import type { Tip, TipSource } from '@bolt-types/index'
 import { redactError } from '@secrets/redact'
 import { parseValuebetCsv, tipIdentity } from './parseValuebetCsv'
-import { isIncompleteTipUrl, redactTipUrl } from './tipUrl'
+import { isIncompleteTipUrl, redactTipUrl, splitUserInfo } from './tipUrl'
 
 export const DEFAULT_TIP_POLL_SECONDS = 60
 export const MIN_TIP_POLL_SECONDS = 15
@@ -234,9 +234,10 @@ export class TipsService {
       if (source.urlState === 'missing') throw new Error('URL incompleta: informe de novo a URL do CSV em Editar')
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
-      const response = await fetch(source.url, {
+      const { url, authorization } = splitUserInfo(source.url)
+      const response = await fetch(url, {
         method: 'GET',
-        headers: { Accept: 'text/csv,text/plain,*/*' },
+        headers: { Accept: 'text/csv,text/plain,*/*', ...(authorization ? { Authorization: authorization } : {}) },
         signal: controller.signal
       })
       clearTimeout(timeout)
