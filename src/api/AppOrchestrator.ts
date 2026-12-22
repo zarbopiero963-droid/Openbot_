@@ -149,7 +149,8 @@ export class AppOrchestrator {
     strategyEngine.loadStrategies([])
 
     authManager.subscribe((session) => {
-      if (!session.authorized) {
+      // RC-A01: suspended = no new order (isAuthorized() is false), but the bot stays ready to resume.
+      if (!session.authorized && !session.suspended) {
         if (session.tokenRejected && botEngine.isRunning()) {
           killSwitch.trip('AUTH_INVALID', 'Token Futodds recusado pelo servidor com o bot em execução')
         }
@@ -783,7 +784,8 @@ export class AppOrchestrator {
 
   /** REAL needs `confirmed`: only the answer of the user to an explicit question may set it. */
   setOperationMode(mode: OperationMode, confirmed = false): void {
-    if (!authManager.isAuthorized()) {
+    // RC-A01: while suspended the bot stays on, so leaving REAL must remain possible.
+    if (!authManager.isAuthorized() && !(mode === 'SIMULATION' && authManager.getSession().suspended)) {
       logger.warning('Modo não alterado — autorização Futodds inválida', 'AppOrchestrator')
       return
     }
@@ -837,7 +839,11 @@ export class AppOrchestrator {
       throw new Error(`Bot não iniciado em REAL: ${realGate.closedBecause()}.`)
     }
     if (!authManager.isAuthorized()) {
-      throw new Error('Informe o token Futodds em Configurações.')
+      throw new Error(
+        authManager.getSession().suspended
+          ? 'Verificação Futodds suspensa por falha temporária: aguarde a próxima tentativa.'
+          : 'Informe o token Futodds em Configurações.'
+      )
     }
     const startedInMode = executionEngine.getMode()
     if (this.bookmaker === 'betional') {
@@ -856,8 +862,12 @@ export class AppOrchestrator {
     }
     this.refreshRealOrderReconciliation()
     const settings = await this.getSettings()
-    // The login above can take minutes: a start asked for one mode is not valid for another.
-    // Same for LIVE turned off meanwhile. stopBot() also withdraws the automatic re-login enabled above.
+    // The login above can take minutes: the authorization may be gone, and a start asked for one mode is not
+    // valid for another. Same for LIVE turned off meanwhile. stopBot() also withdraws the automatic re-login enabled above.
+    if (!authManager.isAuthorized()) {
+      this.stopBot()
+      throw new Error('Autorização Futodds perdida ou suspensa durante o início. Inicie o bot novamente.')
+    }
     const mode = executionEngine.getMode()
     if (mode !== startedInMode || (mode === 'REAL' && !realGate.getState().operative)) {
       this.stopBot()

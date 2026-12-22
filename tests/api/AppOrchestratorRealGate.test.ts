@@ -168,6 +168,17 @@ describe('T-B03-04 / T-B03-06 — saved REAL', () => {
     expect(m.bot.starts).toBe(0)
   })
 
+  it('RC-A01: Futodds authorization lost while startBot is logging in: the bot does not start', async () => {
+    internals().bookmaker = 'betfair'
+    m.login = () => { m.auth.authorized = false }
+    try {
+      await expect(app.startBot()).rejects.toThrow('Autorização Futodds perdida')
+      expect(m.bot.starts).toBe(0)
+    } finally {
+      m.auth.authorized = true
+    }
+  })
+
   it('LIVE turned off while startBot is logging in: the bot does not start', async () => {
     await app.setLive(true, PHRASE)
     app.setOperationMode('REAL', true)

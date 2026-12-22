@@ -272,6 +272,45 @@ describe('T-B04-04 — fail closed', () => {
   })
 })
 
+describe('RC-A01 — Futodds authorization, asked under the order lock', () => {
+  it.each(['SIMULATION', 'REAL'] as const)('%s: lost or suspended while the order waits → not sent, not stored', async (mode) => {
+    engine.setMode(mode)
+    const p = spy()
+    let authorized = true
+    let release = () => {}
+    let holder!: Promise<void>
+    await new Promise<void>((locked) => {
+      holder = storage.withOrderExecutionLock(() => new Promise<void>((resolve) => { release = resolve; locked() }))
+    })
+    const place = () => engine.execute(signal(), { placeBet: p, getMarketData: async () => null } as unknown as BettingProvider, storage, 'E', 'M', mode,
+      () => (authorized ? null : 'verificação Futodds suspensa'))
+    const waiting = place()
+    authorized = false
+    release()
+    await holder
+    expect(await waiting).toMatchObject({ status: 'REJECTED', placementMode: mode, rejectionEvidence: { kind: 'NOT_SENT', reason: 'NOT_AUTHORIZED' } })
+    expect(p).not.toHaveBeenCalled()
+    expect(await storage.getBets()).toHaveLength(0)
+    authorized = true
+    if (mode === 'REAL') expect((await place()).success).toBe(true)
+  })
+
+  it.each(['SIMULATION', 'REAL'] as const)('%s: lost while the order is being prepared → not sent, and possible again later', async (mode) => {
+    engine.setMode(mode)
+    const p = spy()
+    let authorized = true
+    const save = storage.saveBet.bind(storage)
+    vi.spyOn(storage, 'saveBet').mockImplementationOnce(async (...args) => { await save(...args); authorized = false })
+    const place = () => engine.execute(signal(), { placeBet: p, getMarketData: async () => null } as unknown as BettingProvider, storage, 'E', 'M', mode,
+      () => (authorized ? null : 'verificação Futodds suspensa'))
+    expect(await place()).toMatchObject({ status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'NOT_AUTHORIZED' } })
+    expect(p).not.toHaveBeenCalled()
+    expect((await storage.getBets()).map((bet) => bet.status)).toEqual(['REJECTED'])
+    authorized = true
+    if (mode === 'REAL') expect((await place()).success).toBe(true)
+  })
+})
+
 describe('T-B04-03 — aggregate limit', () => {
   it('two concurrent orders of the same process: only one is sent', async () => {
     await limits({ maxExposure: 15 })
