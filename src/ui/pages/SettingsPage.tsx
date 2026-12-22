@@ -849,21 +849,23 @@ function LiveGateSection({ gate, onChange }: { gate: RealGateState; onChange: (g
           <label className="bolt-settings__label" htmlFor="live-phrase">
             Para ativar, digite {LIVE_PHRASE}
           </label>
-          <input
-            id="live-phrase"
-            className="bolt-settings__token-input"
-            value={phrase}
-            autoComplete="off"
-            onChange={(event) => setPhrase(event.target.value)}
-          />
-          <button
-            type="button"
-            className="bolt-settings__btn"
-            disabled={phrase !== LIVE_PHRASE}
-            onClick={() => void change(true)}
-          >
-            Ativar LIVE (dinheiro real)
-          </button>
+          <div className="bolt-settings__token">
+            <input
+              id="live-phrase"
+              className="bolt-settings__token-input"
+              value={phrase}
+              autoComplete="off"
+              onChange={(event) => setPhrase(event.target.value)}
+            />
+            <button
+              type="button"
+              className="bolt-settings__btn"
+              disabled={phrase !== LIVE_PHRASE}
+              onClick={() => void change(true)}
+            >
+              Ativar LIVE (dinheiro real)
+            </button>
+          </div>
         </>
       )}
       {error && <p role="alert" className="bolt-settings__feedback bolt-settings__feedback--error">{error}</p>}
