@@ -49,9 +49,9 @@ Golazo usa lo stesso adapter di 4casters; la compatibilità del servizio non è 
 - SIM · `balance`: lido do banco local, fora do adapter SIM
 - SIM · `markets`: lido do adapter da casa
 - SIM · `executableSnapshot`: lido do adapter da casa
-- SIM · `cancelOrder`: cancelamento SIM não implementado
+- SIM · `cancelOrder`: feito pelo ExecutionEngine no banco local (cancelSimulationOrder), ainda sem botão no app
 - SIM · `openOrders`: lido do banco local, fora do adapter SIM
 - SIM · `orderHistory`: lido do banco local, fora do adapter SIM
 - SIM · `orderStatus`: lido do banco local, fora do adapter SIM
-- SIM · `settledResult`: lido do banco local, fora do adapter SIM
+- SIM · `settledResult`: calculado pelo SettlementService com o placar e a comissão
 <!-- generata:fine -->

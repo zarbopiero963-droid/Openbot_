@@ -86,6 +86,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B05-E | Betfair: richieste da una pagina rifiutata se lo stato è ancora connected | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-G02-A | Saldo e mercati: una lettura fallita non si distingue da «nessun dato» | P2 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
 | FU-G02-B | Betional: lettura pubblica degli eventi senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
+| FU-G02-C | Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03 | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -100,7 +101,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **79**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 42, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 33, P3 34.
+Totale voci: **80**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 43, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 34, P3 34.
 
 ## 3. Schede delle voci
 
@@ -2018,6 +2019,35 @@ Totale voci: **79**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 42, BLOCKED 
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
 
+### FU-G02-C
+
+- **Titolo:** Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #102, giro 1, o-3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/102#issuecomment-7939319884
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** scripts/certification/rc-h01…h05-inprocess.cjs
+- **Descrizione tecnica:** I cinque harness simulano un invio senza aprire prima il gate LIVE introdotto da RC-B03: l'invio è fermato e gli scenari sull'esito incerto falliscono (6, 9, 9, 10 e 11 FAIL, uguali su `790080e`). È già successo a `rc-b02`, corretto con la #100. Non girano in CI.
+- **Impatto funzionale:** Gli scenari di esito incerto non si possono ripetere sull'artefatto
+- **Impatto finanziario potenziale:** Indiretto: i test unitari e di integrazione degli stessi scenari restano verdi in CI
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-G05, che versiona gli harness; preesistente
+- **Dipendenze:** RC-B03
+- **Issue:** #42
+- **Scheda:** RC-G05
+- **PR prevista:** PR di RC-G05
+- **Test richiesti:** T-G05-FU-04
+- **Criteri di accettazione:** Tutti gli harness in scripts/certification PASS sul bundle corrente, eseguiti in CI
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
 ### FU-A37-A
 
 - **Titolo:** Script Agent37 fuori repository e gestione manuale dello spazio disco
@@ -2405,6 +2435,7 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-G05-FU-01 | FU-H01-B | RC-G05 | Ogni scenario dell'harness asserisce il numero esatto di POST | Un retry iniettato fa fallire lo scenario |
 | T-G05-FU-02 | FU-H01-C | RC-G05 | Harness eseguibile su Windows (cartella dati da `os.tmpdir()`) | Il job Windows fallisce con il percorso fisso |
 | T-G05-FU-03 | FU-A37-A | RC-G05 | Script Agent37 versionato: controllo dello spazio libero e pulizia della cartella run | Spazio insufficiente simulato → BLOCKED, non PASS |
+| T-G05-FU-04 | FU-G02-C | RC-G05 | Tutti gli harness versionati eseguiti in CI sul bundle corrente | Con il gate LIVE chiuso gli harness RC-H01…H05 falliscono (test rosso) |
 | T-H06-FU-02 | FU-H01-D | RC-H06 | Lookup Betfair per customerRef implementato solo con lo schema ufficiale verificato | BLOCKED finché la documentazione (G-02) non è accessibile; mai PASS senza documentazione |
 | T-H11-FU-01 | FU-H03-E | RC-H11 | Attesa di take_only calcolata dall'invio anche per un ordine recuperato dal lookup | Sul codice attuale l'attesa parte dal recupero |
 | T-H07-FU-01 | FU-H02-A | RC-H07 | 401/403 sull'istantanea Betional → NOT_SENT SESSION_UNAVAILABLE con 0 POST | Sul codice attuale la POST parte (test rosso) |

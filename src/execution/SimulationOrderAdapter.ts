@@ -16,11 +16,11 @@ const CAPABILITIES = declareCapabilities({
   balance: ELSEWHERE,
   markets: OF_THE_HOUSE,
   executableSnapshot: OF_THE_HOUSE,
-  cancelOrder: { status: 'UNSUPPORTED', note: 'cancelamento SIM não implementado' },
+  cancelOrder: { status: 'UNSUPPORTED', note: 'feito pelo ExecutionEngine no banco local (cancelSimulationOrder), ainda sem botão no app' },
   openOrders: ELSEWHERE,
   orderHistory: ELSEWHERE,
   orderStatus: ELSEWHERE,
-  settledResult: ELSEWHERE
+  settledResult: { status: 'UNSUPPORTED', note: 'calculado pelo SettlementService com o placar e a comissão' }
 })
 
 export interface SimulationExecutionAdapter extends OrderReferenceLookup {

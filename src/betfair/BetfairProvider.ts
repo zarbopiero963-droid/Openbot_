@@ -9,7 +9,7 @@ import type {
 } from '@bolt-types/index'
 import { formatEventLogPrefix, logger } from '@logging/index'
 import { betfairBrowser } from '@browser/index'
-import { betfairApiExecutor } from './BetfairApiExecutor'
+import { betfairApiExecutor, type BetfairFetchResult } from './BetfairApiExecutor'
 import {
   findMarketForType,
   findSelectionForMarket,
@@ -192,11 +192,17 @@ export class BetfairProvider implements BettingProvider {
     // SIM matching must use a fresh market book, never the older catalogue cache.
     if (!betfairBrowser.isConnected()) throw new ProviderError('NOT_CONNECTED', 'Sessão Betfair não disponível')
 
-    const bookResult = await betfairApiExecutor.getMarketBook(betfairBrowser.getWebContents(), [marketId])
-    // A failed read says nothing about the market.
-    if (!bookResult.ok) throw new ProviderError('DATA_UNAVAILABLE', `Betfair: leitura do mercado ${marketId} falhou: ${bookResult.error ?? `HTTP ${bookResult.status ?? '?'}`}`)
-    const bookData = bookResult.data ?? bookResult
-    const found = parseMarketsFromResponse(bookData, '').find((market) => market.id === marketId)
+    let book: BetfairFetchResult
+    try {
+      book = await betfairApiExecutor.getMarketBook(betfairBrowser.getWebContents(), [marketId])
+    } catch (error) {
+      book = { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+    // A failed read, or a page in place of the data (text), says nothing about the market.
+    if (!book.ok || !book.data || typeof book.data !== 'object') {
+      throw new ProviderError('DATA_UNAVAILABLE', `Betfair: leitura do mercado ${marketId} falhou: ${book.error ?? `resposta HTTP ${book.status ?? '?'} sem dados`}`)
+    }
+    const found = parseMarketsFromResponse(book.data, '').find((market) => market.id === marketId)
     if (!found) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado`)
     return found
   }

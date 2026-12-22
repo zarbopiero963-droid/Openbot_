@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({
   fetch: vi.fn(),
-  bf: { getBalance: vi.fn(), getMarketsForEvent: vi.fn(), getMarketBook: vi.fn(), placeBet: vi.fn(), resolveBetOrder: vi.fn() },
+  link: { betfair: vi.fn(), stored: vi.fn(), checkSession: vi.fn(), validateKey: vi.fn() },
+  bf: { getBalance: vi.fn(), getMarketsForEvent: vi.fn(), getMarketBook: vi.fn(), placeBet: vi.fn(), fetchWithSession: vi.fn() },
   bt: { fetchJson: vi.fn() },
   ex: { requestJson: vi.fn(), evaluateInExchange: vi.fn() },
   bdx: { balances: vi.fn(), markets: vi.fn(), createOrder: vi.fn(), getOrder: vi.fn(), orderTrades: vi.fn(), cancelOrder: vi.fn(), findOrderByReference: vi.fn(), prices: vi.fn(), setApiKeys: vi.fn() },
@@ -30,9 +31,16 @@ vi.mock('@futodds/index', () => ({
   }
 }))
 vi.mock('@browser/index', () => ({
-  betfairBrowser: { isConnected: () => true, getWebContents: () => null, getStatus: () => ({ status: 'connected' }) }
+  betfairBrowser: { isConnected: m.link.betfair, getWebContents: () => null, getStatus: () => ({ status: 'connected' }) }
 }))
-vi.mock('../../src/betfair/BetfairApiExecutor', () => ({ betfairApiExecutor: m.bf }))
+vi.mock('electron', () => ({ session: {} }))
+vi.mock('@browser/BrowserManager', () => ({ BETFAIR_PARTITION: 'test', browserManager: { getWebContents: () => null } }))
+vi.mock('@browser/externalChrome', () => ({ externalChromeSession: { hasOpenPage: () => false } }))
+// The real executor: only the listed methods are replaced, down to its single transport.
+vi.mock('../../src/betfair/BetfairApiExecutor', async (actual) => {
+  const { BetfairApiExecutor } = await actual<typeof import('../../src/betfair/BetfairApiExecutor')>()
+  return { betfairApiExecutor: Object.assign(new BetfairApiExecutor(), m.bf) }
+})
 vi.mock('../../src/betional/BetionalSession', () => ({
   betionalSession: { isConnected: () => true, getStatus: () => ({ status: 'connected', opened: true }), ...m.bt }
 }))
@@ -40,15 +48,15 @@ vi.mock('../../src/ex96/Ex96Session', () => ({
   EX96_HOST: 'test.invalid',
   ex96Session: { isConnected: () => true, getStatus: () => ({ status: 'connected', opened: true }), ...m.ex }
 }))
-vi.mock('../../src/betdex/BetdexApi', () => ({ betdexApi: { walletId: 'wallet-test', ...m.bdx } }))
-vi.mock('../../src/betdex/BetdexCredentialStore', () => ({ betdexCredentialStore: { getCredentials: () => null, get: () => null } }))
+vi.mock('../../src/betdex/BetdexApi', () => ({ betdexApi: { walletId: 'wallet-test', resetSession: () => {}, checkSession: m.link.checkSession, ...m.bdx } }))
+vi.mock('../../src/betdex/BetdexCredentialStore', () => ({ betdexCredentialStore: { hasStoredCredentials: m.link.stored } }))
 vi.mock('../../src/magicmarkets/MagicApi', async (actual) => ({
   ...(await actual<typeof import('../../src/magicmarkets/MagicApi')>()),
-  magicApi: m.magic
+  magicApi: { ...m.magic, validateKey: m.link.validateKey }
 }))
-vi.mock('../../src/magicmarkets/MagicApiKeyStore', () => ({ magicApiKeyStore: { getKey: () => null } }))
+vi.mock('../../src/magicmarkets/MagicApiKeyStore', () => ({ magicApiKeyStore: { hasStoredKey: m.link.stored } }))
 vi.mock('../../src/fourcasters/FourcastersApi', () => ({ fourcastersApis: { fourcasters: m.fc, golazo: m.fc } }))
-vi.mock('../../src/fourcasters/FourcastersCredentialStore', () => ({ fourcastersCredentialStores: { fourcasters: {}, golazo: {} } }))
+vi.mock('../../src/fourcasters/FourcastersCredentialStore', () => ({ fourcastersCredentialStores: { fourcasters: { hasStoredCredentials: m.link.stored }, golazo: { hasStoredCredentials: m.link.stored } } }))
 
 import type { BetRecord, BettingProvider, Bookmaker, Market, PlaceBetRequest, ProviderCapability } from '@bolt-types/index'
 import { StorageManager } from '@storage/index'
@@ -97,6 +105,10 @@ const betfair = (): BetfairProvider => new BetfairProvider()
 const BF_MARKET = {
   marketId: '1.9', eventId: 'g1', marketName: 'Match Odds', marketType: 'MATCH_ODDS', marketStatus: 'OPEN',
   runners: [{ selectionId: 10, runnerName: 'Home', ex: { availableToBack: [{ price: 2, size: 4 }], availableToLay: [{ price: 2.1, size: 5 }] } }]
+}
+
+const betfairOrders = (search: unknown, position: unknown): void => {
+  m.bf.fetchWithSession.mockImplementation(async (url: string) => ({ ok: true, status: 200, data: url.includes('betIds=') ? search : position }))
 }
 
 // --- Betional ---
@@ -184,12 +196,14 @@ const ADAPTERS: Record<Bookmaker, AdapterCase> = {
       },
       // Read by SettlementService on the executor, not on the adapter.
       orderStatus: async () => {
-        m.bf.resolveBetOrder.mockResolvedValue({ lifecycle: 'MATCHED' })
-        expect(await betfairApiExecutor.resolveBetOrder(null, { marketId: '1.9', betId: '1:7' })).toMatchObject({ lifecycle: 'MATCHED' })
+        betfairOrders({ currentOrders: [{ betId: '7', orderStatus: 'EXECUTION_COMPLETE', sizeMatched: 10, averagePriceMatched: 2 }] }, [])
+        expect(await betfairApiExecutor.resolveBetOrder(null, { marketId: '1.9', betId: '1:7' })).toMatchObject({ lifecycle: 'MATCHED', matchedStake: 10, matchedOdds: 2 })
+        expect(m.bf.fetchWithSession.mock.calls[0][0]).toContain('betIds=1%3A7')
       },
       settledResult: async () => {
-        m.bf.resolveBetOrder.mockResolvedValue({ lifecycle: 'SETTLED', profit: 10 })
-        expect(await betfairApiExecutor.resolveBetOrder(null, { marketId: '1.9', betId: '1:7' })).toMatchObject({ profit: 10 })
+        // No longer among the searched orders: read from the position of the market.
+        betfairOrders({ currentOrders: [] }, [{ marketId: '1.9', selections: [{ selectionId: 10, orders: [{ betId: '8', orderStatus: 'LOST', profit: -10 }, { betId: '7', orderStatus: 'WON', settledProfit: 10 }] }] }])
+        expect(await betfairApiExecutor.resolveBetOrder(null, { marketId: '1.9', selectionId: '10', betId: '1:7' })).toMatchObject({ lifecycle: 'SETTLED', profit: 10 })
       }
     }
   },
@@ -270,6 +284,9 @@ const ADAPTERS: Record<Bookmaker, AdapterCase> = {
 
 beforeEach(() => {
   for (const group of Object.values(m)) for (const fn of Object.values(typeof group === 'function' ? { group } : group)) fn.mockReset()
+
+  m.link.betfair.mockReturnValue(true)
+  m.link.stored.mockReturnValue(true)
 
   m.bf.getBalance.mockResolvedValue(12.5)
   m.bf.getMarketsForEvent.mockResolvedValue({ ok: true, data: { markets: [BF_MARKET] } })
@@ -375,7 +392,9 @@ describe.each(bookmakers)('T-G02-01 — provider contract: %s', (bookmaker) => {
       expect(error).toMatchObject({ kind: 'UNSUPPORTED_CAPABILITY', provider: bookmaker, capability })
       expect((error as Error).message).toContain(declared[capability].note)
     }
-    for (const group of Object.values(m)) for (const fn of Object.values(typeof group === 'function' ? { group } : group)) expect(fn).not.toHaveBeenCalled()
+    for (const group of Object.values(m)) for (const fn of Object.values(typeof group === 'function' ? { group } : group)) {
+      if (fn !== m.link.betfair) expect(fn).not.toHaveBeenCalled()
+    }
   })
 })
 
@@ -413,9 +432,49 @@ describe('T-G02-01 — the SIM adapter follows the same contract', () => {
 describe('RC-G02 — common error taxonomy', () => {
   it.each<[string, () => Promise<unknown>, string]>([
     ['Betfair: failed read of a market', async () => {
-      m.bf.getMarketBook.mockResolvedValue({ ok: false, status: 503 })
+      m.bf.getMarketBook.mockResolvedValue({ ok: false, status: 503, data: { markets: [BF_MARKET] } })
       return betfair().getMarketData('1.9')
     }, 'DATA_UNAVAILABLE'],
+    ['Betfair: the read throws', async () => {
+      m.bf.getMarketBook.mockRejectedValue(new Error('Target closed'))
+      return betfair().getMarketData('1.9')
+    }, 'DATA_UNAVAILABLE'],
+    ['Betfair: a page in place of the data', async () => {
+      m.bf.getMarketBook.mockResolvedValue({ ok: true, status: 200, data: '<html>login</html>' })
+      return betfair().getMarketData('1.9')
+    }, 'DATA_UNAVAILABLE'],
+    ['Betfair: no session', async () => {
+      m.link.betfair.mockReturnValue(false)
+      return betfair().getMarketData('1.9')
+    }, 'NOT_CONNECTED'],
+    ['BetDEX: no credentials', () => {
+      m.link.stored.mockReturnValue(false)
+      return new BetdexProvider().connect()
+    }, 'NOT_CONFIGURED'],
+    ['BetDEX: login refused', () => {
+      m.link.checkSession.mockResolvedValue({ ok: false, error: 'HTTP 401' })
+      return new BetdexProvider().connect()
+    }, 'LOGIN_FAILED'],
+    ['Magic: no key', () => {
+      m.link.stored.mockReturnValue(false)
+      return new MagicMarketsProvider().connect()
+    }, 'NOT_CONFIGURED'],
+    ['Magic: key refused', () => {
+      m.link.validateKey.mockResolvedValue({ valid: false })
+      return new MagicMarketsProvider().connect()
+    }, 'LOGIN_FAILED'],
+    ['4casters: no credentials', () => {
+      m.link.stored.mockReturnValue(false)
+      return new FourcastersProvider('fourcasters').connect()
+    }, 'NOT_CONFIGURED'],
+    ['4casters: login refused', () => {
+      m.fc.me.mockResolvedValue({ ok: false, error: 'HTTP 401' })
+      return new FourcastersProvider('fourcasters').connect()
+    }, 'LOGIN_FAILED'],
+    ['4casters: account closed', () => {
+      m.fc.me.mockResolvedValue({ ok: true, data: { closed: true } })
+      return new FourcastersProvider('fourcasters').connect()
+    }, 'LOGIN_FAILED'],
     ['Betfair: the answer holds another market', () => betfair().getMarketData('1.other'), 'NOT_FOUND'],
     ['Betional: failed read of the event', async () => {
       m.fetch.mockResolvedValue(new Response('', { status: 503 }))
@@ -442,6 +501,38 @@ describe('RC-G02 — common error taxonomy', () => {
     const error = await rejected(run)
     expect(error).toBeInstanceOf(ProviderError)
     expect(error).toMatchObject({ kind })
+  })
+
+  it.each<[string, () => void]>([
+    ['HTTP 503', () => m.ex.requestJson.mockResolvedValue({ ok: false, status: 503 })],
+    ['a request that throws', () => m.ex.requestJson.mockRejectedValue(new Error('Target closed'))]
+  ])('96EX: catalogue not read (%s) → DATA_UNAVAILABLE, and not kept: the next read works again', async (_name, breakIt) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const provider = ex96()
+      await provider.getMarkets('g1')
+      vi.setSystemTime(Date.now() + 61_000) // the catalogue expired
+      const working = m.ex.requestJson.getMockImplementation()!
+      breakIt()
+      expect(await rejected(() => provider.getMarketData('1.9'))).toMatchObject({ kind: 'DATA_UNAVAILABLE' })
+      m.ex.requestJson.mockImplementation(working)
+      expect((await provider.getMarketData('1.9')).id).toBe('1.9')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('96EX: a catalogue that was read and no longer has the market → NOT_FOUND', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const provider = ex96()
+      await provider.getMarkets('g1')
+      vi.setSystemTime(Date.now() + 61_000)
+      m.ex.requestJson.mockResolvedValue({ ok: true, status: 200, data: [] })
+      expect(await rejected(() => provider.getMarketData('1.9'))).toMatchObject({ kind: 'NOT_FOUND' })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

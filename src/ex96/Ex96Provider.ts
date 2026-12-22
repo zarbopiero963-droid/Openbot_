@@ -185,7 +185,8 @@ export class Ex96Provider implements BettingProvider {
     return this.balance
   }
 
-  private async getCatalogues(eventId: string): Promise<Ex96MarketCatalogue[]> {
+  /** null: the house gave no usable answer. Not cached, and not the same as an event without markets. */
+  private async getCatalogues(eventId: string): Promise<Ex96MarketCatalogue[] | null> {
     const cached = this.catalogueCache.get(eventId)
     if (cached && Date.now() - cached.at < CATALOGUE_TTL_MS) return cached.catalogues
 
@@ -198,14 +199,13 @@ export class Ex96Provider implements BettingProvider {
       const tabs = await ex96Session.requestJson(
         `/customer/api/multi-market/tabs/${encodeURIComponent(eventId)}`
       )
-      if (tabs.ok && Array.isArray(tabs.data)) {
-        const all: unknown[] = []
-        for (const tab of tabs.data) {
-          const marketCatalogues = (tab as { marketCatalogues?: unknown })?.marketCatalogues
-          if (Array.isArray(marketCatalogues)) all.push(...marketCatalogues)
-        }
-        catalogues = parseEventDetails({ marketCatalogues: all })
+      if (!tabs.ok || !Array.isArray(tabs.data)) return null
+      const all: unknown[] = []
+      for (const tab of tabs.data) {
+        const marketCatalogues = (tab as { marketCatalogues?: unknown })?.marketCatalogues
+        if (Array.isArray(marketCatalogues)) all.push(...marketCatalogues)
       }
+      catalogues = parseEventDetails({ marketCatalogues: all })
     }
 
     this.catalogueCache.set(eventId, { at: Date.now(), catalogues })
@@ -291,7 +291,7 @@ export class Ex96Provider implements BettingProvider {
     const cached = this.marketCache.get(eventId)
     if (cached && cached.length > 0) return cached
     const catalogues = await this.getCatalogues(eventId)
-    if (catalogues.length === 0) return []
+    if (!catalogues?.length) return []
     const prices = await this.readPrices(
       eventId,
       catalogues.slice(0, 40).map((item) => item.marketId)
@@ -304,7 +304,13 @@ export class Ex96Provider implements BettingProvider {
   async getMarketData(marketId: string): Promise<Market> {
     const cachedMarket = [...this.marketCache.values()].flat().find((market) => market.id === marketId)
     if (!cachedMarket) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado no catálogo 96EX`)
-    const catalogues = await this.getCatalogues(cachedMarket.eventId)
+    let catalogues: Ex96MarketCatalogue[] | null
+    try {
+      catalogues = await this.getCatalogues(cachedMarket.eventId)
+    } catch (error) {
+      throw new ProviderError('DATA_UNAVAILABLE', `96EX: leitura do mercado ${marketId} falhou: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    if (!catalogues) throw new ProviderError('DATA_UNAVAILABLE', `96EX: catálogo do mercado ${marketId} não disponível`)
     if (!catalogues.some((item) => item.marketId === marketId)) {
       throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado no catálogo atualizado 96EX`)
     }
