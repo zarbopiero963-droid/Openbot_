@@ -38,6 +38,8 @@ import {
 } from './betionalOrders'
 import { pollReconcileLookup } from '@execution/uncertainOrderReconcile'
 import { snapToBetionalLadder } from './betionalOdds'
+import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
+import type { ProviderCapabilities } from '@bolt-types/index'
 
 const EXCHANGE_API = 'https://exchange-api.betional.com/api'
 const MARKETS_CACHE_MS = 8000
@@ -48,6 +50,12 @@ export const BETIONAL_LOOKUP_DELAY_MS = 1200
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
+
+const CAPABILITIES = declareCapabilities({
+  openOrders: { status: 'UNSUPPORTED', note: 'lista de ordens abertas não implementada' },
+  orderHistory: { status: 'UNSUPPORTED', note: 'histórico não implementado' },
+  referenceLookup: { status: 'UNSUPPORTED', note: 'a ordem é enviada sem referência própria' }
+})
 
 export class BetionalProvider implements BettingProvider {
   private connected = false
@@ -60,6 +68,10 @@ export class BetionalProvider implements BettingProvider {
 
   constructor(options: { sleep?: (ms: number) => Promise<void> } = {}) {
     this.sleep = options.sleep ?? delay
+  }
+
+  capabilities(): ProviderCapabilities {
+    return CAPABILITIES
   }
 
   isConnected(): boolean {
@@ -137,12 +149,17 @@ export class BetionalProvider implements BettingProvider {
     const query = marketId
       ? `?marketIds=${encodeURIComponent(marketId)}&priceDepth=10`
       : ''
-    const response = await fetch(`${EXCHANGE_API}/events/${encodeURIComponent(betionalEventId)}${query}`)
-    if (!response.ok) {
-      logger.warning(`Betional: evento ${betionalEventId} HTTP ${response.status}`, 'BetionalProvider')
-      return null
+    let event: BetionalEvent
+    try {
+      const response = await fetch(`${EXCHANGE_API}/events/${encodeURIComponent(betionalEventId)}${query}`)
+      if (!response.ok) {
+        logger.warning(`Betional: evento ${betionalEventId} HTTP ${response.status}`, 'BetionalProvider')
+        return null
+      }
+      event = (await response.json()) as BetionalEvent
+    } catch (error) {
+      throw new ProviderError('DATA_UNAVAILABLE', `Betional: leitura do evento ${betionalEventId} falhou: ${error instanceof Error ? error.message : String(error)}`)
     }
-    const event = (await response.json()) as BetionalEvent
     this.eventCache.set(cacheKey, { at: Date.now(), event })
     return event
   }
@@ -161,12 +178,12 @@ export class BetionalProvider implements BettingProvider {
 
   async getMarketData(marketId: string): Promise<Market> {
     const ref = parseBetionalMarketRef(marketId)
-    if (!ref) throw new Error(`Mercado Betional ${marketId} inválido`)
+    if (!ref) throw new ProviderError('NOT_FOUND', `Mercado Betional ${marketId} inválido`)
     const event = await this.fetchEvent(ref.eventId, ref.marketId)
-    if (!event) throw new Error(`Mercado ${marketId} não encontrado`)
+    if (!event) throw new ProviderError('DATA_UNAVAILABLE', `Betional: evento do mercado ${marketId} não disponível`)
     const markets = mapBetionalEventMarkets(event)
     const found = markets.find((market) => market.id === marketId)
-    if (!found) throw new Error(`Mercado ${marketId} não encontrado`)
+    if (!found) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado`)
     return found
   }
 
@@ -458,11 +475,11 @@ export class BetionalProvider implements BettingProvider {
   }
 
   async getOpenBets(): Promise<BetRecord[]> {
-    return []
+    return unsupported('betional', 'openOrders', this.capabilities())
   }
 
   async getBetHistory(): Promise<BetRecord[]> {
-    return []
+    return unsupported('betional', 'orderHistory', this.capabilities())
   }
 
   async readSettledProfit(externalBetId: string): Promise<number | null> {

@@ -350,7 +350,10 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-G05-FU-01 | Fault injection | RC-G05 | FU-H01-B | Numero esatto di POST in ogni scenario dell'harness | Harness versionato | Trasporto simulato con conteggio | Retry iniettato | Scenario FAIL con retry; PASS con 1 POST | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Retry iniettato → FAIL | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-G05-FU-02 | Windows | RC-G05 | FU-H01-C | Harness eseguibile su Windows | Harness versionato | Cartella dati da os.tmpdir() | Esecuzione su windows-latest | PASS | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Il percorso fisso /tmp fa fallire il job | GitHub Actions windows-latest | Log test + run CI sullo SHA finale |
 | T-G05-FU-03 | Stabilità | RC-G05 | FU-A37-A | Script Agent37 con controllo dello spazio e pulizia | Script versionato | Spazio libero simulato insufficiente | Avvio dello script | BLOCKED con messaggio, mai PASS; cartella run rimossa a fine esecuzione | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza controllo lo script prosegue | Agent37 (isolato) e Linux CI | Log test + run CI sullo SHA finale |
+| T-G05-FU-04 | Regressione | RC-G05 | FU-G02-C | Harness versionati verdi sul bundle corrente | Bundle compilato | Harness con database temporaneo e gate aperto solo lì | Esecuzione di tutti gli harness in CI | Tutti PASS | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il gate LIVE chiuso gli harness RC-H01…H05 falliscono (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-H07-FU-01 | Negativi | RC-H07 | FU-H02-A | 401/403 sull'istantanea Betional → NOT_SENT prima della POST | Provider Betional | Mock HTTP 401 e 403 sulla GET read-only | Invio di un ordine | NOT_SENT SESSION_UNAVAILABLE; 0 POST | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Sul codice di main la POST parte | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-H06-FU-03 | Negativi | RC-H06 | FU-G02-A | Saldo e mercati: lettura fallita distinta da nessun dato | Suite contrattuale di RC-G02 | Mock di tutti gli adapter | Lettura fallita di saldo e mercati | ProviderError o dato marcato come non aggiornato; mai 0 o [] al suo posto | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Sul codice di RC-G02 la lettura fallita restituisce 0 o [] (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-H07-FU-02 | Negativi | RC-H07 | FU-G02-B | Lettura degli eventi Betional con un tempo massimo | Provider Betional | Mock di una risposta che non arriva | Lettura di un mercato | DATA_UNAVAILABLE entro il tempo documentato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza limite la risposta bloccata non termina (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-C02-FU-01 | Persistenza | RC-C02 | FU-H02-C | Residuo aperto di un ordine adottato persistito | Ordine adottato parzialmente abbinato | Mock Betional e storage temporaneo | Adozione e riavvio | Quantità abbinata e residua separate; esposizione corretta dopo riavvio | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Sul codice di main il residuo non è persistito | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-C02-FU-02 | Persistenza | RC-C02 | FU-R01-D | Ordine Magic partial_void con parte abbinata | Riga REAL Magic ACCEPTED (piazzata o recuperata da RC-R01) | Mock Magic (tracked e GET ordine) e storage temporaneo | Refresh di liquidazione e riavvio | Esposizione abbinata mantenuta fino alla liquidazione; stato coerente tra classifyMagicOrder e magicRecoveryStatus | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Sul codice di main il refresh porta la riga a VOIDED | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-N02-FU-01 | Installazione | RC-N02 | FU-N03-C | Il test fresh-install del lock è una controprova | Storage su cartella nuova | Cartella dati inesistente | Inizializzazione | PASS; FAIL se il lock precede mkdir | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Ordine invertito → test rosso | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
@@ -402,11 +405,11 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Integrazione: 21
 - LIVE futura (solo pianificata): 1
 - Linux: 2
-- Negativi: 40
+- Negativi: 42
 - Performance: 2
 - Persistenza: 10
 - REAL read-only: 33
-- Regressione: 40
+- Regressione: 41
 - Rollback: 2
 - SIM: 12
 - Sandbox: 4
@@ -414,8 +417,8 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Stabilità: 3
 - Unit: 104
 - Windows: 7
-- Totale test pianificati: 377 (315 nella tabella principale + 62 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 377/377; con soglia PROPOSTA in attesa di decisione: 0/377; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/377. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 43
+- Totale test pianificati: 380 (315 nella tabella principale + 65 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 380/380; con soglia PROPOSTA in attesa di decisione: 0/380; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/380. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 46
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

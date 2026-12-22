@@ -48,6 +48,8 @@ import {
 } from './fourcastersOrderStatus'
 import { FOURCASTERS_CURRENCY, type FcBetRow, type FcBetsByReference, type FcGame, type FcPlaceResult, type FcResult, type FcSingleOrderbook } from './types'
 import type { OrderReferenceLookup, ProviderOrderMatch } from '../execution/OrderReconciliationService'
+import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
+import type { ProviderCapabilities } from '@bolt-types/index'
 
 const BOOK_CACHE_MS = 5000
 
@@ -107,6 +109,14 @@ function riskFor(side: BetSide, stake: number, legDecimal: number): number {
   const risk = side === 'LAY' ? stake / (legDecimal - 1) : stake
   return Math.floor(risk * 100) / 100
 }
+
+const CAPABILITIES = declareCapabilities({
+  executableSnapshot: { status: 'UNSUPPORTED', note: 'preços e quantidades executáveis não implementados' },
+  openOrders: { status: 'UNSUPPORTED', note: 'lista de ordens abertas não implementada' },
+  orderHistory: { status: 'UNSUPPORTED', note: 'histórico não implementado' }
+}, {
+  referenceLookup: 'ainda não usada na recuperação automática'
+})
 
 export class FourcastersProvider implements BettingProvider, OrderReferenceLookup {
   readonly brand: FourcastersBrandId
@@ -169,6 +179,10 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
     }]
   }
 
+  capabilities(): ProviderCapabilities {
+    return CAPABILITIES
+  }
+
   isConnected(): boolean {
     return this.connected
   }
@@ -181,16 +195,16 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
     this.accountIdentity = ''
     if (!this.store.hasStoredCredentials()) {
       this.connected = false
-      throw new Error(`Informe a API Key da ${this.label} em Configurações.`)
+      throw new ProviderError('NOT_CONFIGURED', `Informe a API Key da ${this.label} em Configurações.`)
     }
     const me = await this.api.me()
     if (!me.ok) {
       this.connected = false
-      throw new Error(`Login ${this.label} recusado: ${me.error}`)
+      throw new ProviderError('LOGIN_FAILED', `Login ${this.label} recusado: ${me.error}`)
     }
     if (me.data.closed || me.data.isLocked) {
       this.connected = false
-      throw new Error(`Conta ${this.label} fechada ou bloqueada.`)
+      throw new ProviderError('LOGIN_FAILED', `Conta ${this.label} fechada ou bloqueada.`)
     }
     this.connected = true
     this.accountIdentity = String(me.data.id ?? me.data.username ?? '')
@@ -250,15 +264,8 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
   }
 
   async getMarketData(marketId: string): Promise<Market> {
-    const parsed = parseFourcastersMarketId(marketId)
-    return {
-      id: marketId,
-      eventId: parsed?.rootGameID ?? '',
-      name: marketId,
-      type: '4CASTERS',
-      status: 'CLOSED',
-      selections: []
-    }
+    void marketId
+    return unsupported(this.bookmaker, 'executableSnapshot', this.capabilities())
   }
 
   async resolveMarketSelection(
@@ -624,11 +631,11 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
   }
 
   async getOpenBets(): Promise<BetRecord[]> {
-    return []
+    return unsupported(this.bookmaker, 'openOrders', this.capabilities())
   }
 
   async getBetHistory(): Promise<BetRecord[]> {
-    return []
+    return unsupported(this.bookmaker, 'orderHistory', this.capabilities())
   }
 
   async readOrder(betId: string, side: BetSide): Promise<FourcastersOrderSnapshot | null> {

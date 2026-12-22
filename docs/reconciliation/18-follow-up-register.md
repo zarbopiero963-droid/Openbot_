@@ -91,6 +91,9 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B06-E | Log dell'app portable Windows non raccolti né controllati per i segreti | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-B06-F | La rimozione di una credenziale attende la verifica in corso; richieste Magic senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 | FU-B06-G | Aggiornamento del riquadro «Credenciais neste computador» senza test automatico dell'interfaccia | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
+| FU-G02-A | Saldo e mercati: una lettura fallita non si distingue da «nessun dato» | P2 | COVERED_BY_EXISTING_CARD | RC-H06 | #43 |
+| FU-G02-B | Betional: lettura pubblica degli eventi senza tempo massimo | P3 | COVERED_BY_EXISTING_CARD | RC-H07 | #44 |
+| FU-G02-C | Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03 | P2 | COVERED_BY_EXISTING_CARD | RC-G05 | #42 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -105,7 +108,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **84**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 47, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 36, P3 36.
+Totale voci: **87**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 50, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 23, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 38, P3 37.
 
 ## 3. Schede delle voci
 
@@ -2168,6 +2171,93 @@ Totale voci: **84**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 47, BLOCKED 
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
 
+### FU-G02-A
+
+- **Titolo:** Saldo e mercati: una lettura fallita non si distingue da «nessun dato»
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-G02 (#34), DT-017
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/34
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** getBalance e getMarkets di tutti gli adapter
+- **Descrizione tecnica:** `getBalance` restituisce l'ultimo valore letto, o 0, anche se la lettura fallisce o la sessione manca; `getMarkets` restituisce `[]` se l'evento non è collegato o la lettura fallisce. L'errore finisce solo nel log. Dalla PR di RC-G02 un catalogo 96EX non letto non resta più in memoria: con la casa in errore ogni nuova risoluzione ripete le due letture; valutare un'attesa breve (revisione #102, giro 2, n-1).
+- **Impatto funzionale:** Saldo mostrato e usato per lo stake in percentuale non aggiornato o a zero
+- **Impatto finanziario potenziale:** Medio: uno stake in percentuale del saldo usa il valore vecchio; con saldo 0 non parte nulla. I limiti operativi di RC-B04 restano attivi
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H06; comportamento preesistente, fuori dall'ambito di RC-G02
+- **Dipendenze:** RC-G02
+- **Issue:** #43
+- **Scheda:** RC-H06
+- **PR prevista:** PR di RC-H06
+- **Test richiesti:** T-H06-FU-03
+- **Criteri di accettazione:** Lettura fallita → ProviderError o dato marcato come non aggiornato, in tutti gli adapter
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G02-B
+
+- **Titolo:** Betional: lettura pubblica degli eventi senza tempo massimo
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-G02 (#34), DT-017
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/34
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** src/betional/BetionalProvider.ts (fetchEvent)
+- **Descrizione tecnica:** La lettura dell'evento usa `fetch` senza un tempo massimo proprio. Il SIM ha un limite di 3 secondi; la risoluzione del mercato per una strategia attende invece quello predefinito della piattaforma.
+- **Impatto funzionale:** Una strategia può attendere a lungo se il servizio non risponde
+- **Impatto finanziario potenziale:** Basso: l'ordine parte solo dopo la lettura
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-H07; comportamento preesistente, fuori dall'ambito di RC-G02
+- **Dipendenze:** RC-G02
+- **Issue:** #44
+- **Scheda:** RC-H07
+- **PR prevista:** PR di RC-H07
+- **Test richiesti:** T-H07-FU-02
+- **Criteri di accettazione:** Servizio che non risponde → DATA_UNAVAILABLE entro un tempo documentato
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G02-C
+
+- **Titolo:** Harness RC-H01…H05 rossi dal blocco LIVE di RC-B03
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #102, giro 1, o-3
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/102#issuecomment-7939319884
+- **Commit di riferimento:** 790080e
+- **Provider o componente:** scripts/certification/rc-h01…h05-inprocess.cjs
+- **Descrizione tecnica:** I cinque harness simulano un invio senza aprire prima il gate LIVE introdotto da RC-B03: l'invio è fermato e gli scenari sull'esito incerto falliscono (6, 9, 9, 10 e 11 FAIL, uguali su `790080e`). È già successo a `rc-b02`, corretto con la #100. Non girano in CI.
+- **Impatto funzionale:** Gli scenari di esito incerto non si possono ripetere sull'artefatto
+- **Impatto finanziario potenziale:** Indiretto: i test unitari e di integrazione degli stessi scenari restano verdi in CI
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-G05, che versiona gli harness; preesistente
+- **Dipendenze:** RC-B03
+- **Issue:** #42
+- **Scheda:** RC-G05
+- **PR prevista:** PR di RC-G05
+- **Test richiesti:** T-G05-FU-04
+- **Criteri di accettazione:** Tutti gli harness in scripts/certification PASS sul bundle corrente, eseguiti in CI
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
 ### FU-A37-A
 
 - **Titolo:** Script Agent37 fuori repository e gestione manuale dello spazio disco
@@ -2555,9 +2645,12 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-G05-FU-01 | FU-H01-B | RC-G05 | Ogni scenario dell'harness asserisce il numero esatto di POST | Un retry iniettato fa fallire lo scenario |
 | T-G05-FU-02 | FU-H01-C | RC-G05 | Harness eseguibile su Windows (cartella dati da `os.tmpdir()`) | Il job Windows fallisce con il percorso fisso |
 | T-G05-FU-03 | FU-A37-A | RC-G05 | Script Agent37 versionato: controllo dello spazio libero e pulizia della cartella run | Spazio insufficiente simulato → BLOCKED, non PASS |
+| T-G05-FU-04 | FU-G02-C | RC-G05 | Tutti gli harness versionati eseguiti in CI sul bundle corrente | Con il gate LIVE chiuso gli harness RC-H01…H05 falliscono (test rosso) |
 | T-H06-FU-02 | FU-H01-D | RC-H06 | Lookup Betfair per customerRef implementato solo con lo schema ufficiale verificato | BLOCKED finché la documentazione (G-02) non è accessibile; mai PASS senza documentazione |
+| T-H06-FU-03 | FU-G02-A | RC-H06 | Saldo e mercati: lettura fallita distinta da nessun dato | Con il codice di RC-G02 la lettura fallita restituisce 0 o [] (test rosso) |
 | T-H11-FU-01 | FU-H03-E | RC-H11 | Attesa di take_only calcolata dall'invio anche per un ordine recuperato dal lookup | Sul codice attuale l'attesa parte dal recupero |
 | T-H07-FU-01 | FU-H02-A | RC-H07 | 401/403 sull'istantanea Betional → NOT_SENT SESSION_UNAVAILABLE con 0 POST | Sul codice attuale la POST parte (test rosso) |
+| T-H07-FU-02 | FU-G02-B | RC-H07 | Lettura degli eventi Betional con un tempo massimo | Senza limite la risposta bloccata non termina (test rosso) |
 | T-C02-FU-01 | FU-H02-C | RC-C02 | Ordine adottato parzialmente abbinato: quantità abbinata e residua persistite; esposizione corretta dopo riavvio | Sul codice attuale il residuo non è persistito |
 | T-N02-FU-02 | FU-N03-A | RC-N02 | Lock stale con PID riassegnato / EPERM permanente simulato: diagnosi e tempo di avvio documentati, nessuna perdita di dati | Senza diagnosi l'utente vede solo initialized false |
 | T-O01-FU-01 | FU-N03-B | RC-O01 | I processi figli e2e vengono terminati in afterEach | Un figlio appeso resta vivo senza la correzione |
