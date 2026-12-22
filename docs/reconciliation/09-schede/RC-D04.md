@@ -127,3 +127,9 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 SIM 96EX/Betional più realistico.
+
+### Follow-up integrati (registro 18)
+
+Voce aggiunta dalla PR di RC-D01; fa parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-D01-B** — Ordini paper su Betional rifiutati perché l'id della casa non è quello della partita. Test: T-D04-FU-01.

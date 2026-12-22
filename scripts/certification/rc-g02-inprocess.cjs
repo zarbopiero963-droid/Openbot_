@@ -42,7 +42,7 @@ const UNAVAILABLE = {
   betional: ['openOrders', 'orderHistory', 'referenceLookup'],
   ex96: ['openOrders', 'orderHistory', 'referenceLookup'],
   betdex: ['executableSnapshot', 'openOrders', 'orderHistory'],
-  magicmarkets: ['executableSnapshot', 'openOrders', 'orderHistory'],
+  magicmarkets: ['openOrders', 'orderHistory'], // RC-D01: executable snapshot implemented
   fourcasters: ['executableSnapshot', 'openOrders', 'orderHistory'],
   golazo: ['executableSnapshot', 'openOrders', 'orderHistory']
 }

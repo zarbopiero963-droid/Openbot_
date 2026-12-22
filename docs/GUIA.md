@@ -191,7 +191,7 @@ Modo aprendizado (Configurações) grava essas chamadas via CDP no mesmo Chrome,
 
 Chave API: no site [magicmarkets.com](https://magicmarkets.com) → **Settings → API** → **Add API Key** (o valor aparece só uma vez). Cole em **Configurações** no OpenBot. Passo a passo: [MAGIC-MARKETS-INTEGRATION.md](MAGIC-MARKETS-INTEGRATION.md#como-obter-a-chave-da-api).
 
-REST em `https://magicmarkets.com/v2/`. Catálogo e `bet_type` em `src/magicmarkets`. Liquidação: `done` = matched; SETTLED só com P/L final / placar / `reconciled`.
+REST em `https://magicmarkets.com/v2/`. Catálogo e `bet_type` em `src/magicmarkets`. Liquidação: `done` = matched; SETTLED só com P/L final / placar / `reconciled`. A aposta contra (LAY) funciona só na simulação: em REAL a ordem não é enviada.
 
 ## BetDEX
 

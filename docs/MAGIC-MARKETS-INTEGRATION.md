@@ -110,6 +110,14 @@ Sem mapeamento explícito, só funciona se a **mesma chave** existir nos dois ca
 
 Arquivos: `src/tips/betfairMagicMarketMap.ts`, `src/tips/mapTipMarket.ts`, UI em `SettingsPage.tsx`.
 
+## Preços, simulação e aposta contra
+
+`GET /v2/offers/` dá, para cada preço, a stake mínima e máxima em USDT, com até cerca de 4 segundos de atraso. A simulação usa uma leitura nova, os preços do lado da aposta e só as quantidades publicadas: sem preço, sem quantidade legível ou com a leitura falha, a ordem simulada é recusada (`magicOffers.ts`).
+
+`for,…` e `against,…` são dois mercados. O preço dos dois é a odd **da própria aposta**: maior é melhor, e a stake é o que se perde. No OpenBot uma aposta contra (LAY) é escrita com a odd do resultado e a stake de quem aposta a favor. Um preço `against` 1,50 é, portanto, um LAY a 3,00.
+
+**Em REAL a aposta contra ainda não é enviada na Magic:** a ordem é recusada com um aviso. Funciona na simulação.
+
 ## Liquidação
 
 `done` ≠ liquidado. O `profit_loss` final chega depois do evento (docs Magic).

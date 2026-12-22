@@ -144,7 +144,7 @@ describe('StorageManager reconciliation persistence', () => {
     const execution = {
       requestedStake: 8, limitOdds: 2.0,
       bookSnapshot: { marketId: 'm1', eventId: 'e1', selectionId: 'home', status: 'OPEN',
-        capturedAt: '2026-12-15T20:00:00.000Z', layOffers: [{ odds: 2.04, available: 5 }], backOffers: [] },
+        capturedAt: '2026-12-15T20:00:00.000Z', backOffers: [{ odds: 2.04, available: 5 }], layOffers: [] },
       matchedStake: 5, remainingStake: 3, averageMatchedOdds: 2.04,
       snapshotAt: '2026-12-15T20:00:00.000Z',
       fills: [{ odds: 2.04, stake: 5, capturedAt: '2026-12-15T20:00:00.000Z' }]
@@ -180,7 +180,7 @@ describe('StorageManager reconciliation persistence', () => {
       execution: {
         requestedStake: 5, limitOdds: 2,
         bookSnapshot: { marketId: 'm1', eventId: 'e1', selectionId: 'home', status: 'OPEN',
-          capturedAt: '2026-12-15T20:00:00.000Z', layOffers: [{ odds: 2, available: 5 }], backOffers: [] },
+          capturedAt: '2026-12-15T20:00:00.000Z', backOffers: [{ odds: 2, available: 5 }], layOffers: [] },
         matchedStake: 5, remainingStake: 0, averageMatchedOdds: 2,
         snapshotAt: '2026-12-15T20:00:00.000Z', fills: [{ odds: 2, stake: 5, capturedAt: '2026-12-15T20:00:00.000Z' }]
       }
@@ -209,7 +209,7 @@ describe('StorageManager reconciliation persistence', () => {
       execution: {
         requestedStake: 8, limitOdds: 2.1,
         bookSnapshot: { marketId: 'm1', eventId: 'e1', selectionId: 'home', status: 'OPEN',
-          capturedAt: '2026-12-15T20:00:00.000Z', layOffers: [{ odds: 2.1, available: 3 }], backOffers: [] },
+          capturedAt: '2026-12-15T20:00:00.000Z', backOffers: [{ odds: 2.1, available: 3 }], layOffers: [] },
         matchedStake: 3, remainingStake: 5, averageMatchedOdds: 2.1,
         snapshotAt: '2026-12-15T20:00:00.000Z', expiresAt: '2026-12-15T20:00:01.000Z',
         fills: [{ odds: 2.1, stake: 3, capturedAt: '2026-12-15T20:00:00.000Z' }]
@@ -237,7 +237,7 @@ describe('StorageManager reconciliation persistence', () => {
       execution: {
         requestedStake: 5, limitOdds: 2,
         bookSnapshot: { marketId: 'm1', eventId: 'e1', selectionId: 'home', status: 'OPEN',
-          capturedAt: '2026-12-15T20:00:00.000Z', layOffers: [], backOffers: [] },
+          capturedAt: '2026-12-15T20:00:00.000Z', backOffers: [], layOffers: [] },
         matchedStake: 0, remainingStake: 5, snapshotAt: '2026-12-15T20:00:00.000Z',
         expiresAt: '2026-12-15T20:01:00.000Z', fills: []
       }
@@ -263,7 +263,7 @@ describe('StorageManager reconciliation persistence', () => {
       execution: {
         requestedStake: 5, limitOdds: 2,
         bookSnapshot: { marketId: 'm1', eventId: 'e1', selectionId: 'home', status: 'OPEN',
-          capturedAt: '2026-12-15T20:00:00.000Z', layOffers: [], backOffers: [] },
+          capturedAt: '2026-12-15T20:00:00.000Z', backOffers: [], layOffers: [] },
         matchedStake: 0, remainingStake: 5, snapshotAt: '2026-12-15T20:00:00.000Z',
         expiresAt: '2026-12-15T20:00:01.000Z', fills: []
       }

@@ -486,7 +486,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #33 / PR di RC-C04 |
+| Issue / PR | #33 / PR #107 (merge `9d4a318`) |
 | Origine | AUT (AGENTS.md §13.1–13.2). Copie, ripristino con conferma e rotazione sono requisiti della scheda; la soglia dei log è del proprietario (20/12/2026). |
 | Problema | Le copie esistevano solo prima di una migrazione, senza ripristino. I log erano solo in memoria. Token e vecchi messaggi restavano in chiaro nel database. Il file del database perso ad app aperta faceva perdere gli ordini alla chiusura. |
 | Dove scrivere i log | Alternative: (a) tabella `logs`: sql.js riscrive tutto il file del database a ogni riga; (b) file ruotati. Scelta (b). La tabella resta, per non cambiare lo schema. Un disco pieno non ferma il bot: si riprova dopo un minuto. |
@@ -504,3 +504,27 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Test | `tests/storage/backup.test.ts` (T-C04-01, T-C04-FU-04), `tests/storage/oldSecrets.test.ts` (T-C04-FU-01, T-C04-FU-02), `tests/logging/fileLog.test.ts` (T-C04-02, T-C04-03), `tests/execution/settlementLock.test.ts` (T-C04-FU-03), `tests/api/AppOrchestratorBackup.test.ts`. `scripts/certification/rc-c04-inprocess.cjs` sul codice compilato: 19/19, con 100 MB scritti e due versioni precedenti reali (`4a9feba` e `aecae35`). Mutazioni rilevate: 58 su 58, due solo dopo test aggiunti (una 59ª, equivalente al codice, è esclusa); sulle correzioni del giro 1 altre 31 su 31, cinque solo dopo test aggiunti; sulle osservazioni del giro 2 altre 8 su 8 (due varianti equivalenti escluse). Il bundle di `main` non supera nessuna delle quattro parti dell'harness. |
 | Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
 | Follow-up | Risolti: FU-B06-A, FU-B06-D, FU-C03-B, FU-C03-C. Nuovi: FU-C04-A (P3 → RC-N02), FU-C04-B e FU-C04-C (P3 → RC-Q01). |
+| Chiusura | Giro 3 APPROVED su `d225d7f` (commento 7958267521); Agent37 83/83; post-merge PASS (rapporto c7959111671). |
+
+## DT-023 — RC-D01: prezzi eseguibili di Magic Markets nel simulatore, scommesse `against`, lato del book
+
+| Campo | Contenuto |
+|---|---|
+| Data | 22/12/2026 |
+| Issue / PR | #35 / PR di RC-D01 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Lo snapshot è il requisito della scheda; le altre correzioni sono estensioni dichiarate, necessarie perché i prezzi simulati siano quelli giusti. |
+| Problema | Magic non aveva uno snapshot eseguibile. Leggendo la documentazione ufficiale (magicmarkets.com, «Order prices» e `GET /v2/offers/`) sono emersi altri due difetti: il prezzo di `against` era usato come quota LAY; il simulatore abbinava un BACK ai prezzi LAY e un LAY a quelli BACK, per tutte le case, cioè a prezzi migliori di quelli disponibili. |
+| Quota di `against` | La casa quota la scommessa stessa: a 1,50 con stake 20 si vincono 10 e si perdono 20. Per l'applicazione è un LAY a 3,00 con stake 10. Conversione: p / (p − 1), arrotondata al gradino peggiore della scala, mai a uno migliore del reale. Le quantità mantengono lo stesso rischio. |
+| LAY reale | Alternative: (a) convertire ora anche invio, limiti, esito e recupero: fuori ambito, e tocca percorsi già certificati; (b) lasciarlo com'era: prezzo e rischio diversi da quelli voluti; (c) rifiutarlo prima dell'invio. Scelta (c), fail-closed. La conversione è FU-D01-A (P1 → RC-H11). |
+| Lato del book | Un BACK prende le offerte BACK, un LAY quelle LAY, come il motore dei segnali e gli adapter. Diverse fixture dei test avevano i lati scambiati e confermavano il difetto: sono state corrette, senza togliere asserzioni. |
+| Stake minima di un prezzo | Un livello con un minimo superiore a quanto resta da abbinare è saltato (`minStake`). Un minimo presente ma illeggibile esclude il livello. |
+| Quantità | Solo `max` in USDT. Se manca o è in un'altra valuta il livello è escluso: nessuna quantità inventata. |
+| Letture | Lo snapshot non usa la copia in memoria. Una lettura fallita non è più conservata come «nessun prezzo». L'offerta del lato opposto non è più usata come ripiego. |
+| Partita | Il mercato deve corrispondere a una sola partita nota; altrimenti è rifiutato. |
+| Griglia dei risultati | Si chiede sempre per il lato `for`, perché il calcolo del LAY inverte già l'esito. |
+| Ordini simulati esistenti | Non cambiano. Gli ordini simulati creati prima possono avere prezzi migliori di quelli allora disponibili. |
+| Motivazione | §4, §5, §13.4 principi 1–3 e 6. |
+| Rischi residui | La conversione si basa sulla documentazione: va confermata con risposte reali in RC-P06. I prezzi possono avere circa 4 secondi di ritardo e un `updated_ts` vecchio non è rifiutato: soglia in RC-D05. FU-D01-A, FU-D01-B. |
+| Test | `tests/magicmarkets/magicSnapshot.test.ts` (T-D01-01, T-D01-02, T-D01-04), `tests/execution/SimulationMatchingEngine.test.ts` e le suite SIM esistenti (T-D01-03). `scripts/certification/rc-d01-inprocess.cjs` sul codice compilato: 17/17, con due versioni precedenti reali (`4a9feba` e `aecae35`); sul bundle di `main` (`9d4a318`) 10 FAIL. Mutazioni: 33 su 33 rilevate, tre solo dopo test aggiunti. |
+| Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | Nuovi: FU-D01-A (P1 → RC-H11), FU-D01-B (P2 → RC-D04). |

@@ -20,7 +20,7 @@ Livelli di evidenza (AGENTS.md §5): **L1** unit/mock · **L2** SIM · **L3** sa
 | A-R3 | Rischio R3 accettato solo per E03; BetDEX REAL BLOCKED | #4 c33/c36, #14 | BetDEX reference | — | — | — | VINCOLANTE | RC-H09 |
 | A-R1A | La recovery è read-only (opzione A) | decisione del proprietario (PR #12) | OrderReconciliationService, recovered_at | — | 26 test E03 | Agent37 E03 75/75 | IMPLEMENTATO L1 + mock su bundle | — |
 | A-E01 | Ciclo PENDING/UNKNOWN, idempotenza, reference stabile | #4 E01 | PR #6 (migrazione 018) | — | test E01 | PR #6 merged 5f9f2ff | IMPLEMENTATO L1/L2; modifica ordine MANCANTE | RC-I01 |
-| A-E02 | Simulatore deterministico, parziali, commissioni, scadenza | #4 E02 | SimulationMatchingEngine/OrderAdapter | — | 361/1 | PR #9/#11, Agent37 c5a789b PASS | IMPLEMENTATO L2 (Betfair multi-livello; 96EX/Betional top-of-book; BetDEX, 4casters e Magic fail-closed) | RC-D01..D05 |
+| A-E02 | Simulatore deterministico, parziali, commissioni, scadenza | #4 E02 | SimulationMatchingEngine/OrderAdapter | — | 361/1 | PR #9/#11, Agent37 c5a789b PASS | IMPLEMENTATO L2 (Betfair multi-livello; 96EX/Betional top-of-book; Magic multi-livello dalla PR di RC-D01, livello 1; BetDEX e 4casters fail-closed; lato del book corretto per tutte le case dalla PR di RC-D01, DT-023) | RC-D01..D05 |
 | A-E03 | Crash recovery; persistenza e integrità del registro eventi/audit | #4 E03 | PR #12 | — | E03 | merge 33ff433, 4ª revisione APPROVED con R3/N2 | IMPLEMENTATO L1 + mock; audit trail PRESENTE dalla PR #103 (`3bbde81`, 22/12/2026, livello 1, DT-018) | RC-C01, RC-C03 |
 | A-E05 | Contract test comuni, capability | #4 E05 | — | — | — | capability dichiarate, nessun risultato vuoto (tests/contract) | PRESENTE da RC-G02 (PR #102, `3d7bf51`, 22/12/2026, livello 1, DT-017); funzioni mancanti in RC-H06..H13 | RC-G02, RC-H06..H13 |
 | A-E06 | Sicurezza e safety | #4 E06 | — | — | — | P1–P3 corretti (RC-B02, RC-B03) | Implementati, livello 1 (limiti dalla PR #98); restano FU-B04-A…D | RC-B02..B04 |
@@ -66,13 +66,13 @@ Livelli di evidenza (AGENTS.md §5): **L1** unit/mock · **L2** SIM · **L3** sa
 | C-AUD-1 | Registro eventi d'ordine append-only: PRESENTE dalla PR #103 (`3bbde81`, 22/12/2026, livello 1, DT-018) | migrations.ts (migrazione 023) | RC-C01 |
 | C-CAP-1 | getOpenBets/getBetHistory stub `[]` nei 6 adapter; cancelBet Betfair sempre false. Dal 22/12/2026 (RC-G02, PR #102) lanciano `UnsupportedCapability`; le funzioni restano da implementare | vedi Registro F | RC-G02, RC-H06..H13 |
 | C-LOOKUP-1 | Lookup per reference assente in Betfair, Betional, 96EX e Magic | vedi Registro F | RC-H01..H05 |
-| C-SIMSNAP | Snapshot SIM assenti per BetDEX e 4casters/Golazo; Magic errato | BetdexProvider.ts:235; FourcastersProvider.ts:206; MagicMarketsProvider.ts:111 | RC-D01..D03 |
+| C-SIMSNAP | Snapshot SIM assenti per BetDEX e 4casters/Golazo; Magic errato — Magic CORRETTO dalla PR di RC-D01 (22/12/2026, livello 1, DT-023) | BetdexProvider.ts:235; FourcastersProvider.ts:206; MagicMarketsProvider.ts:111 | RC-D01..D03 |
 | C-DEPTH | Solo top-of-book per 96EX e Betional | ex96Parser.ts:216-218; betionalMarkets.ts:327-367 | RC-D04 |
 | C-COMM | Commissioni non per provider/account | #4 c16-19, c24 | RC-D05 |
 | C-STALE-1 / C-CONFL-1 / C-COOL-1 | Età dei dati, conflitti tra strategie, cooldown non persistente | StrategyEngine.ts:46-210 | RC-F01 |
 | C-DUTCH | Dutching assente | grep | RC-F02 |
 | C-MOD | Modifica ordine e risposte fuori sequenza | contratto senza modify | RC-I01 |
-| C-BKP-1 / C-LOG-1 | Backup operatore assente; log solo in memoria — CORRETTO dalla PR di RC-C04 (22/12/2026, livello 1, DT-022) | database.ts; logging/index.ts:40-86 | RC-C04 |
+| C-BKP-1 / C-LOG-1 | Backup operatore assente; log solo in memoria — CORRETTO in `9d4a318` (#107, 22/12/2026, livello 1, DT-022) | database.ts; logging/index.ts:40-86 | RC-C04 |
 | C-AUTO-1 | Autostart assente | grep setLoginItemSettings | RC-N02 |
 | C-BFIT | Betfair Italia non implementata | solo betfair.com e .bet.br | RC-H14 |
 | C-KS / C-LIVE | Kill switch presente (RC-B02, DT-011); gate LIVE presente dalla PR di RC-B03 (DT-012), OFF di default | src/execution/killSwitch.ts, src/execution/realGate.ts | RC-B02, RC-B03 |

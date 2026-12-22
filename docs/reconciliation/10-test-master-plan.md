@@ -410,6 +410,8 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-N02-FU-09 | Sicurezza | RC-N02 | FU-C04-A | Copie fatte prima dell'aggiornamento, con testi non oscurati | Profilo aggiornato, copie `pre-*.bak` presenti | Storage temporaneo | Avvio dopo l'aggiornamento; eliminazione richiesta e confermata; eliminazione rifiutata | Copie eliminate solo dopo la conferma; nessun altro file toccato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C04 l'interfaccia non segnala quelle copie (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-Q01-FU-05 | Sicurezza | RC-Q01 | FU-C04-B | Token nel percorso di un indirizzo non riconoscibile dalla forma | Indirizzo con un token corto nel percorso | Storage temporaneo | Salvataggio, scelta dell'utente, riavvio | Al salvataggio l'utente vede l'indirizzo come sarà scritto e può indicare che contiene un token | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C04 l'utente non vede che cosa resta scritto (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-Q01-FU-06 | Persistenza | RC-Q01 | FU-C04-C | Annullare una richiesta di ripristino già confermata | Richiesta di ripristino presente | Storage temporaneo | Annullamento, riavvio | Finché l'applicazione è aperta, l'utente può annullare la richiesta; al riavvio i dati non cambiano | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-C04 la richiesta non si può annullare (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-H11-FU-02 | Integrazione | RC-H11 | FU-D01-A | LAY reale su Magic: quota, stake, limiti, esito e recupero convertiti | Ordine LAY a 3,00 con stake 10 | Mock HTTP Magic | Invio, esito incerto, recupero, liquidazione | Inviato `against` a 1,50 con stake 20; rischio contato 20; riga recuperata e liquidata con i valori dell'applicazione | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D01 il LAY è rifiutato (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-D04-FU-01 | Integrazione | RC-D04 | FU-D01-B | Ordine paper su Betional con id Futodds e Betional diversi | Partita collegata a un evento Betional | Risposte simulate della casa | Ordine paper dal segnale | Abbinato sui prezzi della partita; rifiutato se l'evento è di un'altra partita | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice attuale l'ordine è rifiutato (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -420,7 +422,7 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - End-to-end: 4
 - Fault injection: 14
 - Installazione: 5
-- Integrazione: 23
+- Integrazione: 25
 - LIVE futura (solo pianificata): 1
 - Linux: 2
 - Negativi: 42
@@ -435,8 +437,8 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Stabilità: 3
 - Unit: 110
 - Windows: 8
-- Totale test pianificati: 398 (315 nella tabella principale + 83 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 398/398; con soglia PROPOSTA in attesa di decisione: 0/398; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/398. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 63
+- Totale test pianificati: 400 (315 nella tabella principale + 85 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 400/400; con soglia PROPOSTA in attesa di decisione: 0/400; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/400. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 65
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

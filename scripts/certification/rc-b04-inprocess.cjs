@@ -213,17 +213,19 @@ async function main() {
   const sent = [], notSent = []
   for (const [name, place] of Object.entries(places)) {
     mutations = []
-    const result = await place({ side: 'LAY', odds: 3, maxLiability: 19.99 })
+    // RC-D01: Magic Markets sends no LAY, so its limit is checked on a BACK of 20.
+    const risky = name === 'Magic' ? { stake: 20 } : { side: 'LAY', odds: 3 }
+    const result = await place({ ...risky, maxLiability: 19.99 })
     if (mutations.length || !result.rejectionEvidence || result.rejectionEvidence.reason !== 'RISK_LIMIT') sent.push(name)
     mutations = []
-    await place({ side: 'LAY', odds: 3, maxLiability: 20 })
+    await place({ ...risky, maxLiability: 20 })
     if (!mutations.length) notSent.push(name)
   }
-  check(`compiled: LAY riskier than allowed -> not sent by the 6 adapters${sent.length ? ' - sent: ' + sent.join(', ') : ''}`, sent.length === 0)
-  check(`compiled: counter-proof, LAY at the allowed risk -> sent by the 6 adapters${notSent.length ? ' - not sent: ' + notSent.join(', ') : ''}`, notSent.length === 0)
+  check(`compiled: order riskier than allowed -> not sent by the 6 adapters${sent.length ? ' - sent: ' + sent.join(', ') : ''}`, sent.length === 0)
+  check(`compiled: counter-proof, order at the allowed risk -> sent by the 6 adapters${notSent.length ? ' - not sent: ' + notSent.join(', ') : ''}`, notSent.length === 0)
   magicPrice = 5; magicStatus = 'done'; mutations = []
-  await places.Magic({ side: 'LAY', exchangeMode: 'take_only', maxLiability: 39.99 })
-  check('compiled: take_only, live quote riskier than the signal -> not sent', mutations.length === 0)
+  const lay = await places.Magic({ side: 'LAY', exchangeMode: 'take_only', maxLiability: 1000 })
+  check('compiled: Magic Markets, LAY -> not sent (RC-D01)', mutations.length === 0 && lay.rejectionEvidence.reason === 'ORDER_NOT_SUPPORTED')
   await limits({ maxExposure: 15 })
   await b.storageManager.close()
 

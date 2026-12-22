@@ -265,7 +265,7 @@ describe('T-B02-01 / T-B02-07 — ExecutionEngine', () => {
   it('SIM: activation while the market snapshot is being read → no paper order', async () => {
     const provider = { getMarketData: vi.fn(async () => {
       killSwitch.activate('MANUAL', 'during snapshot')
-      return { id: 'm', eventId: 'e1', name: 'M', status: 'OPEN', selections: [{ id: 'x', name: 'X', layOffers: [{ odds: 2, available: 100 }], backOffers: [] }] }
+      return { id: 'm', eventId: 'e1', name: 'M', status: 'OPEN', selections: [{ id: 'x', name: 'X', backOffers: [{ odds: 2, available: 100 }], layOffers: [] }] }
     }) } as unknown as BettingProvider
     expect(await engine('SIMULATION').execute(signal(), provider, storage, 'A v B', 'M')).toMatchObject(blockedResult)
     expect(queryAll('SELECT * FROM simulated_provider_orders')).toEqual([])

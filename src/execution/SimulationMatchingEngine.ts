@@ -1,10 +1,7 @@
-import type { BetSide } from '@bolt-types/index'
+import type { BetSide, MarketLiquidityLevel } from '@bolt-types/index'
 import { quotedMeetsLimit } from '@strategies/orderExecutionOptions'
 
-export interface SimulationBookLevel {
-  odds: number
-  available: number
-}
+export type SimulationBookLevel = MarketLiquidityLevel
 
 export interface SimulationBookSnapshot {
   marketId: string
@@ -12,9 +9,9 @@ export interface SimulationBookSnapshot {
   selectionId: string
   status: string
   capturedAt: string
-  /** Opposing offers available to a BACK order, best price first. */
+  /** Prices available to a LAY order. */
   layOffers: SimulationBookLevel[]
-  /** Opposing offers available to a LAY order, best price first. */
+  /** Prices available to a BACK order. */
   backOffers: SimulationBookLevel[]
 }
 
@@ -55,8 +52,9 @@ function normalizeQuantity(value: number): number {
 /**
  * Deterministic price-time matching against one immutable read-only book snapshot.
  * No randomness, provider writes, or hidden liquidity assumptions are used.
- * BACK consumes opposing lay offers at or above its limit; LAY consumes opposing
- * back offers at or below its limit. Levels are sorted by best executable price before matching.
+ * BACK takes the prices available to back, at or above its limit; LAY the prices available to lay, at or below
+ * its limit (RC-D01). Levels are sorted by best executable price before matching. A level is left out when what
+ * remains of the order is less than its minimum stake.
  */
 export function matchSimulationLimitOrder(
   order: SimulationLimitOrder,
@@ -77,7 +75,7 @@ export function matchSimulationLimitOrder(
     }
   }
 
-  const levels = (order.side === 'BACK' ? book.layOffers : book.backOffers).filter(validLevel).slice().sort((a, b) =>
+  const levels = (order.side === 'BACK' ? book.backOffers : book.layOffers).filter(validLevel).slice().sort((a, b) =>
     order.side === 'BACK' ? b.odds - a.odds : a.odds - b.odds
   )
   let remaining = normalizeQuantity(order.stake)
@@ -86,6 +84,7 @@ export function matchSimulationLimitOrder(
   for (const level of levels) {
     const crosses = quotedMeetsLimit(order.side, order.limitOdds, level.odds)
     if (!crosses || remaining <= MONEY_EPSILON) continue
+    if (level.minStake !== undefined && !(remaining >= level.minStake - MONEY_EPSILON)) continue
 
     const quantity = Math.min(remaining, level.available, normalizeQuantity(Math.min(remaining, level.available)))
     if (quantity <= 0) continue
@@ -105,6 +104,6 @@ export function matchSimulationLimitOrder(
     remainingStake: remaining,
     averageMatchedOdds,
     fills,
-    reason: remaining > MONEY_EPSILON ? 'Insufficient immediately available opposing liquidity' : undefined
+    reason: remaining > MONEY_EPSILON ? 'Insufficient immediately available liquidity' : undefined
   }
 }

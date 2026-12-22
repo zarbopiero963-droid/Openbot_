@@ -192,7 +192,8 @@ export class MagicApi {
     return { ok: true, balance }
   }
 
-  async getOffers(sport: string, eventId: string, betType?: string): Promise<MagicOffer[]> {
+  /** undefined = not read: it says nothing about the prices. An empty list = no price now. */
+  async getOffers(sport: string, eventId: string, betType?: string): Promise<MagicOffer[] | undefined> {
     const result = await this.request<MagicOffer[]>('GET', 'offers/', {
       query: {
         sport,
@@ -201,7 +202,7 @@ export class MagicApi {
         limit: 500
       }
     })
-    return Array.isArray(result.data) ? result.data : []
+    return result.ok && Array.isArray(result.data) ? result.data : undefined
   }
 
   async createBetslip(input: {
@@ -317,14 +318,17 @@ export class MagicApi {
     return result.data
   }
 
-  /** Grade w/l/p/v por placar — forma correta de liquidar com placar final (docs). */
+  /**
+   * Grade w/l/p/v por placar — forma correta de liquidar com placar final (docs). Always the grid of the `for` side:
+   * `w` = the outcome happened. The caller turns it into the result of a LAY (profitFromWinlossCell).
+   */
   async getBetTypeWinlossGrid(
     sport: string,
     betType: string
   ): Promise<string[][] | undefined> {
     const result = await this.request<{ winloss_grid?: string[][] }>(
       'GET',
-      `sports/${encodeURIComponent(sport)}/bet_types/${encodeURIComponent(betType)}/`
+      `sports/${encodeURIComponent(sport)}/bet_types/${encodeURIComponent(betType.replace(/^against,/, 'for,'))}/`
     )
     if (!result.ok) {
       logger.warning(

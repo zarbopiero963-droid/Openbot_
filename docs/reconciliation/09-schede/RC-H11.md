@@ -134,3 +134,7 @@ Uso singolo di Magic Markets in SIM e preparazione certificazione.
 Estensione dichiarata dalla PR straordinaria di riconciliazione dei follow-up (DT-006). Le voci sono parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-H03-E** — Ordine take_only recuperato dal lookup: l'attesa prima della chiusura va calcolata dall'istante di invio, non dal recupero (o-3 della revisione #87, documentato in DT-005). Test: T-H11-FU-01.
+
+Voce aggiunta dalla PR di RC-D01; fa parte dell'ambito e dei criteri di accettazione di questa scheda.
+
+- **FU-D01-A** — LAY reale su Magic: convertire quota, stake, limiti, esito e recupero; fino ad allora il LAY è rifiutato. Test: T-H11-FU-02.

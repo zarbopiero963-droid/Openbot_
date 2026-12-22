@@ -134,8 +134,8 @@ export class StorageBackedSimulationProvider implements SimulationExecutionAdapt
       : selection.layOdds !== undefined && selection.layAvailable !== undefined
         ? [{ odds: selection.layOdds, available: selection.layAvailable }]
         : []
-    const opposingOffers = request.side === 'BACK' ? layOffers : backOffers
-    if (!opposingOffers.some((level) => Number.isFinite(level.odds) && level.odds > 1 &&
+    const offers = request.side === 'BACK' ? backOffers : layOffers
+    if (!offers.some((level) => Number.isFinite(level.odds) && level.odds > 1 &&
         Number.isFinite(level.available) && level.available > 0)) {
       return {
         success: false,
