@@ -129,8 +129,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-D01-B | Ordini paper su Betional sempre rifiutati: id della partita e id della casa diversi | P2 | COVERED_BY_EXISTING_CARD | RC-D04 | #38 |
 | FU-D01-C | Magic Markets: conversione del prezzo di `against` non confermata con risposte reali | P2 | BLOCKED | RC-P06 | #66 |
 | FU-D01-D | Magic Markets: quale età misurare per i prezzi nella simulazione | P2 | COVERED_BY_EXISTING_CARD | RC-D05 | #39 |
+| FU-D02-A | BetDEX: formato di mercati e prezzi non confermato con risposte reali | P2 | BLOCKED | RC-P09 | #69 |
+| FU-D02-B | BetDEX: ritardo degli ordini dal vivo non applicato nella simulazione | P2 | COVERED_BY_EXISTING_CARD | RC-D05 | #39 |
 
-Totale voci: **109**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 9, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 43, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 51, P3 45.
+Totale voci: **111**. Per stato: COVERED_BY_EXISTING_CARD 55, BLOCKED 10, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 43, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 53, P3 45.
 
 ## 3. Schede delle voci
 
@@ -2831,6 +2833,64 @@ Totale voci: **109**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 9, WAITING
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
 
+### FU-D02-A
+
+- **Titolo:** BetDEX: formato di mercati e prezzi non confermato con risposte reali
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-D02 (#36), DT-024
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/36
+- **Commit di riferimento:** 19587f8
+- **Provider o componente:** src/betdex (getMarketData)
+- **Descrizione tecnica:** Lo snapshot segue l'OpenAPI 0.1, le FAQ e gli esempi della Stream API. Non sono confermati con una risposta della casa: il testo di `currencyId` (il codice chiede che contenga «USDC»), la presenza costante di `suspended`, `published` e `status`, e il verso di `side` nella risposta REST, dedotto dall'esempio della Stream API.
+- **Impatto funzionale:** Se il formato è diverso, la simulazione su BetDEX rifiuta gli ordini
+- **Impatto finanziario potenziale:** Nessuno: riguarda la simulazione, e un campo che manca porta al rifiuto
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** BLOCKED
+- **Motivazione dello stato:** Verificabile solo con la sandbox ufficiale gratuita (RC-P09), non ancora disponibile, o con una lettura reale, non autorizzata
+- **Dipendenze:** RC-P09
+- **Issue:** #69
+- **Scheda:** RC-P09
+- **PR prevista:** PR di RC-P09
+- **Test richiesti:** T-P09-FU-01
+- **Criteri di accettazione:** Campi e verso confermati in sola lettura, oppure codice corretto
+- **Certificazione richiesta:** Livello 3
+- **Autorizzazioni esterne:** Chiave della sandbox ufficiale gratuita
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-D02-B
+
+- **Titolo:** BetDEX: ritardo degli ordini dal vivo non applicato nella simulazione
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-D02 (#36), DT-024
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/36
+- **Commit di riferimento:** 19587f8
+- **Provider o componente:** src/betdex, src/execution/SimulationOrderAdapter.ts
+- **Descrizione tecnica:** Dal vivo BetDEX trattiene un ordine per circa 5 s (`inPlayDelay` del mercato) prima di abbinarlo. Il simulatore lo abbina subito ai prezzi letti.
+- **Impatto funzionale:** Dal vivo la simulazione può abbinare a prezzi che dopo il ritardo non ci sarebbero più
+- **Impatto finanziario potenziale:** Nessuno diretto: i risultati simulati possono essere migliori di quelli reali
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-D05, che riguarda la latenza nel simulatore
+- **Dipendenze:** RC-D02
+- **Issue:** #39
+- **Scheda:** RC-D05
+- **PR prevista:** PR di RC-D05
+- **Test richiesti:** T-D05-FU-02
+- **Criteri di accettazione:** Dal vivo l'ordine paper è valutato dopo il ritardo pubblicato dal mercato, oppure il limite è dichiarato all'utente
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
 ### FU-G02-A
 
 - **Titolo:** Saldo e mercati: una lettura fallita non si distingue da «nessun dato»
@@ -3343,6 +3403,8 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-D04-FU-01 | FU-D01-B | RC-D04 | Ordine paper su Betional con id Futodds e Betional diversi | Con il codice attuale l'ordine è rifiutato |
 | T-P06-FU-01 | FU-D01-C | RC-P06 | Prezzo di `against` nelle risposte reali | Con il prezzo letto come quota LAY i due lati non sono coerenti |
 | T-D05-FU-01 | FU-D01-D | RC-D05 | Età dei prezzi di Magic Markets | Con 5 s applicati a `updated_ts` quasi ogni prezzo è rifiutato |
+| T-P09-FU-01 | FU-D02-A | RC-P09 | Formato reale di mercati e prezzi BetDEX | Con i lati scambiati il book risulta incrociato |
+| T-D05-FU-02 | FU-D02-B | RC-D05 | Ritardo degli ordini dal vivo di BetDEX nel simulatore | Con il codice di RC-D02 l'ordine è abbinato subito |
 
 ## 5. Manutenzione
 

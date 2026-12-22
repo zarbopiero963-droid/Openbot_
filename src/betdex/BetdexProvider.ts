@@ -8,6 +8,7 @@ import type {
   BetStatus,
   BettingProvider,
   Market,
+  MarketLiquidityLevel,
   PlaceBetRequest,
   PlaceBetResult
 } from '@bolt-types/index'
@@ -40,12 +41,16 @@ import {
   isBetdexOrderOpen,
   tradesOfOrder
 } from './betdexOrderStatus'
-import { BETDEX_CURRENCY, type BdxMarket, type BdxOrder, type BdxOutcome, type BdxTrade } from './types'
+import { BETDEX_CURRENCY, type BdxMarket, type BdxMarketPrices, type BdxOrder, type BdxOutcome, type BdxTrade } from './types'
 import type { OrderReferenceLookup, ProviderOrderMatch } from '../execution/OrderReconciliationService'
 import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
 import type { ProviderCapabilities } from '@bolt-types/index'
 
 const MARKETS_CACHE_MS = 30000
+/** Lowest odds of the official price ladder (FAQ). */
+const BETDEX_MIN_PRICE = 1.01
+/** The simulator waits 3 s for a snapshot: more attempts would go on after its refusal. */
+const SNAPSHOT_RETRIES = 1
 /** Ao vivo a BetDEX aplica 5 s de atraso antes de processar a ordem no futebol. */
 const PENDING_WAIT_MS = 9000
 
@@ -79,7 +84,6 @@ export interface BetdexOrderSnapshot {
 }
 
 const CAPABILITIES = declareCapabilities({
-  executableSnapshot: { status: 'UNSUPPORTED', note: 'preços e quantidades executáveis não implementados' },
   openOrders: { status: 'UNSUPPORTED', note: 'lista de ordens abertas não implementada' },
   orderHistory: { status: 'UNSUPPORTED', note: 'histórico não implementado' }
 })
@@ -250,9 +254,66 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
     }))
   }
 
+  /**
+   * RC-D02: prices and sizes that can be taken now, of the outcome in the id. Market and prices are read at
+   * every call. Whatever is not certain is an error or a market that is not open, never an invented price.
+   */
   async getMarketData(marketId: string): Promise<Market> {
-    void marketId
-    return unsupported('betdex', 'executableSnapshot', this.capabilities())
+    if (!this.connected) throw new ProviderError('NOT_CONNECTED', 'BetDEX desconectada')
+    const ref = parseBetdexMarketId(marketId)
+    if (!ref || buildBetdexMarketId(ref.eventId, ref.marketId, ref.outcomeId) !== marketId) {
+      throw new ProviderError('NOT_FOUND', `Mercado BetDEX ${marketId} inválido`)
+    }
+    const eventId = this.localEventId(ref.eventId)
+    if (!eventId) throw new ProviderError('NOT_FOUND', `BetDEX: jogo do evento ${ref.eventId} não identificado`)
+
+    let market: BdxMarket | undefined
+    let prices: BdxMarketPrices[]
+    try {
+      ;[market, prices] = await Promise.all([betdexApi.market(ref.marketId, SNAPSHOT_RETRIES), betdexApi.prices([ref.marketId], SNAPSHOT_RETRIES)])
+    } catch (err) {
+      throw new ProviderError('DATA_UNAVAILABLE', `BetDEX: leitura do mercado ${marketId} falhou — ${err instanceof Error ? err.message : String(err)}`)
+    }
+    const events = market?.event?._ids ?? []
+    if (!market || events.length !== 1 || events[0] !== ref.eventId || !market.marketOutcomes?._ids?.includes(ref.outcomeId)) {
+      throw new ProviderError('NOT_FOUND', `BetDEX: mercado ${marketId} não listado no evento`)
+    }
+    // Sizes are in the currency of the market; the stakes of this house are in USDC.
+    if (!/USDC/i.test(market.currencyId ?? '')) {
+      throw new ProviderError('DATA_UNAVAILABLE', `BetDEX: mercado ${marketId} em moeda não reconhecida (${market.currencyId ?? 'sem moeda'})`)
+    }
+
+    // One block for the market, and only numbers: two blocks would count the same sizes twice.
+    const blocks = prices.filter((item) => item?.marketId === ref.marketId)
+    if (blocks.length > 1 || blocks.some((item) => !Array.isArray(item.prices))) {
+      throw new ProviderError('DATA_UNAVAILABLE', `BetDEX: preços do mercado ${marketId} ilegíveis`)
+    }
+    const own = blocks.map((item) => ({
+      ...item,
+      prices: item.prices.filter((level) => typeof level?.price === 'number' && typeof level.amount === 'number')
+    }))
+    const offers = (side: BetSide): MarketLiquidityLevel[] =>
+      takeableLevels(own, ref.outcomeId, side)
+        .filter((level) => level.price >= BETDEX_MIN_PRICE)
+        .map((level) => ({ odds: level.price, available: level.amount }))
+    // Stricter than isBetdexMarketTradable: a state that is missing from the answer is not "open".
+    const open = market.status === 'Open' && market.suspended === false && market.published === true
+    return {
+      id: marketId,
+      eventId,
+      name: market.name ?? market.id,
+      type: market.marketType?._ids?.[0] ?? 'BETDEX',
+      status: open ? 'OPEN' : 'SUSPENDED',
+      selections: [{ id: ref.outcomeId, name: ref.outcomeId, backOffers: offers('BACK'), layOffers: offers('LAY') }]
+    }
+  }
+
+  /** Id of the game linked to a BetDEX event; undefined when there is none, or more than one. */
+  private localEventId(betdexEventId: string): string | undefined {
+    const ids = futoddsClient.getKnownGames()
+      .filter((game) => (game.betdexEventId ?? futoddsClient.getBetdexLink(game.fixtureId)?.eventId) === betdexEventId)
+      .map((game) => String(game.id))
+    return ids.length === 1 ? ids[0] : undefined
   }
 
   async resolveMarketSelection(

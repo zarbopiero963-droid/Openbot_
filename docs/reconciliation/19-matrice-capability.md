@@ -13,7 +13,7 @@ Golazo usa lo stesso adapter di 4casters; la compatibilità del servizio non è 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `balance` | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | UNSUPPORTED |
 | `markets` | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | UNSUPPORTED |
-| `executableSnapshot` | SUPPORTED | SUPPORTED | SUPPORTED | UNSUPPORTED | SUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED |
+| `executableSnapshot` | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED |
 | `placeOrder` | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED |
 | `cancelOrder` | UNSUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | SUPPORTED | UNSUPPORTED |
 | `openOrders` | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED |
@@ -32,7 +32,6 @@ Golazo usa lo stesso adapter di 4casters; la compatibilità del servizio non è 
 - ex96 · `openOrders`: lista de ordens abertas não implementada
 - ex96 · `orderHistory`: histórico não implementado
 - ex96 · `referenceLookup`: consulta por referência não implementada
-- betdex · `executableSnapshot`: preços e quantidades executáveis não implementados
 - betdex · `openOrders`: lista de ordens abertas não implementada
 - betdex · `orderHistory`: histórico não implementado
 - magicmarkets · `executableSnapshot`: preços com até cerca de 4 s de atraso (documentação oficial)

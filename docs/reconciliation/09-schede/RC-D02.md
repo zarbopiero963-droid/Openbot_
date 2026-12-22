@@ -127,3 +127,10 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 SIM BetDEX.
+
+## Attuazione (22/12/2026, DT-024)
+
+- Prerequisito verificato: l'OpenAPI 0.1 documenta `GET /market-prices` (`side`, `outcomeId`, `price`, `amount`); le FAQ confermano che la quantità è la stake di chi punta a favore.
+- `getMarketData` legge ogni volta il mercato (`GET /markets?ids=…`) e i prezzi (`GET /market-prices`) e restituisce tutti i livelli dei due lati, solo per l'esito dell'ordine.
+- L'ordine paper è rifiutato se la partita non è una sola, il mercato è di un altro evento, non è aperto o non è in USDC, se mancano prezzi o quantità, o se una lettura fallisce.
+- Non incluso: il ritardo degli ordini dal vivo (FU-D02-B).

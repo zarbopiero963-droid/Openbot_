@@ -41,7 +41,7 @@ const UNAVAILABLE = {
   betfair: ['cancelOrder', 'openOrders', 'orderHistory', 'referenceLookup'],
   betional: ['openOrders', 'orderHistory', 'referenceLookup'],
   ex96: ['openOrders', 'orderHistory', 'referenceLookup'],
-  betdex: ['executableSnapshot', 'openOrders', 'orderHistory'],
+  betdex: ['openOrders', 'orderHistory'], // RC-D02: executable snapshot implemented
   magicmarkets: ['openOrders', 'orderHistory'], // RC-D01: executable snapshot implemented
   fourcasters: ['executableSnapshot', 'openOrders', 'orderHistory'],
   golazo: ['executableSnapshot', 'openOrders', 'orderHistory']

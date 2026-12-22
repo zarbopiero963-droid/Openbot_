@@ -414,6 +414,8 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-D04-FU-01 | Integrazione | RC-D04 | FU-D01-B | Ordine paper su Betional con id Futodds e Betional diversi | Partita collegata a un evento Betional | Risposte simulate della casa | Ordine paper dal segnale | Abbinato sui prezzi della partita; rifiutato se l'evento è di un'altra partita | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice attuale l'ordine è rifiutato (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-P06-FU-01 | REAL read-only | RC-P06 | FU-D01-C | Prezzo di `against` nelle risposte reali | Conto autorizzato, sola lettura | Account utente, solo GET | Confronto fra `for` e `against` dello stesso esito, e con gli ordini `against` già presenti sul conto | Il prezzo è la quota della scommessa stessa e `max` è la stake; conversione confermata, oppure corretta | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il prezzo letto come quota LAY i due lati non sono coerenti | Livello 4, dopo l'autorizzazione | Estratto oscurato delle risposte |
 | T-D05-FU-01 | Unit | RC-D05 | FU-D01-D | Età dei prezzi di Magic Markets | Offerta con `updated_ts` di ore prima, letta ora | Mock HTTP Magic con orologio simulato | Ordine paper | Età misurata dalla lettura, con il ritardo dichiarato dalla casa; `updated_ts` da solo non rifiuta un prezzo valido, e la regola scelta per i prezzi fermi da ore è applicata | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con 5 s applicati a `updated_ts` quasi ogni prezzo è rifiutato (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-P09-FU-01 | Sandbox | RC-P09 | FU-D02-A | Formato reale di mercati e prezzi BetDEX | Sandbox gratuita autorizzata, sola lettura | Sandbox ufficiale, solo GET | Lettura di `/markets` e `/market-prices` | `currencyId`, `suspended`, `published`, verso di `side` e `amount` come nel codice; il miglior `Against` è sotto il miglior `For` | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con i lati scambiati il book risulta incrociato | Sandbox ufficiale gratuita | Risposte senza segreti + log |
+| T-D05-FU-02 | Unit | RC-D05 | FU-D02-B | Ritardo degli ordini dal vivo di BetDEX nel simulatore | Mercato `InPlay` con `inPlayDelay` 5, prezzo che cambia nei 5 s | Mock HTTP BetDEX con orologio controllato | Ordine paper dal vivo | Abbinato sui prezzi dopo il ritardo; prima della partita senza ritardo | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D02 l'ordine è abbinato subito (test rosso) | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -434,13 +436,13 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Regressione: 41
 - Rollback: 2
 - SIM: 12
-- Sandbox: 4
+- Sandbox: 5
 - Sicurezza: 34
 - Stabilità: 3
-- Unit: 111
+- Unit: 112
 - Windows: 8
-- Totale test pianificati: 402 (315 nella tabella principale + 87 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 402/402; con soglia PROPOSTA in attesa di decisione: 0/402; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/402. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 67
+- Totale test pianificati: 404 (315 nella tabella principale + 89 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 404/404; con soglia PROPOSTA in attesa di decisione: 0/404; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/404. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 69
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

@@ -68,7 +68,7 @@ I numeri di riga si riferiscono al file `…Provider.ts` del provider.
 Provider con dati sufficienti per una SIM attendibile (§9):
 - **Betfair**: multi-livello.
 - **96EX** e **Betional**: solo top-of-book, quindi SIM con approssimazione dichiarata.
-- **BetDEX**, **Magic Markets**, **4casters** e **Golazo**: SIM NON supportata (fail-closed).
+- **4casters** e **Golazo**: SIM NON supportata (fail-closed). **Magic Markets** (RC-D01) e **BetDEX** (RC-D02): SIM sui prezzi della casa, livello 1.
 
 ## F-NP Next Play Exchange (mandato e disposizione aggiuntiva del 20/12/2026)
 
