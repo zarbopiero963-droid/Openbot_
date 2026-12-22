@@ -15,6 +15,10 @@ const bundlePath = path.resolve(process.argv[2])
 const phase = process.argv[3]
 const userData = process.argv[4] ? path.resolve(process.argv[4]) : fs.mkdtempSync(path.join(os.tmpdir(), 'b02-ud-'))
 const handlers = new Map()
+// RC-B05: IPC answers only to the main frame of the main window, so the calls come from there.
+const mainContents = { mainFrame: { url: require('url').pathToFileURL(path.join(path.dirname(bundlePath), '../renderer/index.html')).href }, on: () => {}, setWindowOpenHandler: () => {}, send: () => {} }
+const ipcEvent = { sender: mainContents, senderFrame: mainContents.mainFrame }
+class MainWindow { constructor() { this.webContents = mainContents } static getAllWindows() { return [] } on() {} isDestroyed() { return false } loadFile() {} loadURL() {} }
 let mutations = [], authStatus = 0, onRequest = null
 const res = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -29,13 +33,13 @@ const betfairFetch = async (url, init) => {
 const electronStub = new Proxy({}, {
   get: (_t, p) => p === 'app' ? app
     : p === 'ipcMain' ? { handle: (name, fn) => handlers.set(name, fn), on: () => {}, removeHandler: () => {} }
-      : p === 'BrowserWindow' ? { getAllWindows: () => [] }
+      : p === 'BrowserWindow' ? MainWindow
         : p === 'session' ? { fromPartition: () => ({ fetch: betfairFetch }) } : deep()
 })
 const req = Module.createRequire(bundlePath)
 const fakeRequire = (id) => (id === 'electron' ? electronStub : req(id))
 const m = { exports: {} }
-const names = ['registerIpcHandlers', 'appOrchestrator', 'storageManager', 'executionEngine', 'settlementService', 'killSwitch',
+const names = ['createMainWindow', 'registerIpcHandlers', 'appOrchestrator', 'storageManager', 'executionEngine', 'settlementService', 'killSwitch', 'realGate',
   'BetfairProvider', 'Ex96Provider', 'BetionalProvider', 'MagicMarketsProvider', 'BetdexProvider', 'FourcastersProvider',
   'betfairBrowser', 'externalChromeSession', 'ex96Session', 'betionalSession', 'magicApiKeyStore', 'betdexCredentialStore', 'fourcastersCredentialStores']
 // killSwitch only exists from RC-B02 on: on an older bundle it is reported as missing, not a crash.
@@ -115,7 +119,7 @@ async function sentBy() {
 const ipc = (name, ...args) => Promise.resolve().then(() => {
   const fn = handlers.get(name)
   if (!fn) throw new Error('missing IPC handler ' + name)
-  return fn({}, ...args)
+  return fn(ipcEvent, ...args)
 })
 const refused = (promise) => promise.then(() => false, (e) => !/missing IPC/.test(e.message))
 const signal = (id) => ({ strategyId: 's', strategyName: 'S', gameId: id, eventId: id, marketId: 'm', marketName: 'M', selectionId: 'x', selectionName: 'X', side: 'BACK', odds: 2, orderOdds: 2, stake: 5, timestamp: '2026-12-21T10:00:00.000Z', reason: 't' })
@@ -125,6 +129,7 @@ const check = (name, cond) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`
 const quiet = () => { console.info = console.warn = console.error = () => {} }
 
 async function start() {
+  b.createMainWindow()
   b.registerIpcHandlers()
   b.storageManager.setBookmaker('betfair')
   const status = await b.storageManager.initialize(userData)
@@ -143,11 +148,14 @@ async function activateAndDie() {
 async function placeAndDie() {
   await start()
   b.executionEngine.setMode('REAL', { restore: true })
+  await openGate()
   const dying = { placeBet: async () => { fs.writeSync(1, 'PLACING\n'); process.kill(process.pid, 'SIGKILL'); await new Promise(() => {}) } }
   await b.executionEngine.execute(signal('lost'), dying, b.storageManager, 'A v B', 'M')
 }
 const inChild = (option, dir) => spawnSync(process.execPath, [__filename, bundlePath, option, dir], { encoding: 'utf8', timeout: 60000 })
 const isOn = (reason) => Boolean(b.killSwitch && b.killSwitch.getState().active && (!reason || b.killSwitch.getState().record.reason === reason))
+// Since RC-B03 an order also needs LIVE enabled and REAL confirmed: opened here, in the temporary database only.
+const openGate = async () => { if (!b.realGate) return; await b.storageManager.setLiveEnabled(true); b.realGate.setLive(true); b.realGate.setMode('REAL', true) }
 const turnOff = () => { if (isOn()) b.killSwitch.clear(b.killSwitch.getState().record.id) }
 
 /** Real compiled session, simulated page: `activate` runs while the page navigates before the write. */
@@ -211,6 +219,7 @@ async function main() {
   const off = await ipc('app:deactivate-kill-switch', id, true).catch(() => ({}))
   check('compiled: explicit confirmed deactivation -> OFF', off.active === false)
 
+  await openGate()
   sent = await sentBy()
   check(`compiled: counter-proof, OFF -> every path sends (${sent.length}/${Object.keys(paths).length})`, sent.length === Object.keys(paths).length)
 
@@ -222,6 +231,7 @@ async function main() {
   check('compiled: activation during the preliminary reads of a placement -> not sent', blocked(mid) && mutations.length === 0)
   if (b.killSwitch) b.killSwitch.clear(b.killSwitch.getState().record.id)
 
+  await openGate()
   authStatus = 403
   mutations = []
   await paths['Magic place']()
@@ -232,12 +242,15 @@ async function main() {
   turnOff()
 
   const betional = [b.betionalSession, 'https://betional.com/', null], ex96 = [b.ex96Session, 'https://96ex.one/game_play2/Exchange', 'https://ex.96ex.one/']
+  await openGate()
   for (const [name, args, navigation] of [['Betional place', betional, 2], ['Betional cancel', betional, 1], ['96EX place', ex96, 2], ['96EX cancel', ex96, 2]]) {
     const off = await whileNavigating(...args, paths[name], false, navigation)
     turnOff()
+    await openGate()
     const during = await whileNavigating(...args, paths[name], true, navigation)
     check(`compiled: real session, ${name}: sent with OFF (${off.length}), activation during the navigation -> ${during.length} requests`, off.length > 0 && during.length === 0 && isOn('MANUAL'))
     turnOff()
+    await openGate()
   }
 
   const other = inChild('--activate', userData)
@@ -258,6 +271,7 @@ async function main() {
   placed = 0
   await b.storageManager.initialize(lost)
   b.executionEngine.setMode('REAL', { restore: true })
+  await openGate()
   const next = await b.executionEngine.execute(signal('next'), fake, b.storageManager, 'C v D', 'M').catch((e) => ({ error: e.message }))
   b.executionEngine.setMode('SIMULATION')
   check('compiled: SIGKILL during a REAL placement (fake provider), restart -> next order not sent, automatic activation',

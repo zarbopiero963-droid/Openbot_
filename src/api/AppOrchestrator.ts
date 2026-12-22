@@ -69,7 +69,8 @@ import type {
   Strategy,
   RealGateState
 } from '@bolt-types/index'
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow } from 'electron'
+import { openOfficialLink } from '../browser/officialLinks'
 
 /** How often an activation made by another process is noticed while idle (every mutation checks it anyway). */
 const KILL_SWITCH_POLL_MS = 2000
@@ -369,8 +370,11 @@ export class AppOrchestrator {
     }
 
     // RC-B03: never an automatic start in REAL, saved or chosen meanwhile. Read when the bot would start.
-    const mayAutoStart = (): boolean => selectedSettings.autoStartBot && executionEngine.getMode() !== 'REAL'
-    if (selectedSettings.autoStartBot && !mayAutoStart()) {
+    // RC-B05 (#78): nor after a refusal of the house, because the start would ask for the login again.
+    const refused = (): boolean =>
+      bookmaker === 'betional' ? betionalSession.isAccessDenied() : bookmaker === 'ex96' ? ex96Session.isAccessDenied() : bookmaker === 'betfair' && betfairBrowser.isAccessDenied()
+    const mayAutoStart = (): boolean => selectedSettings.autoStartBot && executionEngine.getMode() !== 'REAL' && !refused()
+    if (selectedSettings.autoStartBot && executionEngine.getMode() === 'REAL') {
       logger.warning('Início automático do bot ignorado: modo REAL', 'AppOrchestrator')
     }
     if (bookmaker === 'betional') {
@@ -550,16 +554,7 @@ export class AppOrchestrator {
       if (!url) {
         throw new Error(`Este jogo não tem página na ${label}.`)
       }
-      let host = ''
-      try {
-        host = new URL(url).hostname.toLowerCase()
-      } catch {
-        throw new Error(`Link da ${label} inválido.`)
-      }
-      if (host !== allowedHost && !host.endsWith(`.${allowedHost}`)) {
-        throw new Error(`Link da ${label} inválido.`)
-      }
-      await shell.openExternal(url)
+      if (!(await openOfficialLink(url, [allowedHost]))) throw new Error(`Link da ${label} inválido.`)
       return
     }
     await this.openBetfairEvent(gameId)
@@ -883,12 +878,13 @@ export class AppOrchestrator {
     ex96Session.setAutoReloginEnabled(false)
   }
 
+  /** The automatic login is enabled only at the end: a start asks the house for one login, not two. */
   private async ensureEx96LoginForBot(): Promise<void> {
-    ex96Session.setAutoReloginEnabled(true)
     if (ex96Session.getStatus().status !== 'connected') {
       await ex96Session.checkSession()
     }
     if (ex96Session.getStatus().status === 'connected') {
+      ex96Session.setAutoReloginEnabled(true)
       await ex96Provider.connect()
       return
     }
@@ -903,15 +899,18 @@ export class AppOrchestrator {
       ex96Session.setAutoReloginEnabled(false)
       throw new Error('Sessão 96EX não confirmada. Faça login na janela do Chrome.')
     }
+    ex96Session.setAutoReloginEnabled(true)
     await ex96Provider.connect()
   }
 
   private async ensureBetionalLoginForBot(): Promise<void> {
-    betionalSession.setAutoReloginEnabled(true)
     if (betionalSession.getStatus().status !== 'connected') {
       await betionalSession.checkSession()
     }
-    if (betionalSession.getStatus().status === 'connected') return
+    if (betionalSession.getStatus().status === 'connected') {
+      betionalSession.setAutoReloginEnabled(true)
+      return
+    }
 
     logger.info('Bot iniciando — sessão Betional ausente ou expirada, fazendo login', 'AppOrchestrator')
     const result = await betionalSession.loginWithBrowser()
@@ -923,6 +922,7 @@ export class AppOrchestrator {
       betionalSession.setAutoReloginEnabled(false)
       throw new Error('Sessão Betional não confirmada. Faça login na janela do Chrome.')
     }
+    betionalSession.setAutoReloginEnabled(true)
   }
 
   private async ensureBetfairLoginForBot(): Promise<void> {
@@ -930,11 +930,11 @@ export class AppOrchestrator {
       // RC-B01: capability BLOCKED — nessun login automatico verso la pagina di localizzazione.
       throw new Error(betfairBrowser.getStatus().error ?? 'Betfair exige localização — capability bloqueada')
     }
-    betfairBrowser.setAutoReloginEnabled(true)
     if (betfairBrowser.getStatus().status !== 'connected') {
       await betfairBrowser.checkSession()
     }
     if (betfairBrowser.getStatus().status === 'connected') {
+      betfairBrowser.setAutoReloginEnabled(true)
       return
     }
 
@@ -945,6 +945,7 @@ export class AppOrchestrator {
       throw new Error(result.error ?? 'Não foi possível fazer login na Betfair')
     }
 
+    betfairBrowser.setAutoReloginEnabled(true)
     betfairProvider.invalidateBalanceCache()
     await betfairProvider.connect()
   }

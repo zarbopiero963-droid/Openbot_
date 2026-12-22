@@ -36,3 +36,9 @@ Packaging is not proof that every exchange integration works on Linux. Browser
 session behavior, Chrome/Chromium discovery, exchange authentication, and
 order execution require separate integration tests. No real orders are sent by
 this build workflow.
+
+## Developer tools in packaged builds
+
+DevTools and page reload are disabled in packaged builds, on Linux and Windows.
+For an authorized diagnosis only, start OpenBot with the environment variable
+`OPENBOT_DEVTOOLS=1`: the View menu then shows both. No other value enables them.

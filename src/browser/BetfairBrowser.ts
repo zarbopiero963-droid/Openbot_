@@ -119,6 +119,11 @@ export class BetfairBrowser {
     return browserManager.verifySessionByUser()
   }
 
+  /** #78: the house refused the page and the user has not acted yet. */
+  isAccessDenied(): boolean {
+    return browserManager.isAccessDenied()
+  }
+
   isGeolocationBlocked(): boolean {
     return browserManager.isGeolocationBlocked()
   }
@@ -128,15 +133,39 @@ export class BetfairBrowser {
   }
 
   async loginWithBrowser(): Promise<BetfairLoginResult> {
+    const automatic = browserManager.getAutoRelogin()
+    if (automatic) return this.waitForAutomaticLogin(automatic)
     // RC-B01: login esplicito dell'utente — un blocco già presente può essere tolto da questo login.
     browserManager.beginUserLogin()
-    const result = await betfairLoginService.loginWithBrowser(browserManager.getBetfairUrl())
-    browserManager.applyLoginResult(result)
+    let result: BetfairLoginResult
+    try {
+      result = await betfairLoginService.loginWithBrowser(browserManager.getBetfairUrl())
+      browserManager.applyLoginResult(result)
+    } finally {
+      browserManager.endUserLogin()
+    }
     if (result.success && browserManager.isGeolocationBlocked()) {
       // RC-B01: sessione autenticata ma pagina "geolocation-required": capability BLOCKED.
       return { success: false, error: GEOLOCATION_BLOCKED_USER_ERROR, url: result.url }
     }
     return result
+  }
+
+  /**
+   * RC-B05 (FU-B01-A): an automatic login was already running when the user asked for one. Its outcome is
+   * returned with a clear message; no second login starts by itself and an active block is not removed.
+   */
+  private async waitForAutomaticLogin(automatic: Promise<BetfairLoginResult | null>): Promise<BetfairLoginResult> {
+    const result = await automatic
+    if (browserManager.isGeolocationBlocked()) {
+      return { success: false, error: GEOLOCATION_BLOCKED_USER_ERROR, ...(result?.url ? { url: result.url } : {}) }
+    }
+    if (result?.success) return result
+    return {
+      ...(result ?? {}),
+      success: false,
+      error: `Um login automático já estava em andamento e não foi concluído: ${result?.error ?? 'cancelado'}. Clique em Fazer login para tentar de novo.`
+    }
   }
 
   async ensureSession(): Promise<BetfairLoginResult> {

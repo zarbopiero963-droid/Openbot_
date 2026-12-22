@@ -1,9 +1,20 @@
 import { join } from 'path'
 import { app } from 'electron'
-import puppeteer, { type Browser, type Page } from 'puppeteer-core'
+import { type Browser, type Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
 import { realGate, type MutationKind } from '@execution/realGate'
 import { findChromeExecutable } from '../browser/externalChrome'
+import {
+  assertLoginNotRefused,
+  assertProviderAccess,
+  forgetRefusedWrites,
+  isAccessDenied,
+  launchHouseChrome,
+  openHousePage,
+  ProviderAccessDeniedError,
+  watchProviderAccess
+} from '../browser/chromeLaunch'
+import { BETIONAL_DOMAINS, isOfficialUrl, officialUrl } from '../browser/officialLinks'
 import type { BetfairBrowserStatus, BetfairLoginResult, NotSentReason } from '@bolt-types/index'
 
 export const BETIONAL_HOME_URL = 'https://betional.com/'
@@ -31,6 +42,8 @@ export class BetionalSession {
   private autoReloginEnabled = false
   private autoReloginInFlight = false
   private lastAutoReloginAt = 0
+  /** RC-B05 (#78): the house refused the page; no automatic login until the user acts. */
+  private accessDenied: string | undefined
   private sessionWasConnected = false
   private pollTimer: ReturnType<typeof setInterval> | null = null
   private static readonly AUTO_RELOGIN_COOLDOWN_MS = 2 * 60_000
@@ -48,6 +61,11 @@ export class BetionalSession {
     return this.status.status === 'connected'
   }
 
+  /** #78: the house refused the page and the user has not acted yet. */
+  isAccessDenied(): boolean {
+    return this.accessDenied !== undefined
+  }
+
   setAutoReloginEnabled(enabled: boolean): void {
     this.autoReloginEnabled = enabled
     if (!enabled) this.autoReloginInFlight = false
@@ -62,8 +80,33 @@ export class BetionalSession {
       opened: Boolean(this.page && !this.page.isClosed()),
       ...extra
     }
-    if (next === 'connected') this.sessionWasConnected = true
+    if (next === 'connected') {
+      this.sessionWasConnected = true
+      this.accessDenied = undefined
+    }
     for (const listener of this.listeners) listener(this.getStatus())
+  }
+
+  private fail(err: unknown): string {
+    const message = err instanceof Error ? err.message : String(err)
+    if (err instanceof ProviderAccessDeniedError) this.accessDenied = message
+    this.setStatus('error', { error: message })
+    return message
+  }
+
+  /** Runs what opens a page: a refusal of the house becomes the status shown to the user; every error is thrown. */
+  private async markingRefusal<T>(open: () => Promise<T>): Promise<T> {
+    try {
+      return await open()
+    } catch (err) {
+      if (err instanceof ProviderAccessDeniedError) this.fail(err)
+      throw err
+    }
+  }
+
+  /** Stops a login as soon as one of its requests met a refusal, keeping the reason. */
+  private stopIfDenied(): void {
+    if (this.accessDenied) throw new ProviderAccessDeniedError(this.accessDenied)
   }
 
   private async ensurePage(): Promise<Page> {
@@ -72,26 +115,10 @@ export class BetionalSession {
     if (!executablePath) throw new Error('Google Chrome/Chromium não encontrado — instale o navegador ou configure CHROME_PATH')
     const profileDir = getBetionalProfileDir()
     logger.info(`Abrindo Google Chrome da Betional (perfil: ${profileDir})`, 'BetionalSession')
-    this.browser = await puppeteer.launch({
-      executablePath,
-      headless: false,
-      userDataDir: profileDir,
-      defaultViewport: { width: 1366, height: 768 },
-      args: [
-        '--disable-blink-features=AutomationControlled',
-        '--disable-notifications',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--window-size=1366,768',
-        '--disable-session-crashed-bubble',
-        '--hide-crash-restore-bubble',
-        '--log-level=3',
-        ...(process.platform === 'linux' ? ['--disable-dev-shm-usage'] : [])
-      ],
-      ignoreDefaultArgs: ['--enable-automation']
-    })
+    this.browser = await launchHouseChrome(executablePath, profileDir)
     const pages = await this.browser.pages()
     this.page = pages[0] ?? (await this.browser.newPage())
+    watchProviderAccess(this.page, BETIONAL_DOMAINS)
     this.startPolling()
     return this.page
   }
@@ -110,49 +137,54 @@ export class BetionalSession {
   }
 
   async ensureSession(): Promise<BetfairBrowserStatus> {
+    if (this.accessDenied) return this.getStatus() // only the user opens the house again
     try {
       const page = await this.ensurePage()
-      if (!page.url().includes('betional.com')) {
-        await page.goto(BETIONAL_HOME_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
-        await delay(1500)
+      if (!isOfficialUrl(page.url(), BETIONAL_DOMAINS)) {
+        await openHousePage(page, BETIONAL_HOME_URL, 'Betional', 1500)
       }
       await this.checkSession()
     } catch (err) {
-      this.setStatus('error', { error: err instanceof Error ? err.message : String(err) })
+      this.fail(err)
     }
     return this.getStatus()
   }
 
   async open(): Promise<BetfairBrowserStatus> {
+    this.accessDenied = undefined
     const page = await this.ensurePage()
-    await page.goto(BETIONAL_HOME_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
-    await delay(1000)
     try {
-      await page.bringToFront()
-    } catch {
-      // janela já pode estar na frente
+      await this.markingRefusal(() => openHousePage(page, BETIONAL_HOME_URL, 'Betional', 1000))
+    } catch (err) {
+      if (err instanceof ProviderAccessDeniedError) return this.getStatus()
+      throw err
+    } finally {
+      await page.bringToFront().catch(() => undefined) // janela já pode estar na frente
     }
     await this.checkSession()
     return this.getStatus()
   }
 
   async openEvent(url: string): Promise<void> {
-    let host = ''
-    try {
-      host = new URL(url).hostname.toLowerCase()
-    } catch {
-      throw new Error('Link da Betional inválido.')
-    }
-    if (host !== 'betional.com' && !host.endsWith('.betional.com')) {
-      throw new Error('Link da Betional inválido.')
-    }
+    const target = officialUrl(url, BETIONAL_DOMAINS)
+    if (!target) throw new Error('Link da Betional inválido.')
     const page = await this.ensurePage()
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 })
     try {
-      await page.bringToFront()
-    } catch {
-      // janela já pode estar na frente
+      await this.markingRefusal(() => openHousePage(page, target, 'Betional', 800))
+    } finally {
+      await page.bringToFront().catch(() => undefined) // janela já pode estar na frente
     }
+  }
+
+  /** A page of the house from which a request may leave. After a refusal only a user action opens it again. */
+  private async ensureHousePage(): Promise<Page> {
+    const page = await this.ensurePage()
+    assertProviderAccess(page, 'Betional')
+    if (!isOfficialUrl(page.url(), BETIONAL_DOMAINS)) {
+      if (this.accessDenied) throw new Error(this.accessDenied)
+      await openHousePage(page, BETIONAL_HOME_URL, 'Betional', 800)
+    }
+    return page
   }
 
   async fetchJson(
@@ -160,12 +192,14 @@ export class BetionalSession {
     /** `sessionOnly`: a write that is not an order (logout), allowed with the kill switch ON. */
     options?: { method?: string; body?: unknown; sessionOnly?: boolean; mutation?: MutationKind }
   ): Promise<{ ok: boolean; status?: number; data?: unknown; error?: string; notSent?: boolean; blockedReason?: NotSentReason }> {
+    let page: Page
     try {
-      const page = await this.ensurePage()
-      if (!page.url().includes('betional.com')) {
-        await page.goto(BETIONAL_HOME_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
-        await delay(800)
-      }
+      page = await this.markingRefusal(() => this.ensureHousePage())
+    } catch (err) {
+      // No page of the house: the request was never handed to it, so it is certainly not sent.
+      return { ok: false, error: err instanceof Error ? err.message : String(err), notSent: true }
+    }
+    try {
       const method = options?.method ?? (options?.body !== undefined ? 'POST' : 'GET')
       const body = options?.body !== undefined ? JSON.stringify(options.body) : undefined
       // RC-B02: opening Chrome and navigating above may take a minute, so the caller's check is not
@@ -208,23 +242,26 @@ export class BetionalSession {
       if (this.status.status !== 'disconnected') this.setStatus('disconnected', { error: undefined })
       return this.status.status
     }
+    // #78: nothing is asked to the house while its refusal is on screen; a page reloaded by the user ends it.
+    if (isAccessDenied(this.page)) return this.status.status
     const result = await this.fetchJson('/api/auth/session')
+    if (result.notSent && this.accessDenied) return this.status.status
     const data = result.data && typeof result.data === 'object' ? (result.data as { authenticated?: boolean }) : null
     if (result.ok && data?.authenticated === true) {
       this.setStatus('connected', { error: undefined, url: this.page.url() })
       return 'connected'
     }
     if (result.status === 401 || this.sessionWasConnected) {
-      this.setStatus('expired', { error: undefined, url: this.page.url() })
+      this.setStatus('expired', { error: this.accessDenied, url: this.page.url() })
       await this.maybeAutoRelogin()
       return this.status.status
     }
-    this.setStatus('disconnected', { error: undefined, url: this.page?.url() })
+    this.setStatus('disconnected', { error: this.accessDenied, url: this.page?.url() })
     return 'disconnected'
   }
 
   private async maybeAutoRelogin(): Promise<void> {
-    if (!this.autoReloginEnabled || this.autoReloginInFlight) return
+    if (!this.autoReloginEnabled || this.autoReloginInFlight || this.accessDenied) return
     if (Date.now() - this.lastAutoReloginAt < BetionalSession.AUTO_RELOGIN_COOLDOWN_MS) return
     this.autoReloginInFlight = true
     this.lastAutoReloginAt = Date.now()
@@ -265,11 +302,11 @@ export class BetionalSession {
   }
 
   async loginWithBrowser(): Promise<BetfairLoginResult> {
+    this.accessDenied = undefined
     this.setStatus('connecting', { error: undefined })
     try {
       const page = await this.ensurePage()
-      await page.goto(BETIONAL_HOME_URL, { waitUntil: 'domcontentloaded', timeout: 60000 })
-      await delay(1500)
+      await openHousePage(page, BETIONAL_HOME_URL, 'Betional', 1500)
       const current = await this.fetchJson('/api/auth/session')
       const session = current.data && typeof current.data === 'object' ? (current.data as { authenticated?: boolean }) : null
       if (current.ok && session?.authenticated === true) {
@@ -301,6 +338,7 @@ export class BetionalSession {
         .then(() => true)
         .catch(() => false)
       if (!passwordReady) {
+        assertProviderAccess(page, 'Betional')
         this.setStatus('error', { error: 'Formulário de login da Betional não apareceu' })
         return { success: false, error: 'Formulário de login da Betional não apareceu no Chrome' }
       }
@@ -355,6 +393,7 @@ export class BetionalSession {
       await page.keyboard.type(creds.password, { delay: 30 })
       await delay(300)
 
+      forgetRefusedWrites(page)
       const submitted = await page.evaluate(() => {
         type El = {
           closest: (sel: string) => El | null
@@ -398,15 +437,15 @@ export class BetionalSession {
           logger.info('Sessão Betional confirmada no Chrome', 'BetionalSession')
           return { success: true, url: page.url() }
         }
+        this.stopIfDenied()
         await delay(700)
       }
 
+      assertLoginNotRefused(page, 'Betional')
       this.setStatus('error', { error: 'Login da Betional não confirmou a sessão' })
       return { success: false, error: 'Login da Betional não confirmou a sessão. Verifique usuário e senha no Chrome.' }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      this.setStatus('error', { error: message })
-      return { success: false, error: message }
+      return { success: false, error: this.fail(err) }
     }
   }
 
@@ -433,6 +472,7 @@ export class BetionalSession {
         // cookies podem já ter saído
       }
     }
+    this.accessDenied = undefined
     this.setStatus('disconnected', { error: undefined })
   }
 

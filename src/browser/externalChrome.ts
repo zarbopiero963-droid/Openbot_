@@ -1,12 +1,11 @@
 import { existsSync } from 'fs'
 import { delimiter, join } from 'path'
 import { app, session as electronSession } from 'electron'
-import puppeteer, { type Browser, type CDPSession, type Page } from 'puppeteer-core'
+import { type Browser, type CDPSession, type Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
 import {
   BETFAIR_BR_EXCHANGE_URL,
   BETFAIR_DESKTOP_USER_AGENT,
-  isBetfairSiteUrl,
   isBetfairSsoLoginPage,
   resolveBetfairExchangeUrl,
   resolveBetfairLoginUrl
@@ -17,6 +16,16 @@ import { ACCEPT_COOKIES_SCRIPT, READ_LOGIN_CREDS_SCRIPT, WAIT_SSO_LOGIN_FORM_SCR
 import { DISMISS_EXPIRED_SESSION_SCRIPT, PAGE_SESSION_CHECK_SCRIPT } from './pageSessionCheck'
 import { checkGeolocationGate, isGeolocationRequiredUrl } from './betfairGeolocation'
 import { buildWalletServiceUrl } from '../betfair/betfairApiEndpoints'
+import {
+  assertLoginNotRefused,
+  assertProviderAccess,
+  forgetRefusedWrites,
+  isAccessDenied,
+  launchHouseChrome,
+  openHousePage,
+  watchProviderAccess
+} from './chromeLaunch'
+import { BETFAIR_DOMAINS, officialUrl } from './officialLinks'
 
 /** Messaggio all'utente (UI in portoghese come il resto del flusso Chrome). */
 export const GEOLOCATION_BLOCKED_USER_ERROR =
@@ -152,28 +161,11 @@ export class ExternalChromeSession {
 
     logger.info(`Abrindo Google Chrome (perfil local: ${this.profileDir})`, 'ExternalChrome')
 
-    this.browser = await puppeteer.launch({
-      executablePath: this.executablePath,
-      headless: false,
-      userDataDir: this.profileDir,
-      defaultViewport: { width: 1366, height: 768 },
-      args: [
-        '--disable-blink-features=AutomationControlled',
-        '--disable-notifications',
-        '--disable-popup-blocking',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--window-size=1366,768',
-        '--disable-session-crashed-bubble',
-        '--hide-crash-restore-bubble',
-        '--log-level=3',
-        ...(process.platform === 'linux' ? ['--disable-dev-shm-usage'] : [])
-      ],
-      ignoreDefaultArgs: ['--enable-automation']
-    })
+    this.browser = await launchHouseChrome(this.executablePath, this.profileDir, ['--disable-popup-blocking'])
 
     const pages = await this.browser.pages()
     this.page = pages[0] ?? (await this.browser.newPage())
+    watchProviderAccess(this.page, BETFAIR_DOMAINS)
     await this.page.setUserAgent(BETFAIR_DESKTOP_USER_AGENT)
 
     return this.page
@@ -188,13 +180,12 @@ export class ExternalChromeSession {
       force = true
     }
 
-    if (!force && isBetfairSsoLoginPage(current) && !isBetfairLoginErrorUrl(current)) {
+    if (!force && isBetfairSsoLoginPage(current) && !isBetfairLoginErrorUrl(current) && !isAccessDenied(page)) {
       return current
     }
 
     logger.info(`Chrome: navegando para ${loginUrl}`, 'ExternalChrome')
-    await page.goto(loginUrl, { waitUntil: 'domcontentloaded', timeout: 60000 })
-    await delay(3000)
+    await openHousePage(page, loginUrl, 'Betfair', 3000)
     await this.acceptCookies(page)
     return page.url()
   }
@@ -219,7 +210,7 @@ export class ExternalChromeSession {
       }
     }
 
-    if (isBetfairSsoLoginPage(current) && !isBetfairLoginErrorUrl(current)) {
+    if (isBetfairSsoLoginPage(current) && !isBetfairLoginErrorUrl(current) && !isAccessDenied(page)) {
       logger.info('Chrome: login já aberto — não recarrega a página', 'ExternalChrome')
       return { ok: true, keptCurrentPage: true }
     }
@@ -278,6 +269,7 @@ export class ExternalChromeSession {
       await page.keyboard.type(creds.password, { delay: 30 })
       await delay(500)
 
+      forgetRefusedWrites(page)
       let clicked = false
       for (const selector of SUBMIT_SELECTORS) {
         try {
@@ -327,9 +319,8 @@ export class ExternalChromeSession {
   }
 
   async openUrl(url: string): Promise<string> {
-    if (!isBetfairSiteUrl(url)) {
-      throw new Error('URL Betfair inválida')
-    }
+    const target = officialUrl(url, BETFAIR_DOMAINS)
+    if (!target) throw new Error('URL Betfair inválida')
 
     const page = await this.ensurePage()
     try {
@@ -337,9 +328,8 @@ export class ExternalChromeSession {
     } catch {
       // janela já pode estar na frente
     }
-    logger.info(`Chrome: navegando para ${url}`, 'ExternalChrome')
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 })
-    await delay(800)
+    logger.info(`Chrome: navegando para ${target}`, 'ExternalChrome')
+    await openHousePage(page, target, 'Betfair', 800)
     await this.acceptCookies(page)
     return page.url()
   }
@@ -348,8 +338,7 @@ export class ExternalChromeSession {
     const page = await this.ensurePage()
     const exchangeUrl = resolveBetfairExchangeUrl(siteUrl) || BETFAIR_BR_EXCHANGE_URL
     logger.info(`Chrome: abrindo Exchange ${exchangeUrl}`, 'ExternalChrome')
-    await page.goto(exchangeUrl, { waitUntil: 'domcontentloaded', timeout: 60000 })
-    await delay(2000)
+    await openHousePage(page, exchangeUrl, 'Betfair', 2000)
     await this.acceptCookies(page)
     const geolocationBlocked = !(await this.handleGeolocationGate())
     return { url: page.url(), geolocationBlocked }
@@ -363,7 +352,10 @@ export class ExternalChromeSession {
     const exchangeUrl = resolveBetfairExchangeUrl(siteUrl) || BETFAIR_BR_EXCHANGE_URL
 
     const leftLogin = await this.waitLeaveLogin(60000)
+    // Before any other page: opening one would hide a refusal of the credentials just sent.
+    assertProviderAccess(page, 'Betfair')
     if (!leftLogin && isBetfairSsoLoginPage(page.url())) {
+      assertLoginNotRefused(page, 'Betfair')
       return { ok: false, url: page.url(), error: 'Login não saiu da tela SSO no Chrome' }
     }
 
@@ -372,8 +364,7 @@ export class ExternalChromeSession {
     }
 
     if (!isBetfairExchangeUrl(page.url()) || isBetfairSsoLoginPage(page.url())) {
-      await page.goto(exchangeUrl, { waitUntil: 'domcontentloaded', timeout: 60000 })
-      await delay(2500)
+      await openHousePage(page, exchangeUrl, 'Betfair', 2500)
     }
 
     await this.acceptCookies(page)
@@ -392,6 +383,7 @@ export class ExternalChromeSession {
       return { ok: true, url }
     }
 
+    assertLoginNotRefused(page, 'Betfair')
     if (pageState === 'login_form' || pageState === 'session_expired' || isBetfairSsoLoginPage(url)) {
       return { ok: false, url, error: 'Chrome ainda mostra login — complete o acesso e tente de novo' }
     }
@@ -431,6 +423,16 @@ export class ExternalChromeSession {
 
   hasOpenPage(): boolean {
     return Boolean(this.page && !this.page.isClosed())
+  }
+
+  /** The page open in Chrome is a refusal of the house (issue #78). */
+  isShowingRefusal(): boolean {
+    return Boolean(this.page && !this.page.isClosed() && isAccessDenied(this.page))
+  }
+
+  /** Throws when the page open in Chrome is a refusal of the house. */
+  assertAccess(): void {
+    if (this.page && !this.page.isClosed()) assertProviderAccess(this.page, 'Betfair')
   }
 
   /** RC-B01: lettura (nessuna navigazione) — la pagina aperta è ancora "geolocation-required"? */
@@ -526,8 +528,7 @@ export class ExternalChromeSession {
     await this.injectCookiesFromElectron()
 
     logger.info(`Chrome: restaurando Exchange ${exchangeUrl}`, 'ExternalChrome')
-    await page.goto(exchangeUrl, { waitUntil: 'domcontentloaded', timeout: 60000 })
-    await delay(2500)
+    await openHousePage(page, exchangeUrl, 'Betfair', 2500)
     await this.acceptCookies(page)
     if (!(await this.handleGeolocationGate())) {
       return { ok: false, url: page.url(), geolocationBlocked: true }

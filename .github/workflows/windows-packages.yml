@@ -115,7 +115,7 @@ jobs:
           $log | Set-Content (Join-Path $env:RUNNER_TEMP 'openbot-installed.log')
           Write-Host $log
           if ($process.ExitCode -ne 0) { throw "Installed app exited with code $($process.ExitCode)" }
-          foreach ($marker in @('OpenBot inicializado', 'BetfairBrowser configurado', 'CI graceful-shutdown smoke scheduled', 'OpenBot encerrado')) {
+          foreach ($marker in @('OpenBot inicializado', 'BetfairBrowser configurado', 'Interface conectada', 'CI graceful-shutdown smoke scheduled', 'OpenBot encerrado')) {
             if ($log -notlike "*$marker*") { throw "Missing installed-app marker: $marker" }
           }
           if ($log -like '*Shutdown fallito*') { throw 'Installed app reported shutdown failure' }

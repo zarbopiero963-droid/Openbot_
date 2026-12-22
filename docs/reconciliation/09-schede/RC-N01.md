@@ -129,3 +129,12 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 Stabilità browser.
+
+### Follow-up integrati (registro 18)
+
+Voci aggiunte dalla PR di RC-B05; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-B05-A** — Salvataggio delle credenziali con Chrome che segnala l'automazione: prova con Chrome reale su una pagina locale e messaggi allineati. Test: T-N01-FU-01.
+- **FU-B05-B** — User agent fisso nelle pagine Betfair: usare quello del browser installato o registrarne il motivo. Test: T-N01-FU-02.
+- **FU-B05-D** — Login non confermato: il motivo mostrato non deve dipendere da una richiesta non collegata rifiutata dalla casa. Test: T-N01-FU-03.
+- **FU-B05-E** — Betfair: nessuna richiesta da una pagina rifiutata, anche se lo stato è ancora `connected`. Test: T-N01-FU-04.

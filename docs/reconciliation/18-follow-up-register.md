@@ -63,10 +63,10 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-N03-B | Commento e2e impreciso e processi figli non terminati al timeout | P3 | COVERED_BY_EXISTING_CARD | RC-O01 | #59 |
 | FU-N03-C | Il test «fresh install» del lock non è una controprova | P3 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
 | FU-N03-D | Durate di coda del lock sotto carico non riportate nel corpo della PR | P3 | RESOLVED | RC-N03 | #16 |
-| FU-B01-A | Login utente accodato a un auto-relogin in corso → fail-closed | P3 | COVERED_BY_EXISTING_CARD | RC-B05 | #29 |
-| FU-B01-B | Epoca di beginUserLogin non azzerata (latente) | P2 | COVERED_BY_EXISTING_CARD | RC-B05 | #29 |
+| FU-B01-A | Login utente accodato a un auto-relogin in corso → fail-closed | P3 | RESOLVED | RC-B05 | #29 |
+| FU-B01-B | Epoca di beginUserLogin non azzerata (latente) | P2 | RESOLVED | RC-B05 | #29 |
 | FU-B01-C | Auto-relogin partito prima del blocco termina senza togliere il blocco | P3 | NOT_APPLICABLE | RC-B01 | #18 |
-| FU-B01-D | Chrome esterno: rimuovere --disable-blink-features=AutomationControlled e l'esclusione di --enable-automation | P2 | COVERED_BY_EXISTING_CARD | RC-B05 | #78, #29 |
+| FU-B01-D | Chrome esterno: rimuovere --disable-blink-features=AutomationControlled e l'esclusione di --enable-automation | P2 | RESOLVED | RC-B05 | #78, #29 |
 | FU-NP06-A | Validatore Combo per le gambe corsa | P2 | COVERED_BY_EXISTING_CARD | RC-NP06 | #81 |
 | FU-UI-A | Testo Golazo in HousePicker «Usuário e senha» → «API Key» (I-17) | P3 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-CI-NSIS | Crash dell'installer NSIS 0.1.0 (0xC0000005) in windows-install-smoke | P2 | VERIFIED | RC-R03 | #90 |
@@ -79,6 +79,11 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B04-C | Limiti aggregati per casa e non per conto | P2 | COVERED_BY_EXISTING_CARD | RC-I02 | #53 |
 | FU-B04-D | Betfair: ordine LAPSED o CANCELLED con parte abbinata fuori dall'esposizione | P1 | COVERED_BY_EXISTING_CARD | RC-C02 | #15 |
 | FU-A01-A | Avvio senza rete: l'auto-avvio del bot non viene ripetuto | P2 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
+| FU-B05-A | Chrome che segnala l'automazione non propone di salvare la password | P2 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
+| FU-B05-B | User agent fisso «Chrome/120 su Windows» nelle pagine Betfair | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
+| FU-B05-C | Fuse Electron non configurati: il pacchetto accetta --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE | P2 | COVERED_BY_EXISTING_CARD | RC-N02 | #57 |
+| FU-B05-D | Motivo del login non confermato attribuito a una richiesta non collegata | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
+| FU-B05-E | Betfair: richieste da una pagina rifiutata se lo stato è ancora connected | P3 | COVERED_BY_EXISTING_CARD | RC-N01 | #56 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -93,7 +98,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **72**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 30, P3 30.
+Totale voci: **77**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 40, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 4, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 32, P3 33.
 
 ## 3. Schede delle voci
 
@@ -1358,8 +1363,8 @@ Totale voci: **72**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** BASSA
 - **Priorità:** P3
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato in RC-B05 (hardening sessioni browser)
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto dalla PR di RC-B05; diventa VERIFIED dopo la revisione indipendente sullo SHA unito (§14.3)
 - **Dipendenze:** RC-B01
 - **Issue:** #29
 - **Scheda:** RC-B05
@@ -1368,10 +1373,10 @@ Totale voci: **72**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 
 - **Criteri di accettazione:** Login utente durante auto-relogin gestito senza ripetizione o con messaggio chiaro
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** `tests/browser/betfairLoginDuringAutoRelogin.test.ts` (T-B05-FU-01): il login dell'utente attende quello automatico, ne riceve l'esito o un messaggio che invita a riprovare; nessun secondo login parte da solo; DT-015
+- **Commit finale:** PR di RC-B05 (merge da annotare nella PR successiva)
+- **Revisione indipendente:** In attesa: revisione indipendente della PR di RC-B05, obbligatoria prima del merge
+- **Data di chiusura:** 22/12/2026
 
 ### FU-B01-B
 
@@ -1387,8 +1392,8 @@ Totale voci: **72**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 
 - **Impatto sulla sicurezza:** Latente (D-GEO-1)
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Integrato in RC-B05
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto dalla PR di RC-B05; diventa VERIFIED dopo la revisione indipendente sullo SHA unito (§14.3)
 - **Dipendenze:** RC-B01
 - **Issue:** #29
 - **Scheda:** RC-B05
@@ -1397,10 +1402,10 @@ Totale voci: **72**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 
 - **Criteri di accettazione:** Login utente fallito + login non-utente → blocco mantenuto
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** `tests/browser/betfairLoginDuringAutoRelogin.test.ts` (T-B05-FU-02): `endUserLogin` azzera l'epoca anche se il login fallisce o solleva un errore; DT-015
+- **Commit finale:** PR di RC-B05 (merge da annotare nella PR successiva)
+- **Revisione indipendente:** In attesa: revisione indipendente della PR di RC-B05, obbligatoria prima del merge
+- **Data di chiusura:** 22/12/2026
 
 ### FU-B01-C
 
@@ -1445,8 +1450,8 @@ Totale voci: **72**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 
 - **Impatto sulla sicurezza:** Conformità
 - **Gravità:** MEDIA
 - **Priorità:** P2
-- **Stato:** COVERED_BY_EXISTING_CARD
-- **Motivazione dello stato:** Sottoattività registrata di RC-B05 (issue #78); regressione in RC-N01
+- **Stato:** RESOLVED
+- **Motivazione dello stato:** Corretto dalla PR di RC-B05; diventa VERIFIED dopo la revisione indipendente sullo SHA unito (§14.3)
 - **Dipendenze:** RC-B01
 - **Issue:** #78, #29
 - **Scheda:** RC-B05
@@ -1455,10 +1460,10 @@ Totale voci: **72**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 
 - **Criteri di accettazione:** Argomenti di avvio senza flag che nascondono l'automazione, con controprova
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** —
-- **Commit finale:** —
-- **Revisione indipendente:** —
-- **Data di chiusura:** —
+- **Evidenze della risoluzione:** `tests/browser/houseChrome.test.ts` (argomenti effettivi delle tre case, controprova sul bundle di `c34acad`; rifiuto della casa, corretto dopo la revisione 1 della #100, B-1…B-4) e `scripts/certification/rc-b05-electron.cjs` sull'app pacchettizzata; rimosso anche lo switch dell'app; DT-015
+- **Commit finale:** PR di RC-B05 (merge da annotare nella PR successiva)
+- **Revisione indipendente:** In attesa: revisione indipendente della PR di RC-B05, obbligatoria prima del merge
+- **Data di chiusura:** 22/12/2026
 
 ### FU-NP06-A
 
@@ -1801,6 +1806,151 @@ Totale voci: **72**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 38, BLOCKED 
 - **PR prevista:** PR di RC-M01
 - **Test richiesti:** T-M01-FU-02
 - **Criteri di accettazione:** Dopo il ritorno della rete il bot con auto-avvio parte una sola volta, solo in SIM; mai in REAL
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B05-A
+
+- **Titolo:** Chrome che segnala l'automazione non propone di salvare la password
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B05 (#29), DT-015
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/29
+- **Commit di riferimento:** c34acad
+- **Provider o componente:** src/browser/externalChrome.ts, src/betional/BetionalSession.ts, src/ex96/Ex96Session.ts
+- **Descrizione tecnica:** Con `--enable-automation`, predefinito e ripristinato dalla #78, Chrome non mostra la richiesta di salvataggio della password. Il login automatico legge i campi compilati da Chrome: restano usabili le password già salvate nel profilo e quelle digitate al momento, ma i messaggi «salve a senha no Chrome» indicano un passo non più proposto dalla pagina. Comportamento di Chrome dedotto dal suo codice pubblico, non provato con una pagina reale.
+- **Impatto funzionale:** Un nuovo utente deve digitare le credenziali a ogni login o aggiungerle dalla pagina password di Chrome
+- **Impatto finanziario potenziale:** Nessuno (nessun ordine senza sessione)
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N01
+- **Dipendenze:** RC-B05
+- **Issue:** #56
+- **Scheda:** RC-N01
+- **PR prevista:** PR di RC-N01
+- **Test richiesti:** T-N01-FU-01
+- **Criteri di accettazione:** Percorso di salvataggio provato con Chrome reale su una pagina locale; messaggi allineati
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Decisione del proprietario del 20/12/2026 (#78): non reintrodurre opzioni che nascondono l'automazione
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B05-B
+
+- **Titolo:** User agent fisso «Chrome/120 su Windows» nelle pagine Betfair
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B05 (#29), DT-015
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/29
+- **Commit di riferimento:** c34acad
+- **Provider o componente:** src/browser/externalChrome.ts, src/betfair/betfairSite.ts
+- **Descrizione tecnica:** Il Chrome esterno di Betfair dichiara una versione e un sistema fissi, diversi da quelli reali. Comportamento preesistente, serviva a ottenere il sito desktop. Non nasconde l'automazione, che la pagina legge da `navigator.webdriver`, ma dà un'identità non corretta.
+- **Impatto funzionale:** Possibili incoerenze del sito con versioni recenti di Chrome
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Basso: identità del browser non corretta
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N01
+- **Dipendenze:** RC-B05
+- **Issue:** #56
+- **Scheda:** RC-N01
+- **PR prevista:** PR di RC-N01
+- **Test richiesti:** T-N01-FU-02
+- **Criteri di accettazione:** User agent predefinito del browser installato, o motivazione registrata
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B05-C
+
+- **Titolo:** Fuse Electron non configurati: il pacchetto accetta --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** PR di RC-B05 (#29), DT-015
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/29
+- **Commit di riferimento:** c34acad
+- **Provider o componente:** package.json (electron-builder), pacchetti Linux e Windows
+- **Descrizione tecnica:** Chi può già avviare programmi come l'utente può aprire il debugger del processo principale o usare il binario come Node. DevTools e menu non bastano a impedirlo. Le certificazioni sull'artefatto usano oggi proprio questi due accessi: la chiusura richiede un metodo di prova alternativo.
+- **Impatto funzionale:** Nessuno
+- **Impatto finanziario potenziale:** Indiretto: un programma locale ostile può controllare l'app
+- **Impatto sulla sicurezza:** Medio, solo con accesso locale all'account dell'utente
+- **Gravità:** MEDIA
+- **Priorità:** P2
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N02
+- **Dipendenze:** RC-B05
+- **Issue:** #57
+- **Scheda:** RC-N02
+- **PR prevista:** PR di RC-N02
+- **Test richiesti:** T-N02-FU-05
+- **Criteri di accettazione:** Fuse chiusi nei pacchetti, con certificazione dell'artefatto ancora possibile
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B05-D
+
+- **Titolo:** Motivo del login non confermato attribuito a una richiesta non collegata
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #100, giro 2, o-1
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/100#issuecomment-7936335342
+- **Commit di riferimento:** 2bfcbcc
+- **Provider o componente:** src/browser/chromeLaunch.ts (watchProviderAccess, assertLoginNotRefused)
+- **Descrizione tecnica:** Se il login non è confermato e, dopo l'invio delle credenziali, la casa ha rifiutato (403, 429, 451) una richiesta non GET non collegata, per esempio telemetria, il motivo mostrato è il rifiuto della casa e non l'errore reale. Gli indirizzi di login reali non sono verificabili a livello 1.
+- **Impatto funzionale:** Messaggio impreciso; i login automatici si fermano fino a un'azione dell'utente
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Nessuno (effetto prudente)
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N01; osservazione non bloccante secondo il revisore
+- **Dipendenze:** RC-B05
+- **Issue:** #56
+- **Scheda:** RC-N01
+- **PR prevista:** PR di RC-N01
+- **Test richiesti:** T-N01-FU-03
+- **Criteri di accettazione:** Il rifiuto è attribuito solo alla richiesta delle credenziali, o motivazione registrata
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B05-E
+
+- **Titolo:** Betfair: richieste da una pagina rifiutata se lo stato è ancora connected
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #100, giro 2, o-2
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/100#issuecomment-7936335342
+- **Commit di riferimento:** 2bfcbcc
+- **Provider o componente:** src/browser/externalChrome.ts (fetchJson)
+- **Descrizione tecnica:** Per Betfair il blocco agisce sullo stato della sessione. Se è l'utente a portare Chrome su una pagina rifiutata mentre lo stato è ancora `connected`, letture e ordini possono partire da quella pagina, come prima di RC-B05. Betional e 96EX controllano invece ogni richiesta.
+- **Impatto funzionale:** Richieste destinate a fallire
+- **Impatto finanziario potenziale:** Basso: gli esiti incerti sono gestiti da RC-H01, senza secondo invio
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-N01; osservazione non bloccante secondo il revisore
+- **Dipendenze:** RC-B05
+- **Issue:** #56
+- **Scheda:** RC-N01
+- **PR prevista:** PR di RC-N01
+- **Test richiesti:** T-N01-FU-04
+- **Criteri di accettazione:** Nessuna richiesta parte da una pagina rifiutata; l'ordine non partito è NOT_SENT
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —

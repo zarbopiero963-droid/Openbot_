@@ -357,6 +357,11 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-N02-FU-02 | Windows | RC-N02 | FU-N03-A | Diagnosi del lock stale con PID riassegnato o EPERM permanente | Lock residuo da crash | PID vivo non OpenBot; EPERM simulato | Avvio | Diagnosi chiara all'utente; tempo di avvio documentato; nessuna perdita di dati | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza diagnosi solo initialized false | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-N02-FU-03 | Installazione | RC-N02 | FU-R03-A | Versione unica di electron-builder per Linux e Windows (o motivazione registrata) | package.json e workflow di packaging | Build deb, AppImage, NSIS e portable con la versione scelta | Packaging e install-smoke Linux/Windows; Agent37 sull'artefatto Linux | Artefatti presenti, install-smoke PASS, Agent37 PASS | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Versioni diverse senza motivazione → test statico rosso | CI Linux e Windows, Agent37 | Log test + run CI sullo SHA finale |
 | T-N02-FU-04 | Sicurezza | RC-N02 | FU-R03-B | Packaging senza risoluzione delle dipendenze a runtime | package.json, package-lock.json e workflow di packaging | electron-builder come devDependency bloccata | npm ci e packaging Linux/Windows | Nessun npx con risoluzione di dipendenze nei comandi di packaging; artefatti e install-smoke PASS | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Comando con npx --yes → test statico rosso | CI Linux e Windows, Agent37 | Log test + run CI sullo SHA finale |
+| T-N01-FU-01 | Integrazione | RC-N01 | FU-B05-A | Credenziali salvate con Chrome che segnala l'automazione | Chrome/Chromium reale, profilo isolato | Pagina di login locale simulata | Salvataggio dalla pagina password di Chrome, riavvio, apertura del login | Campi compilati da Chrome, oppure messaggio all'utente che descrive il passo realmente possibile | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Messaggio che chiede un salvataggio non proposto da Chrome → test rosso | CI vitest (mock/fixture) e Chromium locale, Linux e Windows | Log test + run CI sullo SHA finale |
+| T-N01-FU-02 | Unit | RC-N01 | FU-B05-B | Identità del browser nelle pagine Betfair | Avvio del Chrome esterno | Puppeteer simulato | Apertura della pagina | User agent predefinito del browser installato, o motivazione registrata | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Versione fissa diversa da quella installata → test rosso | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-N01-FU-03 | Unit | RC-N01 | FU-B05-D | Motivo mostrato quando il login non è confermato | Login non confermato e richiesta non collegata rifiutata | Puppeteer simulato | Telemetria della casa con 429 dopo l'invio; poi credenziali con 429 | Nel primo caso il motivo reale, nel secondo il rifiuto della casa | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Telemetria scambiata per rifiuto delle credenziali → test rosso | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-N01-FU-04 | Unit | RC-N01 | FU-B05-E | Richieste Betfair da una pagina rifiutata | Stato connected, pagina portata su un 403 | Puppeteer simulato | Lettura e ordine tramite il Chrome esterno | Nessuna richiesta parte dalla pagina rifiutata; ordine non inviato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Richiesta eseguita dalla pagina rifiutata → test rosso | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-N02-FU-05 | Sicurezza | RC-N02 | FU-B05-C | Fuse Electron nel pacchetto | Pacchetti Linux e Windows | electron-builder con fuse configurati | Avvio con --inspect, NODE_OPTIONS e ELECTRON_RUN_AS_NODE | Opzioni ignorate dal pacchetto; certificazione sull'artefatto ancora possibile con un metodo dichiarato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Pacchetto attuale: --inspect accettato (test rosso) | CI Linux e Windows, Agent37 | Log test + run CI sullo SHA finale |
 | T-O01-FU-01 | End-to-end | RC-O01 | FU-N03-B | Processi figli e2e terminati | Suite e2e cross-process | Figlio appeso simulato | Timeout del test | afterEach termina i figli; nessun processo residuo | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Senza la correzione il figlio resta vivo | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-B05-FU-01 | Concorrenza | RC-B05 | FU-B01-A | Login utente durante auto-relogin | Auto-relogin in corso | Mock del browser Betfair | Login dell'utente | Esito chiaro all'utente senza ripetizione silenziosa | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Comportamento attuale: fail-closed muto | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-B05-FU-02 | Sicurezza | RC-B05 | FU-B01-B | Blocco geolocalizzazione mantenuto | Login utente fallito | Mock del browser Betfair | Login non-utente successivo | Blocco mantenuto | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Epoca non azzerata → blocco rimosso | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
@@ -386,24 +391,24 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Documentale: 4
 - End-to-end: 4
 - Fault injection: 12
-- Installazione: 4
-- Integrazione: 16
+- Installazione: 5
+- Integrazione: 19
 - LIVE futura (solo pianificata): 1
 - Linux: 2
 - Negativi: 40
 - Performance: 2
-- Persistenza: 7
+- Persistenza: 10
 - REAL read-only: 32
 - Regressione: 40
 - Rollback: 2
 - SIM: 12
 - Sandbox: 4
-- Sicurezza: 26
+- Sicurezza: 28
 - Stabilità: 3
-- Unit: 101
+- Unit: 104
 - Windows: 7
-- Totale test pianificati: 365 (315 nella tabella principale + 50 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 365/365; con soglia PROPOSTA in attesa di decisione: 0/365; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/365. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 31
+- Totale test pianificati: 370 (315 nella tabella principale + 55 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 370/370; con soglia PROPOSTA in attesa di decisione: 0/370; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/370. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 19; follow-up integrati in schede esistenti: 36
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

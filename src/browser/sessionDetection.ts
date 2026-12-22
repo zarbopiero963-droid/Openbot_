@@ -1,3 +1,4 @@
+import { isBetfairHost } from '../betfair/betfairSite'
 import type { Cookie, Session, WebContents } from 'electron'
 import {
   isPageLoggedIn,
@@ -38,11 +39,6 @@ const LOGIN_URL_PATTERNS = [
   'sso/login'
 ]
 
-function isBetfairHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase()
-  return lower.includes('betfair.com') || lower.includes('betfair.bet.br')
-}
-
 export function isSessionCookieName(name: string): boolean {
   const lower = name.toLowerCase()
   if (SESSION_COOKIE_NAMES.has(name) || SESSION_COOKIE_NAMES.has(lower)) return true
@@ -64,8 +60,7 @@ export function isBetfairExchangeUrl(url: string): boolean {
     if (!isBetfairHost(parsed.hostname)) return false
     return !isBetfairLoginUrl(url)
   } catch {
-    const lower = url.toLowerCase()
-    return lower.includes('betfair') && !isBetfairLoginUrl(lower)
+    return false
   }
 }
 
