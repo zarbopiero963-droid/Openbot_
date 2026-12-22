@@ -106,7 +106,7 @@ HH="$W/harness-home"; mkdir -p "$HH"
 ( cd "$HH" && HOME="$HH" timeout 120s env -u XDG_CONFIG_HOME ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" "$ASAR/out/main/index.js" > "$W/harness-new.log" 2>&1 ); RN=$?
 sed 's/^/  harness-new| /' harness-new.log
 check "installed bundle: harness exit 0" '[ "$RN" = 0 ]'
-check "installed bundle: IN-PROCESS TOTAL PASS=19 FAIL=0" 'grep -q "IN-PROCESS TOTAL PASS=19 FAIL=0" harness-new.log'
+check "installed bundle: IN-PROCESS TOTAL PASS=20 FAIL=0" 'grep -q "IN-PROCESS TOTAL PASS=20 FAIL=0" harness-new.log'
 ( cd "$HH" && HOME="$HH" timeout 120s env -u XDG_CONFIG_HOME ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" /opt/OpenBot/resources/app.asar/out/main/index.js > "$W/harness-old.log" 2>&1 ); RO=$?
 sed 's/^/  harness-old| /' harness-old.log
 check "positive control: same harness on the old host bundle (read-only) fails: the engine and the adapters send orders above the limits" '[ "$RO" != 0 ] && grep -q "FAIL  compiled: stake above the maximum" harness-old.log && grep -q "FAIL  compiled: LAY riskier than allowed -> not sent by the 6 adapters - sent: Betfair, 96EX, Betional, Magic, BetDEX, 4casters" harness-old.log && ! grep -q "TOTAL PASS=.*FAIL=0" harness-old.log'

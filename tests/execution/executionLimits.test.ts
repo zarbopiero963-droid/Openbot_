@@ -96,6 +96,16 @@ describe('T-B04-01 — limits on an order started directly, outside the bot cycl
     await expectRefused({ marketId: 'b' }, 'exposição máxima')
   })
 
+  it('an order settled today counts in the daily number; an uncertain one without provider id counts on its market', async () => {
+    await limits({ dailyLimit: 1 })
+    await store({ status: 'SETTLED', result: 1, settledAt: new Date().toISOString() })
+    await expectRefused({}, 'limite diário')
+    await limits({ dailyLimit: 5 })
+    engine.setMode('SIMULATION') // in REAL an uncertain order without reference also turns the kill switch on
+    await store({ strategyId: 's', eventId: 'e', marketId: 'new', selectionId: 'y', status: 'UNKNOWN', externalBetId: undefined, mode: 'SIMULATION' })
+    await expectRefused({}, 'nesta estratégia/jogo/mercado')
+  })
+
   it('refusing keeps the order possible later', async () => {
     await limits({ maxStake: 5 })
     await expectRefused({}, 'excede limite')
@@ -181,6 +191,38 @@ describe('daily loss', () => {
     await settled(undefined, { side: 'LAY', odds: 5, stake: 24 })
     await settled(500, { mode: 'SIMULATION' })
     await expectRefused({}, 'perda diária')
+  })
+})
+
+describe('clearing the history does not free the limits', () => {
+  const today = new Date().toISOString()
+  const old = '2026-01-02T10:00:00.000Z'
+  it.each([
+    ['open', { status: 'ACCEPTED', placedAt: old }, 0], ['partly open', { status: 'UNMATCHED', placedAt: old }, 0],
+    ['pending', { status: 'PENDING', placedAt: old }, 0], ['uncertain', { status: 'UNKNOWN', placedAt: old }, 0],
+    ['settled today', { status: 'SETTLED', placedAt: old, settledAt: today }, 0],
+    ['placed today', { status: 'SETTLED', placedAt: today, settledAt: today }, 0],
+    ['placed today, inconsistent settlement date', { status: 'SETTLED', placedAt: today, settledAt: old }, 0],
+    ['cancelled today', { status: 'CANCELLED', placedAt: today }, 0],
+    ['rejected by the provider today', { status: 'REJECTED', placedAt: today }, 0],
+    ['never sent today', { status: 'REJECTED', placedAt: today, externalBetId: undefined }, 1],
+    ['settled before today', { status: 'SETTLED', placedAt: old, settledAt: old }, 1],
+    ['lapsed before today', { status: 'LAPSED', placedAt: old }, 1]
+  ] as const)('%s', async (_name, over, deleted) => {
+    await store(over)
+    const ids = (await storage.getBets()).map((bet) => bet.id)
+    expect(await storage.deleteBets([...ids, 'missing'])).toBe(deleted)
+    expect(await storage.getBets()).toHaveLength(1 - deleted)
+  })
+
+  it('exposure and loss of today still refuse the next order', async () => {
+    await limits({ maxExposure: 15, maxDailyLoss: 100 })
+    expect((await sent({ marketId: 'a' })).calls).toBe(1)
+    await store({ status: 'SETTLED', result: -95, settledAt: today })
+    await storage.deleteBets((await storage.getBets()).map((bet) => bet.id))
+    await expectRefused({ marketId: 'b' }, 'exposição máxima')
+    await limits({ maxExposure: 1000 })
+    await expectRefused({ marketId: 'b' }, 'perda diária')
   })
 })
 

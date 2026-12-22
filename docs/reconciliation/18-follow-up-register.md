@@ -77,6 +77,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-B04-A | Esposizione REAL: prezzo limite, prezzo inviato e residuo non conservati | P1 | COVERED_BY_EXISTING_CARD | RC-C02 | #15 |
 | FU-B04-B | Limiti operativi non modificabili dalla UI | P2 | COVERED_BY_EXISTING_CARD | RC-Q01 | #71 |
 | FU-B04-C | Limiti aggregati per casa e non per conto | P2 | COVERED_BY_EXISTING_CARD | RC-I02 | #53 |
+| FU-B04-D | Betfair: ordine LAPSED o CANCELLED con parte abbinata fuori dall'esposizione | P1 | COVERED_BY_EXISTING_CARD | RC-C02 | #15 |
 | FU-A37-A | Script Agent37 fuori repository e gestione manuale dello spazio disco | P2 | COVERED_BY_EXISTING_CARD | RC-G05, RC-M02 | #42, #58 |
 | FU-GOV-A | Conferma del proprietario della trascrizione del mandato del 21/12/2026 | P2 | VERIFIED | — | #4 |
 | FU-GOV-B | Priorità di ripresa di una PR sbloccata (BLOCKED) | P3 | VERIFIED | — | #4 |
@@ -91,7 +92,7 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-DOC-H | Conteggi e storico superati (13-conteggio, README, 16-nextplay §13.6, issue #30, piè di pagina delle schede) | P3 | VERIFIED | — | #4 |
 | FU-DOC-I | Mappatura sfalsata delle osservazioni della #80 e citazioni ambigue o-N senza giro | P3 | VERIFIED | — | #4 |
 
-Totale voci: **70**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 36, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 10, P2 29, P3 30.
+Totale voci: **71**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 37, BLOCKED 7, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 20, NOT_APPLICABLE 1. Per priorità: P0 1, P1 11, P2 29, P3 30.
 
 ## 3. Schede delle voci
 
@@ -1669,9 +1670,9 @@ Totale voci: **70**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 36, BLOCKED 
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/27
 - **Commit di riferimento:** 2466d98
 - **Provider o componente:** src/storage/index.ts (tabella bets), src/execution/ExecutionEngine.ts
-- **Descrizione tecnica:** Le righe REAL hanno una sola quantità e una sola quota. Per un LAY abbinato in parte a una quota migliore il residuo aperto conta alla quota abbinata; per un ordine take_only con esito incerto conta la quota del segnale, non quella inviata. L'esposizione usata dai limiti può quindi essere inferiore a quella reale. L'ordine stesso non supera mai il limite: l'adapter controlla il prezzo inviato.
+- **Descrizione tecnica:** Le righe REAL hanno una sola quantità e una sola quota. Per un LAY abbinato in parte a una quota migliore il residuo aperto conta alla quota abbinata; per un ordine take_only con esito incerto conta la quota del segnale, non quella inviata. La riconciliazione aggiorna quota e quantità solo in SIM, quindi il valore resta errato fino alla liquidazione (O-1 della revisione #98 giro 1). L'esposizione usata dai limiti può quindi essere inferiore a quella reale. L'ordine stesso non supera mai il limite: l'adapter controlla il prezzo inviato.
 - **Impatto funzionale:** Limiti di esposizione meno precisi in questi due casi
-- **Impatto finanziario potenziale:** Esposizione LAY sottostimata fino alla riconciliazione
+- **Impatto finanziario potenziale:** Esposizione LAY sottostimata fino alla liquidazione
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P1 — integrità dell'esposizione, prerequisito del REAL
@@ -1682,7 +1683,7 @@ Totale voci: **70**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 36, BLOCKED 
 - **Scheda:** RC-C02
 - **PR prevista:** PR di RC-C02
 - **Test richiesti:** T-C02-FU-03
-- **Criteri di accettazione:** Esposizione = abbinato alla quota abbinata + residuo alla quota limite; righe incerte al prezzo inviato, anche dopo il riavvio
+- **Criteri di accettazione:** Esposizione = abbinato alla quota abbinata + residuo alla quota limite; righe incerte al prezzo inviato, anche dopo il riavvio e dopo la riconciliazione
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
@@ -1741,6 +1742,35 @@ Totale voci: **70**. Per stato: PLANNED 4, COVERED_BY_EXISTING_CARD 36, BLOCKED 
 - **PR prevista:** PR di RC-I02
 - **Test richiesti:** T-I02-FU-01
 - **Criteri di accettazione:** Esposizione e perdita del giorno calcolate per conto; nessuna compensazione tra conti
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-B04-D
+
+- **Titolo:** Betfair: ordine LAPSED o CANCELLED con parte abbinata fuori dall'esposizione
+- **Data di individuazione:** 22/12/2026
+- **Fonte originale:** Revisione indipendente della PR #98 giro 1, O-2 (commento 7933083703)
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/98#issuecomment-7933083703
+- **Commit di riferimento:** 2466d98
+- **Provider o componente:** src/execution/SettlementService.ts (mapOrderSnapshotToStatus), src/betfair/responseParser.ts (classifyBetfairOrder)
+- **Descrizione tecnica:** Un ordine Betfair chiuso come LAPSED o CANCELLED dopo un abbinamento parziale ha matchedStake maggiore di zero, ma mapOrderSnapshotToStatus ignora la quantità: la riga diventa LAPSED o CANCELLED, con risultato 0, e la parte abbinata esce dall'esposizione e dalla perdita del giorno. 96EX gestisce già il caso (mapOfferState). Comportamento preesistente.
+- **Impatto funzionale:** Scommessa abbinata registrata come chiusa senza esito
+- **Impatto finanziario potenziale:** Esposizione e perdita del giorno sottostimate per la parte abbinata
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** MEDIA
+- **Priorità:** P1 — integrità dell'esposizione, prerequisito del REAL
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-C02 (persistenza di abbinato e residuo), da chiudere prima di ogni uso REAL
+- **Dipendenze:** RC-C01
+- **Issue:** #15
+- **Scheda:** RC-C02
+- **PR prevista:** PR di RC-C02
+- **Test richiesti:** T-C02-FU-04
+- **Criteri di accettazione:** La parte abbinata resta ACCEPTED con la quantità e la quota abbinate fino alla liquidazione; LAPSED o CANCELLED solo con abbinato zero
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —

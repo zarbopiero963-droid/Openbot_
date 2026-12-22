@@ -557,21 +557,29 @@ export class StorageManager {
     runSql('DELETE FROM strategies WHERE id = ? AND bookmaker = ?', [strategyId, this.bookmaker])
   }
 
+  /**
+   * Clears history rows and returns how many were deleted. RC-B04: orders still open or uncertain, and
+   * those placed or settled today (UTC), are kept, because the operating limits are computed from them.
+   */
   async deleteBets(ids: string[]): Promise<number> {
     if (!this.initialized || !this.bookmaker) return 0
 
     const betIds = [...new Set(ids.map((id) => String(id).trim()).filter(Boolean))]
     if (betIds.length === 0) return 0
 
+    let deleted = 0
     for (let index = 0; index < betIds.length; index += 400) {
       const chunk = betIds.slice(index, index + 400)
-      runSql(
-        `DELETE FROM bets WHERE bookmaker = ? AND id IN (${chunk.map(() => '?').join(', ')})`,
-        [this.bookmaker, ...chunk]
-      )
+      const where = `bookmaker = ? AND id IN (${chunk.map(() => '?').join(', ')}) AND (
+          (status = 'REJECTED' AND TRIM(COALESCE(external_bet_id, '')) = '')
+          OR (status IN ('SETTLED', 'REJECTED', 'LAPSED', 'CANCELLED', 'VOIDED')
+            AND placed_at < date('now') AND COALESCE(settled_at, placed_at) < date('now')))`
+      const params = [this.bookmaker, ...chunk]
+      deleted += queryGet<{ count: number }>(`SELECT COUNT(*) AS count FROM bets WHERE ${where}`, params)?.count ?? 0
+      runSql(`DELETE FROM bets WHERE ${where}`, params)
     }
 
-    return betIds.length
+    return deleted
   }
 
   async getBets(filter?: {

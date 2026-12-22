@@ -35,7 +35,7 @@ const fakeRequire = (id) => (id === 'electron' ? electronStub : req(id))
 const m = { exports: {} }
 const names = ['registerIpcHandlers', 'appOrchestrator', 'storageManager', 'executionEngine', 'settlementService', 'killSwitch', 'realGate',
   'BetfairProvider', 'Ex96Provider', 'BetionalProvider', 'MagicMarketsProvider', 'BetdexProvider', 'FourcastersProvider',
-  'betfairBrowser', 'authManager', 'externalChromeSession', 'ex96Session', 'betionalSession', 'magicApiKeyStore', 'betdexCredentialStore', 'fourcastersCredentialStores']
+  'betfairBrowser', 'authManager', 'externalChromeSession', 'ex96Session', 'betionalSession', 'magicApiKeyStore', 'betdexCredentialStore', 'fourcastersCredentialStores', 'runSql']
 const footer = `\n;module.exports.__b04 = { ${names.map((n) => `${n}: typeof ${n} === "undefined" ? undefined : ${n}`).join(', ')} };\n`
 new Function('require', 'module', 'exports', '__dirname', '__filename', fs.readFileSync(bundlePath, 'utf8') + footer)(fakeRequire, m, m.exports, path.dirname(bundlePath), bundlePath)
 const b = m.exports.__b04
@@ -130,7 +130,7 @@ const defaults = { maxStake: 500, maxExposure: 1000, maxDailyLoss: 1000, dailyLi
 const limits = (o) => b.storageManager.saveSettings({ ...defaults, ...o })
 let row = 0
 const store = (o) => b.storageManager.saveBet({ id: 'r' + ++row, strategyId: 'other', strategyName: 'O', eventId: 'e2', eventName: 'C v D', marketId: 'm' + row, marketName: 'M', selectionId: 'x', selectionName: 'X', side: 'BACK', odds: 2, stake: 10, status: 'ACCEPTED', mode: 'REAL', placedAt: new Date().toISOString(), externalBetId: 'p' + row, ...o }, 'key-' + row)
-const clear = async () => b.storageManager.deleteBets((await b.storageManager.getBets()).map((bet) => bet.id))
+const clear = async () => b.runSql('DELETE FROM bets') // direct: clearing the history keeps the rows the limits need
 const real = async () => { await ipc('app:set-live', true, 'ATIVAR LIVE').catch(() => {}); return ipc('app:set-mode', 'REAL', true) }
 
 /** Separate process: one order of 10 on the given market, then exit. An optional maxExposure is saved first. */
@@ -187,6 +187,13 @@ async function main() {
   await store({ status: 'SETTLED', result: 500, settledAt: new Date().toISOString(), mode: 'SIMULATION' })
   check('compiled: loss of today plus the new risk above the daily maximum -> refused', refusedByLimit(await execute({})))
   check('compiled: counter-proof, within the daily maximum -> sent', (await execute({ stake: 5 })).calls === 1)
+  await clear()
+
+  await limits({ maxExposure: 15 })
+  await store({ status: 'UNKNOWN' })
+  await store({ status: 'SETTLED', result: -5, settledAt: '2026-01-02T12:00:00.000Z', placedAt: '2026-01-02T10:00:00.000Z' })
+  const cleared = await ipc('bets:clear', (await b.storageManager.getBets()).map((bet) => bet.id))
+  check('compiled: clearing the history deletes the old settled order, keeps the uncertain one and its exposure', cleared === 1 && refusedByLimit(await execute({})))
   await clear()
 
   await limits({ maxSimultaneousBets: 1 })

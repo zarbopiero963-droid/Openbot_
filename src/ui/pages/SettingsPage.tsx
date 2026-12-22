@@ -1104,6 +1104,12 @@ export function SettingsPage({
             </span>
           </div>
           <div className="bolt-settings__item">
+            <span className="bolt-settings__label">Apostas por estratégia, jogo e mercado</span>
+            <span className="bolt-settings__value">
+              {settings.maxBetsPerGame}
+            </span>
+          </div>
+          <div className="bolt-settings__item">
             <span className="bolt-settings__label">Apostas abertas por estratégia</span>
             <span className="bolt-settings__value">
               {settings.maxSimultaneousBets}
