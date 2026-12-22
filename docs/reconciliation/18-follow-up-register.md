@@ -2481,7 +2481,7 @@ Totale voci: **99**. Per stato: COVERED_BY_EXISTING_CARD 54, BLOCKED 8, WAITING_
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/105#issuecomment-7948705470
 - **Commit di riferimento:** f6aab75
 - **Provider o componente:** src/storage/index.ts (getUnsettedBets), src/execution/SettlementService.ts
-- **Descrizione tecnica:** Osservazione o-1. Il controllo di liquidazione esclude le righe UNMATCHED. RC-C02 include quelle con una parte abbinata nota. Se all'ultima lettura nulla era abbinato, e l'offerta si abbina e si liquida mentre l'applicazione è chiusa, 96EX la restituisce solo nella lista delle liquidate, che per quella riga non viene letta. Preesistente.
+- **Descrizione tecnica:** Osservazione o-1. Il controllo di liquidazione esclude le righe UNMATCHED. RC-C02 include quelle con una parte abbinata nota. Se all'ultima lettura nulla era abbinato, e l'offerta si abbina e si liquida mentre l'applicazione è chiusa, 96EX la restituisce solo nella lista delle liquidate, che per quella riga non viene letta. Preesistente. Inoltre una voce CANCELLED con abbinato zero non chiude una riga PENDING, UNKNOWN o ACCEPTED di cui la quantità non è nota: resta esposta, benché il dato basti a dire che nulla è stato abbinato (o-3 della revisione #105, giro 3).
 - **Impatto funzionale:** Riga UNMATCHED senza limite di tempo, risultato mancante
 - **Impatto finanziario potenziale:** Nessuno: l'esposizione resta contata (prudente), ma riduce i limiti disponibili
 - **Impatto sulla sicurezza:** Nessuno

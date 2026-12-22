@@ -349,6 +349,8 @@ function isDatabaseIntegrityError(error: unknown): boolean {
   return /file is not a database|malformed|integrity_check|disk image/i.test(message)
 }
 
+const MODE_WRITES_CLOSE_MS = 2000
+
 export class StorageManager {
   private initialized = false
   private dbPath?: string
@@ -2039,6 +2041,10 @@ export class StorageManager {
   }
 
   async close(): Promise<void> {
+    // The changes of mode still waiting for the order lock; not longer than this, the application is closing.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([this.modeWrites, new Promise<void>((resolve) => { timer = setTimeout(resolve, MODE_WRITES_CLOSE_MS) })])
+    clearTimeout(timer)
     closeDatabase()
     this.initialized = false
   }

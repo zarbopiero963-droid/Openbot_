@@ -141,16 +141,20 @@ export function betdexSettledProfit(
 ): number | undefined {
   if (order.status === 'Voided' || order.status === 'Push') return 0
   if (!SETTLED.has(order.status)) return undefined
+  // RC-C02: a sum that lacks a trade, or the result of one, is not the result of the order.
+  const { matchedStake: matched } = betdexQuantities(order, trades)
+  if (matched === undefined) return undefined
 
   const fromTrades = trades
     .map((trade) => trade.profitLoss)
     .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
 
+  if (fromTrades.length > 0 && fromTrades.length < trades.length) return undefined
+
   let gross: number
   if (fromTrades.length > 0) {
     gross = fromTrades.reduce((sum, value) => sum + value, 0)
   } else {
-    const matched = betdexMatchedStake(order, trades)
     const price = betdexAveragePrice(order, trades) ?? Number(order.price)
     const win = side === 'LAY' ? matched : matched * (price - 1)
     const loss = side === 'LAY' ? -matched * (price - 1) : -matched

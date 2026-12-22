@@ -156,6 +156,22 @@ describe('T-C01-01 — one event per transition, in the same transaction', () =>
     expect(events().filter((e) => e.event_type === 'MODE').map((e) => [e.from_status, e.to_status])).toEqual(changes)
   })
 
+  it('changes of mode waiting for the lock are written before the storage closes, which does not wait forever', async () => {
+    let free = (): void => {}
+    const busy = storage.withOrderExecutionLock(() => new Promise<void>((resolve) => { free = resolve }))
+    await vi.waitFor(() => expect(existsSync(`${path()}.order.lock`)).toBe(true))
+    const waiting = [storage.recordModeChange('SIMULATION', 'REAL', 'OPERATOR'), storage.recordModeChange('REAL', 'SIMULATION', 'OPERATOR')]
+    setTimeout(() => free(), 100)
+    await storage.close()
+    await Promise.all([busy, ...waiting])
+    await storage.initialize(dir)
+    expect(events().filter((e) => e.event_type === 'MODE')).toHaveLength(2)
+    vi.spyOn(storage, 'withOrderExecutionLock').mockReturnValue(new Promise(() => {}))
+    void storage.recordModeChange('SIMULATION', 'REAL', 'OPERATOR')
+    await storage.close()
+    vi.restoreAllMocks()
+  })
+
   it('a change of mode never overwrites what another process stored meanwhile', async () => {
     await storage.saveBet(bet('b1'))
     const file = readFileSync(path())

@@ -56,6 +56,12 @@ describe('betdexMatchedStake', () => {
 })
 
 describe('betdexSettledProfit', () => {
+  it('not known while a trade lacks its result, or the trades are not the whole order', () => {
+    expect(betdexSettledProfit(order('Won'), [trade(4, 2, 4), trade(6, 2)], 'BACK')).toBeUndefined()
+    expect(betdexSettledProfit(order('Won', { stake: 10, stakeUnmatched: 0 }), [trade(4, 2, 4)], 'BACK')).toBeUndefined()
+    expect(betdexSettledProfit(order('Won', { stake: 10, stakeUnmatched: 0 }), [trade(4, 2, 4), trade(6, 2, 6)], 'BACK')).toBe(9.9)
+  })
+
   it('usa o P/L dos trades e desconta 1% do lucro', () => {
     expect(betdexSettledProfit(order('Won'), [trade(10, 2.5, 15)], 'BACK')).toBe(14.85)
   })

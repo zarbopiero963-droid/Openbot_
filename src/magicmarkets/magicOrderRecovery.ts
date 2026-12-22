@@ -144,7 +144,7 @@ export function magicOrderQuantities(order: MagicOrder): { matchedStake?: number
   const aggregate = magicUsdtAmount(order.stake)
   // A void takes stake away from the aggregate, not from the bets.
   if (aggregate !== undefined && fromBets !== undefined && fromBets - aggregate >= 0.01 && !status.endsWith('_void')) return {}
-  const matchedStake = aggregate ?? fromBets
+  const matchedStake = aggregate ?? (status.endsWith('_void') ? undefined : fromBets)
   return matchedStake === undefined ? {} : { matchedStake, remainingStake: 0 }
 }
 

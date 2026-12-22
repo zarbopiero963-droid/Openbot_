@@ -626,6 +626,16 @@ describe('T-C02-01, T-C02-FU-01…05 — incomplete or contradictory quantities 
     }
   })
 
+  it.each([['full_void', 'VOIDED'], ['partial_void', 'ACCEPTED']])('Magic Markets %s without a total: the bets are the ones before the void, no result on them', async (status, expected) => {
+    vi.spyOn(magicApi, 'getBetTypeWinlossGrid').mockResolvedValue(undefined as never)
+    await reopen('magicmarkets')
+    await save({ stake: 10, status: 'ACCEPTED' })
+    h.order = { ...magicWon, status, closed: true, stake: null, bets: [{ got_price: 2, got_stake: ['USDT', 5] }] }
+    expect(await service.settleOpenBets(storage, [game])).toBe(0)
+    expect(await bet()).toMatchObject({ status: expected })
+    await expectExposure(expected === 'VOIDED' ? 0 : 10)
+  })
+
   it('an older row the bookmaker says nothing about: result on the requested stake, as before', async () => {
     await save({ stake: 10, status: 'ACCEPTED' })
     runSql('UPDATE bets SET limit_odds = NULL')
