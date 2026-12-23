@@ -1,3 +1,4 @@
+import { AccountMemory } from '../execution/accountMemory'
 import { closedWithoutMatchedAmount, type OrderEvidence, type OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
@@ -99,18 +100,26 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
   }
 
   private connected = false
-  private balance = 0
-  private balanceFetchedAt = 0
   private readonly balanceCacheMs = 15000
-  private minBetSize = EX96_DEFAULT_MIN_BET
-  private currencyCode = EX96_DEFAULT_CURRENCY
-  private catalogueCache = new Map<string, { at: number; catalogues: Ex96MarketCatalogue[] }>()
-  private marketCache = new Map<string, Market[]>()
-  private resolutionCache = new Map<
-    string,
-    { market: Market; selectionId: string; selectionName: string; odds: number } | null
-  >()
-  private priceCache = new Map<string, Ex96MarketPrices>()
+  private readonly memories = new AccountMemory(() => ({
+    balance: 0,
+    balanceFetchedAt: 0,
+    minBetSize: EX96_DEFAULT_MIN_BET,
+    currencyCode: EX96_DEFAULT_CURRENCY,
+    currencyRead: false,
+    catalogueCache: new Map<string, { at: number; catalogues: Ex96MarketCatalogue[] }>(),
+    marketCache: new Map<string, Market[]>(),
+    resolutionCache: new Map<
+      string,
+      { market: Market; selectionId: string; selectionName: string; odds: number } | null
+    >(),
+    priceCache: new Map<string, Ex96MarketPrices>()
+  }))
+
+  private get memory() {
+    return this.memories.of(ex96Session.account)
+  }
+
 
   capabilities(): ProviderCapabilities {
     return schemaGuard.capabilities('ex96', CAPABILITIES)
@@ -121,26 +130,27 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
   }
 
   getCachedBalance(): number {
-    return this.balance
+    return this.memory.balance
   }
 
   getMinBetSize(): number {
-    return this.minBetSize
+    return this.memory.minBetSize
   }
 
   getCurrencyCode(): string {
-    return this.currencyCode
+    return this.memory.currencyCode
   }
 
   invalidateBalanceCache(): void {
-    this.balanceFetchedAt = 0
+    this.memory.balanceFetchedAt = 0
   }
 
   clearMarketCache(): void {
-    this.catalogueCache.clear()
-    this.marketCache.clear()
-    this.resolutionCache.clear()
-    this.priceCache.clear()
+    const memory = this.memory
+    memory.catalogueCache.clear()
+    memory.marketCache.clear()
+    memory.resolutionCache.clear()
+    memory.priceCache.clear()
   }
 
   async connect(): Promise<void> {
@@ -148,9 +158,9 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     this.connected = ex96Session.isConnected()
     if (this.connected) {
       await this.loadCurrency()
-      this.balance = await this.getBalance()
+      const balance = await this.getBalance()
       logger.info(
-        `96EX conectada — saldo: ${this.balance} ${this.currencyCode} (mín. ${this.minBetSize})`,
+        `96EX conectada — saldo: ${balance} ${this.getCurrencyCode()} (mín. ${this.getMinBetSize()})`,
         'Ex96Provider'
       )
     }
@@ -162,46 +172,51 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
   }
 
   private async loadCurrency(): Promise<void> {
+    const memory = this.memory
     const result = await ex96Session.requestJson('/customer/api/currency')
     if (!result.ok || !result.data || typeof result.data !== 'object') return
     schemaGuard.observe('ex96', 'currency', result.data)
     const currency = result.data as { minBetSize?: unknown; currencyCode?: unknown }
+    memory.currencyRead = true
     const min = Number(currency.minBetSize)
-    if (Number.isFinite(min) && min > 0) this.minBetSize = min
+    if (Number.isFinite(min) && min > 0) memory.minBetSize = min
     if (typeof currency.currencyCode === 'string' && currency.currencyCode.trim()) {
-      this.currencyCode = currency.currencyCode.trim()
+      memory.currencyCode = currency.currencyCode.trim()
     }
   }
 
   async getBalance(): Promise<number> {
+    const memory = this.memory
     const now = Date.now()
-    if (now - this.balanceFetchedAt < this.balanceCacheMs) return this.balance
+    if (now - memory.balanceFetchedAt < this.balanceCacheMs) return memory.balance
     if (!ex96Session.isConnected() && ex96Session.getStatus().status !== 'connecting') {
-      if (!ex96Session.getStatus().opened) return this.balance
+      if (!ex96Session.getStatus().opened) return memory.balance
     }
     try {
-      // Otherwise asked only when connecting: a block would never be lifted.
-      if (schemaGuard.drifts('ex96').some(({ endpoint }) => endpoint === 'currency')) await this.loadCurrency()
+      // The limits of the account in use, also after a sign-in made on the page. While blocked, asked again:
+      // otherwise the block would never be lifted.
+      if (!memory.currencyRead || schemaGuard.drifts('ex96').some(({ endpoint }) => endpoint === 'currency')) await this.loadCurrency()
       const result = await ex96Session.requestJson('/customer/api/account/balance')
       if (result.ok && result.data && typeof result.data === 'object') {
         schemaGuard.observe('ex96', 'balance', result.data)
         const row = result.data as { balance?: unknown; avBalance?: unknown }
         const value = Number(row.avBalance ?? row.balance)
         if (Number.isFinite(value)) {
-          this.balance = value
-          this.balanceFetchedAt = now
-          return this.balance
+          memory.balance = value
+          memory.balanceFetchedAt = now
+          return memory.balance
         }
       }
     } catch (err) {
       logger.warning(`Erro ao obter saldo 96EX: ${String(err)}`, 'Ex96Provider')
     }
-    return this.balance
+    return memory.balance
   }
 
   /** null: the house gave no usable answer. Not cached, and not the same as an event without markets. */
   private async getCatalogues(eventId: string): Promise<Ex96MarketCatalogue[] | null> {
-    const cached = this.catalogueCache.get(eventId)
+    const memory = this.memory
+    const cached = memory.catalogueCache.get(eventId)
     if (cached && Date.now() - cached.at < CATALOGUE_TTL_MS) return cached.catalogues
 
     const details = await ex96Session.requestJson(
@@ -228,7 +243,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       schemaGuard.obtained('ex96', 'eventTabs')
     }
 
-    this.catalogueCache.set(eventId, { at: Date.now(), catalogues })
+    memory.catalogueCache.set(eventId, { at: Date.now(), catalogues })
     return catalogues
   }
 
@@ -238,6 +253,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     allowStaleFallback = true,
     maxAgeMs = PRICE_MAX_AGE_MS
   ): Promise<Map<string, Ex96MarketPrices>> {
+    const memory = this.memory
     const prices = new Map<string, Ex96MarketPrices>()
     if (marketIds.length === 0) return prices
     const targets = marketIds.map((marketId) => ({ marketId, eventId }))
@@ -259,7 +275,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
           if (parsed) {
             parsed.quotedAt = item.at
             prices.set(parsed.marketId, parsed)
-            this.priceCache.set(parsed.marketId, parsed)
+            memory.priceCache.set(parsed.marketId, parsed)
           }
         } catch {
           // ignore malformed frame
@@ -289,7 +305,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
             if (parsed) {
               parsed.quotedAt = item.at
               prices.set(parsed.marketId, parsed)
-              this.priceCache.set(parsed.marketId, parsed)
+              memory.priceCache.set(parsed.marketId, parsed)
             }
           } catch {
             // ignore
@@ -309,7 +325,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     if (allowStaleFallback) {
       for (const marketId of marketIds) {
         if (prices.has(marketId)) continue
-        const cached = this.priceCache.get(marketId)
+        const cached = memory.priceCache.get(marketId)
         if (cached) prices.set(marketId, cached)
       }
     }
@@ -317,7 +333,8 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
   }
 
   async getMarkets(eventId: string): Promise<Market[]> {
-    const cached = this.marketCache.get(eventId)
+    const memory = this.memory
+    const cached = memory.marketCache.get(eventId)
     if (cached && cached.length > 0) return cached
     const catalogues = await this.getCatalogues(eventId)
     if (!catalogues?.length) return []
@@ -326,12 +343,13 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       catalogues.slice(0, 40).map((item) => item.marketId)
     )
     const markets = buildMarkets(eventId, catalogues, prices)
-    this.marketCache.set(eventId, markets)
+    memory.marketCache.set(eventId, markets)
     return markets
   }
 
   async getMarketData(marketId: string): Promise<Market> {
-    const cachedMarket = [...this.marketCache.values()].flat().find((market) => market.id === marketId)
+    const memory = this.memory
+    const cachedMarket = [...memory.marketCache.values()].flat().find((market) => market.id === marketId)
     if (!cachedMarket) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado no catálogo 96EX`)
     let catalogues: Ex96MarketCatalogue[] | null
     try {
@@ -349,7 +367,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     if (!market?.selections.some((selection) => selection.backOffers?.length || selection.layOffers?.length)) {
       throw new ProviderError('DATA_UNAVAILABLE', `96EX: preços e quantidades atuais do mercado ${marketId} não disponíveis`)
     }
-    return { ...market, minStake: this.minBetSize }
+    return { ...market, minStake: memory.minBetSize }
   }
 
   async resolveMarketSelection(
@@ -359,6 +377,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     side: 'BACK' | 'LAY',
     context?: MarketResolveContext
   ): Promise<{ market: Market; selectionId: string; selectionName: string; odds: number } | null> {
+    const memory = this.memory
     let effectiveMarketKey = marketKey
     let effectiveSelection = selectionTemplate
 
@@ -391,11 +410,11 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       context?.awayScore ?? ''
     ].join('|')
 
-    if (this.resolutionCache.has(cacheKey)) {
-      return this.resolutionCache.get(cacheKey) ?? null
+    if (memory.resolutionCache.has(cacheKey)) {
+      return memory.resolutionCache.get(cacheKey) ?? null
     }
 
-    this.marketCache.delete(eventId)
+    memory.marketCache.delete(eventId)
     const markets = await this.getMarkets(eventId)
     const match = findMarketForType(markets, effectiveMarketKey, context)
     if (!match) {
@@ -403,7 +422,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         `96EX: mercado ${marketKey}${effectiveMarketKey !== marketKey ? ` → ${effectiveMarketKey}` : ''} não encontrado no evento ${eventId}`,
         'Ex96Provider'
       )
-      this.resolutionCache.set(cacheKey, null)
+      memory.resolutionCache.set(cacheKey, null)
       return null
     }
 
@@ -421,7 +440,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     if (!selection) {
       const runner = findRunnerByTemplate(market.selections, effectiveSelection, context)
       if (runner) return null
-      this.resolutionCache.set(cacheKey, null)
+      memory.resolutionCache.set(cacheKey, null)
       return null
     }
 
@@ -436,13 +455,14 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       selectionName: selection.selectionName,
       odds: selection.odds
     }
-    this.resolutionCache.set(cacheKey, resolved)
+    memory.resolutionCache.set(cacheKey, resolved)
     return resolved
   }
 
   private stakeError(stake: number): string | null {
-    if (!Number.isFinite(stake) || stake < this.minBetSize) {
-      return `Stake mínima da 96EX é ${this.currencyCode} ${this.minBetSize.toFixed(2)}`
+    const memory = this.memory
+    if (!Number.isFinite(stake) || stake < memory.minBetSize) {
+      return `Stake mínima da 96EX é ${memory.currencyCode} ${memory.minBetSize.toFixed(2)}`
     }
     return null
   }

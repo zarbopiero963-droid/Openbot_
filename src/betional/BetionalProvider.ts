@@ -1,3 +1,4 @@
+import { AccountMemory } from '../execution/accountMemory'
 import { closedWithoutMatchedAmount, type OrderEvidence, type OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
@@ -69,11 +70,18 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
   readonly gatesEveryCreate = true as const
   readonly evidenceBy = 'ORDER_ID' as const
   private connected = false
-  private balance = 0
-  private balanceFetchedAt = 0
   private readonly balanceCacheMs = 15000
-  private marketCache = new Map<string, Market[]>()
-  private eventCache = new Map<string, { at: number; event: BetionalEvent }>()
+  private readonly memories = new AccountMemory(() => ({
+    balance: 0,
+    balanceFetchedAt: 0,
+    marketCache: new Map<string, Market[]>(),
+    eventCache: new Map<string, { at: number; event: BetionalEvent }>()
+  }))
+
+  private get memory() {
+    return this.memories.of(betionalSession.account)
+  }
+
   private readonly sleep: (ms: number) => Promise<void>
 
   constructor(options: { sleep?: (ms: number) => Promise<void> } = {}) {
@@ -89,33 +97,34 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
   }
 
   getCachedBalance(): number {
-    return this.balance
+    return this.memory.balance
   }
 
   invalidateBalanceCache(): void {
-    this.balanceFetchedAt = 0
+    this.memory.balanceFetchedAt = 0
   }
 
   async connect(): Promise<void> {
     await betionalSession.ensureSession()
     this.connected = betionalSession.isConnected()
     if (this.connected) {
-      this.balance = await this.getBalance()
-      logger.info(`Betional conectada — saldo: ${this.balance}`, 'BetionalProvider')
+      logger.info(`Betional conectada — saldo: ${await this.getBalance()}`, 'BetionalProvider')
     }
   }
 
   async disconnect(): Promise<void> {
+    const memory = this.memory
     this.connected = false
-    this.marketCache.clear()
-    this.eventCache.clear()
+    memory.marketCache.clear()
+    memory.eventCache.clear()
   }
 
   async getBalance(): Promise<number> {
+    const memory = this.memory
     const now = Date.now()
-    if (now - this.balanceFetchedAt < this.balanceCacheMs) return this.balance
+    if (now - memory.balanceFetchedAt < this.balanceCacheMs) return memory.balance
     if (!betionalSession.isConnected() && betionalSession.getStatus().status !== 'connecting') {
-      if (!betionalSession.getStatus().opened) return this.balance
+      if (!betionalSession.getStatus().opened) return memory.balance
     }
     try {
       const wallet = await betionalSession.fetchJson('/api/wallet/balance')
@@ -124,17 +133,17 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
         schemaGuard.observe('betional', 'wallet', wallet.data)
         // The second address is asked only when the first gives no amount: either is enough.
         schemaGuard.obtained('betional', 'clientBalance')
-        this.balance = amount
-        this.balanceFetchedAt = now
-        return this.balance
+        memory.balance = amount
+        memory.balanceFetchedAt = now
+        return memory.balance
       }
       const client = await betionalSession.fetchJson('/client/api/clients/balance')
       const given = client.data && typeof client.data === 'object' ? (client.data as { balance?: unknown }).balance : undefined
       // `null` or an empty text is a balance that was not given, not zero.
       const balance = typeof given === 'number' || (typeof given === 'string' && given.trim()) ? Number(given) : NaN
       if (Number.isFinite(balance)) {
-        this.balance = balance
-        this.balanceFetchedAt = now
+        memory.balance = balance
+        memory.balanceFetchedAt = now
         schemaGuard.obtained('betional', 'wallet')
         schemaGuard.obtained('betional', 'clientBalance')
       } else {
@@ -145,7 +154,7 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
     } catch (err) {
       logger.warning(`Erro ao obter saldo Betional: ${String(err)}`, 'BetionalProvider')
     }
-    return this.balance
+    return memory.balance
   }
 
   async resolveBetionalEventId(eventId: string): Promise<string | undefined> {
@@ -163,8 +172,9 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
   }
 
   private async fetchEvent(betionalEventId: string, marketId?: string, fresh = false): Promise<BetionalEvent | null> {
+    const memory = this.memory
     const cacheKey = marketId ? `${betionalEventId}:${marketId}` : betionalEventId
-    const cached = this.eventCache.get(cacheKey)
+    const cached = memory.eventCache.get(cacheKey)
     if (!fresh && cached && Date.now() - cached.at < MARKETS_CACHE_MS) return cached.event
     const query = marketId
       ? `?marketIds=${encodeURIComponent(marketId)}&priceDepth=10`
@@ -182,19 +192,20 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
     } catch (error) {
       throw new ProviderError('DATA_UNAVAILABLE', `Betional: leitura do evento ${betionalEventId} falhou: ${error instanceof Error ? error.message : String(error)}`)
     }
-    this.eventCache.set(cacheKey, { at: Date.now(), event })
+    memory.eventCache.set(cacheKey, { at: Date.now(), event })
     return event
   }
 
   async getMarkets(eventId: string): Promise<Market[]> {
-    const cached = this.marketCache.get(eventId)
+    const memory = this.memory
+    const cached = memory.marketCache.get(eventId)
     if (cached && cached.length > 0) return cached
     const betionalEventId = await this.resolveBetionalEventId(eventId)
     if (!betionalEventId) return []
     const event = await this.fetchEvent(betionalEventId)
     if (!event) return []
     const markets = mapBetionalEventMarkets(event)
-    this.marketCache.set(eventId, markets)
+    memory.marketCache.set(eventId, markets)
     return markets
   }
 
@@ -619,8 +630,8 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
   }
 
   clearMarketCache(): void {
-    this.marketCache.clear()
-    this.eventCache.clear()
+    this.memory.marketCache.clear()
+    this.memory.eventCache.clear()
   }
 }
 

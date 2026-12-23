@@ -17,6 +17,10 @@ export class BetfairBrowser {
     return browserManager.getStatus()
   }
 
+  get account(): string {
+    return browserManager.account
+  }
+
   subscribe(listener: (status: BrowserStatus) => void): () => void {
     return browserManager.subscribe(listener)
   }

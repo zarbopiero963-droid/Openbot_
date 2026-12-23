@@ -1,3 +1,4 @@
+import { SignIns } from '../execution/accountMemory'
 import { join } from 'path'
 import { app } from 'electron'
 import { type Browser, type Page } from 'puppeteer-core'
@@ -41,6 +42,7 @@ export class BetionalSession {
   private page: Page | null = null
   private status: BetfairBrowserStatus = { status: 'disconnected', visible: false }
   private listeners = new Set<StatusListener>()
+  private readonly signIns = new SignIns()
   private autoReloginEnabled = false
   private autoReloginInFlight = false
   private lastAutoReloginAt = 0
@@ -73,7 +75,13 @@ export class BetionalSession {
     if (!enabled) this.autoReloginInFlight = false
   }
 
+  /** RC-G05: changes when the user signs out or the session expires. */
+  get account(): string {
+    return this.signIns.account
+  }
+
   private setStatus(next: BetfairBrowserStatus['status'], extra?: Partial<BetfairBrowserStatus>): void {
+    this.signIns.onStatus(this.status.status, next)
     this.status = {
       ...this.status,
       status: next,

@@ -1,3 +1,4 @@
+import { SignIns } from '../execution/accountMemory'
 import {
   BrowserView,
   BrowserWindow,
@@ -95,6 +96,7 @@ export class BrowserManager {
   private static readonly SESSION_POLL_MS = 20_000
   private static readonly AUTO_RELOGIN_COOLDOWN_MS = 2 * 60_000
   private listeners: Array<(status: BrowserStatus) => void> = []
+  private readonly signIns = new SignIns()
   private networkDebug = false
   private attachedWindowId: number | null = null
   private sessionPersistenceReady = false
@@ -394,6 +396,11 @@ export class BrowserManager {
     }
   }
 
+  /** RC-G05: changes when the user signs out or the session expires. */
+  get account(): string {
+    return this.signIns.account
+  }
+
   private setStatus(
     status: BrowserSessionStatus,
     extra?: Partial<BrowserStatus>
@@ -404,6 +411,7 @@ export class BrowserManager {
       logger.debug(`Estado '${status}' ignorado: capability BLOCKED (geolocation-required)`, 'BrowserManager')
       return
     }
+    this.signIns.onStatus(this.status.status, status)
     if (status === 'connected') {
       this.sessionWasConnected = true
       if (this.accessDenied) {

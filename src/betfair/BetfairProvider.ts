@@ -1,3 +1,4 @@
+import { AccountMemory } from '../execution/accountMemory'
 import { closedWithoutMatchedAmount, type OrderEvidence, type OrderEvidenceSource } from '@execution/orderEvidence'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
 import { snapToOddsLadder } from './betfairOddsLadder'
@@ -47,14 +48,21 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
   readonly gatesEveryCreate = true as const
   readonly evidenceBy = 'ORDER_ID' as const
   private connected = false
-  private balance = 0
-  private balanceFetchedAt = 0
   private readonly balanceCacheMs = 30000
-  private marketCache = new Map<string, Market[]>()
-  private resolutionCache = new Map<
-    string,
-    { market: Market; selectionId: string; selectionName: string; odds: number } | null
-  >()
+  private readonly memories = new AccountMemory(() => ({
+    balance: 0,
+    balanceFetchedAt: 0,
+    marketCache: new Map<string, Market[]>(),
+    resolutionCache: new Map<
+      string,
+      { market: Market; selectionId: string; selectionName: string; odds: number } | null
+    >()
+  }))
+
+  private get memory() {
+    return this.memories.of(betfairBrowser.account)
+  }
+
 
   capabilities(): ProviderCapabilities {
     return schemaGuard.capabilities('betfair', CAPABILITIES)
@@ -69,14 +77,13 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
     this.connected = session === 'connected'
 
     if (this.connected) {
-      this.balance = await this.getBalance()
-      logger.info(`Betfair conectada — saldo: ${this.balance}`, 'BetfairProvider')
+      logger.info(`Betfair conectada — saldo: ${await this.getBalance()}`, 'BetfairProvider')
     }
   }
 
   async disconnect(): Promise<void> {
     this.connected = false
-    this.marketCache.clear()
+    this.memory.marketCache.clear()
   }
 
   getWebContents() {
@@ -84,13 +91,14 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
   }
 
   getCachedBalance(): number {
-    return this.balance
+    return this.memory.balance
   }
 
   async getBalance(): Promise<number> {
+    const memory = this.memory
     const now = Date.now()
-    if (now - this.balanceFetchedAt < this.balanceCacheMs) {
-      return this.balance
+    if (now - memory.balanceFetchedAt < this.balanceCacheMs) {
+      return memory.balance
     }
 
     const webContents = betfairBrowser.getWebContents()
@@ -98,20 +106,21 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
     const canQuery =
       browserStatus.status === 'connected' || betfairBrowser.isConnected()
 
-    if (!canQuery) return this.balance
+    if (!canQuery) return memory.balance
 
     try {
-      this.balance = await betfairApiExecutor.getBalance(webContents)
-      this.balanceFetchedAt = now
+      memory.balance = await betfairApiExecutor.getBalance(webContents)
+      memory.balanceFetchedAt = now
     } catch (err) {
       logger.warning(`Erro ao obter saldo: ${String(err)}`, 'BetfairProvider')
     }
 
-    return this.balance
+    return memory.balance
   }
 
   async getMarkets(eventId: string): Promise<Market[]> {
-    const cached = this.marketCache.get(eventId)
+    const memory = this.memory
+    const cached = memory.marketCache.get(eventId)
     if (cached && cached.length > 0 && marketsHaveOdds(cached)) {
       return cached
     }
@@ -190,7 +199,7 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
         )
       }
 
-      this.marketCache.set(eventId, markets)
+      memory.marketCache.set(eventId, markets)
       return markets
     } catch (err) {
       logger.warning(`Erro ao listar mercados: ${String(err)}`, 'BetfairProvider')
@@ -227,6 +236,7 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
     side: 'BACK' | 'LAY',
     context?: MarketResolveContext
   ): Promise<{ market: Market; selectionId: string; selectionName: string; odds: number } | null> {
+    const memory = this.memory
     let effectiveMarketKey = marketKey
     let effectiveSelection = selectionTemplate
 
@@ -259,8 +269,8 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
       context?.awayScore ?? ''
     ].join('|')
 
-    if (this.resolutionCache.has(cacheKey)) {
-      return this.resolutionCache.get(cacheKey) ?? null
+    if (memory.resolutionCache.has(cacheKey)) {
+      return memory.resolutionCache.get(cacheKey) ?? null
     }
 
     const markets = await this.getMarkets(eventId)
@@ -271,7 +281,7 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
         `Mercado ${marketKey}${effectiveMarketKey !== marketKey ? ` → ${effectiveMarketKey}` : ''} não encontrado no evento ${eventId}`,
         'BetfairProvider'
       )
-      this.resolutionCache.set(cacheKey, null)
+      memory.resolutionCache.set(cacheKey, null)
       return null
     }
 
@@ -316,7 +326,7 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
         `Seleção "${effectiveSelection}" não encontrada em "${market.name}" (${effectiveMarketKey}, ${side}, ${teamsLabel}) — runners: ${runnerNames}`,
         'BetfairProvider'
       )
-      this.resolutionCache.set(cacheKey, null)
+      memory.resolutionCache.set(cacheKey, null)
       return null
     }
 
@@ -334,7 +344,7 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
       selectionName: selection.selectionName,
       odds: selection.odds
     }
-    this.resolutionCache.set(cacheKey, resolved)
+    memory.resolutionCache.set(cacheKey, resolved)
     return resolved
   }
 
@@ -409,12 +419,12 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
   }
 
   clearMarketCache(): void {
-    this.marketCache.clear()
-    this.resolutionCache.clear()
+    this.memory.marketCache.clear()
+    this.memory.resolutionCache.clear()
   }
 
   invalidateBalanceCache(): void {
-    this.balanceFetchedAt = 0
+    this.memory.balanceFetchedAt = 0
   }
 }
 

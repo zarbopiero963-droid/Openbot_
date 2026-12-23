@@ -1,3 +1,4 @@
+import { AccountMemory } from '../execution/accountMemory'
 import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
@@ -173,13 +174,20 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
     return matches
   }
   private connected = false
-  private balance = 0
-  private balanceFetchedAt = 0
   private readonly balanceCacheMs = 30000
-  private marketsCache = new Map<
-    string,
-    { at: number; markets: BdxMarket[]; outcomes: Map<string, BdxOutcome> }
-  >()
+  private readonly memories = new AccountMemory(() => ({
+    balance: 0,
+    balanceFetchedAt: 0,
+    marketsCache: new Map<
+      string,
+      { at: number; markets: BdxMarket[]; outcomes: Map<string, BdxOutcome> }
+    >()
+  }))
+
+  private get memory() {
+    return this.memories.of(this.accountKey)
+  }
+
   private expiryTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
   capabilities(): ProviderCapabilities {
@@ -191,7 +199,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
   }
 
   getCachedBalance(): number {
-    return this.balance
+    return this.memory.balance
   }
 
   async connect(): Promise<void> {
@@ -206,45 +214,47 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
       throw new ProviderError('LOGIN_FAILED', `Credenciais BetDEX recusadas: ${check.error}`)
     }
     this.connected = true
-    this.balanceFetchedAt = 0
-    this.balance = await this.getBalance()
-    logger.info(`BetDEX conectada — saldo ${BETDEX_CURRENCY} ${this.balance.toFixed(2)}`, 'BetdexProvider')
+    this.memories.forget()
+    const balance = await this.getBalance()
+    logger.info(`BetDEX conectada — saldo ${BETDEX_CURRENCY} ${balance.toFixed(2)}`, 'BetdexProvider')
   }
 
   async disconnect(): Promise<void> {
+    const memory = this.memory
     this.connected = false
-    this.marketsCache.clear()
+    memory.marketsCache.clear()
     for (const timer of this.expiryTimers.values()) clearTimeout(timer)
     this.expiryTimers.clear()
   }
 
   /** Saldo disponível para apostar (USDC). */
   async getBalance(): Promise<number> {
+    const memory = this.memory
     const now = Date.now()
-    if (this.balanceFetchedAt > 0 && now - this.balanceFetchedAt < this.balanceCacheMs) return this.balance
+    if (memory.balanceFetchedAt > 0 && now - memory.balanceFetchedAt < this.balanceCacheMs) return memory.balance
     try {
       const balances = await betdexApi.balances()
       const usdc = balances.filter((item) => /USDC/i.test(item.currencyId))
       const list = usdc.length > 0 ? usdc : balances
-      this.balance =
+      memory.balance =
         Math.round(list.reduce((sum, item) => sum + Number(item.balanceAvailable ?? item.balance ?? 0), 0) * 100) /
         100
-      this.balanceFetchedAt = now
+      memory.balanceFetchedAt = now
     } catch (err) {
       logger.warning(
         `BetDEX: falha ao ler saldo — ${err instanceof Error ? err.message : String(err)}`,
         'BetdexProvider'
       )
     }
-    return this.balance
+    return memory.balance
   }
 
   invalidateBalanceCache(): void {
-    this.balanceFetchedAt = 0
+    this.memory.balanceFetchedAt = 0
   }
 
   clearMarketCache(): void {
-    this.marketsCache.clear()
+    this.memory.marketsCache.clear()
   }
 
   async getMarkets(eventId: string): Promise<Market[]> {
@@ -534,8 +544,13 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
   private scheduleExpiry(orderId: string, seconds: number): void {
     const previous = this.expiryTimers.get(orderId)
     if (previous) clearTimeout(previous)
+    const account = this.accountKey
     const timer = setTimeout(() => {
       this.expiryTimers.delete(orderId)
+      if (this.accountKey !== account) {
+        logger.warning(`BetDEX ordem ${orderId}: a conta mudou, restante não cancelado — confira no site`, 'BetdexProvider')
+        return
+      }
       void this.cancelIfOpen(orderId, 'tempo da ordem esgotado')
     }, seconds * 1000)
     this.expiryTimers.set(orderId, timer)
@@ -646,7 +661,8 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
   private async loadMarkets(
     betdexEventId: string
   ): Promise<{ markets: BdxMarket[]; outcomes: Map<string, BdxOutcome> }> {
-    const cached = this.marketsCache.get(betdexEventId)
+    const memory = this.memory
+    const cached = memory.marketsCache.get(betdexEventId)
     if (cached && Date.now() - cached.at < MARKETS_CACHE_MS) return cached
     const result = await betdexApi.markets([betdexEventId])
     const entry = {
@@ -654,7 +670,7 @@ export class BetdexProvider implements BettingProvider, OrderReferenceLookup, Or
       markets: result.markets,
       outcomes: new Map(result.outcomes.map((outcome) => [outcome.id, outcome]))
     }
-    this.marketsCache.set(betdexEventId, entry)
+    memory.marketsCache.set(betdexEventId, entry)
     return entry
   }
 }

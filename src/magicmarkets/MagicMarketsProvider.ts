@@ -1,3 +1,4 @@
+import { AccountMemory } from '../execution/accountMemory'
 import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
@@ -67,10 +68,17 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
   /** RC-R01: restart recovery is read-only and only for REAL rows (SIM rows stay local). */
   readonly referenceLookupMode = 'REAL' as const
   private connected = false
-  private balance = 0
-  private balanceFetchedAt = 0
   private readonly balanceCacheMs = 30000
-  private offerCache = new Map<string, { at: number; offers: MagicOffer[] }>()
+  private readonly memories = new AccountMemory(() => ({
+    balance: 0,
+    balanceFetchedAt: 0,
+    offerCache: new Map<string, { at: number; offers: MagicOffer[] }>()
+  }))
+
+  private get memory() {
+    return this.memories.of(this.accountKey)
+  }
+
   private readonly sleep: (ms: number) => Promise<void>
 
   constructor(options: { sleep?: (ms: number) => Promise<void> } = {}) {
@@ -137,7 +145,7 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
   }
 
   getCachedBalance(): number {
-    return this.balance
+    return this.memory.balance
   }
 
   async connect(): Promise<void> {
@@ -151,34 +159,36 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
       throw new ProviderError('LOGIN_FAILED', check.error ?? 'Chave da API Magic Markets inválida.')
     }
     this.connected = true
-    this.balance = (await this.getBalance()) ?? 0
-    logger.info(`Magic Markets conectada — saldo USDT ${this.balance.toFixed(2)}`, 'MagicMarketsProvider')
+    this.memories.forget()
+    const balance = await this.getBalance()
+    logger.info(`Magic Markets conectada — saldo USDT ${balance.toFixed(2)}`, 'MagicMarketsProvider')
   }
 
   async disconnect(): Promise<void> {
     this.connected = false
-    this.offerCache.clear()
+    this.memory.offerCache.clear()
   }
 
   async getBalance(): Promise<number> {
+    const memory = this.memory
     const now = Date.now()
-    if (now - this.balanceFetchedAt < this.balanceCacheMs && this.balanceFetchedAt > 0) {
-      return this.balance
+    if (now - memory.balanceFetchedAt < this.balanceCacheMs && memory.balanceFetchedAt > 0) {
+      return memory.balance
     }
     const result = await magicApi.getBalance()
     if (result.ok) {
-      this.balance = result.balance
-      this.balanceFetchedAt = now
+      memory.balance = result.balance
+      memory.balanceFetchedAt = now
     }
-    return this.balance
+    return memory.balance
   }
 
   invalidateBalanceCache(): void {
-    this.balanceFetchedAt = 0
+    this.memory.balanceFetchedAt = 0
   }
 
   clearMarketCache(): void {
-    this.offerCache.clear()
+    this.memory.offerCache.clear()
   }
 
   async getMarkets(eventId: string): Promise<Market[]> {
@@ -647,15 +657,16 @@ export class MagicMarketsProvider implements BettingProvider, OrderReferenceLook
   }
 
   private async loadOffers(sport: string, magicEventId: string, betType?: string): Promise<MagicOffer[] | undefined> {
+    const memory = this.memory
     const cacheKey = `${sport}|${magicEventId}|${betType ?? '*'}`
-    const cached = this.offerCache.get(cacheKey)
+    const cached = memory.offerCache.get(cacheKey)
     if (cached && Date.now() - cached.at < 2000) return cached.offers
     const offers = await magicApi.getOffers(sport, magicEventId, betType)
     if (!offers) {
       logger.warning(`Magic Markets: leitura das ofertas de ${magicEventId} falhou`, 'MagicMarketsProvider')
       return undefined
     }
-    this.offerCache.set(cacheKey, { at: Date.now(), offers })
+    memory.offerCache.set(cacheKey, { at: Date.now(), offers })
     return offers
   }
 }

@@ -1,3 +1,4 @@
+import { AccountMemory } from '../execution/accountMemory'
 import type { OrderEvidence, OrderEvidenceSource } from '@execution/orderEvidence'
 import { orderAudit } from '../execution/orderAudit'
 import { isInvalidStake, notSentRejection, refuseAboveMaxLiability } from '@execution/notSent'
@@ -142,10 +143,17 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
   private readonly store: FourcastersCredentialStore
   private connected = false
   private accountIdentity = ''
-  private balance = 0
-  private balanceFetchedAt = 0
   private readonly balanceCacheMs = 30000
-  private bookCache = new Map<string, { at: number; book: FcSingleOrderbook }>()
+  private readonly memories = new AccountMemory(() => ({
+    balance: 0,
+    balanceFetchedAt: 0,
+    bookCache: new Map<string, { at: number; book: FcSingleOrderbook }>()
+  }))
+
+  private get memory() {
+    return this.memories.of(this.accountIdentity)
+  }
+
   private expiryTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private swapWarned = new Set<string>()
   private readonly sleep: (ms: number) => Promise<void>
@@ -232,7 +240,7 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
   }
 
   getCachedBalance(): number {
-    return this.balance
+    return this.memory.balance
   }
 
   async connect(): Promise<void> {
@@ -255,42 +263,45 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
     this.accountIdentity = me.data.id
       ? String(me.data.id)
       : me.data.username ? `user-sha256:${createHash('sha256').update(String(me.data.username)).digest('hex').slice(0, 16)}` : ''
-    this.balance = availableBalance(me.data)
-    this.balanceFetchedAt = Date.now()
+    const memory = this.memory
+    memory.balance = availableBalance(me.data)
+    memory.balanceFetchedAt = Date.now()
     logger.info(
-      `${this.label} conectada (${me.data.username ?? 'conta'}) — saldo ${FOURCASTERS_CURRENCY} ${this.balance.toFixed(2)}`,
+      `${this.label} conectada (${me.data.username ?? 'conta'}) — saldo ${FOURCASTERS_CURRENCY} ${memory.balance.toFixed(2)}`,
       'FourcastersProvider'
     )
   }
 
   async disconnect(): Promise<void> {
+    const memory = this.memory
     this.connected = false
     this.accountIdentity = ''
-    this.bookCache.clear()
+    memory.bookCache.clear()
     for (const timer of this.expiryTimers.values()) clearTimeout(timer)
     this.expiryTimers.clear()
   }
 
   /** Saldo disponível para apostar (USD). */
   async getBalance(): Promise<number> {
+    const memory = this.memory
     const now = Date.now()
-    if (this.balanceFetchedAt > 0 && now - this.balanceFetchedAt < this.balanceCacheMs) return this.balance
+    if (memory.balanceFetchedAt > 0 && now - memory.balanceFetchedAt < this.balanceCacheMs) return memory.balance
     const me = await this.api.me()
     if (me.ok) {
-      this.balance = availableBalance(me.data)
-      this.balanceFetchedAt = now
+      memory.balance = availableBalance(me.data)
+      memory.balanceFetchedAt = now
     } else {
       logger.warning(`${this.label}: falha ao ler saldo — ${me.error}`, 'FourcastersProvider')
     }
-    return this.balance
+    return memory.balance
   }
 
   invalidateBalanceCache(): void {
-    this.balanceFetchedAt = 0
+    this.memory.balanceFetchedAt = 0
   }
 
   clearMarketCache(): void {
-    this.bookCache.clear()
+    this.memory.bookCache.clear()
   }
 
   async getMarkets(eventId: string): Promise<Market[]> {
@@ -721,8 +732,13 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
   private scheduleExpiry(betId: string, seconds: number): void {
     const previous = this.expiryTimers.get(betId)
     if (previous) clearTimeout(previous)
+    const account = this.accountIdentity
     const timer = setTimeout(() => {
       this.expiryTimers.delete(betId)
+      if (this.accountIdentity !== account) {
+        logger.warning(`${this.label} ordem ${betId}: a conta mudou, restante não cancelado — confira no site`, 'FourcastersProvider')
+        return
+      }
       void this.cancelIfOpen(betId, 'tempo da ordem esgotado')
     }, seconds * 1000)
     this.expiryTimers.set(betId, timer)
@@ -778,10 +794,11 @@ export class FourcastersProvider implements BettingProvider, OrderReferenceLooku
   }
 
   private async loadBook(gameID: string, fresh = false): Promise<FcSingleOrderbook | undefined> {
-    const cached = this.bookCache.get(gameID)
+    const memory = this.memory
+    const cached = memory.bookCache.get(gameID)
     if (!fresh && cached && Date.now() - cached.at < BOOK_CACHE_MS) return cached.book
     const book = await this.api.singleOrderbook(gameID)
-    if (book) this.bookCache.set(gameID, { at: Date.now(), book })
+    if (book) memory.bookCache.set(gameID, { at: Date.now(), book })
     return book
   }
 }
