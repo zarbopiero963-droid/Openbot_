@@ -90,11 +90,29 @@ describe('NetworkRedactor', () => {
     ['/api/users/9912345/orders', '/api/users/*/orders'], ['/api/account/joaosilva/wallet', '/api/account/*/wallet'], ['/api/accounts/9912345', '/api/accounts/*'],
     ['/api/clientes/77', '/api/clientes/*'], ['/user-991234/x', '/*/x'],
     ['/api/users/by-id/9912345', '/api/users/by-id/*'], ['/api/users/by-name/joao', '/api/users/by-name/*'], ['/api/account/details/9912345', '/api/account/details/*'], ['/api/user/info/9912345', '/api/user/info/*'], ['/api/account/v2/9912345', '/api/account/v2/*'],
-    ['/api/account/wallet/9912345', '/api/account/wallet/*'], ['/customer/api/ab12cd34', '/customer/api/*'], ['/customer/api/something/other', '/customer/api/something/other'], ['/customer/inplay', '/customer/inplay'],
+    ['/api/account/wallet/9912345', '/api/account/wallet/*'], ['/customer/api/ab12cd34', '/customer/api/*'], ['/customer/api/something/9912345', '/customer/api/something/9912345'], ['/api/users/id/9912345', '/api/users/id/*'], ['/customer/inplay', '/customer/inplay'],
     ['/api/account/orders/5512345', '/api/account/orders/5512345'], ['/other/v2/9912345', '/other/v2/9912345'], ['/api/users/7/photo', '/api/users/*/photo'], ['/reset/token/abc', '/reset/token/*'],
     ['/customer/api/placeBets', '/customer/api/placeBets'], ['/api/account/balance', '/api/account/balance'], ['/api/users/me/orders/55', '/api/users/me/orders/55'], ['/api/markets/1.234567890/book', '/api/markets/1.234567890/book']
   ])('address %s', (path, expected) => {
     expect(new NetworkRedactor().url(`https://betional.com${path}`)).toBe(`https://betional.com${expected.replace('*', encodeURIComponent(MASK))}`)
+  })
+
+  it('every address OpenBot uses is recorded as it is, and none of its identifiers is taken for a person', () => {
+    const redactor = new NetworkRedactor()
+    const event = '34567890', market = '1.234567890', order = '365123456789'
+    for (const path of [
+      // 96EX
+      '/customer/api/account/login/status', '/customer/api/account/balance', '/customer/api/currency', '/customer/api/placeBets', '/customer/api/cancelBets', '/customer/api/myBets?page=0&size=50&betsType=unmatched&betsType=matched',
+      `/customer/api/event/details/${event}`, `/customer/api/multi-market/tabs/${event}`, '/customer/ws/multiple-market-prices/017/abcd1234/websocket',
+      // Betional
+      '/api/auth/session', '/api/auth/logout', '/api/orders?limit=100', `/api/orders?ids=${order}`, '/api/positions', '/api/wallet/balance', '/client/api/clients/balance',
+      // Betfair
+      '/www/sports/exchange/readonly/v1/bymarket', '/www/sports/exchange/readonly/v1/bymarket?marketIds=1.234567890', '/www/ExchangeAccountBFF/accounts/v1?alt=json', '/www/ExchangeAccountBFF/wallets/v2?alt=json', '/www/sports/exchange/placeOrders/v1', '/www/etx-json-rpc',
+      '/www/sports/exchange/transactional/v1.0/placeOrders', '/api/login', '/inplayservice/v1/eventDetails', '/www/sports/exchange/reporting/live/v1.0/getMarketPositionViews', '/www/sports/navigation/facet/v1/search', '/wallet-service/v3.0/wallets', `/exchange/plus/football/event/${event}`, `/exchange/plus/football/market/${market}`
+    ]) expect(redactor.url(`https://x.example${path}`)).toBe(`https://x.example${path}`)
+    const later = { eventId: Number(event), marketId: market, betId: order }
+    expect(redactor.value(later)).toEqual(later)
+    expect(redactor.again(later)).toEqual(later)
   })
 
   it('the account of an address is recognised elsewhere; a list of persons too', () => {
@@ -119,6 +137,18 @@ describe('NetworkRedactor', () => {
     ['{"type":"card","value":2.5}', { type: 'card', value: 2.5 }],
     ['{"name":"city","value":"Lisboa"}', { name: 'city', value: MASK }],
     ['["City","Arsenal"]', ['City', 'Arsenal']],
+    ['{"key":"document","value":12345678909}', { key: 'document', value: MASK }],
+    ['{"name":"account","value":9912345}', { name: 'account', value: MASK }],
+    ['{"type":"card","value":5111111111111111}', { type: 'card', value: MASK }],
+    ['["account",9912345]', ['account', MASK]],
+    ['["document","12345678"]', ['document', MASK]],
+    ['["card",41111111]', ['card', MASK]],
+    ['["client","joao"]', ['client', MASK]],
+    ['{"op":"login","id":"joaosilva"}', { op: 'login', id: MASK }],
+    ['{"type":"login","result":"k7Qx91ab"}', { type: 'login', result: MASK }],
+    ['{"type":"login","result":{"t":"k7"}}', { type: 'login', result: MASK }],
+    ['{"type":"login","result":["joao"]}', { type: 'login', result: MASK }],
+    ['{"type":"login","result":"success","status":1}', { type: 'login', result: 'success', status: 1 }],
     ['{"method":"login","params":["joao","hunter2"]}', { method: 'login', params: MASK }],
     ['{"type":"token","data":"abc123"}', { type: 'token', data: MASK }],
     ['{"field":"password","val":"hunter2"}', { field: 'password', val: MASK }],

@@ -31,7 +31,7 @@ const PERSONAL_WORD = new RegExp(`(^|_)(${[
   'iban|agencia|pix|card|ip|device|latitude|longitude|lat|lng|geolocation'
 ].join('|')})(_|$)`)
 /** The reference OpenBot gives to its own orders. */
-const NOT_PERSONAL = /^customer_(strategy_)?refs?$/
+const NOT_PERSONAL = /^customer_(strategy_|order_)?refs?$/
 /** What stays readable inside the data of an account: it describes the format, not the person. */
 const READABLE_IN_ACCOUNT = /(^|_)(currency|currency_code|moeda|status|situacao|state|type|tipo)$/
 const AMOUNT = /(^|_)(balance|saldo|amount|valor|exposure|credit|available|disponivel|limit|limite|total|bonus|count|retained|commission|comissao|discount|rate|points)(_|$)/
@@ -42,9 +42,15 @@ const LOGIN_WORD = /(^|_)(login|log_in|logon|sign_?in|sign_?on|sign_?up|register
 const LABEL_FIELD = /^(t|e|ev|evt|name|key|header|field|id|op|operation|method|action|event|type|kind|cmd|command|channel|topic|param|nome|campo|tipo)$/
 const LABELLED_FIELD = /^(value|val|values|v|data|args|arguments|params|parameters|payload|content|body|message|msg|text|d|valor|dados)$/
 /** What stays readable beside the name of a login message: which one it is and how it ended. */
-const READABLE_IN_LOGIN = /^(id|jsonrpc|version|status|state|result|success|ok|code|error_?code|time|timestamp|ts)$/
-/** Also a team, a market or a street of the calendar: `["City","Arsenal"]`, `{"type":"card","value":2.5}`. */
-const AMBIGUOUS = /^(city|cidade|card|street|rua|address|device|member|client|owner|holder|titular|rg|document|account)$/i
+function readableInLogin(field: string, value: unknown): boolean {
+  if (/^(jsonrpc|version|code|error_?code|time|timestamp|ts)$/.test(field)) return true
+  // A result may be the token itself.
+  return field === 'id' ? /^\d{1,5}$/.test(String(value)) : /^(status|state|result|success|ok)$/.test(field) && typeof value !== 'object' && /^(\d{1,5}|[a-z]+([ _-][a-z]+)*)$/i.test(String(value))
+}
+/** Also a team or a market: `["City","Arsenal"]`, `{"type":"card","value":2.5}`. */
+const AMBIGUOUS = /^(city|cidade|card)$/i
+/** The number of a card or of a person, not a price. */
+const LONG_NUMBER = /\d{5}/
 /** A name, not a sentence: "Red Card" is a market. */
 const IDENTIFIER = /^[\w.-]{1,40}$/
 
@@ -55,11 +61,11 @@ const OBJECT_WORD = new RegExp(`^(${[
 ].join('|')})$`)
 /** The person may still follow: `/users/by-id/7`, `/account/wallet/7`. */
 const LINK_WORD = new RegExp(`^(by(_[a-z]+)?|${[
-  'wallets?|balances?|funds|statements?|transactions?|payments?|deposits?|withdrawals?|bonus(es)?|limits?|exposure|history|activity|list|search|settings|preferences|details?|info|data|summary|status|state|config',
+  'id|v\\d+|wallets?|balances?|funds|statements?|transactions?|payments?|deposits?|withdrawals?|bonus(es)?|limits?|exposure|history|activity|list|search|settings|preferences|details?|info|data|summary|status|state|config',
   'notifications?|messages?|verification|verify|check|validate|refresh|logout|logoff|start|end|callback|properties|view|edit|get'
 ].join('|')})$`)
-/** The person may follow too, but so may any word of the interface: only an identifier is hidden. */
-const TRANSPORT_WORD = /^(api|rest|www|ws|sockjs|websocket|graphql|v\d+|public|private|secure|static|index)$/
+/** The person may come right after, but so may any word of the interface: only an identifier is hidden, and nothing further on. */
+const TRANSPORT_WORD = /^(api|rest|www|ws|sockjs|websocket|graphql|public|private|secure|static|index)$/
 /** The status of an answer, not the code of a login. */
 const ERROR_CODE = /^([A-Z]+([_-][A-Z]+)*([_-]\d{1,4})?|[A-Za-z]{1,7}|[a-z]{1,20}([_-][a-z]{1,20}){0,3}|-?\d{1,4})$/
 
@@ -293,8 +299,8 @@ export class NetworkRedactor {
         return encodeURIComponent(MASK)
       }
       if (named) link = 'person'
-      else if (OBJECT_WORD.test(field)) link = null
       else if (TRANSPORT_WORD.test(field) && link) link = 'identifier'
+      else if (link === 'identifier' || OBJECT_WORD.test(field)) link = null
       const safe = this.text(plain)
       return safe === plain ? part : encodeURIComponent(safe)
     })
@@ -332,7 +338,7 @@ export class NetworkRedactor {
     if (Array.isArray(value)) {
       // ["login", "name", "password"], ["email", "value"]
       const first: unknown = value[0]
-      if (value.length > 1 && reservedLabel(first) && !AMBIGUOUS.test(first)) return [this.text(first), ...value.slice(1).map((item) => this.labelled(item, first, account, depth))]
+      if (value.length > 1 && reservedLabel(first) && !(AMBIGUOUS.test(first) && !value.some((item) => LONG_NUMBER.test(String(item))))) return [this.text(first), ...value.slice(1).map((item) => this.labelled(item, first, account, depth))]
       return value.map((item, index) => {
         const before: unknown = value[index - 1]
         // ["authorization", "value"]
@@ -346,7 +352,7 @@ export class NetworkRedactor {
       const [labelKey, label] = Object.entries(fields).find(([key, item]) => LABEL_FIELD.test(words(key)) && reservedLabel(item)) ?? []
       const login = typeof label === 'string' && LOGIN_WORD.test(words(label))
       const isLabelled = (key: string, item: unknown): boolean =>
-        login ? key !== labelKey && !READABLE_IN_LOGIN.test(words(key)) : LABELLED_FIELD.test(words(key)) && !(typeof item === 'number' && AMBIGUOUS.test(String(label)))
+        login ? key !== labelKey && !readableInLogin(words(key), item) : LABELLED_FIELD.test(words(key)) && !(typeof item === 'number' && AMBIGUOUS.test(String(label)) && !LONG_NUMBER.test(String(item)))
       return Object.fromEntries(Object.entries(fields).map(([key, item]) => [
         this.text(key),
         typeof label === 'string' && isLabelled(key, item) ? this.labelled(item, label, account, depth) : this.value(item, key, account || personal, depth + 1)
