@@ -123,11 +123,11 @@ Com `--texts`, mostra os textos livres da gravação, onde pode haver um segredo
 Vale para a Betfair, a Betional e a 96EX. O OpenBot confere os campos de que precisa em cada resposta ([lista](providers/registro-schemi.md)). Se um deles sumir ou mudar de tipo:
 
 - novas ordens REAL dessa casa não são enviadas, e o log diz qual campo mudou;
-- as leituras continuam: uma resposta que mostre de novo aquele campo correto libera as ordens. Uma lista vazia ou outro mercado não prova nada e não libera;
+- as leituras continuam: uma resposta que mostre de novo aquele campo correto libera as ordens. Uma resposta que não contém o campo, como uma lista vazia, não prova nada e não libera;
 - se a resposta estranha foi a de uma ordem, ou se a casa não mostra mais nenhuma aposta daquele tipo, o bloqueio dura até reiniciar o OpenBot. Confira as apostas no site antes;
 - o cancelamento nunca é bloqueado.
 
-Em saldo e ordens basta uma resposta errada; nas leituras de mercado, três seguidas. O bloqueio aparece no log e no motivo da ordem recusada, ainda não em um aviso da interface.
+Em saldo e ordens basta uma resposta errada; nas leituras de mercado, três seguidas. O bloqueio aparece no log e no motivo da ordem recusada, ainda não em um aviso da interface. Um catálogo da Betfair em formato desconhecido não é usado já na primeira leitura.
 
 `BROWSER_NETWORK_DEBUG` no `.env` é um log mais antigo (URL e status), separado dessa gravação.
 

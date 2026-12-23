@@ -140,6 +140,12 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
         )
       }
 
+      // RC-G04: from a catalogue in an unknown format a signal could be resolved to the wrong market.
+      if (catalogueResult.formatChanged) {
+        logger.warning(`Betfair: catálogo do evento ${eventId} em formato desconhecido, não usado`, 'BetfairProvider')
+        return cached ?? []
+      }
+
       const catalogueData = catalogueResult.data ?? catalogueResult
       let markets = parseMarketsFromResponse(catalogueData, eventId)
 

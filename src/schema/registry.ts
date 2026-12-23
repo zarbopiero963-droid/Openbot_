@@ -47,8 +47,17 @@ const under = (names: string) => (value: unknown): unknown[] | null => {
   return Array.isArray(held) ? held : null
 }
 
-/** A refusal in the words of the house: it can be read, and says nothing of the format of an accepted order. */
-const refusedInWords = (value: unknown): null | false => (isRecord(value) && KINDS.text(field(value, 'message|error')) ? null : false)
+const REFUSAL_FIELD = /^(message|error|code|error_?code|status_?code|status|success|ok|reason|timestamp|path|(request|trace)_?id)$/i
+const ACCEPTED = /^(SUCCESS|OK|OPEN|ACCEPTED|PLACED|CREATED|PENDING|DELAYED|REVIEW|MATCHED|EXECUTABLE|DONE|COMPLETED?|ACTIVE)$/
+/**
+ * A refusal in the words of the house: it can be read, and says nothing of the format of an accepted order. Only when
+ * nothing else is there: with a number, an object or the state of an accepted order it is an order that cannot be read.
+ */
+function refusedInWords(value: unknown): null | false {
+  if (!isRecord(value) || !KINDS.text(field(value, 'message|error'))) return false
+  const only = Object.entries(value).every(([name, item]) => REFUSAL_FIELD.test(name) && (typeof item !== 'object' || item === null))
+  return only && value.success !== true && value.ok !== true && !ACCEPTED.test(one(value, 'status')) ? null : false
+}
 
 /** Several verdicts: one wrong is enough; true when some is good; null when none says anything. */
 function together(verdicts: Array<boolean | null>): boolean | null {
@@ -162,6 +171,9 @@ const attached = (value: unknown): unknown[] => {
   const markets = isRecord(value) && isRecord(value.attachments) ? value.attachments.markets : undefined
   return typeof markets === 'object' && markets !== null ? Object.values(markets) : []
 }
+/** An event that has no markets. */
+const withoutMarkets = (value: unknown): boolean =>
+  isRecord(value) && listOf(value.results).length === 0 && (Array.isArray(value.results) || (isRecord(value.attachments) && isRecord(value.attachments.markets)))
 
 export const REGISTRY: Readonly<Record<RecordableHouse, Readonly<Record<string, Endpoint>>>> = {
   betfair: {
@@ -174,13 +186,14 @@ export const REGISTRY: Readonly<Record<RecordableHouse, Readonly<Record<string, 
     catalogue: {
       version: 1, method: 'POST', path: '/www/sports/navigation/facet/v1/search', affects: ['markets', 'placeOrder'], after: MARKET_READS,
       answer: {
+        // The markets are always asked for: the short list beside them does not say which market is which.
         forms: [
           {
             when: (value) => attached(value).length > 0,
             shape: { fields: { attachments: { fields: { markets: { items: { fields: { marketId: 'id', marketName: 'text', marketType: 'text', runners: { list: { fields: { selectionId: 'id', runnerName: 'text' } } } } }, min: 1 } } } } }
           },
           flat,
-          { when: (value) => isRecord(value) && Array.isArray(value.results), shape: { fields: { results: { list: { fields: { marketId: 'id' } } } } } }
+          { when: withoutMarkets, shape: { fields: {} } }
         ]
       }
     },
@@ -298,7 +311,11 @@ export const REGISTRY: Readonly<Record<RecordableHouse, Readonly<Record<string, 
       version: 1, method: 'POST', path: '/customer/api/placeBets', affects: ['placeOrder'], after: 1,
       answer: {
         check: 'offerIds de uma ordem aceita',
-        holds: ex96Outcome((entry) => (entry.status === 'OK' ? isRecord(entry.offerIds) && Object.values(entry.offerIds).some(KINDS.id) : null))
+        holds: ex96Outcome((entry) => {
+          const numbered = isRecord(entry.offerIds) && Object.values(entry.offerIds).some(KINDS.id)
+          // The parser accepts only "OK": a number with another state is an order that it takes for refused.
+          return entry.status === 'OK' ? numbered : numbered || ACCEPTED.test(one(entry, 'status')) ? false : null
+        })
       }
     },
     cancel: { version: 1, method: 'POST', path: '/customer/api/cancelBets', affects: ['placeOrder'], after: 1, answer: { check: 'status de cada cancelamento', holds: ex96Outcome(() => true) } }

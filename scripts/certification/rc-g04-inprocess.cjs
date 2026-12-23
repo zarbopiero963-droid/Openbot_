@@ -31,7 +31,8 @@ let answers = {}
 const reply = async (url, options) => {
   // Betfair asks for a calculation before the order; it creates nothing.
   if (String(url).includes('/imply')) return { ok: false, status: 404 }
-  if (options && options.method && options.method !== 'GET') { written.push(url); throw new Error('write reached the session') }
+  // The catalogue of Betfair is a reading made with a POST.
+  if (options && options.method && options.method !== 'GET' && !String(url).includes('/navigation/facet/v1/search')) { written.push(url); throw new Error('write reached the session') }
   const key = Object.keys(answers).find((part) => String(url).includes(part))
   return key ? { ok: true, status: 200, data: answers[key] } : { ok: false, status: 404 }
 }
@@ -132,6 +133,16 @@ async function main() {
   await betfair.getMarketData('1.9')
   await b.betfairApiExecutor.getMarketPositionViews(null, ['1.9'])
   check('Betfair, an order without its id: not sent', status(betfair, 'orderStatus') === 'BLOCKED' && (await reason(betfair)) === 'SCHEMA_CHANGED')
+
+  let listed = 'marketsById'
+  const market = (id, type) => ({ marketId: id, marketName: type, marketType: type, runners: [{ selectionId: 58805, runnerName: 'Empate' }] })
+  const catalogue = () => ({ results: [{ marketId: '1.5' }, { marketId: '1.9' }], attachments: { [listed]: { '1.5': market('1.5', 'HALF_TIME'), '1.9': market('1.9', 'MATCH_ODDS') } } })
+  answers = { facet: catalogue(), bymarket: { eventTypes: [] } }
+  check('Betfair, container of the markets renamed: no market, not the wrong one', (await betfair.getMarkets('7')).length === 0)
+  listed = 'markets'
+  answers = { facet: catalogue(), bymarket: { eventTypes: [] } }
+  const types = (await betfair.getMarkets('7')).map((item) => item.type).join()
+  check('Betfair, good catalogue: every market with its own type', types === 'HALF_TIME,MATCH_ODDS', types)
 
   check('no request that creates an order was made', written.length === 0, written)
 }

@@ -10,7 +10,7 @@ export const ANSWERS: Record<RecordableHouse, Record<string, { good: unknown[]; 
   betfair: {
     wallets: { good: [{ availableToBetBalance: 12.5 }, [{ walletName: 'MAIN', details: { amount: 3 } }]], free: ['walletName'], renameOk: ['details'] },
     catalogue: {
-      good: [{ attachments: { markets: { '1.9': { marketId: '1.9', marketName: 'Match Odds', marketType: 'MATCH_ODDS', runners: [{ selectionId: 10, runnerName: 'Home' }] } } } }, { results: [{ marketId: '1.9' }] }],
+      good: [{ attachments: { markets: { '1.9': { marketId: '1.9', marketName: 'Match Odds', marketType: 'MATCH_ODDS', runners: [{ selectionId: 10, runnerName: 'Home' }] } } } }],
       free: []
     },
     marketBook: {
