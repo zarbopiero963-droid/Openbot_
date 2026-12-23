@@ -122,7 +122,7 @@ check "rc-b02 harness sha256 equals repository file at HEAD_SHA" '[ "$(sha256sum
 HH="$W/harness-home"; mkdir -p "$HH";
 ( cd "$HH" && HOME="$HH" timeout 400s env -u XDG_CONFIG_HOME ELECTRON_RUN_AS_NODE=1 "$APP" "$HARN" "$ASAR/out/main/index.js" /opt/OpenBot/resources/app.asar/out/main/index.js > "$W/g04.log" 2>&1 ); RG=$?
 grep -E "^(PASS|FAIL|IN-PROCESS|earlier)" g04.log | sed 's/^/  g04| /'
-check "installed bundle, altered answers of the houses, compared with the pre-existing build: 31/0" '[ "$RG" = 0 ] && grep -q "IN-PROCESS TOTAL PASS=31 FAIL=0" g04.log'
+check "installed bundle, altered answers of the houses, compared with the pre-existing build: 36/0" '[ "$RG" = 0 ] && grep -q "IN-PROCESS TOTAL PASS=36 FAIL=0" g04.log'
 ( cd "$HH" && HOME="$HH" timeout 240s env -u XDG_CONFIG_HOME ELECTRON_RUN_AS_NODE=1 "$APP" "$B02" "$ASAR/out/main/index.js" > "$W/b02.log" 2>&1 ); RB=$?
 grep -E "^(PASS|FAIL|IN-PROCESS)" b02.log | sed 's/^/  b02| /'
 check "installed bundle, kill switch harness (no regression): 21/0" '[ "$RB" = 0 ] && grep -q "IN-PROCESS TOTAL PASS=21 FAIL=0" b02.log'

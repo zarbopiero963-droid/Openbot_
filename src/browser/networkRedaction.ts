@@ -259,6 +259,7 @@ export class NetworkRedactor {
     return result
   }
 
+  /** The scheme of an Authorization says how the house authenticates, and is not a secret. */
   headers(headers: Record<string, unknown> | undefined): Record<string, string> {
     const result: Record<string, string> = {}
     for (const [name, value] of Object.entries(headers ?? {})) {
@@ -269,7 +270,8 @@ export class NetworkRedactor {
         const pairs = lower === 'cookie' ? text.split(';') : text.split('\n').map((line) => line.split(';')[0])
         for (const pair of pairs) this.learn(pair.slice(pair.indexOf('=') + 1))
       } else if (isSecret(name)) this.learn(text.replace(/^(bearer|basic|token|apikey)\s+/i, ''))
-      result[this.text(lower)] = READABLE_HEADERS.has(lower) || RATE_LIMIT_HEADER.test(lower) ? this.text(text) : MASK
+      result[this.text(lower)] = READABLE_HEADERS.has(lower) || RATE_LIMIT_HEADER.test(lower) ? this.text(text)
+        : /^(proxy-)?authorization$/.test(lower) ? `${/^(basic|bearer|digest) (?=\S)/i.exec(text)?.[0] ?? ''}${MASK}` : MASK
     }
     return result
   }

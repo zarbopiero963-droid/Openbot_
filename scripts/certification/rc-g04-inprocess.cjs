@@ -87,6 +87,8 @@ async function main() {
   check('the other houses are not blocked', status(betional, 'placeOrder') === 'SUPPORTED' && status(betfair, 'placeOrder') === 'SUPPORTED')
   answers = { myBets: '<html>login</html>' }
   check('96EX, a page in place of the data does not lift the block', (await reason(ex96)) === 'SCHEMA_CHANGED')
+  answers = { myBets: { content: [] } }
+  check('96EX, an empty list proves nothing: still blocked', (await reason(ex96)) === 'SCHEMA_CHANGED')
   answers = { myBets: { content: [offer] } }
   check('96EX, next good list: block lifted', (await reason(ex96)) === 'REAL_DISABLED' && status(ex96, 'placeOrder') === 'SUPPORTED')
 
@@ -112,6 +114,20 @@ async function main() {
   check('Betfair, one wrong book is not enough to block (three in a row)', status(betfair, 'placeOrder') === 'SUPPORTED')
   for (let i = 0; i < 2; i++) await betfair.getMarketData('1.9').catch(() => {})
   check('Betfair, the third one blocks', status(betfair, 'executableSnapshot') === 'BLOCKED' && (await reason(betfair)) === 'SCHEMA_CHANGED')
+  answers.bymarket = book({ selectionId: 10, exchange: { back: [], lay: [{ price: 2, size: 1 }] } })
+  error = ''
+  try { await betfair.getMarketData('1.9') } catch (thrown) { error = `${thrown.kind} ${thrown.message}` }
+  check('Betfair, both lists of prices renamed: an error, not "no offers"', /^DATA_UNAVAILABLE .*formato/.test(error), error)
+  answers = { getMarketPositionViews: views({ betId: '1:7', orderStatus: 'EXECUTABLE', matched: 3 }), bymarket: book({ selectionId: 10, exchange: levels }) }
+  await betfair.getMarketData('1.9')
+  await b.betfairApiExecutor.getMarketPositionViews(null, ['1.9'])
+  check('Betfair, an open order without its matched size: not sent', (await reason(betfair)) === 'SCHEMA_CHANGED')
+  answers.getMarketPositionViews = []
+  await b.betfairApiExecutor.getMarketPositionViews(null, ['1.8'])
+  check('Betfair, another market without bets does not lift it', (await reason(betfair)) === 'SCHEMA_CHANGED')
+  answers.getMarketPositionViews = views(bet)
+  await b.betfairApiExecutor.getMarketPositionViews(null, ['1.9'])
+  check('Betfair, the same field good again lifts it', (await reason(betfair)) === 'REAL_DISABLED')
   answers = { getMarketPositionViews: views(without(bet, 'betId')), bymarket: book({ selectionId: 10, exchange: levels }) }
   await betfair.getMarketData('1.9')
   await b.betfairApiExecutor.getMarketPositionViews(null, ['1.9'])

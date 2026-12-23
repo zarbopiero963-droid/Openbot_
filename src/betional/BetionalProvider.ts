@@ -122,21 +122,25 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
       const amount = wallet.data && typeof wallet.data === 'object' ? (wallet.data as { amount?: number }).amount : undefined
       if (typeof amount === 'number' && Number.isFinite(amount)) {
         schemaGuard.observe('betional', 'wallet', wallet.data)
+        // The second address is asked only when the first gives no amount: either is enough.
+        schemaGuard.obtained('betional', 'clientBalance')
         this.balance = amount
         this.balanceFetchedAt = now
         return this.balance
       }
       const client = await betionalSession.fetchJson('/client/api/clients/balance')
-      const balance =
-        client.data && typeof client.data === 'object' ? Number((client.data as { balance?: number | string }).balance) : NaN
+      const given = client.data && typeof client.data === 'object' ? (client.data as { balance?: unknown }).balance : undefined
+      // `null` or an empty text is a balance that was not given, not zero.
+      const balance = typeof given === 'number' || (typeof given === 'string' && given.trim()) ? Number(given) : NaN
       if (Number.isFinite(balance)) {
         this.balance = balance
         this.balanceFetchedAt = now
-        // Either address is enough: one that answers well lifts the block.
-        schemaGuard.observe('betional', 'wallet', { amount: balance })
-      } else if (wallet.ok) {
-        // The second address is asked when the first gives no amount: only without either the balance is unknown.
-        schemaGuard.observe('betional', 'wallet', wallet.data)
+        schemaGuard.obtained('betional', 'wallet')
+        schemaGuard.obtained('betional', 'clientBalance')
+      } else {
+        // Only without either the balance is unknown.
+        if (wallet.ok) schemaGuard.observe('betional', 'wallet', wallet.data)
+        if (client.ok) schemaGuard.observe('betional', 'clientBalance', client.data)
       }
     } catch (err) {
       logger.warning(`Erro ao obter saldo Betional: ${String(err)}`, 'BetionalProvider')

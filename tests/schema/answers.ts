@@ -15,18 +15,29 @@ export const ANSWERS: Record<RecordableHouse, Record<string, { good: unknown[]; 
     },
     marketBook: {
       good: [{ eventTypes: [{ eventNodes: [{ eventId: 7, marketNodes: [{ marketId: '1.9', state: { status: 'OPEN', inplay: false }, runners: [{ selectionId: 10, exchange: { availableToBack: [{ price: 2, size: 4 }], availableToLay: [{ price: 2.1, size: 5 }] } }] }] }] }] }],
-      // A side without offers may be left out.
+      // A side without offers may be left out: not both, unless nothing else is in their place (test below).
       free: ['eventId', 'inplay', 'availableToBack', 'availableToLay'], nullOk: ['exchange']
     },
     place: {
-      good: [{ status: 'SUCCESS' }, [{ jsonrpc: '2.0', result: { instructionReports: [{ betId: '1:7' }] } }], { error: { message: 'x' } }],
-      free: ['jsonrpc', 'message']
+      good: [[{ jsonrpc: '2.0', result: { status: 'SUCCESS', instructionReports: [{ status: 'SUCCESS', betId: '1:7' }] } }], { status: 'SUCCESS', instructionReports: [{ status: 'SUCCESS', betId: '1:7' }] }, { error: { message: 'x' } }],
+      // With its number the order is accepted, whatever the status says.
+      free: ['jsonrpc', 'message', 'status']
     },
-    searchOrders: { good: [{ currentOrders: [{ betId: '1:7', orderStatus: 'EXECUTION_COMPLETE', sizeMatched: 5 }] }], free: [] },
+    searchOrders: {
+      good: [
+        { currentOrders: [{ betId: '1:7', orderStatus: 'EXECUTION_COMPLETE', sizeMatched: 5 }] }, { currentOrders: [{ betId: '1:7', orderStatus: 'EXECUTABLE', sizeMatched: 3, sizeRemaining: 2 }] },
+        { clearedOrders: [{ betId: '1:7', orderStatus: 'SETTLED', settledProfit: 4.5 }] }
+      ],
+      // What is left is said to be missing. The result may not be there yet.
+      free: ['sizeRemaining'], nullOk: ['settledProfit']
+    },
     positions: {
-      good: [[{ marketId: '1.9', selections: [{ selectionId: 10, orders: [{ betId: '1:7', orderStatus: 'EXECUTION_COMPLETE', sizeMatched: 5 }] }] }]],
+      good: [
+        [{ marketId: '1.9', selections: [{ selectionId: 10, orders: [{ betId: '1:7', orderStatus: 'EXECUTABLE', sizeMatched: 5 }] }] }],
+        [{ marketId: '1.9', selections: [{ selectionId: 10, orders: [{ betId: '1:7', orderStatus: 'SETTLED', settledProfit: 4.5 }] }] }]
+      ],
       // A market without bets comes without them.
-      free: ['selections', 'orders']
+      free: ['selections', 'orders'], nullOk: ['settledProfit']
     }
   },
   betional: {
@@ -41,7 +52,7 @@ export const ANSWERS: Record<RecordableHouse, Record<string, { good: unknown[]; 
       free: ['status'], nullOk: ['backPrices']
     },
     orders: {
-      good: [{ offers: [{ id: 'o1', eventId: 'ev1', marketId: 'mk1', runnerId: 'r1', side: 'back', odds: 2, stake: 10, stakeMatched: 10, status: 'matched' }] }],
+      good: ['matched', 'open'].map((status) => ({ offers: [{ id: 'o1', eventId: 'ev1', marketId: 'mk1', runnerId: 'r1', side: 'back', odds: 2, stake: 10, stakeMatched: status === 'open' ? 4 : 10, status }] })),
       free: []
     },
     place: { good: [{ offers: [{ id: 'o1' }] }, { order: { id: 'o1' } }, { id: 'o1' }], free: [] },

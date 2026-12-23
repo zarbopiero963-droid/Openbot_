@@ -8,6 +8,8 @@ export type Kind =
   | 'text'
   /** Number, or text that is one. */
   | 'amount'
+  /** The same, also with a decimal comma. */
+  | 'decimal'
   | 'number'
   /** The name is there, whatever its value. */
   | 'present'
@@ -19,8 +21,12 @@ export type Shape =
   | { list: Shape; every?: boolean }
   /** Like a list, or an object whose names are identifiers. */
   | { items: Shape; min?: number }
-  | { anyOf: Shape[] }
-  | { check: string; holds: (value: unknown) => boolean }
+  /** The rows of an answer that has more than one way to hold them: null when none is recognised. One wrong row is enough. */
+  | { rows: Shape; named: string; from: (value: unknown) => unknown[] | null }
+  /** The form that the parser would read: the first one recognised, otherwise the first one. */
+  | { forms: Array<{ when: (value: unknown) => boolean; shape: Shape }> }
+  /** `holds`: null when the answer says nothing about it. */
+  | { check: string; holds: (value: unknown) => boolean | null }
   | { all: Shape[] }
 
 export type Json = Record<string, unknown>
@@ -31,10 +37,11 @@ export function isRecord(value: unknown): value is Json {
 interface Seen { path: string; checked: number; wrong: number; strict: boolean }
 type Tally = Map<string, Seen>
 
-const KINDS: Record<Exclude<Kind, 'present'>, (value: unknown) => boolean> = {
+export const KINDS: Record<Exclude<Kind, 'present'>, (value: unknown) => boolean> = {
   id: (value) => (typeof value === 'string' && value.trim() !== '') || (typeof value === 'number' && Number.isFinite(value)),
   text: (value) => typeof value === 'string' && value.trim() !== '',
   amount: (value) => (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) && Number.isFinite(Number(value)),
+  decimal: (value) => KINDS.amount(typeof value === 'string' ? value.replace(',', '.') : value),
   number: (value) => typeof value === 'number' && Number.isFinite(value)
 }
 
@@ -78,19 +85,39 @@ function walk(shape: Shape, value: unknown, path: string, strict: boolean, tally
     if (note(tally, at, 'items', items !== null && items.length >= (shape.min ?? 0), strict)) for (const item of items!) walk(shape.items, item, `${path}{}`, strict, tally)
   } else if ('all' in shape) {
     for (const inner of shape.all) walk(inner, value, path, strict, tally)
+  } else if ('rows' in shape) {
+    const rows = shape.from(value)
+    const under = `${path ? `${path}.` : ''}${shape.named}`
+    if (note(tally, under, 'rows', rows !== null, true)) for (const row of rows!) walk(shape.rows, row, `${under}[]`, true, tally)
   } else if ('check' in shape) {
-    note(tally, path ? `${path}: ${shape.check}` : shape.check, 'check', shape.holds(value), strict)
+    const holds = shape.holds(value)
+    if (holds !== null) note(tally, path ? `${path}: ${shape.check}` : shape.check, 'check', holds, strict)
   } else {
-    // The alternative that fits, or the first one: the format the code expects most.
-    const fitting = shape.anyOf.find((inner) => violations(inner, value).length === 0) ?? shape.anyOf[0]
-    walk(fitting, value, path, strict, tally)
+    walk((shape.forms.find((form) => form.when(value)) ?? shape.forms[0]).shape, value, path, strict, tally)
   }
 }
 
-/** The declared fields that the answer does not hold, sorted. Empty: the code can read it. */
-export function violations(shape: Shape, value: unknown): string[] {
+export interface Verdict {
+  /** Declared fields that the answers do not hold, sorted. */
+  wrong: string[]
+  /** Declared fields that the answers show to be good. One that is in neither list was not there to be seen. */
+  confirmed: string[]
+}
+
+/** Judges together the answers of one reading. */
+export function judge(shape: Shape, answers: unknown[]): Verdict {
   const tally: Tally = new Map()
-  walk(shape, value, '', false, tally)
-  const wrong = [...tally.values()].filter((seen) => (seen.strict ? seen.wrong > 0 : seen.wrong === seen.checked))
-  return [...new Set(wrong.map((seen) => seen.path))].sort()
+  for (const answer of answers) walk(shape, answer, '', false, tally)
+  const wrong = new Set<string>()
+  const seen = new Set<string>()
+  for (const item of tally.values()) {
+    seen.add(item.path)
+    if (item.strict ? item.wrong > 0 : item.wrong === item.checked) wrong.add(item.path)
+  }
+  return { wrong: [...wrong].sort(), confirmed: [...seen].filter((path) => !wrong.has(path)).sort() }
+}
+
+/** Empty: the code can read the answer. */
+export function violations(shape: Shape, value: unknown): string[] {
+  return judge(shape, [value]).wrong
 }

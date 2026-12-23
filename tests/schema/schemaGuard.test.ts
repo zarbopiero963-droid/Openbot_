@@ -23,6 +23,7 @@ import { Ex96Provider } from '../../src/ex96/Ex96Provider'
 import { REGISTRY, endpointOf } from '../../src/schema/registry'
 import { SchemaGuard, schemaGuard } from '../../src/schema/SchemaGuard'
 import { violations, type Shape } from '../../src/schema/shape'
+import { resolvePlacementStatus } from '../../src/execution/placeResultStatus'
 import { ANSWERS } from './answers'
 
 const sleep = async (): Promise<void> => {}
@@ -108,7 +109,58 @@ describe('drift — acceptance: every altered answer is noticed', () => {
   it('markets that are not open may come without prices', () => {
     const book = (status: string) => ({ eventTypes: [{ eventNodes: [{ marketNodes: [{ marketId: '1.9', state: { status }, runners: [{ selectionId: 1 }] }] }] }] })
     expect(violations(REGISTRY.betfair.marketBook.answer!, book('SUSPENDED'))).toEqual([])
-    expect(violations(REGISTRY.betfair.marketBook.answer!, book('OPEN'))).toEqual([expect.stringContaining('exchange em um mercado aberto')])
+    expect(violations(REGISTRY.betfair.marketBook.answer!, book('OPEN'))).toEqual([expect.stringContaining('em um mercado aberto')])
+  })
+
+  it('Betfair: both lists of prices renamed are a change; nothing offered is not', () => {
+    const book = (exchange: unknown) => ({ eventTypes: [{ eventNodes: [{ marketNodes: [{ marketId: '1.9', state: { status: 'OPEN' }, runners: [{ selectionId: 1, exchange }] }] }] }] })
+    const shape = REGISTRY.betfair.marketBook.answer!
+    expect(violations(shape, book({ back: [{ price: 2, size: 4 }], lay: [] }))).toEqual([expect.stringContaining('availableToBack')])
+    for (const exchange of [{}, null, { availableToLay: [] }, { availableToBack: [{ price: '2,5', size: '1,5' }] }]) expect(violations(shape, book(exchange))).toEqual([])
+  })
+
+  it('Betfair catalogue: the short list beside the markets does not cover a change in the markets', () => {
+    const shape = REGISTRY.betfair.catalogue.answer!
+    expect(violations(shape, { results: [{ marketId: '1.9' }], attachments: { markets: { '1.9': { marketId: '1.9', marketName: 'M', marketType: 'T', runners: [{ id: 10, runnerName: 'A' }] } } } })).toEqual(['attachments.markets{}.runners[].selectionId'])
+    expect(violations(shape, { something: 1 })).toEqual(['attachments'])
+  })
+
+  it('what the parsers read is not a change', () => {
+    const fine: Array<[RecordableHouse, string, unknown]> = [
+      ['betional', 'place', { offers: [{ status: 'failed' }] }], ['betional', 'place', { message: 'Insufficient funds' }], ['betional', 'place', { status: 'error', message: 'x' }],
+      ['betional', 'orders', { offers: [{ id: 'o1', eventId: 'e', marketId: 'm', runnerId: 'r', side: 'lay', odds: 2, stake: 10, status: 'pending' }] }],
+      ['betional', 'orders', { id: 'o1', eventId: 'e', marketId: 'm', runnerId: 'r', side: 'lay', odds: 2, stake: 10, stakeMatched: 1, status: 'open' }],
+      ['ex96', 'settledOffers', { content: [{ offerId: 'o1', offerState: 'VOIDED', sizeMatched: null, profit: null }] }],
+      ['ex96', 'place', { '1.9': { status: 'FAILED', error: 'no' } }], ['ex96', 'cancel', { message: 'closed' }],
+      ['betfair', 'positions', [{ marketId: '1.9', selections: [{ selectionId: 1, orders: [{ betId: '1', orderStatus: 'EXECUTABLE', sizeMatched: '5,00' }] }] }]],
+      ['betfair', 'positions', [{ marketId: '1.9', settledProfit: 3, selections: [{ selectionId: 1, orders: [{ betId: '1', orderStatus: 'SETTLED' }] }] }]],
+      ['betfair', 'positions', [{ marketId: '1.9', selections: [{ selectionId: 1, settledProfit: 3, orders: [{ betId: '1', orderStatus: 'SETTLED' }] }] }]],
+      ['betfair', 'searchOrders', { result: { currentOrders: [{ betId: '1', orderStatus: 'VOIDED' }] } }],
+      ['ex96', 'prices', { id: '1.9', marketDefinition: { status: 'OPEN' }, rc: [] }]
+    ]
+    for (const [house, name, answer] of fine) expect(violations(REGISTRY[house][name].answer as Shape, answer), `${house} ${name} ${JSON.stringify(answer)}`).toEqual([])
+  })
+
+  it('an answer that decides orders or results and cannot be read is a change', () => {
+    const changed: Array<[RecordableHouse, string, unknown]> = [
+      ['betfair', 'place', { status: 'SUCCESS' }], ['betfair', 'place', { status: 'SUCCESS', instructionReports: [{ status: 'SUCCESS', betIdNew: '1:7' }] }],
+      ['betfair', 'searchOrders', { currentOrders: [{ betId: '1', orderStatus: 'CANCELLED' }] }],
+      ['betfair', 'positions', [{ marketId: '1.9', selections: [{ selectionId: 1, orders: [{ betId: '1', orderStatus: 'EXECUTABLE', sizeMatched: 0 }, { betId: '2', orderStatus: 'EXECUTABLE' }] }] }]],
+      ['betfair', 'searchOrders', { currentOrders: [], clearedOrders: [{ orderStatus: 'SETTLED', settledProfit: 1 }] }],
+      ['betional', 'place', { offers: [{ number: 'o1' }], message: 'ok' }], ['betional', 'place', { offers: [] }], ['betional', 'place', { offers: [{ status: 'failed' }, { status: 'open' }] }],
+      ['ex96', 'place', { data: { status: 'OK', offerIds: { a: 'o1' } } }], ['ex96', 'place', { '1.9': { status: 'OK', ids: { a: 'o1' } }, message: 'ok' }], ['ex96', 'place', { '1.9': { state: 'OK' } }],
+      ['ex96', 'settledOffers', { content: [{ offerId: 'o1', offerState: 'WON', profit: 3 }] }]
+    ]
+    for (const [house, name, answer] of changed) expect(violations(REGISTRY[house][name].answer as Shape, answer), `${house} ${name} ${JSON.stringify(answer)}`).not.toEqual([])
+  })
+
+  it('a side that the parser would misread, and the same name of the field whatever holds the rows', () => {
+    const [{ content }] = ANSWERS.ex96.openOffers.good as Array<{ content: object[] }>
+    const shape = REGISTRY.ex96.openOffers.answer!
+    expect(violations(shape, [{ ...content[0], side: 'L' }])).toEqual(['content[].side: BACK ou LAY'])
+    const { offerId: _gone, ...row } = content[0] as Record<string, unknown>
+    expect(violations(shape, [row])).toEqual(['content[].offerId'])
+    expect(violations(shape, { content: [row] })).toEqual(['content[].offerId'])
   })
 })
 
@@ -122,11 +174,60 @@ describe('SchemaGuard', () => {
     schemaGuard.observe('ex96', 'prices', good)
     schemaGuard.observe('ex96', 'prices', wrong)
     schemaGuard.observe('ex96', 'prices', wrong)
+    // A reading of many markets counts once.
+    schemaGuard.reset()
+    schemaGuard.observeAll('ex96', 'prices', [wrong, wrong, wrong, wrong])
+    schemaGuard.observeAll('ex96', 'prices', [wrong, wrong])
     expect(schemaGuard.refuseOrder('ex96')).toBeNull()
     schemaGuard.observe('ex96', 'prices', wrong)
     expect(schemaGuard.drifts('ex96')).toEqual([{ endpoint: 'prices', fields: ['rc'] }])
     schemaGuard.observe('ex96', 'prices', good)
     expect(schemaGuard.refuseOrder('ex96')).toBeNull()
+  })
+
+  it('T-G04-01: an answer that does not hold the wrong field neither blocks nor lifts', async () => {
+    const row = { offerId: 'o1', marketId: '1.9', selectionId: 10, side: 'BACK', price: 2, offerState: 'PLACED', sizePlaced: 10, sizeMatched: 0, sizeRemaining: 10 }
+    schemaGuard.observe('ex96', 'openOffers', { content: [{ ...row, sizeMatched: undefined }] })
+    for (const answer of [{ content: [] }, [], {}]) {
+      schemaGuard.observe('ex96', 'openOffers', answer)
+      expect(schemaGuard.drifts('ex96')[0].fields).toContain('content[].sizeMatched')
+    }
+    // Another field wrong, this one good: only the other is left.
+    schemaGuard.observe('ex96', 'openOffers', { content: [{ ...row, price: undefined }] })
+    expect(schemaGuard.drifts('ex96')).toEqual([{ endpoint: 'openOffers', fields: ['content[].price'] }])
+    schemaGuard.observe('ex96', 'openOffers', [row])
+    expect(schemaGuard.drifts('ex96')).toEqual([])
+    expect(m.log.info).toHaveBeenCalledOnce()
+    // Another market of Betfair, without bets.
+    schemaGuard.observe('betfair', 'positions', [{ marketId: '1.9', selections: [{ selectionId: 1, orders: [{ betId: '1', state: 'X' }] }] }])
+    schemaGuard.observe('betfair', 'positions', [])
+    schemaGuard.observe('betfair', 'positions', [{ marketId: '1.8', selections: [] }])
+    expect(schemaGuard.refuseOrder('betfair')).toMatchObject(REFUSED)
+  })
+
+  it('prices: a closed market does not hide the open ones, and a few odd markets do not block', () => {
+    const open = { id: '1.9', marketDefinition: { status: 'OPEN' }, rc: [{ id: 1, prices: [] }] }, closed = { id: '1.8', marketDefinition: { status: 'CLOSED' }, rc: [] }
+    const good = { ...open, rc: [{ id: 1, bdatb: [], bdatl: [] }] }
+    for (let i = 0; i < 4; i++) schemaGuard.observeAll('ex96', 'prices', [good, open, open, open])
+    expect(schemaGuard.drifts('ex96')).toEqual([])
+    for (let i = 0; i < 3; i++) schemaGuard.observeAll('ex96', 'prices', [open, open, closed])
+    expect(schemaGuard.drifts('ex96')).toEqual([{ endpoint: 'prices', fields: ['bdatb ou bdatl em um mercado aberto'] }])
+  })
+
+  it('a refusal says nothing of the format of an accepted order', () => {
+    const cases: Array<[RecordableHouse, unknown, unknown]> = [
+      ['betfair', { status: 'SUCCESS' }, { error: { message: 'x' } }], ['betional', { offers: [{ number: 1 }] }, { offers: [{ status: 'failed' }] }], ['ex96', { '1.9': { status: 'OK' } }, { '1.9': { status: 'FAILED' } }]
+    ]
+    for (const [house, changed, refused] of cases) {
+      schemaGuard.observe(house, 'place', changed)
+      expect(schemaGuard.observe(house, 'place', refused)).toBe(true)
+      expect(schemaGuard.refuseOrder(house), house).toMatchObject(REFUSED)
+    }
+  })
+
+  it('the refusal is a proof that nothing was sent', () => {
+    schemaGuard.observe('ex96', 'balance', {})
+    expect(resolvePlacementStatus(schemaGuard.refuseOrder('ex96')!, 'ex96')).toBe('REJECTED')
   })
 
   it('another address, or something that is not data, does not lift it', () => {
@@ -268,6 +369,57 @@ describe('every answer that the adapters interpret is judged', () => {
     expect(blocked('ex96')).toEqual(['event', 'eventTabs'])
   })
 
+  it('96EX: the markets read in one of the two ways lift the other; the currency is asked again', async () => {
+    const [event] = ANSWERS.ex96.event.good, [tabs] = ANSWERS.ex96.eventTabs.good
+    let which = 'event'
+    m.ex.requestJson.mockImplementation(async (url: string) => ok(url.includes('/tabs/') ? tabs : url.includes('/event/') ? (which === 'event' ? event : {}) : url.includes('currency') ? { currencyCode: 'USD', minBetSize: 4 } : { avBalance: 5 }))
+    m.ex.evaluateInExchange.mockResolvedValue({ fresh: [], stale: [] })
+    for (let i = 0; i < 3; i++) schemaGuard.observe('ex96', 'eventTabs', [{}])
+    expect(blocked('ex96')).toEqual(['eventTabs'])
+    await new Ex96Provider({ sleep }).getMarkets('g1')
+    expect(blocked('ex96')).toEqual([])
+    which = 'tabs'
+    for (let i = 0; i < 3; i++) schemaGuard.observe('ex96', 'event', { marketCatalogues: [{ id: 1 }] })
+    expect(blocked('ex96')).toEqual(['event'])
+    await new Ex96Provider({ sleep }).getMarkets('g1')
+    expect(blocked('ex96')).toEqual([])
+    schemaGuard.observe('ex96', 'currency', {})
+    expect(blocked('ex96')).toEqual(['currency'])
+    await new Ex96Provider({ sleep }).getBalance()
+    expect(blocked('ex96')).toEqual([])
+  })
+
+  it('96EX: many markets read together are one reading', async () => {
+    const [event] = ANSWERS.ex96.event.good
+    const odd = (id: string) => ({ raw: JSON.stringify({ id, marketDefinition: { status: 'OPEN' }, rc: [{ id: 10 }] }), at: Date.now() })
+    m.ex.requestJson.mockImplementation(async () => ok(event))
+    m.ex.evaluateInExchange.mockResolvedValue({ fresh: ['1.9', '1.8', '1.7', '1.6'].map(odd), stale: [] })
+    await new Ex96Provider({ sleep }).getMarkets('g1')
+    expect(blocked('ex96')).toEqual([])
+    for (let i = 0; i < 2; i++) await new Ex96Provider({ sleep }).getMarkets('g1')
+    expect(blocked('ex96')).toEqual(['prices'])
+    // What arrives at the second request is of the same reading.
+    const good = { raw: JSON.stringify({ id: '1.9', marketDefinition: { status: 'OPEN' }, rc: [{ id: 10, bdatb: [] }] }), at: Date.now() }
+    m.ex.evaluateInExchange.mockReset().mockResolvedValueOnce({ fresh: [], stale: [], alive: true }).mockResolvedValue({ fresh: [good] })
+    await new Ex96Provider({ sleep }).getMarkets('g1')
+    expect(blocked('ex96')).toEqual([])
+  })
+
+  it('Betfair: the balance shown by the page lifts the block of the addresses that are no longer asked', async () => {
+    const page = { getURL: () => 'https://www.betfair.bet.br/exchange/plus/', executeJavaScript: async () => '1.234,50' } as never
+    schemaGuard.observe('betfair', 'wallets', {})
+    expect(blocked('betfair')).toEqual(['wallets'])
+    expect(await betfairApiExecutor.getBalance(page)).toBe(1234.5)
+    expect(blocked('betfair')).toEqual([])
+    // The page shows it only after the addresses were asked.
+    schemaGuard.observe('betfair', 'wallets', {})
+    const read = vi.spyOn(betfairApiExecutor, 'fetchWithSession').mockResolvedValue(ok({}))
+    const shown = [null, '2,00']
+    expect(await betfairApiExecutor.getBalance({ getURL: () => 'https://www.betfair.bet.br/exchange/plus/', executeJavaScript: async () => shown.shift() } as never)).toBe(2)
+    expect(blocked('betfair')).toEqual([])
+    read.mockRestore()
+  })
+
   it('Betional: an answer to an order in an unknown format', async () => {
     m.bt.fetchJson.mockImplementation(async (_url: string, options?: { method?: string }) => ok(options?.method === 'POST' ? { result: 1 } : []))
     expect(await new BetionalProvider({ sleep }).placeBet(order({ marketId: 'ev1|mk1', selectionId: 'r1' }))).toMatchObject({ status: 'UNKNOWN' })
@@ -278,11 +430,15 @@ describe('every answer that the adapters interpret is judged', () => {
     let client: object = {}
     m.bt.fetchJson.mockImplementation(async (url: string) => ok(url === '/api/wallet/balance' ? { value: 1 } : client))
     await new BetionalProvider({ sleep }).getBalance()
-    expect(blocked('betional')).toEqual(['wallet'])
+    expect(blocked('betional')).toEqual(['clientBalance', 'wallet'])
+    client = { balance: null }
+    await new BetionalProvider({ sleep }).getBalance()
+    expect(blocked('betional')).toEqual(['clientBalance', 'wallet'])
     client = { balance: '7.5' }
     expect(await new BetionalProvider({ sleep }).getBalance()).toBe(7.5)
     expect(blocked('betional')).toEqual([])
     schemaGuard.observe('betional', 'wallet', {})
+    schemaGuard.observe('betional', 'clientBalance', {})
     m.bt.fetchJson.mockImplementation(async () => ok({ amount: 3 }))
     expect(await new BetionalProvider({ sleep }).getBalance()).toBe(3)
     expect(blocked('betional')).toEqual([])

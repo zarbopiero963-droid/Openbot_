@@ -341,7 +341,7 @@ describe('T-G03-01 — no secret in any output', () => {
     // What describes the interface of the house is still there.
     expect(report.entries[1]).toMatchObject({
       url: `https://betional.com/u/${MASK}/x?access_token=${MASK}&email=${MASK}&page=2&code=${MASK}`, method: 'POST', operationType: 'other',
-      requestHeaders: { authorization: MASK, 'x-api-key': MASK, cookie: MASK, 'content-type': 'application/json' }, requestBody: { stake: 2 },
+      requestHeaders: { authorization: `Bearer ${MASK}`, 'x-api-key': MASK, cookie: MASK, 'content-type': 'application/json' }, requestBody: { stake: 2 },
       responseHeaders: { 'x-ratelimit-remaining': '9', 'set-cookie': MASK }, responseBody: { balance: 12.5 }
     })
     expect(report.entries[2]).toMatchObject({ operationType: 'login', requestBodyNote: 'omitted', responseBodyNote: 'omitted', statusCode: 200 })

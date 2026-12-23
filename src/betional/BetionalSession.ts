@@ -3,6 +3,7 @@ import { app } from 'electron'
 import { type Browser, type Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
 import { realGate, type MutationKind } from '@execution/realGate'
+import { schemaGuard } from '../schema/SchemaGuard'
 import { findChromeExecutable } from '../browser/externalChrome'
 import {
   assertLoginNotRefused,
@@ -210,7 +211,10 @@ export class BetionalSession {
       const body = options?.body !== undefined ? JSON.stringify(options.body) : undefined
       // RC-B02: opening Chrome and navigating above may take a minute, so the caller's check is not
       // enough. Every write is an order unless declared otherwise; no await between here and evaluate.
-      const blocked = method !== 'GET' && !options?.sessionOnly ? realGate.blockMutation(`Betional ${method} ${url}`, options?.mutation) : null
+      // RC-G04: the same for a format found changed meanwhile. A cancellation goes on.
+      const write = method !== 'GET' && !options?.sessionOnly
+      const changed = write && options?.mutation !== 'cancel' ? schemaGuard.blockOrder('betional') : null
+      const blocked = changed ?? (write ? realGate.blockMutation(`Betional ${method} ${url}`, options?.mutation) : null)
       if (blocked) return { ok: false, error: blocked.message, notSent: true, blockedReason: blocked.reason }
       return (await page.evaluate(
         async (targetUrl: string, httpMethod: string, serializedBody?: string) => {

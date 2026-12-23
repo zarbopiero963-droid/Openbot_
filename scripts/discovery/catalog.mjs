@@ -13,7 +13,7 @@ if (!file || (option !== undefined && option !== '--texts')) {
 }
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const { outputFiles } = await build({
-  entryPoints: [resolve(root, 'src/schema/catalog.ts')], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error'
+  entryPoints: [resolve(root, 'src/schema/catalog.ts')], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error', tsconfig: resolve(root, 'tsconfig.node.json')
 })
 const { catalogOf, textsToReview } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const report = JSON.parse(readFileSync(file, 'utf8'))

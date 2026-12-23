@@ -148,8 +148,9 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-G03-C | Segreto ripetuto in un testo libero e mai visto con un nome | P2 | RESOLVED | RC-G04 | #41 |
 | FU-G03-D | Indirizzi con un numero di versione e nomi di mercato | P3 | COVERED_BY_EXISTING_CARD | RC-G06 | #76 |
 | FU-G04-A | Schemi delle case scritti dal codice e mai confrontati con risposte vere | P2 | BLOCKED | RC-G06 | #76 |
+| FU-G04-B | Blocco per cambio di formato visibile solo nel log e nell'ordine rifiutato | P3 | COVERED_BY_EXISTING_CARD | RC-M01 | #55 |
 
-Totale voci: **128**. Per stato: COVERED_BY_EXISTING_CARD 58, BLOCKED 17, WAITING_EXTERNAL 1, RESOLVED 3, VERIFIED 48, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 67, P3 48.
+Totale voci: **129**. Per stato: COVERED_BY_EXISTING_CARD 59, BLOCKED 17, WAITING_EXTERNAL 1, RESOLVED 3, VERIFIED 48, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 67, P3 49.
 
 ## 3. Schede delle voci
 
@@ -3338,7 +3339,7 @@ Totale voci: **128**. Per stato: COVERED_BY_EXISTING_CARD 58, BLOCKED 17, WAITIN
 - **Criteri di accettazione:** I testi liberi sono segnalati per la rilettura prima di diventare fixture o catalogo
 - **Certificazione richiesta:** Livello 1
 - **Autorizzazioni esterne:** Nessuna
-- **Evidenze della risoluzione:** `textsToReview` elenca i testi liberi; la suite rifiuta una fixture con un testo non riletto (T-G04-FU-02, `tests/schema/catalog.test.ts`)
+- **Evidenze della risoluzione:** `textsToReview` elenca i testi liberi, anche nei frame, nei percorsi e nei nomi dei parametri; la suite rifiuta una fixture con un testo non riletto (T-G04-FU-02, `tests/schema/catalog.test.ts`)
 - **Commit finale:** commit della PR di RC-G04
 - **Revisione indipendente:** revisione indipendente della PR di RC-G04
 - **Data di chiusura:** 23/12/2026
@@ -3380,9 +3381,9 @@ Totale voci: **128**. Per stato: COVERED_BY_EXISTING_CARD 58, BLOCKED 17, WAITIN
 - **URL:** https://github.com/zarbopiero963-droid/Openbot_/issues/41
 - **Commit di riferimento:** ecc4495
 - **Provider o componente:** src/schema/registry.ts
-- **Descrizione tecnica:** I campi richiesti vengono dai lettori del codice, non da traffico osservato. Alcuni indirizzi di Betfair e la cancellazione di Betional sono noti ma la loro risposta non è controllata. Il blocco dovuto alla risposta di un ordine sta in memoria: un riavvio lo toglie.
+- **Descrizione tecnica:** I campi richiesti vengono dai lettori del codice, non da traffico osservato. Alcuni indirizzi di Betfair e la cancellazione di Betional sono noti ma la loro risposta non è controllata. Il blocco sta in memoria: un riavvio lo toglie. Un campo che il codice non richiede, o un valore dello stesso tipo con un altro significato, non è rilevato.
 - **Impatto funzionale:** Se una casa risponde in una forma valida ma non prevista, gli ordini REAL verso quella casa restano bloccati
-- **Impatto finanziario potenziale:** Nessuna perdita: il blocco impedisce gli ordini, non li crea
+- **Impatto finanziario potenziale:** Nessuna perdita se il blocco è ingiustificato. Un cambio non rilevato può invece lasciare un ordine senza esito leggibile
 - **Impatto sulla sicurezza:** Nessuno
 - **Gravità:** MEDIA
 - **Priorità:** P2
@@ -3396,6 +3397,35 @@ Totale voci: **128**. Per stato: COVERED_BY_EXISTING_CARD 58, BLOCKED 17, WAITIN
 - **Criteri di accettazione:** Schemi confrontati con una registrazione reale per ogni casa autorizzata; differenze corrette con una nuova versione
 - **Certificazione richiesta:** Livello 4
 - **Autorizzazioni esterne:** Autorizzazione read-only dell'utente
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
+### FU-G04-B
+
+- **Titolo:** Blocco per cambio di formato visibile solo nel log e nell'ordine rifiutato
+- **Data di individuazione:** 23/12/2026
+- **Fonte originale:** Revisione indipendente giro 1 della #114 (commento 7983121295), o-6
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/114#issuecomment-7983121295
+- **Commit di riferimento:** a94bb52
+- **Provider o componente:** src/schema/SchemaGuard.ts, interfaccia e notifiche
+- **Descrizione tecnica:** Quando una casa cambia il formato delle risposte, le capability diventano BLOCKED e gli ordini sono rifiutati, ma né il motore né l'interfaccia leggono quello stato: l'utente lo vede solo nel log o nel motivo dell'ordine rifiutato.
+- **Impatto funzionale:** Il bot può restare senza inviare ordini a una casa prima che l'utente se ne accorga
+- **Impatto finanziario potenziale:** Occasioni mancate, nessuna perdita diretta
+- **Impatto sulla sicurezza:** Nessuno
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-M01, che riguarda supervisione e notifiche
+- **Dipendenze:** RC-G04
+- **Issue:** #55
+- **Scheda:** RC-M01
+- **PR prevista:** PR di RC-M01
+- **Test richiesti:** T-M01-FU-06
+- **Criteri di accettazione:** Una notifica per blocco e una per sblocco, con casa e campo, senza valori
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
 - **Evidenze della risoluzione:** —
 - **Commit finale:** —
 - **Revisione indipendente:** —
@@ -3932,6 +3962,7 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-G04-FU-02 | FU-G03-C | RC-G04 | Segreto ripetuto in un testo libero e mai visto con un nome | Con il codice di RC-G03 il testo resta leggibile, senza segnalazione |
 | T-G06-FU-02 | FU-G03-D | RC-G06 | Indirizzi con un numero di versione e nomi di mercato | Con il codice di RC-G03 il conto resta leggibile dopo `/customer/api/v2/` |
 | T-G06-FU-03 | FU-G04-A | RC-G06 | Schemi confrontati con risposte vere | Con uno schema sbagliato gli ordini resterebbero bloccati senza un cambio della casa |
+| T-M01-FU-06 | FU-G04-B | RC-M01 | Notifica del blocco per cambio di formato | Con il codice di RC-G04 il blocco si vede solo nel log e nell'ordine rifiutato |
 
 ## 5. Manutenzione
 

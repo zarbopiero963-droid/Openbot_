@@ -246,6 +246,8 @@ export class BetfairApiExecutor {
     if (wc && isBetfairExchangeUrl(wc.getURL())) {
       const pageBalance = await this.getBalanceFromPage(wc)
       if (pageBalance !== null) {
+        // The addresses below are not asked again while the page shows it.
+        schemaGuard.obtained('betfair', 'wallets')
         return pageBalance
       }
     }
@@ -291,7 +293,10 @@ export class BetfairApiExecutor {
 
     if (wc) {
       const pageBalance = await this.getBalanceFromPage(wc)
-      if (pageBalance !== null) return pageBalance
+      if (pageBalance !== null) {
+        schemaGuard.obtained('betfair', 'wallets')
+        return pageBalance
+      }
     }
 
     for (const data of unread) schemaGuard.observe('betfair', 'wallets', data)

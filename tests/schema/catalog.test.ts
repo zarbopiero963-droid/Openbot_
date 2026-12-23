@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { DiagnosticNetworkEntry, DiagnosticSessionReport, RecordableHouse } from '../../src/types/index'
 import { catalogOf, textsToReview } from '../../src/schema/catalog'
+import { NetworkRedactor } from '../../src/browser/networkRedaction'
 import { parseRecording } from '../helpers/networkReplay'
 
 const FIXTURES = join(__dirname, '../fixtures/network')
@@ -81,15 +82,24 @@ describe('T-G04-03 — analyzer: authentication, pagination, idempotency, errors
     ['API key in the address', { url: 'https://ero.betfair.bet.br/a?_ak=***MASKED***' }, ['API_KEY']],
     ['cookie and key', { url: 'https://ero.betfair.bet.br/a?_ak=***MASKED***', requestHeaders: { Cookie: MASKED } }, ['API_KEY', 'SESSION_COOKIE']],
     ['cookie and CSRF', { requestHeaders: { cookie: MASKED, 'x-csrf-token': MASKED } }, ['CSRF_TOKEN', 'SESSION_COOKIE']],
-    ['bearer token', { requestHeaders: { Authorization: `Bearer ${MASKED}` } }, ['BEARER_TOKEN']],
-    ['basic', { requestHeaders: { authorization: `Basic ${MASKED}` } }, ['BASIC']],
+    // As the recorder writes them.
+    ['bearer token', { requestHeaders: new NetworkRedactor().headers({ Authorization: 'Bearer abcdefgh12345' }) }, ['BEARER_TOKEN']],
+    ['basic', { requestHeaders: new NetworkRedactor().headers({ Authorization: 'Basic dXNlcjpwYXNz' }) }, ['BASIC']],
+    ['a scheme that is not known', { requestHeaders: new NetworkRedactor().headers({ Authorization: 'dXNlcjpwYXNz more' }) }, ['AUTHORIZATION']],
+    ['session token', { requestHeaders: new NetworkRedactor().headers({ 'X-Authentication': 'abcdefgh12345' }) }, ['SESSION_TOKEN']],
     ['nothing recognised', { requestHeaders: { accept: 'application/json' } }, []]
   ])('authentication: %s', (_name, over, expected) => { expect(only(over).auth).toEqual(expected) })
+
+  it('of the authorization only a known scheme is written', () => {
+    expect(new NetworkRedactor().headers({ Authorization: 'dXNlcjpwYXNz more', 'Proxy-Authorization': 'Basic dXNlcjpwYXNz' })).toEqual({ authorization: MASKED, 'proxy-authorization': `Basic ${MASKED}` })
+  })
 
   it.each<[string, Partial<DiagnosticNetworkEntry>, string[]]>([
     ['page and size', { url: 'https://x.betfair.bet.br/a?page=0&size=20', responseBody: { content: [{ last: 1 }], last: true, totalElements: 1 } }, ['<last', '<totalElements', '?page', '?size']],
     ['cursor', { url: 'https://x.betfair.bet.br/a?cursor=1', responseBody: { nextCursor: 'b' } }, ['<nextCursor', '?cursor']],
     ['from the body', { method: 'POST', requestBody: { params: { fromRecord: 0, recordCount: 50 } }, responseBody: { moreAvailable: false } }, ['<moreAvailable', '>params.fromRecord', '>params.recordCount']],
+    ['the stake of an order and a screen of the site are not', { url: 'https://x.betfair.bet.br/a?size=5&page=home', method: 'POST', requestBody: { '1.9': [{ size: 5 }], page: 'multi-market', size: 5, limitOrder: { size: 5 } }, responseBody: { last: 2.5, size: 3 } }, []],
+    ['a numbered page alone', { url: 'https://x.betfair.bet.br/a?page=3' }, ['?page']],
     ['none', { url: 'https://x.betfair.bet.br/a?id=1', responseBody: { rows: [{ size: 5, page: 2 }] } }, []]
   ])('pagination: %s', (_name, over, expected) => { expect(only(over).pagination).toEqual(expected) })
 
@@ -100,6 +110,13 @@ describe('T-G04-03 — analyzer: authentication, pagination, idempotency, errors
     ['a write without', { method: 'POST', requestBody: { stake: 1 } }, 'NOT_SHOWN'],
     ['a socket', { kind: 'websocket', method: 'WS', url: 'wss://x.betfair.bet.br/a' }, 'STREAM']
   ])('idempotency: %s', (_name, over, expected) => { expect(only(over).idempotency).toBe(expected) })
+
+  it.each<[string, Partial<DiagnosticNetworkEntry>, string[]]>([
+    ['Betfair with 200', { responseBody: { result: { status: 'FAILURE', errorCode: 'BET_ACTION_ERROR', instructionReports: [{ status: 'FAILURE', errorCode: 'INVALID_ODDS' }] } } }, ['BET_ACTION_ERROR', 'INVALID_ODDS']],
+    ['JSON-RPC with 200', { responseBody: [{ jsonrpc: '2.0', error: { code: -32601, message: 'x' } }] }, ['-32601']],
+    ['constants with a number, and words', { statusCode: 400, responseBody: { code: 'ERR_1001', error: 'MarketSuspended', status: 'MariaRossi' } }, ['ERR_1001', 'MarketSuspended']],
+    ['a good answer has none', { responseBody: { status: 'OPEN', code: 7, errorCode: 'SUCCESS', error: 'conta de Maria' } }, []]
+  ])('errors: %s', (_name, over, expected) => { expect(only(over).errorCodes).toEqual(expected) })
 
   it('fixtures: Betfair with key and cookie, 96EX with cookie', () => {
     const auth = (house: string) => Object.fromEntries(catalogOf(fixture(house)).endpoints.map((item) => [item.known ?? item.path, item.auth]))
@@ -132,6 +149,20 @@ describe('T-G04-FU-02 — free texts are read by a person before a recording bec
   it('texts inside the frames of a socket too', () => {
     const report = recording('ex96', [{ kind: 'websocket', method: 'WS', frame: 'received', url: 'wss://ex.96ex.one/s', responseBody: `a${JSON.stringify([JSON.stringify({ info: 'para Maria Rossi' })])}` }])
     expect(textsToReview(report).map((item) => item.text)).toEqual(['para Maria Rossi'])
+  })
+
+  it('what the recorder leaves readable outside the fields: a frame, a part or a name of an address, a text alone', () => {
+    const redactor = new NetworkRedactor()
+    const report = recording('ex96', [
+      { kind: 'websocket', method: 'WS', url: 'wss://ex.96ex.one/s', responseBody: redactor.frame('a["codigo zebra girafa"]').value },
+      { kind: 'websocket', method: 'WS', url: 'wss://ex.96ex.one/s', responseBody: redactor.frame('c[3000,"Go away"]').value },
+      { url: redactor.url('https://ex.96ex.one/busca/zebra%20girafa/x?zebra%20leao=1') },
+      { requestBody: 'girafa', responseBody: { data: JSON.stringify({ note: 'leao' }) } }
+    ])
+    expect(textsToReview(report).map(({ where, text }) => `${where}=${text}`)).toEqual([
+      'responseBody=codigo zebra girafa', 'responseBody=c[3000,"Go away"]', 'url=zebra girafa', 'url? (nome)=zebra leao', 'requestBody=girafa', 'responseBody.data.note=leao'
+    ])
+    expect(JSON.stringify(catalogOf(report))).not.toMatch(/zebra|girafa|leao/)
   })
 
   // To add a fixture: node scripts/discovery/catalog.mjs <file> --texts, read every text, then write them here by hand.

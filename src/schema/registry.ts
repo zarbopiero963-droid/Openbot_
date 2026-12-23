@@ -1,6 +1,7 @@
 import type { ProviderCapability, RecordableHouse } from '@bolt-types/index'
 import { parseBalanceFromResponse, parsePlaceBetResponse } from '../betfair/responseParser'
-import { field, isRecord, type Json, type Shape } from './shape'
+import { readBetionalOffers } from '../betional/betionalOrders'
+import { KINDS, field, isRecord, type Json, type Shape } from './shape'
 
 /**
  * RC-G04: the addresses that the code of OpenBot calls in the houses used through a browser, and what it needs to find in
@@ -25,47 +26,75 @@ export interface Endpoint {
 
 const MARKET_READS = 3
 const one = (row: unknown, names: string): string => (isRecord(row) ? String(field(row, names) ?? '').trim().toUpperCase() : '')
-const amount = (row: unknown, names: string): number => (isRecord(row) ? Number(field(row, names) ?? NaN) : NaN)
+const has = (row: unknown, names: string): boolean => isRecord(row) && names.split('|').some((name) => name in row)
+const holds = (kind: 'amount' | 'decimal', row: unknown, names: string): boolean => isRecord(row) && KINDS[kind](field(row, names))
+const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 
-/** Closed or suspended markets may come without prices. An open one names them at least once, even if the lists are empty. */
-function pricedIfOpen(status: string, runners: unknown, names: string[]): boolean {
+/**
+ * Closed or suspended markets may come without prices. An open one names them at least once, even if the lists are empty:
+ * `named` says it of one runner.
+ */
+function pricedIfOpen(status: string, runners: unknown, named: (runner: Json) => boolean): boolean | null {
   const list = Array.isArray(runners) ? runners : isRecord(runners) ? Object.values(runners) : []
-  return !/^(OPEN|ACTIVE)$/.test(status) || list.length === 0 || list.some((runner) => isRecord(runner) && names.some((name) => name in runner))
+  if (list.some((runner) => isRecord(runner) && named(runner))) return true
+  return /^(OPEN|ACTIVE)$/.test(status) && list.length > 0 ? false : null
+}
+
+/** The rows under one of the names, or the answer itself when it is a list. */
+const under = (names: string) => (value: unknown): unknown[] | null => {
+  if (Array.isArray(value)) return value
+  const held = isRecord(value) ? field(value, names) : undefined
+  return Array.isArray(held) ? held : null
+}
+
+/** A refusal in the words of the house: it can be read, and says nothing of the format of an accepted order. */
+const refusedInWords = (value: unknown): null | false => (isRecord(value) && KINDS.text(field(value, 'message|error')) ? null : false)
+
+/** Several verdicts: one wrong is enough; true when some is good; null when none says anything. */
+function together(verdicts: Array<boolean | null>): boolean | null {
+  return verdicts.includes(false) ? false : verdicts.includes(true) ? true : null
 }
 
 // --- 96EX ---
+// The parser takes for BACK whatever is not exactly "LAY".
+const EX96_SIDE: Shape = { check: 'BACK ou LAY', holds: (side) => /^\s*(BACK|LAY)\s*$/.test(String(side)) }
 const EX96_OPEN: Shape = {
-  fields: { offerId: 'id', marketId: 'id', selectionId: 'id', side: 'text', price: 'amount', offerState: 'text', sizePlaced: 'amount', sizeMatched: 'amount', sizeRemaining: 'amount' }
+  fields: { offerId: 'id', marketId: 'id', selectionId: 'id', side: EX96_SIDE, price: 'amount', offerState: 'text', sizePlaced: 'amount', sizeMatched: 'amount', sizeRemaining: 'amount' }
 }
 const EX96_SETTLED: Shape = {
   all: [
-    { fields: { offerId: 'id', offerState: 'text', sizeMatched: 'amount' } },
+    { fields: { offerId: 'id', offerState: 'text' } },
+    // A voided one may not say it, and the code knows.
+    { check: 'sizeMatched de uma oferta não anulada', holds: (row) => (holds('amount', row, 'sizeMatched') ? true : /VOID/.test(one(row, 'offerState')) ? null : false) },
     {
       check: 'profit de uma oferta casada e liquidada',
-      holds: (row) => !(amount(row, 'sizeMatched') > 0) || /CANCEL|LAPSE|VOID/.test(one(row, 'offerState')) || Number.isFinite(amount(row, 'profit'))
+      holds: (row) => (!(Number(one(row, 'sizeMatched')) > 0) || /CANCEL|LAPSE|VOID/.test(one(row, 'offerState')) ? null : holds('amount', row, 'profit'))
     }
   ]
 }
-const page = (row: Shape): Shape => ({ anyOf: [{ fields: { content: { list: row, every: true } } }, { list: row, every: true }] })
 const EX96_CATALOGUES: Shape = {
   list: { fields: { marketId: 'id', marketName: 'text', description: { fields: { marketType: 'text' } }, runners: { list: { fields: { selectionId: 'id', runnerName: 'text' } } } } }
 }
 const EX96_LEVELS: Shape = { list: { fields: { odds: 'amount', amount: 'amount' } } }
-/** The answer names our market, or says why not. */
-const ex96Outcome = (check: string, holds: (entry: Json) => boolean): Shape => ({
-  anyOf: [
-    { all: [{ items: { fields: { status: 'text' } }, min: 1 }, { check, holds: (value) => isRecord(value) && Object.values(value).every((entry) => isRecord(entry) && holds(entry)) }] },
-    { fields: { 'message|error': 'text' } }
-  ]
-})
+/** The answer holds one entry for each market, under its identifier, or says why not. */
+const ex96Outcome = (holds: (entry: Json) => boolean | null) => (value: unknown): boolean | null => {
+  const entries = isRecord(value) ? Object.entries(value).filter(([market, entry]) => /\d/.test(market) && isRecord(entry)).map(([, entry]) => entry as Json) : []
+  return entries.length === 0 ? refusedInWords(value) : together(entries.map((entry) => (KINDS.text(entry.status) ? holds(entry) : false)))
+}
 
 // --- Betional ---
 const BETIONAL_ORDER: Shape = {
   all: [
-    { fields: { id: 'id', 'eventId|event_id': 'id', 'marketId|market_id': 'id', 'runnerId|runner_id': 'id', side: 'text', stake: 'amount', odds: 'amount', status: 'text' } },
     {
-      check: 'stakeMatched de uma ordem encerrada',
-      holds: (row) => !/^(MATCHED|CANCELLED|SETTLED)$/.test(one(row, 'status')) || Number.isFinite(amount(row, 'stakeMatched|stake-matched'))
+      fields: {
+        id: 'id', 'eventId|event_id': 'id', 'marketId|market_id': 'id', 'runnerId|runner_id': 'id', side: { check: 'back ou lay', holds: (side) => /^\s*(back|lay)\s*$/i.test(String(side)) },
+        stake: 'amount', odds: 'amount', status: 'text'
+      }
+    },
+    {
+      // Refused, or still to be taken: nothing is matched, whether it says it or not.
+      check: 'stakeMatched de uma ordem aceita',
+      holds: (row) => (holds('amount', row, 'stakeMatched|stake-matched') ? true : /^(FAILED|FLUSHED|PENDING|DELAYED|REVIEW|)$/.test(one(row, 'status')) ? null : false)
     }
   ]
 }
@@ -73,21 +102,66 @@ const BETIONAL_LEVELS: Shape = { items: { fields: { 'decimalOdds|odds': 'number'
 const BETIONAL_RUNNER: Shape = { fields: { id: 'id', name: 'text' }, optional: { backPrices: BETIONAL_LEVELS, layPrices: BETIONAL_LEVELS } }
 const BETIONAL_MARKET: Shape = { fields: { id: 'id', name: 'text', marketType: 'text', runners: { items: BETIONAL_RUNNER } } }
 const betionalEvent = (market: Shape): Shape => ({ fields: { id: 'id', markets: { items: market } } })
+const BETIONAL_ROWS = 'offers|order|offer'
+/** Also one order alone, as the parser accepts it. */
+function betionalRows(value: unknown): unknown[] | null {
+  const listed = under('offers')(value)
+  if (listed) return listed
+  const rows = readBetionalOffers(value)
+  return rows.length > 0 ? rows : null
+}
+/** Without its number an accepted order cannot be followed. A refused one may have none. */
+function betionalPlaced(value: unknown): boolean | null {
+  const rows = betionalRows(value) ?? []
+  const verdict = rows.length === 0 ? false : together(rows.map((row) => (isRecord(row) && KINDS.id(row.id) ? true : /^(FAILED|FLUSHED)$/.test(one(row, 'status')) ? null : false)))
+  return verdict === false && (rows.length === 0 || rows[0] === value) ? refusedInWords(value) : verdict
+}
 
 // --- Betfair ---
+const BETFAIR_STATUS = 'orderStatus|betStatus|status'
+const BETFAIR_PROFIT = 'settledProfit|profit|profitAndLoss'
+const settledBetfair = (order: unknown): boolean => /SETTLED|^WON$|^LOST$/.test(one(order, BETFAIR_STATUS))
+/** Every list of orders of the answer, at any depth, as the parser collects them. */
+function betfairRows(value: unknown): unknown[] | null {
+  if (Array.isArray(value)) return value
+  if (!isRecord(value)) return null
+  const lists = ['currentOrders', 'clearedOrders', 'orders', 'results', 'result'].flatMap((name) => (value[name] ? [betfairRows(value[name])] : [])).filter((list) => list !== null)
+  return lists.length > 0 ? lists.flat() : null
+}
 const BETFAIR_ORDER: Shape = {
   all: [
-    { fields: { 'betId|orderId|betID': 'id', 'orderStatus|betStatus|status': 'text' } },
+    { fields: { 'betId|orderId|betID': 'id', [BETFAIR_STATUS]: 'text' } },
     {
-      check: 'sizeMatched de uma ordem executada',
-      holds: (row) => !/EXECUTION_COMPLETE/.test(one(row, 'orderStatus|betStatus|status')) || Number.isFinite(amount(row, 'sizeMatched|matchedSize'))
+      // Without it the parser takes an open order for unmatched, and a closed one has no known position.
+      check: 'sizeMatched de uma ordem aberta ou encerrada',
+      holds: (row) => (holds('decimal', row, 'sizeMatched|matchedSize') ? true : /EXECUTABLE|EXECUTION_COMPLETE|CANCEL|LAPSE/.test(one(row, BETFAIR_STATUS)) ? false : null)
     }
   ]
 }
-const BETFAIR_LEVELS: Shape = { list: { fields: { price: 'amount', size: 'amount' } } }
+/** The result may be given for the order, the selection or the market; it may be there and still empty. */
+const BETFAIR_SETTLED: Shape = {
+  check: 'settledProfit de uma aposta liquidada',
+  holds: (market) => {
+    if (!isRecord(market)) return null
+    return together(listOf(market.selections).flatMap((selection) => (isRecord(selection) ? listOf(selection.orders).filter(settledBetfair) : [])
+      .map((order) => has(order, BETFAIR_PROFIT) || has(selection, 'settledProfit') || has(market, 'settledProfit'))))
+  }
+}
+const BETFAIR_LEVELS: Shape = { list: { fields: { price: 'decimal', size: 'decimal' } } }
 const BETFAIR_PRICES: Shape = { fields: {}, optional: { availableToBack: BETFAIR_LEVELS, availableToLay: BETFAIR_LEVELS } }
+/** Nothing offered may come as `{}`; something else in place of the two lists is a new format. */
+const betfairPriced = (runner: Json): boolean => {
+  const prices = field(runner, 'exchange|ex')
+  return prices === null ? has(runner, 'exchange|ex') : isRecord(prices) && (Object.keys(prices).length === 0 || has(prices, 'availableToBack|availableToLay'))
+}
 /** The flat form that the parser also reads. */
+const BETFAIR_FLAT_NAMES = 'markets|marketCatalogue|result'
 const BETFAIR_FLAT: Shape = { list: { fields: { marketId: 'id', runners: { list: { fields: { selectionId: 'id' }, optional: { 'exchange|ex': BETFAIR_PRICES } } } } } }
+const flat = { when: (value: unknown) => isRecord(value) && Array.isArray(field(value, BETFAIR_FLAT_NAMES)), shape: { fields: { [BETFAIR_FLAT_NAMES]: BETFAIR_FLAT } } }
+const attached = (value: unknown): unknown[] => {
+  const markets = isRecord(value) && isRecord(value.attachments) ? value.attachments.markets : undefined
+  return typeof markets === 'object' && markets !== null ? Object.values(markets) : []
+}
 
 export const REGISTRY: Readonly<Record<RecordableHouse, Readonly<Record<string, Endpoint>>>> = {
   betfair: {
@@ -100,29 +174,35 @@ export const REGISTRY: Readonly<Record<RecordableHouse, Readonly<Record<string, 
     catalogue: {
       version: 1, method: 'POST', path: '/www/sports/navigation/facet/v1/search', affects: ['markets', 'placeOrder'], after: MARKET_READS,
       answer: {
-        anyOf: [
-          { fields: { attachments: { fields: { markets: { items: { fields: { marketId: 'id', marketName: 'text', marketType: 'text', runners: { list: { fields: { selectionId: 'id', runnerName: 'text' } } } } }, min: 1 } } } } },
-          { fields: { results: { list: { fields: { marketId: 'id' } } } } },
-          { fields: { 'markets|marketCatalogue|result': BETFAIR_FLAT } }
+        forms: [
+          {
+            when: (value) => attached(value).length > 0,
+            shape: { fields: { attachments: { fields: { markets: { items: { fields: { marketId: 'id', marketName: 'text', marketType: 'text', runners: { list: { fields: { selectionId: 'id', runnerName: 'text' } } } } }, min: 1 } } } } }
+          },
+          flat,
+          { when: (value) => isRecord(value) && Array.isArray(value.results), shape: { fields: { results: { list: { fields: { marketId: 'id' } } } } } }
         ]
       }
     },
     marketBook: {
       version: 1, method: 'GET', path: '/www/sports/exchange/readonly/v1/bymarket', affects: ['markets', 'executableSnapshot', 'placeOrder'], after: MARKET_READS,
       answer: {
-        anyOf: [
+        forms: [
           {
-            fields: {
-              eventTypes: { list: { fields: { eventNodes: { list: { fields: { marketNodes: { list: {
-                all: [
-                  { fields: { marketId: 'id', state: { fields: { status: 'text' } }, runners: { list: { fields: { selectionId: 'id' }, optional: { 'exchange|ex': BETFAIR_PRICES } } } } },
-                  { check: 'exchange em um mercado aberto', holds: (market) => !isRecord(market) || pricedIfOpen(one(market.state, 'status'), market.runners, ['exchange', 'ex']) }
-                ]
-              } } } } } } } }
+            when: (value) => isRecord(value) && Array.isArray(value.eventTypes),
+            shape: {
+              fields: {
+                eventTypes: { list: { fields: { eventNodes: { list: { fields: { marketNodes: { list: {
+                  all: [
+                    { fields: { marketId: 'id', state: { fields: { status: 'text' } }, runners: { list: { fields: { selectionId: 'id' }, optional: { 'exchange|ex': BETFAIR_PRICES } } } } },
+                    { check: 'exchange com availableToBack ou availableToLay em um mercado aberto', holds: (market) => (isRecord(market) ? pricedIfOpen(one(market.state, 'status'), market.runners, betfairPriced) : null) }
+                  ]
+                } } } } } } } }
+              }
             }
           },
-          { fields: { 'markets|marketCatalogue|result': BETFAIR_FLAT } },
-          BETFAIR_FLAT
+          flat,
+          { when: Array.isArray, shape: BETFAIR_FLAT }
         ]
       }
     },
@@ -131,10 +211,11 @@ export const REGISTRY: Readonly<Record<RecordableHouse, Readonly<Record<string, 
     place: {
       version: 1, method: 'POST', path: '/www/etx-json-rpc', affects: ['placeOrder'], after: 1,
       answer: {
-        check: 'resultado da ordem',
+        // Accepted without its number, an order cannot be followed. A refusal says nothing of it.
+        check: 'betId de uma ordem aceita',
         holds: (value) => {
-          const { success, error } = parsePlaceBetResponse(value)
-          return success || (error !== undefined && error !== 'ordem não aceita' && error !== 'resposta vazia')
+          const { success, betId, error } = parsePlaceBetResponse(value)
+          return success ? betId !== undefined : error !== undefined && error !== 'ordem não aceita' && error !== 'resposta vazia' ? null : false
         }
       }
     },
@@ -142,12 +223,20 @@ export const REGISTRY: Readonly<Record<RecordableHouse, Readonly<Record<string, 
     placeGlobal: { version: 1, method: 'POST', path: '/www/sports/exchange/placeOrders/v1', affects: ['placeOrder'], after: 1 },
     searchOrders: {
       version: 1, method: 'GET', path: '/www/sports/exchange/reporting/live/v1.0/searchOrders', affects: ['orderStatus', 'settledResult', 'placeOrder'], after: 1,
-      answer: { anyOf: [{ fields: { 'currentOrders|clearedOrders|orders|results|result': { list: BETFAIR_ORDER, every: true } } }, { list: BETFAIR_ORDER, every: true }] }
+      answer: {
+        named: 'currentOrders', from: betfairRows,
+        rows: { all: [BETFAIR_ORDER, { check: 'settledProfit de uma aposta liquidada', holds: (order) => (settledBetfair(order) ? has(order, BETFAIR_PROFIT) : null) }] }
+      }
     },
     positions: {
       version: 1, method: 'GET', path: '/www/sports/exchange/reporting/live/v1.0/getMarketPositionViews', affects: ['orderStatus', 'settledResult', 'placeOrder'], after: 1,
       answer: {
-        list: { fields: { marketId: 'id' }, optional: { selections: { list: { fields: { selectionId: 'id' }, optional: { orders: { list: BETFAIR_ORDER, every: true } } }, every: true } } },
+        list: {
+          all: [
+            { fields: { marketId: 'id' }, optional: { selections: { list: { fields: { selectionId: 'id' }, optional: { orders: { list: BETFAIR_ORDER, every: true } } }, every: true } } },
+            BETFAIR_SETTLED
+          ]
+        },
         every: true
       }
     }
@@ -166,31 +255,17 @@ export const REGISTRY: Readonly<Record<RecordableHouse, Readonly<Record<string, 
       answer: betionalEvent({
         all: [
           BETIONAL_MARKET,
-          { check: 'backPrices ou layPrices em um mercado aberto', holds: (market) => !isRecord(market) || pricedIfOpen(one(market, 'status'), market.runners, ['backPrices', 'layPrices']) }
+          { check: 'backPrices ou layPrices em um mercado aberto', holds: (market) => !isRecord(market) ? null : pricedIfOpen(one(market, 'status'), market.runners, (runner) => has(runner, 'backPrices|layPrices')) }
         ]
       })
     },
     orders: {
       version: 1, method: 'GET', path: '/api/orders', affects: ['orderStatus', 'placeOrder'], after: 1,
-      answer: {
-        anyOf: [
-          { fields: { offers: { list: BETIONAL_ORDER, every: true } } },
-          { list: BETIONAL_ORDER, every: true },
-          { fields: { 'order|offer': BETIONAL_ORDER } },
-          BETIONAL_ORDER
-        ]
-      }
+      answer: { named: BETIONAL_ROWS, from: betionalRows, rows: BETIONAL_ORDER }
     },
     place: {
       version: 1, method: 'POST', path: '/api/orders', affects: ['placeOrder'], after: 1,
-      answer: {
-        anyOf: [
-          { fields: { offers: { all: [{ list: { fields: { id: 'id' } }, every: true }, { items: 'present', min: 1 }] } } },
-          { all: [{ list: { fields: { id: 'id' } }, every: true }, { items: 'present', min: 1 }] },
-          { fields: { 'order|offer': { fields: { id: 'id' } } } },
-          { fields: { id: 'id' } }
-        ]
-      }
+      answer: { check: 'id de uma ordem aceita', holds: betionalPlaced }
     },
     cancel: { version: 1, method: 'DELETE', path: '/api/orders', affects: ['placeOrder'], after: 1 },
     positions: {
@@ -212,18 +287,21 @@ export const REGISTRY: Readonly<Record<RecordableHouse, Readonly<Record<string, 
           { fields: { id: 'id', rc: { list: { fields: { id: 'id' }, optional: { bdatb: EX96_LEVELS, bdatl: EX96_LEVELS } } } } },
           {
             check: 'bdatb ou bdatl em um mercado aberto',
-            holds: (value) => !isRecord(value) || pricedIfOpen(one(value.marketDefinition, 'status'), value.rc, ['bdatb', 'bdatl'])
+            holds: (value) => (isRecord(value) ? pricedIfOpen(one(value.marketDefinition, 'status'), value.rc, (runner) => has(runner, 'bdatb|bdatl')) : null)
           }
         ]
       }
     },
-    openOffers: { version: 1, method: 'GET', path: '/customer/api/myBets', without: 'betsType=won', affects: ['orderStatus', 'placeOrder'], after: 1, answer: page(EX96_OPEN) },
-    settledOffers: { version: 1, method: 'GET', path: '/customer/api/myBets', with: 'betsType=won', affects: ['settledResult', 'placeOrder'], after: 1, answer: page(EX96_SETTLED) },
+    openOffers: { version: 1, method: 'GET', path: '/customer/api/myBets', without: 'betsType=won', affects: ['orderStatus', 'placeOrder'], after: 1, answer: { named: 'content', from: under('content'), rows: EX96_OPEN } },
+    settledOffers: { version: 1, method: 'GET', path: '/customer/api/myBets', with: 'betsType=won', affects: ['settledResult', 'placeOrder'], after: 1, answer: { named: 'content', from: under('content'), rows: EX96_SETTLED } },
     place: {
       version: 1, method: 'POST', path: '/customer/api/placeBets', affects: ['placeOrder'], after: 1,
-      answer: ex96Outcome('offerIds de uma ordem aceita', (entry) => one(entry, 'status') !== 'OK' || (isRecord(entry.offerIds) && Object.values(entry.offerIds).some((id) => one({ id }, 'id') !== '')))
+      answer: {
+        check: 'offerIds de uma ordem aceita',
+        holds: ex96Outcome((entry) => (entry.status === 'OK' ? isRecord(entry.offerIds) && Object.values(entry.offerIds).some(KINDS.id) : null))
+      }
     },
-    cancel: { version: 1, method: 'POST', path: '/customer/api/cancelBets', affects: ['placeOrder'], after: 1, answer: ex96Outcome('status', () => true) }
+    cancel: { version: 1, method: 'POST', path: '/customer/api/cancelBets', affects: ['placeOrder'], after: 1, answer: { check: 'status de cada cancelamento', holds: ex96Outcome(() => true) } }
   }
 }
 

@@ -117,6 +117,18 @@ describe('review #96 B-1 — activation while the session navigates', () => {
     } else expect(sent).toHaveLength(1)
   })
 
+  // RC-G04, review #114 B-5.
+  it.each(paths)('%s: a format found changed while the session navigates → a new order is not handed over, a cancel is', async (name, start, action) => {
+    let navigations = 0
+    const expected = name === 'Betional place' ? 2 : 1
+    onGoto = () => { if (++navigations === expected) name.startsWith('96EX') ? schemaGuard.observe('ex96', 'balance', {}) : schemaGuard.observe('betional', 'wallet', {}) }
+    const result = await run(start, action)
+    if (name.endsWith('place')) {
+      expect(sent).toEqual([])
+      expect(result).toMatchObject({ status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'SCHEMA_CHANGED' } })
+    } else expect(sent).toHaveLength(1)
+  })
+
   it('Betional: reads and the logout of the operator still work while ON', async () => {
     home = url = BETIONAL
     navigateAfterRead = false

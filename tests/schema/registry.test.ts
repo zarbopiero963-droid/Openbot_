@@ -22,8 +22,9 @@ function fieldsOf(shape: Shape, path = ''): string[] {
   if ('list' in shape) return fieldsOf(shape.list, `${path}[${shape.every ? 'tutti' : ''}]`)
   if ('items' in shape) return [...(shape.min ? [`${at}: almeno ${shape.min}`] : []), ...fieldsOf(shape.items, `${path}{}`)]
   if ('all' in shape) return shape.all.flatMap((inner) => fieldsOf(inner, path))
+  if ('rows' in shape) return [`${path}${shape.named}: elenco`, ...fieldsOf(shape.rows, `${path}${shape.named}[tutti]`)]
   if ('check' in shape) return [`${path ? `${path}: ` : ''}«${shape.check}»`]
-  return [shape.anyOf.map((inner) => fieldsOf(inner, path).join(', ')).join(' **oppure** ')]
+  return [shape.forms.map((form) => fieldsOf(form.shape, path).join(', ')).join(' **oppure** ')]
 }
 
 const text = (endpoint: Endpoint): string => (endpoint.answer ? fieldsOf(endpoint.answer).join(', ') : 'non controllata')
@@ -34,7 +35,7 @@ function document(): string {
     '# Registro degli schemi delle case usate tramite browser', '',
     'Generato da `tests/schema/registry.test.ts` a partire da `src/schema/registry.ts` (RC-G04). Non modificare a mano: `UPDATE_SCHEMA_REGISTRY=1 npx vitest run tests/schema`.', '',
     'Contiene solo gli indirizzi che il codice usa. I campi vengono dai lettori del codice, **non da traffico osservato**: nessuna registrazione reale è ancora disponibile. `a|b` = basta uno dei nomi; `?` = facoltativo; `[]` = elenco (errore solo se il campo manca in tutti gli elementi); `[tutti]` = elenco in cui basta un elemento errato; `{}` = parte variabile.', '',
-    'Quando una risposta non contiene i campi richiesti per il numero di volte indicato in «Soglia», le capability elencate diventano BLOCKED e nessun nuovo ordine REAL parte verso quella casa.', ''
+    'Quando un campo richiesto risulta errato per il numero di letture di fila indicato in «Soglia», le capability elencate diventano BLOCKED e nessun nuovo ordine REAL parte verso quella casa. Lo sblocco avviene quando una risposta mostra di nuovo corretto quel campo; una risposta che non lo contiene, come un elenco vuoto, non conta.', ''
   ]
   for (const [house, endpoints] of Object.entries(REGISTRY)) {
     lines.push(`## ${house}`, '', '| Nome | Versione | Impronta | Richiesta | Soglia | Capability | Campi della risposta |', '|---|---|---|---|---|---|---|')

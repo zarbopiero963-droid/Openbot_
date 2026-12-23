@@ -180,6 +180,8 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       if (!ex96Session.getStatus().opened) return this.balance
     }
     try {
+      // Otherwise asked only when connecting: a block would never be lifted.
+      if (schemaGuard.drifts('ex96').some(({ endpoint }) => endpoint === 'currency')) await this.loadCurrency()
       const result = await ex96Session.requestJson('/customer/api/account/balance')
       if (result.ok && result.data && typeof result.data === 'object') {
         schemaGuard.observe('ex96', 'balance', result.data)
@@ -212,7 +214,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       const tabs = await ex96Session.requestJson(
         `/customer/api/multi-market/tabs/${encodeURIComponent(eventId)}`
       )
-      if (tabs.ok) schemaGuard.observe('ex96', 'eventTabs', tabs.data)
+      const readable = tabs.ok && schemaGuard.observe('ex96', 'eventTabs', tabs.data)
       if (!tabs.ok || !Array.isArray(tabs.data)) return null
       const all: unknown[] = []
       for (const tab of tabs.data) {
@@ -220,6 +222,10 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         if (Array.isArray(marketCatalogues)) all.push(...marketCatalogues)
       }
       catalogues = parseEventDetails({ marketCatalogues: all })
+      if (readable && catalogues.length > 0) schemaGuard.obtained('ex96', 'event')
+    } else {
+      // The tabs are asked only when the event has no markets.
+      schemaGuard.obtained('ex96', 'eventTabs')
     }
 
     this.catalogueCache.set(eventId, { at: Date.now(), catalogues })
@@ -235,6 +241,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     const prices = new Map<string, Ex96MarketPrices>()
     if (marketIds.length === 0) return prices
     const targets = marketIds.map((marketId) => ({ marketId, eventId }))
+    const messages: unknown[] = []
     try {
       const raw = await ex96Session.evaluateInExchange<{
         fresh: Array<{ raw: string; at: number }>
@@ -247,7 +254,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       for (const item of raw.fresh ?? []) {
         try {
           const message = JSON.parse(item.raw)
-          schemaGuard.observe('ex96', 'prices', message)
+          messages.push(message)
           const parsed = parsePriceMessage(message)
           if (parsed) {
             parsed.quotedAt = item.at
@@ -277,7 +284,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         for (const item of again.fresh ?? []) {
           try {
             const message = JSON.parse(item.raw)
-            schemaGuard.observe('ex96', 'prices', message)
+            messages.push(message)
             const parsed = parsePriceMessage(message)
             if (parsed) {
               parsed.quotedAt = item.at
@@ -295,6 +302,9 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         'Ex96Provider'
       )
     }
+
+    // One reading, however many markets it holds.
+    schemaGuard.observeAll('ex96', 'prices', messages)
 
     if (allowStaleFallback) {
       for (const marketId of marketIds) {

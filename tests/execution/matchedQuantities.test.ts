@@ -50,6 +50,7 @@ import { ExecutionEngine } from '../../src/execution/ExecutionEngine'
 import { orderAudit } from '../../src/execution/orderAudit'
 import { refuseAboveMaxLiability } from '../../src/execution/notSent'
 import { SettlementService } from '../../src/execution/SettlementService'
+import { schemaGuard } from '../../src/schema/SchemaGuard'
 import { resolvePlacementStatus } from '../../src/execution/placeResultStatus'
 import { betTotals, stakeSplit } from '../../src/ui/utils/betTotals'
 import { openRealGate } from '../helpers/liveGate'
@@ -81,6 +82,8 @@ const expectExposure = async (value: number): Promise<void> => {
 }
 
 beforeEach(async () => {
+  // RC-G04: the short synthetic answers of one test must not stop the orders of the next.
+  schemaGuard.reset()
   dir = mkdtempSync(join(tmpdir(), 'openbot-quantities-'))
   Object.assign(h, { house: 'betfair', order: undefined, listed: undefined, posted: undefined, deletes: 0 })
   storage = await open()
