@@ -635,7 +635,7 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Campo | Contenuto |
 |---|---|
 | Data | 22/12/2026 |
-| Issue / PR | #40 / PR di RC-G03 |
+| Issue / PR | #40 / PR #113 (merge `ecc4495`) |
 | Origine | AUT (AGENTS.md §13.1–13.2). Attivazione facoltativa, redazione e conservazione limitata sono requisiti della scheda. |
 | Problema | Esisteva un registratore solo per Betfair e solo HTTP. Le etichette non erano oscurate, un corpo troncato non era più leggibile come JSON, i dati personali restavano in chiaro e i file si accumulavano senza limite. |
 | Un solo registratore | Sostituisce quello di Betfair e vale per la casa in uso. Alternativa scartata: uno per casa, con tre redazioni da mantenere. |
@@ -658,3 +658,28 @@ Matrice dei percorsi mutativi (evidenza richiesta dalla scheda §35). «Bloccato
 | Test | `tests/browser/networkRecorder.test.ts` (T-G03-01), `networkRedaction.test.ts`, `recordingFiles.test.ts`, `networkReplay.test.ts` (T-G03-02) e `tests/api/AppOrchestratorDiagnostic.test.ts`. `scripts/certification/rc-g03-electron.cjs`: applicazione vera e Chromium vero su un sito locale, 21/21; gira anche nella CI Linux sul `.deb` installato. Mutazioni: 92, di cui 76 rilevate al primo giro; per le altre 16, test aggiunti o rafforzati e un controllo sostituito (Chrome chiuso durante l'avvio), poi tutte rilevate. Sulle correzioni della prima revisione altre 113 (52 nuove e 61 ripetute): 100 rilevate al primo giro, 12 dopo test aggiunti; una, un controllo ridondante, non cambia il comportamento. Sulla seconda revisione altre 29: 26 al primo giro, 2 dopo test aggiunti, una su una riga superflua poi tolta. Sulla terza altre 12: 11 al primo giro, l'ultima dopo un test aggiunto. |
 | Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
 | Follow-up | Chiusi: nessuno. Nuovi: FU-G03-A (P2 → RC-G06, BLOCKED), FU-G03-B (P2 → RC-G04), FU-G03-C (P2 → RC-G04), FU-G03-D (P3 → RC-G06, dalla revisione). |
+| Chiusura | Giro 5 APPROVED su `a95e301` (commento 7972811000); Agent37 63/63; post-merge PASS (rapporto c7973395659). |
+
+## DT-029 — RC-G04: catalogo, registro degli schemi e blocco al cambio di formato
+
+| Campo | Contenuto |
+|---|---|
+| Data | 23/12/2026 |
+| Issue / PR | #41 / PR di RC-G04 |
+| Origine | AUT (AGENTS.md §13.1–13.2). Il blocco fail-closed delle capability è un requisito della scheda. |
+| Problema | Se una casa cambia il nome o il tipo di un campo, i lettori lo trattano come dato assente: un ordine poteva partire senza che il suo esito fosse poi leggibile. |
+| Fonte degli schemi | I campi che il codice usa davvero, perché non esiste ancora una registrazione reale. Il documento lo dichiara. Alternativa scartata: ricavarli dalle fixture sintetiche, che non provano nulla sulla casa. |
+| Che cosa si controlla | Solo la mancanza o il tipo sbagliato di un campo necessario. Un campo in più non è un errore. Una pagina al posto dei dati è una lettura fallita: non blocca e non sblocca. |
+| Falsi positivi | Conto e ordini: basta una risposta errata, anche per una sola riga. Letture di mercato: tre di fila, e in un catalogo un campo è errato solo se manca in tutti gli elementi. Un mercato non aperto può non avere prezzi. |
+| Effetto | Le capability collegate diventano BLOCKED e l'ordine è rifiutato con prova di mancato invio (`NOT_SENT`, `SCHEMA_CHANGED`) subito prima della richiesta. Alternativa scartata: solo un avviso, che non è fail-closed. |
+| Sblocco | La successiva risposta corretta dello stesso indirizzo. Alternativa scartata: sblocco manuale, che lascerebbe fermo il bot dopo un errore passeggero. La risposta di un ordine non può ripetersi, perché gli ordini sono fermi: il blocco dura fino al riavvio. |
+| Cancellazione e letture | Mai bloccate: la prima riduce il rischio, le seconde servono a sbloccare e a riconciliare. |
+| Comportamento cambiato | Con una lista degli ordini in forma sconosciuta, Betional e 96EX prima inviavano l'ordine e lo segnavano UNKNOWN; ora non lo inviano. Tre casi di test di RC-H02 e RC-H05 sono aggiornati per questo. Le risposte finte degli harness `rc-b02` e `rc-b03` e di tre file di test erano `{}`, una forma sconosciuta: ora sono realistiche; le verifiche non cambiano. |
+| Simulatore | Per Betfair e Betional i prezzi in una forma sconosciuta danno un errore, non «nessuna offerta». |
+| Catalogo | Strumento da riga di comando per chi sviluppa: l'applicazione non decide nulla in base al catalogo. Alternativa scartata: generare adapter, esclusa dalla scheda. |
+| Testi liberi | Segnalati, non cancellati: solo una persona può dire se contengono un segreto. |
+| Motivazione | §3.2, §4, §5, §13.4 principi 1, 2 e 6. |
+| Rischi residui | Schemi mai confrontati con risposte vere (FU-G04-A). Lo stato è in memoria: dopo un riavvio si riparte dalle prime risposte. Nel catalogo una parte di indirizzo senza cifre, come un nome utente, resta leggibile: la guida chiede di rileggerlo. |
+| Test | `tests/schema/schemaGuard.test.ts` (T-G04-01 e ogni campo tolto, rinominato o svuotato), `catalog.test.ts` (T-G04-02, T-G04-03, T-G04-FU-01, T-G04-FU-02), `registry.test.ts`. `scripts/certification/rc-g04-inprocess.cjs` sul codice compilato: 31/31, con due versioni precedenti reali (`4a9feba` e `ecc4495`); gira anche nella CI Linux sul `.deb` installato. Mutazioni: 66, di cui 44 rilevate al primo giro e 20 dopo i test aggiunti; una su una riga superflua poi tolta, una su un controllo oggi ridondante (`with`), che non cambia il comportamento. Un'altra, su una correzione successiva, rilevata. |
+| Evidenze | Livello 1. Revisione indipendente, CI, Agent37 e post-merge: nella PR e, per i dati dipendenti dal merge, nella PR successiva (§14.4). |
+| Follow-up | Chiusi: FU-G03-B, FU-G03-C. Nuovi: FU-G04-A (P2 → RC-G06, BLOCKED). |

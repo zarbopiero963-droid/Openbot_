@@ -336,6 +336,8 @@ describe('T-G03-01 — no secret in any output', () => {
     const report = recorder.report()
     const outputs = [JSON.stringify(report), JSON.stringify(recorder.getEntries()), JSON.stringify(recorder.shownEntries()), JSON.stringify(recorder.getStatus()), JSON.stringify(live)]
     for (const output of outputs) for (const secret of Object.values(CANARY)) expect(output).not.toContain(secret)
+    // T-G04-FU-01: the file says what it does not hold.
+    expect(report.notRecorded).toEqual(['workers', 'frames of other sites', 'other tabs'])
     // What describes the interface of the house is still there.
     expect(report.entries[1]).toMatchObject({
       url: `https://betional.com/u/${MASK}/x?access_token=${MASK}&email=${MASK}&page=2&code=${MASK}`, method: 'POST', operationType: 'other',

@@ -13,6 +13,7 @@ import {
   buildWalletServiceUrl,
   isBetfairBrSite
 } from './betfairApiEndpoints'
+import { schemaGuard } from '../schema/SchemaGuard'
 import { formatEventLogPrefix, logger } from '@logging/index'
 import type { PlaceBetRequest, PlaceBetResult } from '@bolt-types/index'
 import { snapToOddsLadder } from './betfairOddsLadder'
@@ -43,6 +44,8 @@ interface BetfairFetchResult {
   status?: number
   data?: unknown
   error?: string
+  /** RC-G04: the house answered, in a format that the code does not know. */
+  formatChanged?: boolean
 }
 
 export type { BetfairFetchResult }
@@ -224,6 +227,12 @@ export class BetfairApiExecutor {
     return this.fetchWithPartition(targetUrl, options)
   }
 
+  /** Reads whose answer the code interprets: a change of format is noticed here. */
+  private async checked(endpoint: string, reading: Promise<BetfairFetchResult>): Promise<BetfairFetchResult> {
+    const result = await reading
+    return result.ok && !schemaGuard.observe('betfair', endpoint, result.data) ? { ...result, formatChanged: true } : result
+  }
+
   private marketLocale(): { currencyCode: string; locale: string; language: string } {
     if (isBetfairBrSite(this.configuredSiteUrl)) {
       return { currencyCode: 'BRL', locale: 'pt_BR', language: 'pt' }
@@ -257,6 +266,7 @@ export class BetfairApiExecutor {
       }
     )
 
+    const unread: unknown[] = []
     for (const attempt of attempts) {
       const result = await this.fetchWithSession(attempt.url, {
         method: attempt.method,
@@ -271,8 +281,11 @@ export class BetfairApiExecutor {
             `Saldo Betfair via API ${attempt.method} ${attempt.url}`,
             'BetfairApiExecutor'
           )
+          // Any of the addresses that gives the balance is enough.
+          schemaGuard.observe('betfair', 'wallets', result.data)
           return balance
         }
+        unread.push(result.data)
       }
     }
 
@@ -281,6 +294,7 @@ export class BetfairApiExecutor {
       if (pageBalance !== null) return pageBalance
     }
 
+    for (const data of unread) schemaGuard.observe('betfair', 'wallets', data)
     logger.warning('Falha ao obter saldo Betfair', 'BetfairApiExecutor')
     return 0
   }
@@ -360,11 +374,11 @@ export class BetfairApiExecutor {
       'https://scan-inbf.betfair.bet.br/www/sports/navigation/facet/v1/search'
     )
 
-    return this.fetchWithSession(url, {
+    return this.checked('catalogue', this.fetchWithSession(url, {
       method: 'POST',
       body,
       webContents
-    })
+    }))
   }
 
   async getInplayEventDetails(webContents: WebContents | null, eventId: string): Promise<BetfairFetchResult> {
@@ -395,7 +409,7 @@ export class BetfairApiExecutor {
       params
     )
 
-    return this.fetchWithSession(url, { webContents })
+    return this.checked('marketBook', this.fetchWithSession(url, { webContents }))
   }
 
   private buildPlaceOrdersPayload(request: PlaceBetRequest): Record<string, unknown> {
@@ -468,7 +482,7 @@ export class BetfairApiExecutor {
       includeSourceId: 'true'
     })
 
-    const result = await this.fetchWithSession(url, { webContents })
+    const result = await this.checked('positions', this.fetchWithSession(url, { webContents }))
     if (!result.ok) return {}
 
     const placed = parseLatestOrderFromMarketPosition(result.data, marketId, selectionId)
@@ -536,10 +550,13 @@ export class BetfairApiExecutor {
 
     for (const attempt of attempts) {
       // Nothing was executed so far (see below), so stopping here is a certain "not sent".
+      const changed = schemaGuard.refuseOrder('betfair')
+      if (changed) return changed
       const blocked = realGate.blockMutation(`Betfair ${attempt.label}`)
       if (blocked) return notSentRejection(blocked.reason, blocked.message)
       const result = await this.sendMutationOnce(attempt.url, attempt.body, webContents)
       killSwitch.tripOnAuthFailure('Betfair', result.status)
+      if (result.ok) schemaGuard.observe('betfair', 'place', result.data)
       const parsed = parsePlaceBetResponse(result.data)
 
       if (parsed.success) {
@@ -676,7 +693,7 @@ export class BetfairApiExecutor {
       includeSourceId: 'true'
     })
 
-    return this.fetchWithSession(url, { webContents })
+    return this.checked('searchOrders', this.fetchWithSession(url, { webContents }))
   }
 
   async getMarketPositionViews(
@@ -691,7 +708,7 @@ export class BetfairApiExecutor {
       includeSourceId: 'true'
     })
 
-    return this.fetchWithSession(url, { webContents })
+    return this.checked('positions', this.fetchWithSession(url, { webContents }))
   }
 
   async resolveBetSettlement(

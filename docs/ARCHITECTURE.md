@@ -49,6 +49,7 @@ A UI não acessa Betfair, Magic, BetDEX, 4casters, Futodds nem o banco direto. A
 | FourcastersProvider | `src/fourcasters` | Saldo, livro, ordem por `userReference`, status (casas 4casters e Golazo, uma instância por marca) | Usar Chrome |
 | BetionalProvider | `src/betional` | Saldo, mercados, ordem, cancelamento e posições da Betional | Reusar o Chrome da Betfair |
 | Browser / Chrome | `src/browser` | Perfil Chrome, login Betfair, cookies, aprendizado | Decidir a estratégia |
+| SchemaGuard | `src/schema` | Confere o formato das respostas da Betfair, Betional e 96EX e bloqueia novas ordens se mudar; catálogo das gravações | Pedir dados à casa |
 | TipsService | `src/tips` | Baixa CSV; mapas Betfair→Magic, Betfair→BetDEX e Betfair→4casters nas dicas | Apostar |
 | Storage | `src/storage` | sql.js, migrations, dados por `bookmaker` | Rede |
 

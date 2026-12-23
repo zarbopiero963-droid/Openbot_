@@ -137,3 +137,11 @@ Voci aggiunte dalla PR di RC-G03; fanno parte dell'ambito e dei criteri di accet
 
 - **FU-G03-B** — Traffico di worker, riquadri di altri siti e altre schede. Test: T-G04-FU-01.
 - **FU-G03-C** — Testi liberi da rileggere prima di diventare fixture o catalogo. Test: T-G04-FU-02.
+
+## Attuazione (23/12/2026, DT-029)
+
+- **Catalogo e analisi (moduli 3–4):** `scripts/discovery/catalog.mjs` legge una registrazione, senza rete, ed elenca solo gli indirizzi osservati: canale, metodo, parametri, frequenza, autenticazione, idempotenza, paginazione, codici di errore e forma delle risposte, mai i valori. Elenca a parte gli indirizzi usati dal codice e non visti.
+- **Registro degli schemi (modulo 5):** `src/schema/registry.ts`, con una versione per indirizzo; elenco leggibile in `docs/providers/registro-schemi.md`. Uno schema cambiato senza nuova versione fa fallire la suite.
+- **Cambio di formato (modulo 8):** la risposta senza un campo necessario rende BLOCKED le capability collegate e nessun nuovo ordine REAL parte verso quella casa (`SCHEMA_CHANGED`). Le letture continuano e la successiva risposta corretta sblocca. La cancellazione non è mai bloccata.
+- **Estensione dichiarata (§13.2):** `src/schema/` e gli adapter di Betfair, Betional e 96EX, oltre ai file previsti: il controllo agisce dove la risposta è letta e dove l'ordine parte.
+- **REAL read-only (sezione 28):** NOT EXECUTED, nessuna autorizzazione (FU-G04-A).

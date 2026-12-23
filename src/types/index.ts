@@ -326,6 +326,7 @@ export type NotSentReason =
   | 'REAL_DISABLED'
   | 'RISK_LIMIT'
   | 'NOT_AUTHORIZED'
+  | 'SCHEMA_CHANGED'
   | 'PRE_SEND_ERROR'
 
 export type PlacementRejectionEvidence =
@@ -670,6 +671,8 @@ export interface DiagnosticRecorderStatus {
   }
 }
 
+export type DiagnosticUnrecorded = 'workers' | 'frames of other sites' | 'other tabs'
+
 /** The file of a recording, always redacted. `version` changes with the format. */
 export interface DiagnosticSessionReport {
   format: 'openbot-network-recording'
@@ -679,6 +682,8 @@ export interface DiagnosticSessionReport {
   startedAt: string
   endedAt: string
   dropped: number
+  /** Traffic of the browser that this file never holds: its absence here is not proof that there was none. */
+  notRecorded?: DiagnosticUnrecorded[]
   byOperation: Record<DiagnosticOperationType, number>
   entries: DiagnosticNetworkEntry[]
 }

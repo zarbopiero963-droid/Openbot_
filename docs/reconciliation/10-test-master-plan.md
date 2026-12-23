@@ -432,6 +432,7 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-G06-FU-02 | Unit | RC-G06 | FU-G03-D | Indirizzi con un numero di versione e nomi di mercato | Registratore di RC-G03 | Fixture di T-G06-FU-01 | Redazione degli indirizzi `/customer/api/v2/9912345` e `/customer/v1/multi-market/7` e della lista `["City",47972]` | Conto oscurato; nome del percorso e numero della selezione leggibili | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-G03 il conto resta leggibile dopo `/customer/api/v2/` | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-G04-FU-01 | Unit | RC-G04 | FU-G03-B | Traffico fuori dalla scheda principale | Worker, riquadro di un altro sito, altra scheda | Sito locale di test con Chromium | Registrazione con il traffico nei tre punti | Traffico registrato, oppure limite indicato nel file | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-G03 il traffico manca senza un avviso nel file | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-G04-FU-02 | Sicurezza | RC-G04 | FU-G03-C | Segreto ripetuto in un testo libero e mai visto con un nome | Registrazione avviata dopo il login | Mock CDP | Password corta ripetuta in un messaggio della casa | Testo libero segnalato per la rilettura prima di diventare fixture o catalogo | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-G03 il testo resta leggibile, senza segnalazione | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-G06-FU-03 | REAL read-only | RC-G06 | FU-G04-A | Schemi confrontati con risposte vere | Autorizzazione in sola lettura | Registrazione di T-G06-FU-01 | Catalogo della registrazione con `scripts/discovery/catalog.mjs` | Ogni indirizzo noto con `changed` vuoto, oppure schema corretto con una nuova versione | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con uno schema sbagliato gli ordini resterebbero bloccati senza un cambio della casa | Sola lettura autorizzata | Catalogo + log |
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -448,7 +449,7 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Negativi: 42
 - Performance: 3
 - Persistenza: 11
-- REAL read-only: 40
+- REAL read-only: 41
 - Regressione: 41
 - Rollback: 2
 - SIM: 12
@@ -457,8 +458,8 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Stabilità: 3
 - Unit: 121
 - Windows: 8
-- Totale test pianificati: 420 (315 nella tabella principale + 105 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 420/420; con soglia PROPOSTA in attesa di decisione: 0/420; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/420. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 85
+- Totale test pianificati: 421 (315 nella tabella principale + 106 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 421/421; con soglia PROPOSTA in attesa di decisione: 0/421; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/421. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 86
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

@@ -47,6 +47,7 @@
     "src/futodds/**/*",
     "src/strategies/**/*",
     "src/execution/**/*",
+    "src/schema/**/*.ts",
     "src/api/**/*",
     "src/tips/**/*",
     "src/magicmarkets/**/*",

@@ -27,6 +27,10 @@ import {
   readEx96OfferList,
   type Ex96SentOffer
 } from '../../src/ex96/ex96Uncertain'
+import { schemaGuard } from '../../src/schema/SchemaGuard'
+
+// RC-G04: a format that changed in one test must not stop the orders of the next.
+beforeEach(() => schemaGuard.reset())
 
 const MARKET = '1.234'
 const SEL = '58805'
@@ -244,17 +248,24 @@ describe('RC-H05 — negatives: identity and snapshot guards (fail closed)', () 
   it.each([
     ['snapshot GET failed', { ok: false, status: 500 }],
     ['snapshot GET threw', new Error('frame detached')],
-    ['snapshot shape unrecognised', { ok: true, status: 200, data: { foo: [] } }],
     ['snapshot page full', { ok: true, status: 200, data: Array.from({ length: EX96_ORDER_LIST_PAGE_SIZE }, (_, i) => row({ offerId: `x${i}`, selectionId: '1' })) }],
     ['snapshot declares more pages', { ok: true, status: 200, data: { content: [], last: false } }],
-    ['snapshot totalElements above rows', { ok: true, status: 200, data: { content: [], totalElements: 3 } }],
-    ['snapshot row without offerId', { ok: true, status: 200, data: [row({ offerId: undefined })] }]
+    ['snapshot totalElements above rows', { ok: true, status: 200, data: { content: [], totalElements: 3 } }]
   ])('%s → incomplete snapshot: UNKNOWN without adoption and without lookups', async (_name, snap) => {
     listReplies = [snap as Reply, list(row())]
     const result = await provider().placeBet(req())
     expectUnknownOnePost(result)
     expect(listings()).toHaveLength(1)
     expect(sleeps).toEqual([])
+  })
+  // RC-G04: before it the order left, and only its outcome was uncertain.
+  it.each([
+    ['shape unrecognised', { foo: [] }],
+    ['row without offerId', [row({ offerId: undefined })]]
+  ])('snapshot %s → the order is not sent', async (_name, data) => {
+    listReplies = [{ ok: true, status: 200, data }]
+    expect(await provider().placeBet(req())).toMatchObject({ status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'SCHEMA_CHANGED' } })
+    expect(m.ex96.requestJson.mock.calls.filter(([url]) => String(url).includes('placeBets'))).toEqual([])
   })
 })
 

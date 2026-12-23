@@ -17,6 +17,10 @@ import { BetionalProvider } from '../../src/betional/BetionalProvider'
 import { betionalSession } from '../../src/betional/BetionalSession'
 import { Ex96Provider } from '../../src/ex96/Ex96Provider'
 import { ex96Session } from '../../src/ex96/Ex96Session'
+import { schemaGuard } from '../../src/schema/SchemaGuard'
+
+// RC-G04: a format that changed in one test must not stop the orders of the next.
+beforeEach(() => schemaGuard.reset())
 
 const sent: string[] = []
 let url = ''
@@ -86,6 +90,8 @@ describe('review #96 B-1 — activation while the session navigates', () => {
     await run(start, action)
     expect(sent.length).toBeGreaterThan(0)
     sent.length = 0
+    // The page answers the first order with an empty object.
+    schemaGuard.reset()
     // Only the navigation that precedes the write: the reads before it already passed the first check.
     let navigations = 0
     const expected = name === 'Betional place' ? 2 : 1
