@@ -130,3 +130,10 @@ Verifica del commit di merge su main, workflow push Linux/Windows completati PAS
 
 ### 41. Funzionalità sbloccate
 RC-G05.
+
+### Follow-up integrati (registro 18)
+
+Voci aggiunte dalla PR di RC-G03; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-G03-B** — Traffico di worker, riquadri di altri siti e altre schede. Test: T-G04-FU-01.
+- **FU-G03-C** — Testi liberi da rileggere prima di diventare fixture o catalogo. Test: T-G04-FU-02.

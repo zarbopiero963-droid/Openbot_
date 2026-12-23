@@ -43,6 +43,13 @@ export function watchProviderAccess(page: Page, domains: readonly string[]): voi
   })
 }
 
+/** RC-G03: the page whose traffic may be recorded. It is never opened for this. */
+export function recordablePage(page: Page | null, house: string): Page {
+  if (!page || page.isClosed()) throw new Error(`Abra a ${house} no Chrome antes de gravar`)
+  assertProviderAccess(page, house)
+  return page
+}
+
 /**
  * The house refused the page (403, 429, 451): OpenBot stops the flow and tells the user, without retrying
  * and without going around the refusal. Read after the page had time to complete its own checks.

@@ -428,6 +428,10 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 | T-P06-FU-02 | REAL read-only | RC-P06 | FU-D05-B | Ritardo degli ordini dal vivo di Magic Markets | Autorizzazione in sola lettura | Conto reale, solo GET | Partita dal vivo e regole della casa | Ritardo trovato e applicato nella simulazione, oppure confermato non pubblicato | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D05 l'ordine è abbinato senza ritardo, con l'avviso | Sola lettura autorizzata | Risposte senza segreti + log |
 | T-L01-FU-01 | Unit | RC-L01 | FU-D05-C | Commissione del conto per Betfair, Betional, 96EX e Magic Markets | Due conti della stessa casa con commissioni diverse | Mock delle quattro case | Ordini paper con i due conti | Ogni ordine liquidato con la commissione del suo conto, oppure limite dichiarato all'utente | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D05 vale la commissione della casa per entrambi | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 | T-H12-FU-10 | Unit | RC-H12 | FU-D05-D | Minimo di 10 USD 4casters al limite, REAL e simulazione | LAY 10 a 2,16 e valori vicini al minimo | Mock HTTP 4casters | Stesso ordine in REAL e paper | Stesso esito nei due percorsi, come descritto nella guida | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-D05 LAY 10 a 2,16 è «só tomar» in REAL e resta nel book in simulazione | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-G06-FU-01 | REAL read-only | RC-G06 | FU-G03-A | Registrazione di una sessione reale | Autorizzazione in sola lettura | Sessione dell'utente, login manuale, nessun ordine | Registrazione breve, riletta prima dell'uso | 0 segreti e 0 dati personali; formato di risposte e messaggi confrontato con le fixture sintetiche | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con un nome di campo sconosciuto un dato personale resta leggibile | Sola lettura autorizzata | File senza segreti + log |
+| T-G06-FU-02 | Unit | RC-G06 | FU-G03-D | Indirizzi con un numero di versione e nomi di mercato | Registratore di RC-G03 | Fixture di T-G06-FU-01 | Redazione degli indirizzi `/customer/api/v2/9912345` e `/customer/v1/multi-market/7` e della lista `["City",47972]` | Conto oscurato; nome del percorso e numero della selezione leggibili | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-G03 il conto resta leggibile dopo `/customer/api/v2/` | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-G04-FU-01 | Unit | RC-G04 | FU-G03-B | Traffico fuori dalla scheda principale | Worker, riquadro di un altro sito, altra scheda | Sito locale di test con Chromium | Registrazione con il traffico nei tre punti | Traffico registrato, oppure limite indicato nel file | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-G03 il traffico manca senza un avviso nel file | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
+| T-G04-FU-02 | Sicurezza | RC-G04 | FU-G03-C | Segreto ripetuto in un testo libero e mai visto con un nome | Registrazione avviata dopo il login | Mock CDP | Password corta ripetuta in un messaggio della casa | Testo libero segnalato per la rilettura prima di diventare fixture o catalogo | Esito diverso o evidenza mancante | Prerequisito mancante (scheda dipendente, piattaforma o ambiente non disponibile): mai PASS | Con il codice di RC-G03 il testo resta leggibile, senza segnalazione | CI vitest (mock/fixture), Linux e Windows | Log test + run CI sullo SHA finale |
 
 ## Copertura per categoria
 - Aggiornamento: 2
@@ -444,17 +448,17 @@ Aggiunti dalla PR straordinaria di riconciliazione dei follow-up (registro `18-f
 - Negativi: 42
 - Performance: 3
 - Persistenza: 11
-- REAL read-only: 39
+- REAL read-only: 40
 - Regressione: 41
 - Rollback: 2
 - SIM: 12
 - Sandbox: 5
-- Sicurezza: 34
+- Sicurezza: 35
 - Stabilità: 3
-- Unit: 119
+- Unit: 121
 - Windows: 8
-- Totale test pianificati: 416 (315 nella tabella principale + 101 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
-- Test con criterio misurabile definitivo: 416/416; con soglia PROPOSTA in attesa di decisione: 0/416; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/416. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 81
+- Totale test pianificati: 420 (315 nella tabella principale + 105 nella sezione delle schede R e dei follow-up); schede con almeno un test: 77/77 (62 originarie + 12 RC-NP + 3 RC-R)
+- Test con criterio misurabile definitivo: 420/420; con soglia PROPOSTA in attesa di decisione: 0/420; con soglia APPROVATA dal proprietario il 20/12/2026 (criterio iniziale, non modificabile autonomamente, non PASS prima dell’esecuzione): 7/420. Di cui Next Play (T-NP, mandato e disposizione aggiuntiva del 20/12/2026): 65; test di RC-B06 aggiunti per l’archivio delle credenziali: 6; schede R: 20; follow-up integrati in schede esistenti: 85
 
 ## Categorie richieste dal mandato §14 e copertura
 - Unit: coperta

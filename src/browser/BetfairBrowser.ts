@@ -45,44 +45,8 @@ export class BetfairBrowser {
     return browserManager.getNetworkMonitor()
   }
 
-  getNetworkRecorder() {
-    return browserManager.getNetworkRecorder()
-  }
-
-  async startDiagnosticRecording(label?: string) {
-    return browserManager.startDiagnosticRecording(label)
-  }
-
-  async stopDiagnosticRecording() {
-    return browserManager.stopDiagnosticRecording()
-  }
-
-  getDiagnosticRecorderStatus() {
-    return browserManager.getDiagnosticRecorderStatus()
-  }
-
-  getDiagnosticEntries() {
-    return browserManager.getDiagnosticEntries()
-  }
-
-  addDiagnosticMarker(label: string) {
-    return browserManager.addDiagnosticMarker(label)
-  }
-
-  clearDiagnosticEntries() {
-    return browserManager.clearDiagnosticEntries()
-  }
-
-  exportDiagnosticReport() {
-    return browserManager.exportDiagnosticReport()
-  }
-
-  exportDiagnosticToFile() {
-    return browserManager.exportDiagnosticToFile()
-  }
-
-  subscribeDiagnosticEntries(listener: (entry: import('./BetfairNetworkRecorder').DiagnosticNetworkEntry) => void) {
-    return browserManager.subscribeDiagnosticEntries(listener)
+  async pageToRecord() {
+    return browserManager.pageToRecord()
   }
 
   async launch(): Promise<void> {

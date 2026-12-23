@@ -458,13 +458,27 @@ describe('#78 — the house refuses the page', () => {
   it('Betfair: refused while changing site or starting the diagnostic recording', async () => {
     const { browserManager } = await import('../../src/browser/BrowserManager')
     p.status = 403
-    await expect(settle(browserManager.startDiagnosticRecording())).rejects.toThrow('HTTP 403')
+    await expect(settle(browserManager.pageToRecord())).rejects.toThrow('HTTP 403')
     expect(browserManager.isAccessDenied()).toBe(true)
     p.status = 200
     await settle(browserManager.open())
     p.status = 403
     await expect(settle(browserManager.reopenExchangeIfVisible())).rejects.toThrow('HTTP 403')
     expect(browserManager.isAccessDenied()).toBe(true)
+  })
+
+  it.each(['Betional', '96EX'] as const)('%s: a refused or closed page is not recorded (RC-G03)', async (name) => {
+    const session = await houses[name]() as Session & { networkPage(): unknown }
+    await settle(session.open())
+    expect(session.networkPage()).toBeTruthy()
+    p.status = 403
+    await settle(session.open())
+    expect(() => session.networkPage()).toThrow('HTTP 403')
+    p.status = 200
+    await settle(session.open())
+    p.closed = true
+    expect(() => session.networkPage()).toThrow(`Abra a ${name}`)
+    p.closed = false
   })
 
   it.each(names)('%s: disconnecting removes the refusal and its message', async (name) => {

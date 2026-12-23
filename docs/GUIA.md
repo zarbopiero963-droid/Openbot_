@@ -185,7 +185,7 @@ Site padrão: `https://www.betfair.bet.br/exchange/plus/`. Em Configurações o 
 
 Ordens, saldo e mercados são chamados **de dentro da página do Chrome** (cookies da sessão), não com usuário/senha da API. Lista de URLs: `src/betfair/betfairApiEndpoints.ts`.
 
-Modo aprendizado (Configurações) grava essas chamadas via CDP no mesmo Chrome, com senha, token e cookie mascarados. Arquivos em `%APPDATA%/openbot/diagnostics`.
+Modo aprendizado (Configurações; também na Betional e na 96EX) grava essas chamadas via CDP no mesmo Chrome, com senha, token, cookie e dados da conta mascarados. Arquivos em `%APPDATA%/openbot/diagnostics`: no máximo 10, por 14 dias. Detalhes em `BETFAIR-INTEGRATION.md`.
 
 ## Magic Markets
 

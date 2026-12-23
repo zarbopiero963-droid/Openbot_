@@ -1,7 +1,7 @@
 import { existsSync } from 'fs'
 import { delimiter, join } from 'path'
 import { app, session as electronSession } from 'electron'
-import { type Browser, type CDPSession, type Page } from 'puppeteer-core'
+import { type Browser, type Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
 import {
   BETFAIR_BR_EXCHANGE_URL,
@@ -23,6 +23,7 @@ import {
   isAccessDenied,
   launchHouseChrome,
   openHousePage,
+  recordablePage,
   watchProviderAccess
 } from './chromeLaunch'
 import { BETFAIR_DOMAINS, officialUrl } from './officialLinks'
@@ -142,7 +143,6 @@ const SUBMIT_SELECTORS = [
 export class ExternalChromeSession {
   private browser: Browser | null = null
   private page: Page | null = null
-  private networkCdp: CDPSession | null = null
   private readonly profileDir = getChromeProfileDir()
   private readonly executablePath = findChromeExecutable()
 
@@ -421,6 +421,11 @@ export class ExternalChromeSession {
     return /amount|balance|available|wallet/i.test(text)
   }
 
+  /** RC-G03: the page to record, opened by the user or by OpenBot; never one that shows a refusal of the house. */
+  networkPage(): Page {
+    return recordablePage(this.page, 'Betfair')
+  }
+
   hasOpenPage(): boolean {
     return Boolean(this.page && !this.page.isClosed())
   }
@@ -633,7 +638,6 @@ export class ExternalChromeSession {
   }
 
   async close(): Promise<void> {
-    await this.stopNetworkCapture()
     try {
       if (this.browser) {
         await this.browser.close()
@@ -643,69 +647,6 @@ export class ExternalChromeSession {
     }
     this.browser = null
     this.page = null
-  }
-
-  /**
-   * Captura Network.* via CDP na aba Betfair do Chrome (modo aprendizado).
-   */
-  async startNetworkCapture(
-    onEvent: (method: string, params: Record<string, unknown>) => void
-  ): Promise<void> {
-    await this.stopNetworkCapture()
-    const page = await this.ensurePage()
-    const client = await page.createCDPSession()
-    await client.send('Network.enable', {
-      maxResourceBufferSize: 10_485_760,
-      maxTotalBufferSize: 52_428_800
-    })
-
-    const methods = [
-      'Network.requestWillBeSent',
-      'Network.responseReceived',
-      'Network.loadingFinished',
-      'Network.loadingFailed'
-    ] as const
-
-    for (const method of methods) {
-      client.on(method, (params) => {
-        onEvent(method, (params ?? {}) as unknown as Record<string, unknown>)
-      })
-    }
-
-    this.networkCdp = client
-    logger.info('Chrome: captura de rede (CDP) ativa', 'ExternalChrome')
-  }
-
-  async getNetworkResponseBody(
-    requestId: string
-  ): Promise<{ body?: string; base64Encoded?: boolean }> {
-    if (!this.networkCdp) {
-      throw new Error('Captura de rede do Chrome inativa')
-    }
-    return (await this.networkCdp.send('Network.getResponseBody', { requestId })) as {
-      body?: string
-      base64Encoded?: boolean
-    }
-  }
-
-  async stopNetworkCapture(): Promise<void> {
-    if (!this.networkCdp) return
-    try {
-      await this.networkCdp.send('Network.disable')
-    } catch {
-      // sessão pode ter caído
-    }
-    try {
-      await this.networkCdp.detach()
-    } catch {
-      // já desconectado
-    }
-    this.networkCdp = null
-    logger.info('Chrome: captura de rede (CDP) encerrada', 'ExternalChrome')
-  }
-
-  isNetworkCaptureActive(): boolean {
-    return this.networkCdp !== null
   }
 }
 

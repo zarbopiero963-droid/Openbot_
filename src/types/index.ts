@@ -614,21 +614,36 @@ export type DiagnosticOperationType =
   | 'cancelBet'
   | 'openBets'
   | 'navigation'
+  | 'stream'
   | 'marker'
   | 'other'
+
+/** RC-G03: houses used through a browser, whose network traffic the user may record. */
+export type RecordableHouse = 'betfair' | 'betional' | 'ex96'
+
+/** Why a body or a frame is not (all) in the recording. */
+export type DiagnosticBodyNote = 'empty' | 'omitted' | 'shortened' | 'unavailable'
 
 export interface DiagnosticNetworkEntry {
   id: string
   requestId: string
+  /** Order in which the requests left and the frames passed; the entries are listed as they end. */
+  seq: number
+  kind: 'http' | 'websocket' | 'marker'
   timestamp: string
   method: string
   url: string
+  requestHeaders?: Record<string, string>
+  requestBody?: unknown
+  requestBodyNote?: DiagnosticBodyNote
   statusCode?: number
+  responseHeaders?: Record<string, string>
   mimeType?: string
   operationType: DiagnosticOperationType
-  requestBody?: unknown
   responseBody?: unknown
-  responseBodyTruncated?: boolean
+  responseBodyNote?: DiagnosticBodyNote
+  /** WebSocket: what happened. `requestId` is the connection. */
+  frame?: 'open' | 'sent' | 'received' | 'error' | 'closed'
   error?: string
   durationMs?: number
   markerLabel?: string
@@ -636,11 +651,14 @@ export interface DiagnosticNetworkEntry {
 
 export interface DiagnosticRecorderStatus {
   recording: boolean
+  house?: RecordableHouse
   startedAt?: string
   label?: string
   entryCount: number
-  /** Origem da captura de rede */
-  source?: 'chrome' | 'none'
+  /** Entries left out: too many, or too many frames of a connection. */
+  dropped: number
+  /** Why the recording ended without the user. */
+  stoppedBecause?: string
   captured: {
     login: boolean
     balance: boolean
@@ -652,27 +670,21 @@ export interface DiagnosticRecorderStatus {
   }
 }
 
+/** The file of a recording, always redacted. `version` changes with the format. */
 export interface DiagnosticSessionReport {
+  format: 'openbot-network-recording'
+  version: 1
+  house: RecordableHouse
   label?: string
   startedAt: string
   endedAt: string
-  recording: boolean
-  totalEntries: number
+  dropped: number
+  byOperation: Record<DiagnosticOperationType, number>
   entries: DiagnosticNetworkEntry[]
-  summary: {
-    byOperation: Record<DiagnosticOperationType, number>
-    placeBetCaptured: boolean
-    loginCaptured: boolean
-    balanceCaptured: boolean
-    marketsCaptured: boolean
-    marketBookCaptured: boolean
-  }
-  generatedAt: string
 }
 
 export interface DiagnosticExportResult {
   path: string
-  report: DiagnosticSessionReport
 }
 
 /** What an adapter can do for the common contract (RC-G02). */

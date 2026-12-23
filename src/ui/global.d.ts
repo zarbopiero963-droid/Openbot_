@@ -123,15 +123,16 @@ export interface BoltAPI {
   onBetfairSyncBounds: (callback: () => void) => () => void
   getNetworkLogs: () => Promise<NetworkLogEntry[]>
   getNetworkReport: () => Promise<unknown>
-  startBetfairDiagnostic: (label?: string) => Promise<DiagnosticRecorderStatus>
-  stopBetfairDiagnostic: () => Promise<DiagnosticRecorderStatus>
-  getBetfairDiagnosticStatus: () => Promise<DiagnosticRecorderStatus>
-  getBetfairDiagnosticEntries: () => Promise<DiagnosticNetworkEntry[]>
-  addBetfairDiagnosticMarker: (label: string) => Promise<DiagnosticNetworkEntry>
-  clearBetfairDiagnostic: () => Promise<{ success: boolean }>
-  exportBetfairDiagnosticReport: () => Promise<DiagnosticSessionReport>
-  exportBetfairDiagnosticToFile: () => Promise<DiagnosticExportResult>
-  onBetfairDiagnosticEntry: (callback: (entry: DiagnosticNetworkEntry) => void) => () => void
+  startDiagnostic: (label?: string) => Promise<DiagnosticRecorderStatus>
+  stopDiagnostic: () => Promise<DiagnosticRecorderStatus>
+  getDiagnosticStatus: () => Promise<DiagnosticRecorderStatus>
+  getDiagnosticEntries: () => Promise<DiagnosticNetworkEntry[]>
+  addDiagnosticMarker: (label: string) => Promise<void>
+  clearDiagnostic: () => Promise<{ success: boolean }>
+  getDiagnosticReport: () => Promise<DiagnosticSessionReport>
+  saveDiagnosticReport: () => Promise<DiagnosticExportResult>
+  deleteDiagnosticFiles: () => Promise<number>
+  onDiagnosticChanged: (callback: () => void) => () => void
   getBotStatus: () => Promise<boolean>
   startBot: () => Promise<void>
   stopBot: () => Promise<void>

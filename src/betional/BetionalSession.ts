@@ -11,6 +11,7 @@ import {
   isAccessDenied,
   launchHouseChrome,
   openHousePage,
+  recordablePage,
   ProviderAccessDeniedError,
   watchProviderAccess
 } from '../browser/chromeLaunch'
@@ -174,6 +175,11 @@ export class BetionalSession {
     } finally {
       await page.bringToFront().catch(() => undefined) // janela já pode estar na frente
     }
+  }
+
+  /** RC-G03: the page to record. It is never opened for this. */
+  networkPage(): Page {
+    return recordablePage(this.page, 'Betional')
   }
 
   /** A page of the house from which a request may leave. After a refusal only a user action opens it again. */

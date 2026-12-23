@@ -211,23 +211,18 @@ export function registerIpcHandlers(): void {
   handle('betfair:hide', () => appOrchestrator.hideBetfairBrowser())
   handle('betfair:network-logs', () => appOrchestrator.getNetworkLogs())
   handle('betfair:network-report', () => appOrchestrator.exportNetworkReport())
-  handle('betfair:diagnostic-start', (_e, label?: string) =>
-    appOrchestrator.startBetfairDiagnostic(label)
-  )
-  handle('betfair:diagnostic-stop', () => appOrchestrator.stopBetfairDiagnostic())
-  handle('betfair:diagnostic-status', () => appOrchestrator.getBetfairDiagnosticStatus())
-  handle('betfair:diagnostic-entries', () => appOrchestrator.getBetfairDiagnosticEntries())
-  handle('betfair:diagnostic-marker', (_e, label: string) =>
-    appOrchestrator.addBetfairDiagnosticMarker(label)
-  )
-  handle('betfair:diagnostic-clear', () => {
-    appOrchestrator.clearBetfairDiagnostic()
+  handle('diagnostic:start', (_e, label?: string) => appOrchestrator.startDiagnostic(label))
+  handle('diagnostic:stop', () => appOrchestrator.stopDiagnostic())
+  handle('diagnostic:status', () => appOrchestrator.getDiagnosticStatus())
+  handle('diagnostic:entries', () => appOrchestrator.getDiagnosticEntries())
+  handle('diagnostic:marker', (_e, label: string) => appOrchestrator.addDiagnosticMarker(label))
+  handle('diagnostic:clear', () => {
+    appOrchestrator.clearDiagnostic()
     return { success: true }
   })
-  handle('betfair:diagnostic-export', () => appOrchestrator.exportBetfairDiagnosticReport())
-  handle('betfair:diagnostic-export-file', () =>
-    appOrchestrator.exportBetfairDiagnosticToFile()
-  )
+  handle('diagnostic:report', () => appOrchestrator.getDiagnosticReport())
+  handle('diagnostic:save', () => appOrchestrator.saveDiagnosticReport())
+  handle('diagnostic:delete-files', () => appOrchestrator.deleteDiagnosticFiles())
 
   handle('tips:list-sources', () => appOrchestrator.listTipSources())
   handle('tips:list', () => appOrchestrator.listTips())
