@@ -24,7 +24,7 @@ function fieldsOf(shape: Shape, path = ''): string[] {
   if ('all' in shape) return shape.all.flatMap((inner) => fieldsOf(inner, path))
   if ('rows' in shape) return [`${path}${shape.named}: elenco`, ...fieldsOf(shape.rows, `${path}${shape.named}[tutti]`)]
   if ('check' in shape) return [`${path ? `${path}: ` : ''}«${shape.check}»`]
-  return [shape.forms.map((form) => fieldsOf(form.shape, path).join(', ')).join(' **oppure** ')]
+  return [shape.forms.map((form) => fieldsOf(form.shape, path).join(', ') || 'nessun mercato').join(' **oppure** ')]
 }
 
 const text = (endpoint: Endpoint): string => (endpoint.answer ? fieldsOf(endpoint.answer).join(', ') : 'non controllata')
