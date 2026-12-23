@@ -1,0 +1,27 @@
+{
+  "_": "Harnesses of the compiled application, with the exact number of checks when only the current application is given.",
+  "inProcess": [
+    { "file": "rc-a01-inprocess.cjs", "pass": 12 },
+    { "file": "rc-b02-inprocess.cjs", "pass": 21 },
+    { "file": "rc-b03-inprocess.cjs", "pass": 28 },
+    { "file": "rc-b04-inprocess.cjs", "pass": 20 },
+    { "file": "rc-c01-inprocess.cjs", "pass": 12 },
+    { "file": "rc-c02-inprocess.cjs", "pass": 12 },
+    { "file": "rc-c03-inprocess.cjs", "pass": 10 },
+    { "file": "rc-c04-inprocess.cjs", "pass": 13 },
+    { "file": "rc-d01-inprocess.cjs", "pass": 14 },
+    { "file": "rc-d02-inprocess.cjs", "pass": 14 },
+    { "file": "rc-d03-inprocess.cjs", "pass": 16 },
+    { "file": "rc-d04-inprocess.cjs", "pass": 25 },
+    { "file": "rc-d05-inprocess.cjs", "pass": 19 },
+    { "file": "rc-g02-inprocess.cjs", "pass": 18 },
+    { "file": "rc-g04-inprocess.cjs", "pass": 37 },
+    { "file": "rc-h01-inprocess.cjs", "pass": 7 },
+    { "file": "rc-h02-inprocess.cjs", "pass": 10 },
+    { "file": "rc-h03-inprocess.cjs", "pass": 10 },
+    { "file": "rc-h04-inprocess.cjs", "pass": 11 },
+    { "file": "rc-h05-inprocess.cjs", "pass": 11 },
+    { "file": "rc-r01-inprocess.cjs", "pass": 11 },
+    { "file": "rc-r02-inprocess.cjs", "pass": 18 }
+  ]
+}

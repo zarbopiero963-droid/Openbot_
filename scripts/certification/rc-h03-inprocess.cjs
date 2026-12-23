@@ -17,9 +17,12 @@ const electronStub = new Proxy({}, { get: () => deep() })
 const req = Module.createRequire(bundlePath)
 const fakeRequire = (id) => (id === 'electron' ? electronStub : req(id))
 const m = { exports: {} }
-const footer = '\n;module.exports.__h03 = { MagicMarketsProvider, magicApiKeyStore };\n'
+const footer = '\n;module.exports.__h03 = { MagicMarketsProvider, magicApiKeyStore, realGate };\n'
 new Function('require', 'module', 'exports', '__dirname', '__filename', src + footer)(fakeRequire, m, m.exports, path.dirname(bundlePath), bundlePath)
-const { MagicMarketsProvider, magicApiKeyStore } = m.exports.__h03
+const { MagicMarketsProvider, magicApiKeyStore, realGate } = m.exports.__h03
+// RC-G05 (FU-G02-C): since RC-B03 no order leaves while LIVE is off. Opened in the memory of this process only:
+// no database is read or written, and every transport below is replaced.
+realGate.setLive(true); realGate.setMode('REAL', true)
 
 magicApiKeyStore.retrieve = () => 'harness-placeholder-not-a-key'
 const REF = '0f8fad5b-d9cb-469f-a165-70867728950e'

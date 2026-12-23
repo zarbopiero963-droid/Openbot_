@@ -51,8 +51,8 @@ const create = {
   magicmarkets: () => new b.MagicMarketsProvider(), fourcasters: () => new b.FourcastersProvider('fourcasters'), golazo: () => new b.FourcastersProvider('golazo')
 }
 
-let failed = 0
-const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || !detail ? '' : ` — ${detail}`}`) }
+let failed = 0, passed = 0
+const check = (name, ok, detail = '') => { ok ? passed++ : failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || !detail ? '' : ` — ${detail}`}`) }
 const outcome = async (run) => { try { return { returned: await run() } } catch (error) { return error } }
 
 ;(async () => {
@@ -79,6 +79,7 @@ const outcome = async (run) => { try { return { returned: await run() } } catch 
     check(`${name}: a failed read is DATA_UNAVAILABLE`, error.kind === 'DATA_UNAVAILABLE', JSON.stringify(error.returned) || error.message)
   }
   fs.rmSync(userData, { recursive: true, force: true })
-  console.log(`${failed ? 'FAIL' : 'PASS'} RC-G02 in-process: ${failed} failed`)
+  console.log(`IN-PROCESS TOTAL PASS=${passed} FAIL=${failed}`)
+  console.log(`RC-G02 in-process: ${failed} failed`)
   process.exit(failed ? 1 : 0)
 })()

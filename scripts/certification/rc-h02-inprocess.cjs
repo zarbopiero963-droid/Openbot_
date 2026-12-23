@@ -17,9 +17,12 @@ const electronStub = new Proxy({}, { get: () => deep() })
 const req = Module.createRequire(bundlePath)
 const fakeRequire = (id) => (id === 'electron' ? electronStub : req(id))
 const m = { exports: {} }
-const footer = '\n;module.exports.__h02 = { BetionalProvider, betionalSession };\n'
+const footer = '\n;module.exports.__h02 = { BetionalProvider, betionalSession, realGate };\n'
 new Function('require', 'module', 'exports', '__dirname', '__filename', src + footer)(fakeRequire, m, m.exports, path.dirname(bundlePath), bundlePath)
-const { BetionalProvider, betionalSession } = m.exports.__h02
+const { BetionalProvider, betionalSession, realGate } = m.exports.__h02
+// RC-G05 (FU-G02-C): since RC-B03 no order leaves while LIVE is off. Opened in the memory of this process only:
+// no database is read or written, and every transport below is replaced.
+realGate.setLive(true); realGate.setMode('REAL', true)
 
 const LIST = '/api/orders?limit=30'
 let calls = [], post = null, lists = [], connected = true

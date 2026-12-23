@@ -18,9 +18,12 @@ const electronStub = new Proxy({}, { get: () => deep() })
 const req = Module.createRequire(bundlePath)
 const fakeRequire = (id) => (id === 'electron' ? electronStub : req(id))
 const m = { exports: {} }
-const footer = '\n;module.exports.__h05 = { Ex96Provider, ex96Session };\n'
+const footer = '\n;module.exports.__h05 = { Ex96Provider, ex96Session, realGate };\n'
 new Function('require', 'module', 'exports', '__dirname', '__filename', src + footer)(fakeRequire, m, m.exports, path.dirname(bundlePath), bundlePath)
-const { Ex96Provider, ex96Session } = m.exports.__h05
+const { Ex96Provider, ex96Session, realGate } = m.exports.__h05
+// RC-G05 (FU-G02-C): since RC-B03 no order leaves while LIVE is off. Opened in the memory of this process only:
+// no database is read or written, and every transport below is replaced.
+realGate.setLive(true); realGate.setMode('REAL', true)
 
 const MARKET = '1.234', SEL = '58805'
 const LIST = '/customer/api/myBets?page=0&size=50&betsType=unmatched&betsType=matched'
@@ -76,7 +79,7 @@ const check = (name, cond) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`
   r = await run({ ok: false, status: 0, error: 'x' }, [{ ok: true, status: 200, data: { content: [], last: false } }, list(row())])
   check('compiled: incomplete snapshot -> UNKNOWN without adoption and without lookups', unknown1(r) && lookups().length === 1)
   r = await run({ ok: false, error: 'no frame', notSent: true }, [EMPTY])
-  check('compiled: no exchange frame (notSent) -> NOT_SENT SESSION_UNAVAILABLE', r.status === 'REJECTED' && r.rejectionEvidence && r.rejectionEvidence.reason === 'SESSION_UNAVAILABLE')
+  check('compiled: no exchange frame (notSent) -> NOT_SENT SESSION_UNAVAILABLE, never asked again', r.status === 'REJECTED' && r.rejectionEvidence && r.rejectionEvidence.reason === 'SESSION_UNAVAILABLE' && posts().length === 1)
   r = await run({ ok: true, status: 200, data: { [MARKET]: { status: 'OK', offerIds: { a: 'off-9' }, betDelay: 0 } } }, [EMPTY, list(row({ offerId: 'off-9', offerState: 'MATCHED', sizeMatched: 10, sizeRemaining: 0, averagePrice: 2 }))])
   check('compiled: confirmed response -> ACCEPTED unchanged, 1 POST', r.success === true && r.status === 'ACCEPTED' && r.betId === 'off-9' && posts().length === 1)
   console.log(`IN-PROCESS TOTAL PASS=${pass} FAIL=${fail}`)
