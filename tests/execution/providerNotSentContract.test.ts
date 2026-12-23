@@ -43,6 +43,10 @@ import { FourcastersProvider } from '../../src/fourcasters/FourcastersProvider'
 import { BetdexProvider, buildBetdexMarketId } from '../../src/betdex/BetdexProvider'
 import { BetfairProvider } from '../../src/betfair/BetfairProvider'
 import { BetionalProvider } from '../../src/betional/BetionalProvider'
+import { schemaGuard } from '../../src/schema/SchemaGuard'
+
+// RC-G04: a format that changed in one test must not stop the orders of the next.
+beforeEach(() => schemaGuard.reset())
 
 const GAME = 'a'.repeat(24)
 
@@ -93,8 +97,8 @@ describe('RC-G01 M-2 — 96EX', () => {
     expectUncertain(await p().placeBet(req()), 'ex96', m.ex96.requestJson)
   })
   it('incomplete response (no offerId) → UNKNOWN', async () => {
-    m.ex96.requestJson.mockResolvedValue({ ok: true, status: 200, data: {} })
-    expectUncertain(await p().placeBet(req()), 'ex96', m.ex96.requestJson)
+    m.ex96.requestJson.mockImplementation(async (url: string) => ({ ok: true, status: 200, data: url.includes('myBets') ? [] : {} }))
+    expectUncertain(await new Ex96Provider({ sleep: async () => {} }).placeBet(req()), 'ex96', m.ex96.requestJson)
   })
   it('transmission error (throw) → UNKNOWN (RC-H05: never NOT_SENT, never propagated as REJECTED)', async () => {
     m.ex96.requestJson.mockRejectedValue(new Error('ECONNRESET'))
@@ -313,7 +317,7 @@ describe('RC-G01 M-2 — Betional', () => {
     expectUncertain(await p().placeBet(req(sel)), 'betional', m.bt.fetchJson)
   })
   it('incomplete response (no offer) → UNKNOWN', async () => {
-    m.bt.fetchJson.mockResolvedValue({ ok: true, status: 200, data: {} })
+    m.bt.fetchJson.mockImplementation(async (_url: string, options?: object) => ({ ok: true, status: 200, data: options ? {} : [] }))
     expectUncertain(await p().placeBet(req(sel)), 'betional', m.bt.fetchJson)
   })
   it('fetch throw propagates', async () => {

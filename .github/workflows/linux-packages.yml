@@ -125,6 +125,9 @@ jobs:
       - name: RC-G03 network recorder of the installed .deb, with a real Chrome on a local test site
         run: |
           CHROMIUM=$(command -v google-chrome || command -v chromium) timeout --kill-after=5s 180s xvfb-run -a node scripts/certification/rc-g03-electron.cjs /usr/bin/openbot --no-sandbox --disable-gpu
+      - name: RC-G04 altered answers of the houses on the compiled adapters of the installed .deb (synthetic, no network)
+        run: |
+          ELECTRON_RUN_AS_NODE=1 timeout --kill-after=5s 120s openbot scripts/certification/rc-g04-inprocess.cjs /opt/OpenBot/resources/app.asar/out/main/index.js
       - name: Verify single-instance lock for installed .deb
         run: |
           set +e

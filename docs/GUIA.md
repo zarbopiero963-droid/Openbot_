@@ -63,6 +63,7 @@ src/betdex        API BetDEX, catálogo, mercados/outcomes, status de ordem
 src/fourcasters   API 4casters/Golazo (marcas em brands.ts), catálogo, livro/odds americanas, status de ordem
 src/telegram      alerta de aposta no Telegram (token, template, envio)
 src/browser       Chrome, login Betfair, sessão, modo aprendizado
+src/schema        campos esperados nas respostas das casas e bloqueio se mudarem
 src/tips          CSV de dicas + mapas Betfair→Magic, Betfair→BetDEX e Betfair→4casters
 src/storage       SQLite e migrations (dados por casa)
 src/types         contratos compartilhados

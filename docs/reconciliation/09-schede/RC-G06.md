@@ -143,3 +143,4 @@ Voci aggiunte dalla PR di RC-G03; fanno parte dell'ambito e dei criteri di accet
 
 - **FU-G03-A** (BLOCKED: serve un'autorizzazione di sola lettura) — Registrazione di una sessione reale. Test: T-G06-FU-01.
 - **FU-G03-D** — Indirizzi con un numero di versione e nomi di mercato. Test: T-G06-FU-02.
+- **FU-G04-A** (voce aggiunta dalla PR di RC-G04; BLOCKED: stessa autorizzazione) — Schemi confrontati con risposte vere. Test: T-G06-FU-03.

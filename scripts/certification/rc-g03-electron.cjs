@@ -147,7 +147,7 @@ async function main() {
   const find = (method, part) => report.entries.find((entry) => entry.method === method && entry.url.includes(part))
   const get = find('GET', '/customer/api/myBets'), post = find('POST', '/customer/api/echo'), limited = find('GET', '/customer/api/missing')
   check('HTTP inside the frame of the exchange: method, address, parameters, status, body', get?.statusCode === 200 && get.url.includes('page=0&size=20') && get.responseBody?.rows?.[0]?.odds === 2.02 && get.responseBody.balance === 12.5, get)
-  check('request body and header names, cookies added by the browser included', post?.requestBody?.marketId === '1.5' && post.requestHeaders?.cookie === '***MASKED***' && post.requestHeaders.authorization === '***MASKED***' && post.responseHeaders?.['set-cookie'] === '***MASKED***', post)
+  check('request body and header names, cookies added by the browser included', post?.requestBody?.marketId === '1.5' && post.requestHeaders?.cookie === '***MASKED***' && post.requestHeaders.authorization === 'Bearer ***MASKED***' && post.responseHeaders?.['set-cookie'] === '***MASKED***', post)
   check('error answer and rate limit are readable', limited?.statusCode === 429 && limited.responseBody?.error === 'TOO_MANY' && limited.responseHeaders?.['x-ratelimit-remaining'] === '42', limited)
   const frames = report.entries.filter((entry) => entry.kind === 'websocket')
   check('WebSocket: open, sent, received, closed, more than one connection', ['open', 'sent', 'received', 'closed'].every((kind) => frames.some((entry) => entry.frame === kind)) && new Set(frames.map((entry) => entry.requestId)).size > 1, frames.slice(0, 5))

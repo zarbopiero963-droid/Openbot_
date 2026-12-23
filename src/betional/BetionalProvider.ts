@@ -45,6 +45,7 @@ import {
 import { pollReconcileLookup } from '@execution/uncertainOrderReconcile'
 import { snapToBetionalLadder } from './betionalOdds'
 import { BETIONAL_MIN_STAKE_USD } from './betionalMarketCatalog'
+import { schemaGuard } from '../schema/SchemaGuard'
 import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
 import type { ProviderCapabilities } from '@bolt-types/index'
 
@@ -80,7 +81,7 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
   }
 
   capabilities(): ProviderCapabilities {
-    return CAPABILITIES
+    return schemaGuard.capabilities('betional', CAPABILITIES)
   }
 
   isConnected(): boolean {
@@ -120,16 +121,26 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
       const wallet = await betionalSession.fetchJson('/api/wallet/balance')
       const amount = wallet.data && typeof wallet.data === 'object' ? (wallet.data as { amount?: number }).amount : undefined
       if (typeof amount === 'number' && Number.isFinite(amount)) {
+        schemaGuard.observe('betional', 'wallet', wallet.data)
+        // The second address is asked only when the first gives no amount: either is enough.
+        schemaGuard.obtained('betional', 'clientBalance')
         this.balance = amount
         this.balanceFetchedAt = now
         return this.balance
       }
       const client = await betionalSession.fetchJson('/client/api/clients/balance')
-      const balance =
-        client.data && typeof client.data === 'object' ? Number((client.data as { balance?: number | string }).balance) : NaN
+      const given = client.data && typeof client.data === 'object' ? (client.data as { balance?: unknown }).balance : undefined
+      // `null` or an empty text is a balance that was not given, not zero.
+      const balance = typeof given === 'number' || (typeof given === 'string' && given.trim()) ? Number(given) : NaN
       if (Number.isFinite(balance)) {
         this.balance = balance
         this.balanceFetchedAt = now
+        schemaGuard.obtained('betional', 'wallet')
+        schemaGuard.obtained('betional', 'clientBalance')
+      } else {
+        // Only without either the balance is unknown.
+        if (wallet.ok) schemaGuard.observe('betional', 'wallet', wallet.data)
+        if (client.ok) schemaGuard.observe('betional', 'clientBalance', client.data)
       }
     } catch (err) {
       logger.warning(`Erro ao obter saldo Betional: ${String(err)}`, 'BetionalProvider')
@@ -166,6 +177,8 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
         return null
       }
       event = (await response.json()) as BetionalEvent
+      // The simulator must not read a format it does not know as "no offers". The signal goes on as before.
+      if (!schemaGuard.observe('betional', marketId ? 'eventPrices' : 'event', event) && fresh) throw new Error('formato da resposta mudou')
     } catch (error) {
       throw new ProviderError('DATA_UNAVAILABLE', `Betional: leitura do evento ${betionalEventId} falhou: ${error instanceof Error ? error.message : String(error)}`)
     }
@@ -299,6 +312,8 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
       'BetionalProvider'
     )
 
+    const changed = schemaGuard.refuseOrder('betional')
+    if (changed) return changed
     const blocked = realGate.blockMutation('Betional POST /api/orders')
     if (blocked) return notSentRejection(blocked.reason, blocked.message)
     const placed = await betionalSession.fetchJson('/api/orders', { method: 'POST', body })
@@ -320,6 +335,7 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
       )
     }
 
+    schemaGuard.observe('betional', 'place', placed.data)
     const offer = readBetionalOffers(placed.data)[0]
     if (!offer) {
       return this.resolveUncertainPlacement(request, body.offers[0], snapshot, keepInPlay, 'resposta sem a ordem enviada')
@@ -331,7 +347,10 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
   private async snapshotOrders(): Promise<BetionalOrderSnapshot> {
     try {
       const listed = await betionalSession.fetchJson(BETIONAL_ORDER_LIST_PATH)
-      if (listed.ok) return betionalOrderSnapshot(listed.data)
+      if (listed.ok) {
+        schemaGuard.observe('betional', 'orders', listed.data)
+        return betionalOrderSnapshot(listed.data)
+      }
     } catch {
       // fall through: no snapshot
     }
@@ -364,6 +383,7 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
       async () => {
         const listed = await betionalSession.fetchJson(BETIONAL_ORDER_LIST_PATH)
         if (!listed.ok) return undefined
+        schemaGuard.observe('betional', 'orders', listed.data)
         const rows = readBetionalOrderList(listed.data)
         if (!rows) return undefined
         const found = findNewBetionalOrder(rows, sent, snapshot)
@@ -525,6 +545,7 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
   private async readOrder(orderId: string): Promise<Record<string, unknown> | null> {
     const result = await betionalSession.fetchJson(`/api/orders?ids=${encodeURIComponent(orderId)}`)
     if (!result.ok) return null
+    schemaGuard.observe('betional', 'orders', result.data)
     return readBetionalOffers(result.data)[0] ?? null
   }
 
@@ -581,6 +602,7 @@ export class BetionalProvider implements BettingProvider, OrderEvidenceSource {
   async readSettledProfit(externalBetId: string): Promise<number | null> {
     const result = await betionalSession.fetchJson('/api/positions')
     if (!result.ok || !result.data || typeof result.data !== 'object') return null
+    schemaGuard.observe('betional', 'positions', result.data)
     const settled = (result.data as { settled?: unknown }).settled
     if (!Array.isArray(settled)) return null
     const match = settled.find((item) => {

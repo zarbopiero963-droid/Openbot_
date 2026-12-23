@@ -135,3 +135,4 @@ RC-G04, RC-H06..H08.
 - **Conservazione:** 10 file, 14 giorni, 100 MB; cancellazione dall'interfaccia. In memoria 1000 voci e 20 MB; durata massima 2 ore. L'interfaccia riceve solo voci rilette con tutti i segreti riconosciuti fino a quel momento.
 - **Replay:** `tests/helpers/networkReplay.ts` risponde dalle registrazioni; una richiesta non registrata è un errore. Tre fixture sintetiche, con scansione dei segreti nella suite.
 - **REAL read-only (sezione 28):** NOT EXECUTED, nessuna autorizzazione (FU-G03-A).
+- Chiusura: PR #113, merge `ecc4495` (23/12/2026), giro 5 APPROVED su `a95e301`; Agent37 63/63; post-merge PASS (rapporto c7973395659).

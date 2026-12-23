@@ -20,6 +20,7 @@ export const NOT_SENT_REASONS: ReadonlySet<NotSentReason> = new Set<NotSentReaso
   'REAL_DISABLED',
   'RISK_LIMIT',
   'NOT_AUTHORIZED',
+  'SCHEMA_CHANGED',
   'PRE_SEND_ERROR'
 ])
 

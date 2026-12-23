@@ -148,3 +148,7 @@ Voci aggiunte dalla PR di RC-C01; fanno parte dell'ambito e dei criteri di accet
 Voci aggiunte dalla PR di RC-C02; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
 
 - **FU-C02-C** — Notifica Telegram con la parte abbinata di un ordine REAL. Test: T-M01-FU-05.
+
+Voci aggiunte dalla PR di RC-G04; fanno parte dell'ambito e dei criteri di accettazione di questa scheda. Dettagli: `../18-follow-up-register.md`.
+
+- **FU-G04-B** — Notifica del blocco degli ordini per un cambio di formato di una casa, e dello sblocco. Test: T-M01-FU-06.

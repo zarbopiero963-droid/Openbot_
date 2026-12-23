@@ -72,6 +72,7 @@ import {
   type Ex96MarketPrices,
   type Ex96SettledBet
 } from './ex96Parser'
+import { schemaGuard } from '../schema/SchemaGuard'
 import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
 import type { ProviderCapabilities } from '@bolt-types/index'
 
@@ -112,7 +113,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
   private priceCache = new Map<string, Ex96MarketPrices>()
 
   capabilities(): ProviderCapabilities {
-    return CAPABILITIES
+    return schemaGuard.capabilities('ex96', CAPABILITIES)
   }
 
   isConnected(): boolean {
@@ -163,6 +164,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
   private async loadCurrency(): Promise<void> {
     const result = await ex96Session.requestJson('/customer/api/currency')
     if (!result.ok || !result.data || typeof result.data !== 'object') return
+    schemaGuard.observe('ex96', 'currency', result.data)
     const currency = result.data as { minBetSize?: unknown; currencyCode?: unknown }
     const min = Number(currency.minBetSize)
     if (Number.isFinite(min) && min > 0) this.minBetSize = min
@@ -178,8 +180,11 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       if (!ex96Session.getStatus().opened) return this.balance
     }
     try {
+      // Otherwise asked only when connecting: a block would never be lifted.
+      if (schemaGuard.drifts('ex96').some(({ endpoint }) => endpoint === 'currency')) await this.loadCurrency()
       const result = await ex96Session.requestJson('/customer/api/account/balance')
       if (result.ok && result.data && typeof result.data === 'object') {
+        schemaGuard.observe('ex96', 'balance', result.data)
         const row = result.data as { balance?: unknown; avBalance?: unknown }
         const value = Number(row.avBalance ?? row.balance)
         if (Number.isFinite(value)) {
@@ -202,12 +207,14 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     const details = await ex96Session.requestJson(
       `/customer/api/event/details/${encodeURIComponent(eventId)}`
     )
+    if (details.ok) schemaGuard.observe('ex96', 'event', details.data)
     let catalogues = details.ok ? parseEventDetails(details.data) : []
 
     if (catalogues.length === 0) {
       const tabs = await ex96Session.requestJson(
         `/customer/api/multi-market/tabs/${encodeURIComponent(eventId)}`
       )
+      const readable = tabs.ok && schemaGuard.observe('ex96', 'eventTabs', tabs.data)
       if (!tabs.ok || !Array.isArray(tabs.data)) return null
       const all: unknown[] = []
       for (const tab of tabs.data) {
@@ -215,6 +222,10 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         if (Array.isArray(marketCatalogues)) all.push(...marketCatalogues)
       }
       catalogues = parseEventDetails({ marketCatalogues: all })
+      if (readable && catalogues.length > 0) schemaGuard.obtained('ex96', 'event')
+    } else {
+      // The tabs are asked only when the event has no markets.
+      schemaGuard.obtained('ex96', 'eventTabs')
     }
 
     this.catalogueCache.set(eventId, { at: Date.now(), catalogues })
@@ -230,6 +241,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     const prices = new Map<string, Ex96MarketPrices>()
     if (marketIds.length === 0) return prices
     const targets = marketIds.map((marketId) => ({ marketId, eventId }))
+    const messages: unknown[] = []
     try {
       const raw = await ex96Session.evaluateInExchange<{
         fresh: Array<{ raw: string; at: number }>
@@ -241,7 +253,9 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
 
       for (const item of raw.fresh ?? []) {
         try {
-          const parsed = parsePriceMessage(JSON.parse(item.raw))
+          const message = JSON.parse(item.raw)
+          messages.push(message)
+          const parsed = parsePriceMessage(message)
           if (parsed) {
             parsed.quotedAt = item.at
             prices.set(parsed.marketId, parsed)
@@ -269,7 +283,9 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         )
         for (const item of again.fresh ?? []) {
           try {
-            const parsed = parsePriceMessage(JSON.parse(item.raw))
+            const message = JSON.parse(item.raw)
+            messages.push(message)
+            const parsed = parsePriceMessage(message)
             if (parsed) {
               parsed.quotedAt = item.at
               prices.set(parsed.marketId, parsed)
@@ -286,6 +302,9 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
         'Ex96Provider'
       )
     }
+
+    // One reading, however many markets it holds.
+    schemaGuard.observeAll('ex96', 'prices', messages)
 
     if (allowStaleFallback) {
       for (const marketId of marketIds) {
@@ -432,6 +451,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
     const query = types.map((type) => `betsType=${encodeURIComponent(type)}`).join('&')
     const result = await ex96Session.requestJson(`/customer/api/myBets?page=0&size=50&${query}`)
     if (!result.ok) return []
+    schemaGuard.observe('ex96', 'openOffers', result.data)
     const payload =
       result.data && typeof result.data === 'object' && Array.isArray((result.data as { content?: unknown }).content)
         ? (result.data as { content: unknown }).content
@@ -480,6 +500,8 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       size: request.stake
     }
 
+    const changed = schemaGuard.refuseOrder('ex96')
+    if (changed) return changed
     const blocked = realGate.blockMutation('96EX placeBets')
     if (blocked) return notSentRejection(blocked.reason, blocked.message)
     let placed: Awaited<ReturnType<typeof ex96Session.requestJson>>
@@ -509,6 +531,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       )
     }
 
+    schemaGuard.observe('ex96', 'place', placed.data)
     const parsed = parsePlaceBetsResponse(placed.data, request.marketId)
     if (!parsed.ok || !parsed.offerId) {
       // A 200 without a confirmed offerId (refusal text, unknown status, unexpected shape) is not an
@@ -524,7 +547,10 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
   private async snapshotOffers(): Promise<Ex96OfferSnapshot> {
     try {
       const listed = await ex96Session.requestJson(EX96_ORDER_LIST_PATH)
-      if (listed.ok) return ex96OfferSnapshot(listed.data)
+      if (listed.ok) {
+        schemaGuard.observe('ex96', 'openOffers', listed.data)
+        return ex96OfferSnapshot(listed.data)
+      }
     } catch {
       // fall through: no snapshot
     }
@@ -564,6 +590,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
           return undefined
         }
         if (!listed.ok) return undefined
+        schemaGuard.observe('ex96', 'openOffers', listed.data)
         const list = readEx96OfferList(listed.data)
         if (!list) return undefined
         const found = findNewEx96Offer(list.rows, sent, snapshot)
@@ -806,6 +833,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
             : result.error ?? `HTTP ${result.status ?? '?'}`
       }
     }
+    schemaGuard.observe('ex96', 'cancel', result.data)
     return parseCancelBetsResponse(result.data, bet.marketId)
   }
 
@@ -828,6 +856,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
   async readOrderEvidence(bet: Readonly<BetRecord>, externalBetId?: string): Promise<OrderEvidence | null | undefined> {
     if (!externalBetId || !ex96Session.isConnected()) return undefined
     const listed = await ex96Session.requestJson(EX96_ORDER_LIST_PATH)
+    if (listed.ok) schemaGuard.observe('ex96', 'openOffers', listed.data)
     const list = listed.ok ? readEx96OfferList(listed.data) : null
     if (!list) return undefined
     // The raw row: the parser completes a missing side or price with a default.
@@ -894,6 +923,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
   /** Only a list that was read whole says so: a failed read is not an empty list. */
   private async isNotOpen(offerId: string): Promise<boolean> {
     const result = await ex96Session.requestJson(EX96_ORDER_LIST_PATH)
+    if (result.ok) schemaGuard.observe('ex96', 'openOffers', result.data)
     const list = result.ok ? readEx96OfferList(result.data) : null
     return Boolean(list?.complete && !list.rows.some((row) => String(row.offerId ?? '') === offerId))
   }
@@ -906,6 +936,7 @@ export class Ex96Provider implements BettingProvider, OrderEvidenceSource {
       '&betsType=won&betsType=lost&betsType=cancelled&betsType=lapsed&betsType=voided&sort=sort_date%2Cdesc'
     const result = await ex96Session.requestJson(`/customer/api/myBets?${query}`)
     if (!result.ok) return null
+    schemaGuard.observe('ex96', 'settledOffers', result.data)
     return { offers: parseSettledMyBets(result.data), complete: readEx96OfferList(result.data)?.complete ?? false }
   }
 }

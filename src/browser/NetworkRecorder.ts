@@ -384,6 +384,7 @@ export class NetworkRecorder {
       startedAt: recording.startedAt,
       endedAt: recording.endedAt ?? new Date().toISOString(),
       dropped: recording.dropped,
+      notRecorded: ['workers', 'frames of other sites', 'other tabs'],
       byOperation: Object.fromEntries(OPERATIONS.map((type) => [type, entries.filter((entry) => entry.operationType === type).length])) as Record<DiagnosticOperationType, number>,
       entries
     }

@@ -59,6 +59,10 @@ import type { PlaceBetRequest } from '@bolt-types/index'
 import { BetfairApiExecutor, betfairCustomerRef, provesBetfairRequestNotExecuted } from '../../src/betfair/BetfairApiExecutor'
 import { resolvePlacementStatus } from '../../src/execution/placeResultStatus'
 import { logger } from '@logging/index'
+import { schemaGuard } from '../../src/schema/SchemaGuard'
+
+// RC-G04: a format that changed in one test must not stop the orders of the next.
+beforeEach(() => schemaGuard.reset())
 
 const BR = 'https://www.betfair.bet.br/exchange/plus/'
 const INTL = 'https://www.betfair.com/exchange/plus/'

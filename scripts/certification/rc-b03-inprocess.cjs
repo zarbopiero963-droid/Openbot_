@@ -26,7 +26,9 @@ const deep = () => new Proxy(function () {}, {
 const app = new Proxy({}, { get: (_t, p) => p === 'whenReady' ? () => new Promise(() => {}) : p === 'getPath' ? () => userData : p === 'requestSingleInstanceLock' ? () => true : p === 'getVersion' ? () => '0.0.0' : deep() })
 const betfairFetch = async (url, init) => {
   if (((init && init.method) || 'GET') === 'POST' && !String(url).includes('/imply')) mutations.push('betfair')
-  return { ok: !authStatus, status: authStatus || 200, text: async () => '{}' }
+  // An order refused in words of the house: since RC-G04 an answer in an unknown format stops the next orders.
+  const order = ((init && init.method) || 'GET') === 'POST' && !String(url).includes('/imply')
+  return { ok: !authStatus, status: authStatus || 200, text: async () => order ? '{"error":{"message":"refused"}}' : '{}' }
 }
 const electronStub = new Proxy({}, {
   get: (_t, p) => p === 'app' ? app
@@ -71,7 +73,7 @@ b.ex96Session.requestJson = async (p, o) => {
   if (o && o.method === 'POST') {
     mutations.push('ex96' + p)
     if (authStatus) return { ok: false, status: authStatus }
-    return p.endsWith('placeBets') ? { ok: false, status: 0, error: 'lost' } : { ok: true, status: 200, data: {} }
+    return p.endsWith('placeBets') ? { ok: false, status: 0, error: 'lost' } : { ok: true, status: 200, data: { '1.2': { status: 'OK' } } }
   }
   return { ok: true, status: 200, data: { content: [{ offerId: 'of1', marketId: '1.2', selectionId: '3', side: 'BACK', price: 2, averagePrice: 0, offerState: 'PLACED', sizePlaced: 10, sizeMatched: 0, sizeRemaining: 10 }], last: true, totalElements: 1 } }
 }

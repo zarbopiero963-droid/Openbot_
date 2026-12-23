@@ -93,6 +93,10 @@ import { MagicMarketsProvider } from '../../src/magicmarkets/MagicMarketsProvide
 import { BetdexProvider } from '../../src/betdex/BetdexProvider'
 import { betdexApi } from '../../src/betdex/BetdexApi'
 import { FourcastersProvider } from '../../src/fourcasters/FourcastersProvider'
+import { schemaGuard } from '../../src/schema/SchemaGuard'
+
+// RC-G04: a format that changed in one test must not stop the orders of the next.
+beforeEach(() => schemaGuard.reset())
 
 const GAME = 'a'.repeat(24)
 const UREF = 'c'.repeat(32)
@@ -363,6 +367,7 @@ describe('RC-B02 — census of the HTTP write calls in src/ (a new one must be c
     'fourcasters/FourcastersApi.ts': { count: 4, gates: 1, note: 'place + cancel (gated in request); login; signature' },
     'magicmarkets/MagicApi.ts': { count: 2, gates: 1, note: 'orders (gated in request); betslip = quote, no order' },
     'magicmarkets/MagicMarketsProvider.ts': { count: 2, gates: 0, note: 'close ×2, passed as mutation to MagicApi.request' },
+    'schema/registry.ts': { count: 13, gates: 0, note: 'RC-G04: known addresses; sends nothing' },
     'telegram/TelegramApi.ts': { count: 1, gates: 0, note: 'notification' }
   }
   const root = join(__dirname, '../../src')

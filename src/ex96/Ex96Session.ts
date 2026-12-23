@@ -3,6 +3,7 @@ import { app } from 'electron'
 import { type Browser, type Frame, type Page } from 'puppeteer-core'
 import { logger } from '@logging/index'
 import { realGate, type MutationKind } from '@execution/realGate'
+import { schemaGuard } from '../schema/SchemaGuard'
 import { findChromeExecutable } from '../browser/externalChrome'
 import {
   assertLoginNotRefused,
@@ -244,7 +245,9 @@ export class Ex96Session {
       const hasBody = options?.body !== undefined
       // RC-B02: obtaining the frame above may take over a minute, so the caller's check is not enough.
       // Every write here is an order; no await between this check and evaluate.
-      const blocked = method !== 'GET' ? realGate.blockMutation(`96EX ${method} ${path}`, options?.mutation) : null
+      // RC-G04: the same for a format found changed meanwhile. A cancellation goes on.
+      const changed = method === 'GET' || options?.mutation === 'cancel' ? null : schemaGuard.blockOrder('ex96')
+      const blocked = changed ?? (method !== 'GET' ? realGate.blockMutation(`96EX ${method} ${path}`, options?.mutation) : null)
       if (blocked) return { ok: false, error: blocked.message, notSent: true, blockedReason: blocked.reason }
       const result = (await frame.evaluate(
         async (

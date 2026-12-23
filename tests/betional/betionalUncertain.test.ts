@@ -37,6 +37,10 @@ import {
   readBetionalOrderList,
   type BetionalOffer
 } from '../../src/betional/betionalOrders'
+import { schemaGuard } from '../../src/schema/SchemaGuard'
+
+// RC-G04: a format that changed in one test must not stop the orders of the next.
+beforeEach(() => schemaGuard.reset())
 
 const LIST = BETIONAL_ORDER_LIST_PATH
 
@@ -175,10 +179,12 @@ describe('RC-H02 — T-H02-03 and negatives: nothing provable → UNKNOWN (never
     expectUnknownNoResend(await provider().placeBet(req()))
   })
 
-  it('pre-send snapshot in an unknown shape → incomplete → UNKNOWN', async () => {
+  // RC-G04: before it the order left, and only its outcome was uncertain.
+  it('pre-send snapshot in an unknown shape → the order is not sent', async () => {
     m.post = [{ ok: false, status: 0, error: 'timeout' }]
     m.lists = [{ ok: true, status: 200, data: { data: [] } }, { ok: true, status: 200, data: [row()] }]
-    expectUnknownNoResend(await provider().placeBet(req()))
+    expect(await provider().placeBet(req())).toMatchObject({ status: 'REJECTED', rejectionEvidence: { kind: 'NOT_SENT', reason: 'SCHEMA_CHANGED' } })
+    expect(m.post).toHaveLength(1)
   })
 
   it('an identical order that already existed before the POST is never taken as ours', async () => {

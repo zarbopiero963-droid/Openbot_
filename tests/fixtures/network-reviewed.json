@@ -1,0 +1,5 @@
+{
+  "betfair-synthetic.json": ["synthetic"],
+  "betional-synthetic.json": ["synthetic"],
+  "ex96-synthetic.json": ["synthetic"]
+}

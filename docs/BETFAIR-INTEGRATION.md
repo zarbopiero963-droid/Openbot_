@@ -110,6 +110,25 @@ Em **Configurações**, para a Betfair, a Betional e a 96EX. Desligado até voc�
 
 Implementação: `NetworkRecorder.ts`, `networkRedaction.ts` e `recordingFiles.ts` em `src/browser`. Nos testes, `tests/helpers/networkReplay.ts` responde a partir de uma gravação, sem rede.
 
+O arquivo diz em `notRecorded` o que não foi gravado: workers, quadros de outros sites e outras abas.
+
+### Catálogo de uma gravação
+
+`node scripts/discovery/catalog.mjs gravação.json` lista os endereços vistos no arquivo: método, parâmetros, status, autenticação, paginação, códigos de erro e nomes dos campos, sem os valores. Não usa a rede e não inventa endereços; os que o código usa e não aparecem na gravação ficam em `notSeen`. Partes de um endereço sem números, como um nome de usuário, aparecem como estão: reveja o resultado antes de publicá-lo.
+
+Com `--texts`, mostra os textos livres da gravação, onde pode haver um segredo não reconhecido. Leia todos antes de transformar a gravação em fixture e anote-os em `tests/fixtures/network-reviewed.json`; sem isso a suíte falha.
+
+## Mudança de formato das respostas
+
+Vale para a Betfair, a Betional e a 96EX. O OpenBot confere os campos de que precisa em cada resposta ([lista](providers/registro-schemi.md)). Se um deles sumir ou mudar de tipo:
+
+- novas ordens REAL dessa casa não são enviadas, e o log diz qual campo mudou;
+- as leituras continuam: uma resposta que mostre de novo aquele campo correto libera as ordens. Uma resposta que não contém o campo, como uma lista vazia, não prova nada e não libera;
+- se a resposta estranha foi a de uma ordem, ou se a casa não mostra mais nenhuma aposta daquele tipo, o bloqueio dura até reiniciar o OpenBot. Confira as apostas no site antes;
+- o cancelamento nunca é bloqueado.
+
+Em saldo e ordens basta uma resposta errada; nas leituras de mercado, três seguidas. O bloqueio aparece no log e no motivo da ordem recusada, ainda não em um aviso da interface. Um catálogo da Betfair em formato desconhecido não é usado já na primeira leitura.
+
 `BROWSER_NETWORK_DEBUG` no `.env` é um log mais antigo (URL e status), separado dessa gravação.
 
 ## O que não fazer

@@ -24,6 +24,7 @@ import {
   resolveDynamicScoreMarket
 } from './dynamicScoreMarket'
 import { findBetfairPositionOrder, parseMarketsFromResponse, mergeMarketCatalogueWithBook } from './responseParser'
+import { schemaGuard } from '../schema/SchemaGuard'
 import { ProviderError, declareCapabilities, unsupported } from '../execution/providerContract'
 import type { ProviderCapabilities } from '@bolt-types/index'
 
@@ -56,7 +57,7 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
   >()
 
   capabilities(): ProviderCapabilities {
-    return CAPABILITIES
+    return schemaGuard.capabilities('betfair', CAPABILITIES)
   }
 
   isConnected(): boolean {
@@ -139,6 +140,12 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
         )
       }
 
+      // RC-G04: from a catalogue in an unknown format a signal could be resolved to the wrong market.
+      if (catalogueResult.formatChanged) {
+        logger.warning(`Betfair: catálogo do evento ${eventId} em formato desconhecido, não usado`, 'BetfairProvider')
+        return cached ?? []
+      }
+
       const catalogueData = catalogueResult.data ?? catalogueResult
       let markets = parseMarketsFromResponse(catalogueData, eventId)
 
@@ -206,6 +213,8 @@ export class BetfairProvider implements BettingProvider, OrderEvidenceSource {
     if (!book.ok || !book.data || typeof book.data !== 'object') {
       throw new ProviderError('DATA_UNAVAILABLE', `Betfair: leitura do mercado ${marketId} falhou: ${book.error ?? `resposta HTTP ${book.status ?? '?'} sem dados`}`)
     }
+    // Not to be read as "no offers".
+    if (book.formatChanged) throw new ProviderError('DATA_UNAVAILABLE', `Betfair: leitura do mercado ${marketId} falhou: formato da resposta mudou`)
     const found = parseMarketsFromResponse(book.data, '').find((market) => market.id === marketId)
     if (!found) throw new ProviderError('NOT_FOUND', `Mercado ${marketId} não encontrado`)
     return { ...found, capturedAt }
