@@ -146,8 +146,9 @@ Registro centrale di tutti i follow-up, i rilievi delle revisioni, i limiti dich
 | FU-G03-A | Registratore mai usato su una sessione reale | P2 | BLOCKED | RC-G06 | #76 |
 | FU-G03-B | Traffico di worker, riquadri di altri siti e altre schede non registrato | P2 | COVERED_BY_EXISTING_CARD | RC-G04 | #41 |
 | FU-G03-C | Segreto ripetuto in un testo libero e mai visto con un nome | P2 | COVERED_BY_EXISTING_CARD | RC-G04 | #41 |
+| FU-G03-D | Indirizzi con un numero di versione e nomi di mercato | P3 | COVERED_BY_EXISTING_CARD | RC-G06 | #76 |
 
-Totale voci: **126**. Per stato: COVERED_BY_EXISTING_CARD 59, BLOCKED 16, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 48, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 66, P3 47.
+Totale voci: **127**. Per stato: COVERED_BY_EXISTING_CARD 60, BLOCKED 16, WAITING_EXTERNAL 1, RESOLVED 1, VERIFIED 48, NOT_APPLICABLE 1. Per priorità: P0 1, P1 12, P2 66, P3 48.
 
 ## 3. Schede delle voci
 
@@ -3341,6 +3342,35 @@ Totale voci: **126**. Per stato: COVERED_BY_EXISTING_CARD 59, BLOCKED 16, WAITIN
 - **Revisione indipendente:** —
 - **Data di chiusura:** —
 
+### FU-G03-D
+
+- **Titolo:** Indirizzi con un numero di versione e nomi di mercato
+- **Data di individuazione:** 23/12/2026
+- **Fonte originale:** Revisione indipendente giro 4 della #113 (commento 7972739637), o-14 e o-15
+- **URL:** https://github.com/zarbopiero963-droid/Openbot_/pull/113#issuecomment-7972739637
+- **Commit di riferimento:** eb374d5
+- **Provider o componente:** src/browser/networkRedaction.ts
+- **Descrizione tecnica:** In `/customer/api/v2/9912345` il numero di versione interrompe il legame con il nome personale e l'identificativo resta leggibile. In `/customer/v1/multi-market/…` è oscurata una parola del percorso, e in `["City",47972]` il numero.
+- **Impatto funzionale:** Qualche nome di percorso o numero in meno nella registrazione
+- **Impatto finanziario potenziale:** Nessuno
+- **Impatto sulla sicurezza:** Un identificativo del conto potrebbe restare leggibile in un indirizzo di questa forma; nessun indirizzo usato oggi da OpenBot la ha
+- **Gravità:** BASSA
+- **Priorità:** P3
+- **Stato:** COVERED_BY_EXISTING_CARD
+- **Motivazione dello stato:** Integrato nella scheda RC-G06: gli indirizzi veri si vedono solo con la prima registrazione reale
+- **Dipendenze:** RC-G03, FU-G03-A
+- **Issue:** #76
+- **Scheda:** RC-G06
+- **PR prevista:** PR di RC-G06
+- **Test richiesti:** T-G06-FU-02
+- **Criteri di accettazione:** Conto oscurato; nome del percorso e numero della selezione leggibili
+- **Certificazione richiesta:** Livello 1
+- **Autorizzazioni esterne:** Nessuna
+- **Evidenze della risoluzione:** —
+- **Commit finale:** —
+- **Revisione indipendente:** —
+- **Data di chiusura:** —
+
 ### FU-G02-A
 
 - **Titolo:** Saldo e mercati: una lettura fallita non si distingue da «nessun dato»
@@ -3870,6 +3900,7 @@ Test aggiunti al Test Master Plan (`10-test-master-plan.md` §FU) e alle schede 
 | T-G06-FU-01 | FU-G03-A | RC-G06 | Registrazione di una sessione reale | Con un nome di campo sconosciuto un dato personale resta leggibile |
 | T-G04-FU-01 | FU-G03-B | RC-G04 | Traffico fuori dalla scheda principale | Con il codice di RC-G03 il traffico manca senza un avviso nel file |
 | T-G04-FU-02 | FU-G03-C | RC-G04 | Segreto ripetuto in un testo libero e mai visto con un nome | Con il codice di RC-G03 il testo resta leggibile, senza segnalazione |
+| T-G06-FU-02 | FU-G03-D | RC-G06 | Indirizzi con un numero di versione e nomi di mercato | Con il codice di RC-G03 il conto resta leggibile dopo `/customer/api/v2/` |
 
 ## 5. Manutenzione
 
